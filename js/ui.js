@@ -103,6 +103,7 @@ G.unitRules = (def) => {
   if (def.onHit && def.onHit.status && ST_NAME[def.onHit.status]) { const h = def.onHit, ch = h.chance == null ? 1 : h.chance;
     out.push(`${ch >= 1 ? 'Every' : Math.round(ch * 100) + '% of its'} hit${ch >= 1 ? '' : 's'} ${ST_NAME[h.status] === 'stun' ? 'stun' : ST_NAME[h.status]}${ch >= 1 ? 's' : ''} the target${h.dur ? ' for ' + h.dur + 's' : ''}.`); }
   if (def.passiveDesc) out.push(def.passiveDesc);
+  if (def.druid && !def.hidden) out.push('Friend of beasts: taming never fails if it fought in the den.');
   return out;
 };
 G.unitInfo = (c, card, w, o = {}) => {
@@ -120,6 +121,7 @@ G.unitInfo = (c, card, w, o = {}) => {
   const chips = [[rar.name, rar.color, 'rgba(20,12,20,0.85)']];
   if (spell) { chips.push(['Spell', '#c8a8ff', 'rgba(40,20,60,0.85)']); if (def.element) { const E = (G.ELEMENT_COL || {})[def.element] || ['#ffffff', 'rgba(20,12,20,0.85)']; chips.push([def.element[0].toUpperCase() + def.element.slice(1), E[0], E[1]]); } }
   else { chips.push([def.race, (G.RACES && G.RACES[def.race]) || '#d8cce0', 'rgba(20,12,20,0.85)', def.race]); if (cls) chips.push([cls, '#b8d0ff', 'rgba(14,20,40,0.85)', def.cls]); chips.push([`Team Size ${G.costAt(def, card.tier || 1)}`, '#9ac0ff', 'rgba(14,20,40,0.85)']); }
+  if (card.bounty) add(S(24), (x, yy) => G.Bounty.row(c, x, yy + 1, w, card.bounty, UZ, card.id)); // (a den's beast on the map: the price on its head, js/bounty.js)
   if (card.live && card.live.elder) chips.push(['Elder Wyrm', '#ffd23a', 'rgba(60,40,0,0.85)', 'Dragonkind']);
   if (card.enemy) chips.push([card.turncoat ? 'Traitor' : card.boss ? 'Enemy leader' : 'Enemy', '#ff8a8a', 'rgba(50,10,10,0.85)']);
   { // chips flow onto a second row when they don't fit (nothing is dropped)
@@ -786,7 +788,7 @@ G.TitleScene = () => {
         G.prose(c, `Your current run${info ? ` (at ${info.where}, ${info.units} unit${info.units === 1 ? '' : 's'}, $${info.money})` : ''} will be deleted. This can't be undone.`, PX + 18, PY + 45, PW - 36, { col: '#f0e4c8', h: 54 });
         G.button(c, 'Keep my run', PX + 18, PY + PH - 50, 147, 38, '#3d6bff', () => { confirmNew = false; }, { size: 15 });
         G.button(c, 'Start new', PX + PW - 165, PY + PH - 50, 147, 38, '#c0402a', startNew, { size: 15 });
-        G.txt(c, 'v0.9.153', G.W / 2, G.H - 12, '#a098b0', 10, 'center'); return;
+        G.txt(c, 'v0.9.154', G.W / 2, G.H - 12, '#a098b0', 10, 'center'); return;
       }
       if (has) { // a run in progress: Continue is the big button; New Run sits apart below it, smaller, and asks first
         G.button(c, 'Continue', G.W / 2 - 90, 182 + oy, 180, 36, '#3d6bff', () => G.continueRun(), { size: 15 }); // (js/resume.js)
@@ -799,7 +801,7 @@ G.TitleScene = () => {
       // the three saves, bottom right: small tabs like those of the records page; over them what the chosen one holds
       { const w = 62, h = 22, y = G.H - h - 9; let x = G.W - 8 - RN.slots * (w + 4) + 4; const I = RN.saveInfo(), note = I ? (I.over ? `Fallen at ${I.where}` : `${I.where} · ${I.units} unit${I.units === 1 ? '' : 's'} · $${I.money}`) : 'Empty'; G.txt(c, note, G.W - 9, y - 9, I ? '#e8dcc0' : '#a89cb4', G.bodyPx('note', 10), 'right');
         for (let k = 1; k <= RN.slots; k++, x += w + 4) { const on = k === RN.slot; G.button(c, `Save ${k}`, x, y, w, h, on ? '#b08a2a' : '#4a3e58', () => { if (!on) RN.useSlot(k); }, { size: 11 }); if (!on && RN.hasSave(k)) { c.fillStyle = '#140c10'; c.fillRect(x + w - 8, y - 2, 6, 6); c.fillStyle = '#ffd23a'; c.fillRect(x + w - 7, y - 1, 4, 4); } } } // (a gold stud: a run waits in there)
-      G.txt(c, 'v0.9.153', G.W / 2, G.H - 12, '#a098b0', 10, 'center'); if (G.Menu.slow) G.hit(G.W / 2 - 34, G.H - 22, 68, 22, { click: () => G.Menu.slow() }); // (js/slowlog.js)
+      G.txt(c, 'v0.9.154', G.W / 2, G.H - 12, '#a098b0', 10, 'center'); if (G.Menu.slow) G.hit(G.W / 2 - 34, G.H - 22, 68, 22, { click: () => G.Menu.slow() }); // (js/slowlog.js)
     },
   };
 };
@@ -1044,9 +1046,9 @@ G.MapScene = (o = {}) => {
   // that covers no node and no other tag and stays on screen, clear of the header plaques and the footer; failing that a
   // smaller tag, then a shorter name ('Beast', 'Shop', 'Fort'...), and only as a last resort the least-bad spot
   const SHORT = { 'Wild Beast': 'Beast', Merchant: 'Shop', Fortress: 'Fort', Mystery: '?', 'Treasure Trove': 'Trove', 'Treasure Chest': 'Chest' };
-  const placeTags = (c, list) => {
+  const placeTags = (c, list, taken = []) => { // (taken: what else lies there, the bounties' notes)
     const discs = nodes.map((m) => { const [mx, my] = pos(m), r = m.type === 'boss' ? 19 : 14; return { x: mx, y: my, r: next.has(m.id) || m.id === RN.s.node ? r * 1.1 + 7 : r + 4, icon: (m.type === 'boss' ? 26 : 18) / 2 + 1 }; });
-    const top = 31, bot = G.H - FOOT - 2, placed = [], out = [];
+    const top = 31, bot = G.H - FOOT - 2, placed = taken.slice(), out = [];
     // ease: a tighter clearance round the other nodes; ownR: in the tightest corners the tag may sit across the rim of its
     // own node (never over its icon, never over another node), like a name plate fixed to it
     const cost = (R, ease, oi, ownR) => {
@@ -1092,7 +1094,7 @@ G.MapScene = (o = {}) => {
     if (n.type !== 'tame' || !n.beast || !G.UNITS[n.beast] || RN.s.visited.includes(n.id)) return null;
     let cd = dens.get(n.id); if (cd && cd.id === n.beast) return cd;
     const tier = G.tameTier ? G.tameTier(RN.s.stage, n.beast) : 1; // you tame it at the tier you fight it
-    cd = { id: n.beast, kind: 'unit', tier, uid: 'den_' + n.id, noEv: true }; dens.set(n.id, cd); return cd;
+    cd = { id: n.beast, kind: 'unit', tier, uid: 'den_' + n.id, noEv: true, bounty: G.Bounty ? G.Bounty.of(n) : null }; dens.set(n.id, cd); return cd;
   };
   const labOf = (n) => { const den = denCard(n); return den ? `${G.RAR[G.UNITS[den.id].rarity].name} Beast` : NAME[n.type]; };
   // the planning view: a tap picks a place you can reach; a second tap on it, or 'March on', leaves the shop for it (o.march: js/scenes.js)
@@ -1137,7 +1139,7 @@ G.MapScene = (o = {}) => {
         const n = Math.max(2, Math.round((d - 26) / 6.5)); for (let pass = 0; pass < 2; pass++) for (let i = 0; i <= n; i++) { const q = (13 + (d - 26) * i / n) / d, px = Math.round(x1 + (x2 - x1) * q) - 1, py = Math.round(y1 + (y2 - y1) * q) - 1;
           if (!pass) { c.fillStyle = live ? 'rgba(255,236,170,0.8)' : 'rgba(255,244,218,0.62)'; c.fillRect(px - 1, py - 1, 5, 5); } else { c.fillStyle = walked ? '#a81c10' : live ? '#2a1608' : '#4a2f18'; c.fillRect(px, py, 3, 3); } }
       }
-      const labels = []; G._mapLabels = []; G._mapNodes = [];
+      const labels = [], notes = []; G._mapLabels = []; G._mapNodes = [];
       for (const n of nodes) {
         const [x, y] = pos(n), cur = n.id === RN.s.node, can = next.has(n.id), vis = RN.s.visited.includes(n.id);
         const r = n.type === 'boss' ? 19 : 14, pul = can ? 1 + Math.sin(t * 5) * 0.1 : 1; G._mapNodes.push({ id: n.id, x, y, r });
@@ -1151,6 +1153,7 @@ G.MapScene = (o = {}) => {
         const s = n.type === 'boss' ? 26 : 18; c.globalAlpha = can || cur ? 1 : 0.65; c.drawImage(G.icons[ICON[n.type]], x - s / 2, y - s / 2, s, s); c.globalAlpha = 1;
         const den = denCard(n); // a beast den: ring in the beast's rarity colour; hover / hold shows the card you can tame
         if (den) { c.strokeStyle = G.RAR[G.UNITS[den.id].rarity].color; c.lineWidth = 1.5; c.globalAlpha = can || cur ? 1 : 0.7; c.beginPath(); c.arc(x, y, r * pul + 1, 0, 7); c.stroke(); c.globalAlpha = 1; }
+        if (den && den.bounty) { const nw = G.Bounty.noteW(c, den.bounty), N = { x: Math.round(Math.min(G.W - nw - 4, x + r * 0.5)), y: Math.round(Math.max(33, y - r - 7)), w: nw, h: G.Bounty.NOTE_H, b: den.bounty, dim: !can, den, click: can ? (peek ? () => choose(n) : () => enter(n)) : null }; notes.push(N); } // (the price on its head, pinned to it)
         const ntip = den ? null : !RN.s.visited.includes(n.id) ? tipOf(n) : null; // (a treasure node's tip)
         if (can) { const click = peek ? () => choose(n) : () => enter(n); labels.push({ n, x, y, r, click, den, ntip }); G.hit(x - r - 6, y - r - 6, r * 2 + 12, r * 2 + 12, { click, info: den || ntip || undefined }); }
         else if (den || ntip) G.hit(x - r, y - r, r * 2, r * 2, { info: den || ntip });
@@ -1161,7 +1164,8 @@ G.MapScene = (o = {}) => {
       }
       // labels last, on top, each where it covers no other node or label (placeTags); a tag can be tapped like its node
       for (const L of labels) { const den = L.den; L.lab = labOf(L.n); L.lc = den ? G.RAR[G.UNITS[den.id].rarity].color : '#fff'; }
-      for (const P of placeTags(c, labels)) { tag(c, P.nm, P.R.x + 1, P.R.y + 9, P.lc, true, P.fs); G.hit(P.R.x, P.R.y, P.R.w, P.R.h, { click: P.click, info: P.den || P.ntip || undefined }); }
+      for (const N of notes) { G.Bounty.note(c, N.x, N.y, N.b, N.dim); G.hit(N.x, N.y, N.w, N.h, N.click ? { click: N.click, info: N.den } : { info: N.den }); }
+      for (const P of placeTags(c, labels, notes)) { tag(c, P.nm, P.R.x + 1, P.R.y + 9, P.lc, true, P.fs); G.hit(P.R.x, P.R.y, P.R.w, P.R.h, { click: P.click, info: P.den || P.ntip || undefined }); }
       // footer, clear of the board: a wooden panel at the bottom left (Warband, what you carry; your relics are in the Warband) and the
       // prompt on its own plaque at the bottom right
       const PY = G.H - FOOT, PH = FOOT - 6, BX = 14, TX = BX + 92 + 10;

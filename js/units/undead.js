@@ -955,7 +955,7 @@
     necromancer: { name: 'King of the Undead', material: 'bone', race: 'Undead', cls: 'summoner', rarity: 'legendary', count: 1, hp: 300, atk: 24, armor: 10,
       range: 120, speed: 26, aspd: 1.4, cost: 6, sprite: 'u_necro', ranged: true, kite: true, proj: 'arcane', projColor: '#8aff6a', weapon: 'staff', foot: [2, 'boot'], resist: { poison: 1 }, passive: 'u_necro', biomes: ['styx', 'throne', 'caves'],
       ability: { id: 'u_raise', mana: 70, name: 'Raise Dead', desc: 'Raises 4 skeletons from the earth, no better than any other skeleton.',
-        up: ['T2: Raises 2 skeleton minotaurs and 3 skeletons.', 'T3: Raises a skeleton dragon (once), then minotaurs.'] } },
+        up: ['T2: Raises 2 skeleton minotaurs and 3 skeletons.', 'T3: Raises a skeleton dragon (once), as strong as a young dragon, then minotaurs.'] } },
     // (v0.9.14) the plain Necromancer: an uncommon grave-acolyte who raises a skeleton or two ('necromancer' is the King of the Undead)
     necromancer_adept: { name: 'Necromancer', race: 'Undead', cls: 'summoner', rarity: 'uncommon', count: 1, hp: 30, atk: 5.2, armor: 0,
       range: 105, speed: 26, aspd: 1.35, cost: 2, sprite: 'u_necro_adept', ranged: true, kite: true, proj: 'bolt', projColor: NECRO, weapon: 'staff', foot: [2, 'boot'], resist: { poison: 0.5 }, passive: 'u_necro', biomes: ['styx', 'caves', 'throne'],

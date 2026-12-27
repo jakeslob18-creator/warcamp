@@ -143,7 +143,7 @@
     ],
     [ // 2-1 Hollow Caves
       W('The Many-Eyed Court', ['beholder', 2], [['mind_flayer', 1], ['brood_wyrm', 1], ['intellect_devourer', 2], ['gibbering_mouther', 2], ['intellect_devourer', 1]], 0.85), // (v0.9.141: it was the hardest of the four, 70 % beaten; now 80)
-      W("The Goblin King's Hall", ['goblin_king', 1], [['goblin_stabbers', 2], ['hobgoblins', 1], ['goblin_slingers', 1], ['goblin_shamans', 1]], 1.12, 1),
+      W("The Goblin King's Hall", ['goblin_king', 1], [['goblin_stabbers', 2], ['hobgoblins', 1], ['goblin_slingers', 1], ['goblin_shamans', 1]], 1.21, 1), // (1.12 until v0.9.153: he calls fewer goblins now)
       W('Brood of the Deep', ['spider_queen', 2], [['giant_scorpion', 2], ['giant_spiders', 2], ['giant_spiders', 1], ['giant_rats', 2]], 1.15),
       W('The Rotting Garden', ['shambling_mound', 2], [['strangler_vine', 2], ['sproutlings', 2], ['sporecaps', 2], ['gourd_guards', 2], ['sproutlings', 2]], 1.12), // (v0.9.141: the Mound heals half as much, G.OVERGROWTH.boss; for it 7 % stronger)
     ],

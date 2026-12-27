@@ -1578,8 +1578,8 @@
         up: ['T2: 4 goblins drop, one of them a bomber, and the bombs burst wider.', 'T3: 6 goblins (two bombers) and a cluster of fire bombs.'] } },
     goblin_king: { name: 'Goblin King', race: 'Goblins', cls: 'summoner', rarity: 'legendary', count: 1, hp: 330, atk: 24, armor: 25,
       range: 14, speed: 24, aspd: 1.3, cost: 6, sprite: 'goblin_king', weapon: 'staff', passive: 'gob_court', rad: 12, big: true, foot: [5, 'bare'],
-      ability: { id: 'gob_royal', mana: 42, name: 'Royal Summons', desc: 'Calls 4 goblins, no better than any other goblin, in gear that matches the King\'s tier. At his call every goblin on your side fights for the King for 6s: +45% attack speed, +30% damage. Two guards start at his side.',
-        up: ['T2: Calls 5 goblins and a royal archer; +55% attack speed, +35% damage.', 'T3: Three guards. Musters a battle line: 5 goblins and a Hobgoblin captain in front, 3 royal archers behind.'] } },
+      ability: { id: 'gob_royal', mana: 42, name: 'Royal Summons', desc: 'Calls 3 goblins, no better than any other goblin, in gear that matches the King\'s tier. At his call every goblin on your side fights for the King for 6s: +50% attack speed, +60% damage; all others strike 30% faster. Two guards start at his side.',
+        up: ['T2: Calls 4 goblins and a royal archer; goblins +60% attack speed, +75% damage, all others 40% faster.', 'T3: Musters a battle line: 4 goblins and a Hobgoblin captain in front, a royal archer behind.'] } },
     // --- mythic ---
     goblin_mech: { name: 'Goblin Siege Mech', tierNames: ['Goblin Siege Mech', 'Goblin War Colossus', 'Goblin Doom-Mech'], race: 'Goblins', cls: 'tank', rarity: 'mythic', count: 1, hp: 1280, atk: 74, armor: 50,
       range: 150, speed: 20, aspd: 1.5, cost: 9, sprite: 'goblin_mech', ranged: true, proj: 'boulder', weapon: 'fists', heavy: true, big: true, rad: 22, poise: 240, foot: [8, 'boot'], body: 'construct', material: 'metal',
@@ -1588,8 +1588,7 @@
         up: ['T2: 8 incendiary shells.', 'T3: 10 incendiary shells and a wider stamp.'] } },
     // --- hidden summons ---
     goblin_archer: { name: 'Royal Archer', race: 'Goblins', cls: 'ranger', rarity: 'common', count: 1, hp: 16, atk: 4.2, armor: 0,
-      range: 105, speed: 32, aspd: 1.2, cost: 1, sprite: 'goblin_archer', ranged: true, kite: true, proj: 'arrow', weapon: 'shank', hidden: true, foot: [2, 'bare'],
-      ability: { id: 'frenzy', mana: 40, name: 'Frenzy', desc: 'Attack twice as fast for 3s.' } },
+      range: 105, speed: 32, aspd: 1.2, cost: 1, sprite: 'goblin_archer', ranged: true, kite: true, proj: 'arrow', weapon: 'shank', hidden: true, foot: [2, 'bare'], fastest: 0.5 }, // (an archer: no Frenzy, and never more than two arrows a second. User, 27 Dec)
     goblin_minion: { name: 'Royal Goblin', race: 'Goblins', cls: 'brawler', rarity: 'common', count: 1, hp: 12, atk: 3, armor: 5,
       range: 10, speed: 34, aspd: 0.9, cost: 1, sprite: 'goblin_minion', weapon: 'club', hidden: true, foot: [2, 'bare'],
       ability: { id: 'frenzy', mana: 40, name: 'Frenzy', desc: 'Attack twice as fast for 3s.' } },
@@ -1735,13 +1734,13 @@
   PS.gob_court = { onStart(api, u) { if (!(api.B.time > 1)) u.mana = Math.max(u.mana || 0, u.manaMax * 0.5); royal(api, u, G.GOBCOURT.guards[(u.tier || 1) - 1]); } }; // (until v0.9.149 each of his goblins that fell gave him 8 mana for the next call, and the one who felled it 8 as well: whoever strikes many at once cast without end, everyone else drowned in goblins)
   const rank = (api, u, id, T, n, dx) => { const out = []; for (let i = 0; i < n; i++) { const m = api.summon(u, id, T, u.x + u.face * dx + (api.R() - 0.5) * 4, u.y + (i - (n - 1) / 2) * 13); if (m) out.push(m); } return out; };
   // (v0.9.127b, user 26 Dec: "Goblin king's units are too strong. They're goblins after all": his goblins have the numbers of the goblins one can buy, js/balance.js LIKE; he himself as before, and only one more a call: user, 26 Dec; never above COURT.most at a time)
-  const COURT = G.GOBCOURT = { guards: [2, 2, 3], calls: [4, 5, 5], bows: [0, 1, 3], most: [9, 11, 14], zeal: [[1.45, 1.3], [1.55, 1.35], [1.55, 1.35]] /* (T3 [1.7, 1.4] until v0.9.149) */ /* (v0.9.135: more, since the Summoner bonus starts at two; before 1.35 / 1.2, 1.45 / 1.25, 1.55 / 1.3) */ };
+  const COURT = G.GOBCOURT = { guards: [2, 2, 2], calls: [3, 4, 4], bows: [0, 1, 1], most: [5, 7, 8], zeal: [[1.5, 1.6], [1.6, 1.75], [1.6, 1.75]], rest: [1.3, 1.4, 1.4] }; // (v0.9.154, user, 27 Dec: "The goblin king also spawns too many units in general"; before 2 / 2 / 3 guards, 4 / 5 / 5 a call, 0 / 1 / 3 archers and never above 9 / 11 / 14, at 38 mana, each goblin +45-55% attack speed and +30-35% damage. Fewer goblins, but his horn does more, and for everyone: rest, the attack speed of all others on his side)
   AB.gob_royal = (api, u, t, T) => {
     const K = COURT, k = Math.max(1, Math.min(3, T)) - 1; let room = K.most[k] - api.allies(u).filter((v) => v.summoned && v.owner === u && v.alive).length; const some = (n) => { const m = Math.max(0, Math.min(n, room)); room -= m; return m; };
     if (T >= 3) { // a battle line: warriors and a Hobgoblin captain in front, royal archers behind
       if (G.UNITS.hobgoblins) rank(api, u, 'hobgoblins', 3, some(1), 30);
       rank(api, u, 'goblin_minion', T, some(K.calls[k]), 20); rank(api, u, 'goblin_archer', T, some(K.bows[k]), -16);
     } else { royal(api, u, some(K.calls[k])); if (T >= 2) summonAround(api, u, 'goblin_archer', T, some(K.bows[k])); }
-    for (const v of api.allies(u)) if (v !== u && v.def.race === 'Goblins') { api.buff(v, 'aspd', K.zeal[k][0], 6); api.buff(v, 'atk', K.zeal[k][1], 6); } // (for the King: every goblin on his side)
+    for (const v of api.allies(u)) if (v !== u && v.def.race === 'Goblins') { api.buff(v, 'aspd', K.zeal[k][0], 6); api.buff(v, 'atk', K.zeal[k][1], 6); } else if (v !== u) api.buff(v, 'aspd', K.rest[k], 6); // (for the King: every goblin on his side; the others strike faster to his horn)
     api.castFlash(u, '#ffd860', 13); api.FX.ring(u.x, u.y, 40, '#f2c23a'); api.S.play('horn'); };
 })();

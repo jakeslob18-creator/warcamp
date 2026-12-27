@@ -876,7 +876,7 @@ G.Battle = function (cfg) {
   function castGo(u, ab, t, T2, T3, AP) {
     if (G.ABILITIES[ab.id]) { try { G.ABILITIES[ab.id](B.api, u, t, u.tier); } catch (e) { warnOnce('ability:' + ab.id, e); } return; } // abilities registered by unit family files
     switch (ab.id) {
-      case 'frenzy': { const d = T2 ? 4 : 3; u.buffs.push({ k: 'aspd', v: 2, t: d }); if (T2) u.buffs.push({ k: 'spd', v: 1.3, t: d }); if (T3) u.buffs.push({ k: 'ls', v: 0.5, t: d }); FX.ring(u.x, u.y, 12, '#ff4a3a'); break; }
+      case 'frenzy': { const d = T2 ? 4 : 3; addBuff(u, { k: 'aspd', v: 2, t: d }, 'ab:frenzy'); if (T2) addBuff(u, { k: 'spd', v: 1.3, t: d }, 'ab:frenzy'); if (T3) addBuff(u, { k: 'ls', v: 0.5, t: d }, 'ab:frenzy'); /* (it lasts longer, it doesn't pile up: until v0.9.153 each one doubled the last, and a goblin that cast often struck, or shot, in every single frame. User, 27 Dec: "His royal archers are firing Lazer beams of arrows") */ FX.ring(u.x, u.y, 12, '#ff4a3a'); break; }
       case 'bigrock': u.shotMul = (T3 ? 4 : T2 ? 3.5 : 3) * u.ap; u.shotStun = T3 ? 1.2 : 0; u.shotKnock = T2 ? 60 : 0; break;
       case 'aimed': u.shotMul = (T3 ? 4 : T2 ? 3.5 : 3) * u.ap; u.shotPierce = T3; break;
       case 'charge': {
@@ -1823,7 +1823,7 @@ G.ELDER = 0.25; // the Elder Wyrm's share of the other Dragonkind's attack and h
     if (u.def.passive && runPassive(u, 'onAct', dt) === true) { finishStep(u, ox, oy, dt); return; } // a passive can take the turn (the Lightwarden mends the wounded before it fights)
     const d = reachDist(u, t), reach = u.range + u.rad + t.rad;
     u.fighting = !rngd(u) && d <= reach * 1.08; // trading blows in melee: the shield arm is busy, no blocking
-    const aspd = u.aspd / (buff(u, 'aspd') * u.aspdMul * (u.status.frost ? 0.6 : 1));
+    const aspd = Math.max(u.def.fastest || 0, u.aspd / (buff(u, 'aspd') * u.aspdMul * (u.status.frost ? 0.6 : 1))); // (fastest: never sooner than so many seconds after the last one, whatever drives it)
     // burrowers travel underground to far targets
     // (a hole-fighter like the wurm never crawls on the surface: it tunnels to anything out of its reach, even to a spot
     // under a distant flyer, so it can pelt it with rocks from there)

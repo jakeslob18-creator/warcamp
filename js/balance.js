@@ -132,7 +132,7 @@
     brood_wyrm: { tierMul: [0.82, 1.55, 2.7] },
     mind_flayer: { tierMul: [1.25, 1.8, 3.0] },
     goblin_gyrocopter: { tierMul: [1, 1.6, 2.75] },
-    skeleton_dragon: { hp: 140, atk: 9 },
+    skeleton_dragon: { hp: 194, atk: 13.5 }, // (v0.9.154, user, 27 Dec: "Lets make the skeleton dragon the tier 3 necro summons have essentially the same power as the young dragons": 485 health like a Tier 2 dragon's, and as hard to beat; before 140 and 9)
     hound_rider: { tierMul: [1, 1.6, 2.7] },
     roc: { tierMul: [0.9, 1.6, 2.5] },
     goblin_pickpockets: { hp: 12, atk: 2.8, tierMul: [1, 1.6, 2.7] },
@@ -464,8 +464,9 @@
   for (const [id, h, a] of [['cyclops', 1.03, 1.03], ['orc_warchief', 1.04, 1.04]]) if (G.UNITS[id]) { G.UNITS[id].hp = Math.round(G.UNITS[id].hp * h); G.UNITS[id].atk = Math.round(G.UNITS[id].atk * a * 10) / 10; }
   // ===== v0.9.135 (user, 26 Dec: "Summoner trait should start at 2, not 1. Ensure to rebalance summoners after this change"): one alone no longer has +30% on what it calls. What they call stays what it is
   // (goblins as goblins, skeletons as skeletons); they themselves, or how soon they call again, make up for it. By tier: [health and attack], and the mana of the ability =====
-  { const SUM = { necromancer_adept: [[1.15, 1.16, 1.2], 38], goblin_blimp: [[1.06, 1.08, 1.05]], soulmonger: [[1.12, 1.12, 1.08]], spider_queen: [[1.08, 1.05, 1.13]], necromancer: [[1.12, 1.18, 1.16], 62], goblin_king: [[1, 1, 1], 38] };
+  { const SUM = { necromancer_adept: [[1.15, 1.16, 1.2], 38], goblin_blimp: [[1.06, 1.08, 1.05]], soulmonger: [[1.12, 1.12, 1.08]], spider_queen: [[1.08, 1.05, 1.13]], necromancer: [[1.12, 1.18, 1.16], 62], goblin_king: [[1, 1, 1], 40] }; /* (38 until v0.9.153: he called every four or five seconds) */
     for (const id in SUM) { const d = G.UNITS[id], [m, mana] = SUM[id]; if (!d) continue; d.tierMul = (d.tierMul || [1, 1.6, 2.5]).map((v, i) => Math.round(v * m[i] * 1000) / 1000); if (mana) d.ability.mana = mana; } }
+  if (G.UNITS.necromancer) G.UNITS.necromancer.tierHp = [0.95, 0.9, 0.82]; // (v0.9.154, user, 27 Dec: "Lower the undead kings hp a little as balance", for the Tier 3's Skeleton Dragon, which is as strong as a young dragon now: 304 / 447 / 653 health -> 289 / 403 / 535)
   { const d = G.UNITS.fourarm; if (d) d.tierMul = (d.tierMul || G.TIER_MUL || [1, 1.6, 2.4]).map((v, i) => Math.round(v * [0.94, 0.95, 0.96][i] * 1000) / 1000); } // (v0.9.137: his leap drags flyers down now, and he won 59 % of his duels for 43 % before)
   // ===== v0.9.137 (user, 26 Dec: "Make it so the mindspinner can take control / puppet the enemy with his ability. Balance accordingly. Ensure it's not crazy strong 1v1"): he has puppets from Tier 1 on now, and is himself the weaker for it there. By tier: health and attack =====
   { const d = G.UNITS.mind_flayer, m = [0.84, 0.98, 1]; if (d) { d.tierMul = d.tierMul.map((v, i) => Math.round(v * m[i] * 1000) / 1000); d.tierHp = [1.28, 1.12, 1.3]; } }

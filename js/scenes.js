@@ -99,10 +99,11 @@ G.BattleScene = (kind, col = 0, keep = null) => {
     placed = keep.ours.map((e) => ({ card: s.hand.find((c) => c.uid === e.card.uid) || e.card, x: e.x * FW, y: e.y * FH, n: e.n })); build();
     const left = new Map(); for (const e of keep.ours.concat(keep.foes)) left.set(e.card.uid, e.n);
     B.units = B.units.filter((u) => { const n = left.get(u.card.uid); if (n == null) return true; left.set(u.card.uid, n - 1); return n > 0; });
-    phase = 'result'; B.over = true; B.endT = 0; B.winner = keep.res.won ? 0 : 1; res = Object.assign({}, keep.res, { shown: keep.res.lines.length, t: 99, totalPlayed: true }); if (res.tame) res.tame.rolled = true;
+    phase = 'result'; B.over = true; B.endT = 0; B.winner = keep.res.won ? 0 : 1; res = Object.assign({}, keep.res, { shown: keep.res.lines.length, t: 99, totalPlayed: true }); if (res.tame) { res.tame.rolled = res.tame.pick !== ''; res.pt = 99; }
   } else restore();
   const beast = (kind === 'tame' || kind === 'mimic') && enemies[0] ? G.UNITS[enemies[0].card.id] : null, beastCol = beast ? G.RAR[beast.rarity].color : null; // the den's alpha: what you can tame
-  const title = kind === 'mimic' && beast ? (G.Treasure && G.Treasure.fightTitle && G.Treasure.fightTitle()) || `${beast.name}!` : beast ? `Tame ${/^[aeiou]/i.test(G.RAR[beast.rarity].name) ? 'an' : 'a'} ${G.RAR[beast.rarity].name} Beast: ${G.unitName ? G.unitName(beast, enemies[0].card.tame || 1) : beast.name}` : { tutorial: 'First Skirmish', battle: 'Battle', elite: 'Fortress Assault', boss: (G.FinalBoss && G.FinalBoss.isFinal(kind, s) && G.FinalBoss.intro(s)) || (G.bossTitle && G.bossTitle(s.stage)) || 'BOSS', tame: 'Wild Beast', ambush: 'Scouts on the Road', mimic: 'Mimic', bush: 'Caught in the Bushes!' }[kind] || (SEAK ? G.Sea.kinds[SEAK].title : kind);
+  const bounty = kind === 'tame' && G.Bounty ? G.Bounty.of() : null; // (the price on its head: js/bounty.js)
+  const title = kind === 'mimic' && beast ? (G.Treasure && G.Treasure.fightTitle && G.Treasure.fightTitle()) || `${beast.name}!` : beast ? (bounty ? `Wanted: ${G.unitName ? G.unitName(beast, enemies[0].card.tame || 1) : beast.name} · ${G.Bounty.says(bounty)}` : `Tame ${/^[aeiou]/i.test(G.RAR[beast.rarity].name) ? 'an' : 'a'} ${G.RAR[beast.rarity].name} Beast: ${G.unitName ? G.unitName(beast, enemies[0].card.tame || 1) : beast.name}`) : { tutorial: 'First Skirmish', battle: 'Battle', elite: 'Fortress Assault', boss: (G.FinalBoss && G.FinalBoss.isFinal(kind, s) && G.FinalBoss.intro(s)) || (G.bossTitle && G.bossTitle(s.stage)) || 'BOSS', tame: 'Wild Beast', ambush: 'Scouts on the Road', mimic: 'Mimic', bush: 'Caught in the Bushes!' }[kind] || (SEAK ? G.Sea.kinds[SEAK].title : kind);
 
   // ---- camera: wheel / pinch to zoom, drag empty ground to pan ----
   const cam = { z: 1, x: 0, y: 0 };
@@ -216,7 +217,7 @@ G.BattleScene = (kind, col = 0, keep = null) => {
     w = w || Math.round(29 + mw + iw); G.panel(c, x, y, w, h, '#1a1220'); const cy = y + h / 2 + 0.5, x0 = x + Math.max(6, (w - (15 + mw + iw)) / 2);
     if (G.icons.coin) c.drawImage(G.icons.coin, x0, cy - 6, 12, 12); G.txt(c, m, x0 + 15, cy, '#ffd23a', fs, 'left', true);
     if (it) { G.txt(c, it, x0 + 19 + mw, cy, W.it >= RN.interestCap() ? '#ffe08a' : W.it ? '#8ee08a' : '#9a90a8', fs * 0.8, 'left', true);
-      GOLD_TIP.name = `Your gold: ${m}`; GOLD_TIP.desc = !W.lines.length ? 'If you win as things stand, this fight pays no gold.' : `If you win as things stand: ${W.lines.map(([l, v]) => `${l} +$${v}`).join(', ')}. In all +$${W.total}, which leaves you with $${Math.round((s.money || 0) + W.total)}. Interest is counted last, so what unused team slots pay counts toward it.`; G.hit(x, y, w, h, { info: { status: GOLD_TIP } }); }
+      GOLD_TIP.name = `Your gold: ${m}`; GOLD_TIP.desc = bounty ? `Win, and you may claim the bounty of $${bounty.gold}${bounty.gem ? ' and a gem' : ''} instead of taming the beast.${W.total ? ` Interest pays $${W.total} on top, whichever you choose.` : ''}` : !W.lines.length ? 'If you win as things stand, this fight pays no gold.' : `If you win as things stand: ${W.lines.map(([l, v]) => `${l} +$${v}`).join(', ')}. In all +$${W.total}, which leaves you with $${Math.round((s.money || 0) + W.total)}. Interest is counted last, so what unused team slots pay counts toward it.`; G.hit(x, y, w, h, { info: { status: GOLD_TIP } }); }
   }
   function finish() {
     G.DRAW_LINE = G.DRAW_LINE || "Well, all the enemies are dead, but you can't really take territory without any troops. Your camp collapses.";
@@ -233,7 +234,7 @@ G.BattleScene = (kind, col = 0, keep = null) => {
       res.lines = payLines(false, fake);
       res.total = res.lines.reduce((a, l) => a + l[1], 0);
       if (!fake) { s.money += res.total; s.stats.wins++; }
-      if (kind === 'tame') { const w = enemies[0].card; res.tame = { card: { id: w.id, kind: 'unit', tier: w.tame || w.tier /* tamed a tier below the alpha you beat */ }, chance: Math.min(0.95, (RN.has('whistle') ? 0.75 : 0.5) + (placed.some((p) => G.UNITS[p.card.id] && G.UNITS[p.card.id].druid) ? 0.25 : 0)), rolled: false }; if (RN.luck) res.tame.chance = RN.luck(res.tame.chance); res.tame.ok = RN.rnd() < res.tame.chance; } // (Loaded Dice: x1.25, at most 95%)
+      if (kind === 'tame') { const w = enemies[0].card; res.tame = { card: { id: w.id, kind: 'unit', tier: w.tame || w.tier /* tamed a tier below the alpha you beat */ }, chance: G.Bounty.chance(w.id, placed.some((p) => G.UNITS[p.card.id] && G.UNITS[p.card.id].druid)), rolled: false }; res.tame.ok = RN.rnd() < res.tame.chance; if (bounty) { res.tame.bounty = bounty; res.tame.pick = ''; } /* ('' until you choose between taming it and its bounty: drawDen; then 'tame' or 'bounty') */ } // (Loaded Dice: x1.25, at most 95%)
     }
     if (kind === 'tutorial') { s.started = true; delete s.opening; RN.genMap(); }
     if (kind === 'mimic' && !SEAK && G.Treasure) G.Treasure.onFight(won); // a treasure node's mimics (js/treasure.js): won -> its hoard waits; lost -> gone
@@ -251,7 +252,8 @@ G.BattleScene = (kind, col = 0, keep = null) => {
     if (left) return; left = true;
     if (SEAK) { RN.save(); G.Sea.after(SEAK, res.won); return; } // at sea: plunder (or losses), then landfall at the next level
     if (!res.won) { if (kind === 'tame' || kind === 'mimic' || kind === 'ambush') { G.go(G.MapScene()); return; } /* optional / surprise fights: a loss sends you back to the map */ G.go(G.GameOverScene(res.draw ? 'Every enemy fell, and so did every last one of yours.' : kind === 'bush' && G.BUSH_LOSS ? G.BUSH_LOSS : 'Your army was routed.')); return; }
-    if (res.tame && res.tame.ok) { const cd = res.tame.card, r = RN.addCard(cd); if (r.ok) { if (r.merged) G.toast(`${G.cardDef(r.merged).name} evolved to Tier ${r.merged.tier}!`, '#ffd23a'); }
+    if (res.tame && res.tame.pick === '') { left = false; return; } // (first the choice)
+    if (res.tame && res.tame.ok && res.tame.pick !== 'bounty') { const cd = res.tame.card, r = RN.addCard(cd); if (r.ok) { if (r.merged) G.toast(`${G.cardDef(r.merged).name} evolved to Tier ${r.merged.tier}!`, '#ffd23a'); }
       else if (G.FortChestScene) { s.fortChest = { node: s.node, stage: s.stage, type: 'card', card: cd, opened: true, tame: true }; RN.save(); G.go(G.FortChestScene()); return; } } // (a full hand: it waits while you make room, js/fortchest.js)
     RN.save();
     if (kind === 'boss') { G.go(s.fortChest && G.FortChestScene ? G.FortChestScene() : G.StageClearScene()); return; } // (the boss's strongbox first; it goes on to the stage-clear screen)
@@ -270,8 +272,9 @@ G.BattleScene = (kind, col = 0, keep = null) => {
       if (AMB && phase === 'fight' && (!paused || res)) AMB.tick(B, Math.min(dt, 1 / 30) * speed);
       if (phase === 'fight' && B.over && B.endT <= 0) { phase = 'result'; finish(); }
       if (ORC) ORC.update(dt);
+      if (res && res.pt != null) res.pt += dt;
       if (res) { res.t += dt; const n = Math.min(res.lines.length, Math.floor(res.t / 0.35)); while (res.shown < n) { res.shown++; G.Sfx.play('cashTick', { i: res.shown }); }
-        if (res.won && res.shown >= res.lines.length && !res.totalPlayed && res.t > res.lines.length * 0.35 + 0.25) { res.totalPlayed = true; if (res.total > 0) G.Sfx.play('cashTotal'); if (res.total > 0) res.coins = Array.from({ length: 26 }, (_, k) => ({ x: G.W / 2 + 120, y: 62 + 52 + res.lines.length * lineStep(), vx: (Math.random() - 0.5) * 220, vy: -80 - Math.random() * 160, r: Math.random() * 6 })); }
+        if (res.won && res.shown >= res.lines.length && !res.totalPlayed && res.t > res.lines.length * 0.35 + 0.25) { res.totalPlayed = true; if (res.total > 0) G.Sfx.play('cashTotal'); if (res.total > 0 && !(res.tame && res.tame.pick != null)) res.coins = Array.from({ length: 26 }, (_, k) => ({ x: G.W / 2 + 120, y: 62 + 52 + res.lines.length * lineStep(), vx: (Math.random() - 0.5) * 220, vy: -80 - Math.random() * 160, r: Math.random() * 6 })); }
         if (res.coins) for (const q of res.coins) { q.x += q.vx * dt; q.y += q.vy * dt; q.vy += 420 * dt; q.r += dt * 10; } }
     },
     dbg: () => ({ placed, B, phase, cam, toScreen, speed, paused, view, stats: ST.open, start: () => { phase = 'fight'; remember(); B.start(); if (TURN.length) G.Traitor.shout(B); }, auto: autoDeploy }), // read-only peek for the test scripts (auto: the old Auto button, tests only)
@@ -373,7 +376,7 @@ G.BattleScene = (kind, col = 0, keep = null) => {
         c.fillStyle = col; c.fillRect(x0, by0, Math.max(1, x1 - x0), 8);
         if (x1 - x0 >= 2) { c.fillStyle = on ? 'rgba(255,255,255,0.35)' : 'rgba(255,255,255,0.08)'; c.fillRect(x0, by0, x1 - x0, 1); c.fillStyle = 'rgba(0,0,0,0.3)'; c.fillRect(x0, by0 + 7, x1 - x0, 1); } }
       // what the unused slots will pay, on the panel's bottom row
-      const pay = Math.max(0, tm - cu), sk = kind === 'tame' ? 0 : kept(), says = kind === 'tame' ? 'Only interest pays here' : pay && sk ? `Unused slots +$${pay} · spells +$${sk}` : pay ? `Unused slots pay +$${pay}` : sk ? `Every slot filled · spells +$${sk}` : 'Every slot filled';
+      const pay = Math.max(0, tm - cu), sk = kind === 'tame' ? 0 : kept(), says = kind === 'tame' ? (bounty ? `Tame it or claim ${G.Bounty.says(bounty)}` : 'Only interest pays here') : pay && sk ? `Unused slots +$${pay} · spells +$${sk}` : pay ? `Unused slots pay +$${pay}` : sk ? `Every slot filled · spells +$${sk}` : 'Every slot filled';
       if (G.icons.coin) c.drawImage(G.icons.coin, inX, py + 32.5, 9, 9);
       G.txt(c, says, inX + 12, py + 37.5, kind === 'tame' ? '#b8b0c8' : pay <= 0 ? '#ffd23a' : '#7dff8a', G.fitPx(c, says, inW - 12, 9), 'left', true); }
     // battle speed, picked before the fight (it sticks for later fights, and the in-fight button starts from it)
@@ -473,8 +476,39 @@ G.BattleScene = (kind, col = 0, keep = null) => {
     G.button(c, res.won ? 'Back to results' : 'Back', bx, BT - 34, bw, 28, '#3d8b4a', () => { view = false; res.back = G.time; G.Sfx.play('cardSelect'); }, { size: 13 });
   }
   function lineStep() { const n = res ? res.lines.length : 0; return n > 4 ? Math.max(13, Math.round(19 - (n - 4) * 1.6)) : 19; } // result lines close up when economy units add more of them (a declaration: hoisted above the return)
+  // THE DEN'S RESULT (v0.9.154, user 27 Dec: "Tame or slay is a cool idea, like a bounty system"): the beast's card on the left, to be tamed, the
+  // WANTED poster with its reward on the right. You choose one; what comes of it is told in the same place, and the other side fades
+  function pickDen(p) { const T = res.tame; if (!T || T.pick !== '') return; T.pick = p; res.pt = 0; res.quip = null;
+    if (p === 'bounty') { T.rolled = true; s.money += T.bounty.gold; if (T.bounty.gem) s.gems.push(T.bounty.gem); G.Sfx.play('place'); G.Sfx.play('cashTotal'); if (T.bounty.gem) setTimeout(() => G.Sfx.play('gem'), 260); }
+    RN.save(); }
+  function drawDen(c, t) {
+    const T = res.tame, b = T.bounty, bz = G.bodyPx('body', 12), w = Math.min(G.W - 8, 396), HH = 188, h = 54 + HH + 62, x = Math.round(Math.max(4, Math.min((G.W - w) / 2, G.W - statsPW() * (ST.slide || 0) - 14 - w))), y = Math.round(Math.max(4, (G.H - h) / 2 - 8)), cx = x + w / 2;
+    const rolled = T.pick === 'tame' && res.pt > 1.2, over = T.pick === 'bounty' ? res.pt > 0.5 : rolled, def = G.UNITS[T.card.id], add = RN.canAdd(T.card);
+    if (T.pick === 'bounty' && !res.paidFx) { res.paidFx = true; if (res.pt < 1) res.coins = Array.from({ length: 26 }, () => ({ x: x + w * 0.75, y: y + 54 + HH * 0.45, vx: (Math.random() - 0.5) * 220, vy: -80 - Math.random() * 160, r: Math.random() * 6 })); }
+    if (rolled && !T.rolled) { T.rolled = true; G.Sfx.play(T.ok ? 'tierup' : 'deny'); }
+    G.panel(c, x, y, w, h, '#211826', '#140c10', '#ffd23a'); G.hit(x, y, w, h, { click: () => {} });
+    G.txt(c, 'Beast defeated!', cx, y + 22, '#ffd23a', 19, 'center', true, true);
+    G.txt(c, T.pick === '' ? 'Tame it, or claim the price on its head?' : res.lines.length ? res.lines.map(([l, v]) => `${l} +$${v}`).join(' · ') : ' ', cx, y + 42, T.pick === '' ? '#f0e4c8' : '#ffd23a', G.fitPx(c, 'Tame it, or claim the price on its head?', w - 30, bz), 'center');
+    const gap = 10, pw = Math.floor((w - 24 - gap) / 2), Y0 = y + 54, L = x + 12, Rx = L + pw + gap, side = (px, on, col) => { c.fillStyle = '#120a14'; c.fillRect(px - 1, Y0 - 1, pw + 2, HH + 2); c.fillStyle = on ? '#2c2032' : '#1e1622'; c.fillRect(px, Y0, pw, HH); c.strokeStyle = on ? col : 'rgba(255,255,255,0.08)'; c.lineWidth = 1; c.strokeRect(px + 0.5, Y0 + 0.5, pw - 1, HH - 1); };
+    // tame it
+    { const mine = T.pick === '' || T.pick === 'tame', gone = T.pick === 'bounty' || (rolled && !T.ok), cw = 74, ch = 104, kx = Math.round(L + pw / 2 - cw / 2), ky = Y0 + 9; side(L, mine, '#7dc88a'); c.save(); if (gone) c.globalAlpha = 0.35; G.drawCard(c, T.card, kx, ky, cw, ch, { time: t }); c.restore(); G.hit(kx, ky, cw, ch, { info: T.card });
+      const pc = Math.round(T.chance * 100), same = add === 'merge' && s.hand.find((q) => q.id === T.card.id && (q.tier || 1) < 3), nm = same ? `Evolves yours to Tier ${RN.mergedTier(same, T.card)}` : add === 'ok' ? (T.chance >= 1 ? 'It will join your army' : 'It would join your army') : T.chance >= 1 ? 'You will have to make room' : 'You would have to make room', ln = (s1, col, yy, z = bz) => G.txt(c, s1, L + pw / 2, yy, col, G.fitPx(c, s1, pw - 10, z), 'center');
+      if (T.pick === '') { ln(`${pc}% chance${RN.has('dice') ? ' (Loaded Dice)' : ''}`, '#cfe4ff', Y0 + 126); ln(nm, '#b8b0c8', Y0 + 140, G.bodyPx('note', 10)); G.button(c, 'Try to tame it', L + 12, Y0 + HH - 36, pw - 24, 28, '#3d8b4a', () => pickDen('tame'), { size: 13 }); }
+      else if (T.pick === 'tame' && !rolled) ln(`Taming${T.chance >= 1 ? '' : ` (${pc}%)`}` + '.'.repeat(1 + ((t * 4) | 0) % 3), '#cfe4ff', Y0 + 136);
+      else if (rolled) { ln(T.ok ? 'Tamed!' : 'It broke free', T.ok ? '#7dff8a' : '#ff9a9a', Y0 + 132, 15); ln(T.ok ? (add === 'ok' ? 'It joins your army' : same ? `Yours becomes Tier ${RN.mergedTier(same, T.card)}` : 'It is yours: make room next') : `and fled (${pc}% chance)`, T.ok ? '#c8f0cc' : '#e8c0c0', Y0 + 151); }
+      else ln('Turned in', '#8a8098', Y0 + 136); }
+    // or claim the bounty
+    { const mine = T.pick === '' || T.pick === 'bounty', ph = 128, pp = 96; side(Rx, mine, '#e0b04a'); c.save(); if (!mine) c.globalAlpha = 0.3; G.Bounty.poster(c, Rx + pw / 2 - pp / 2, Y0 + 11, pp, ph, { card: T.card, b, t, paid: T.pick === 'bounty' ? res.pt : null }); c.restore();
+      if (b.gem && mine) G.hit(Rx + pw / 2 - pp / 2, Y0 + 11 + ph - 28, pp, 28, { info: { item: { type: 'gem', rarity: b.gem } } });
+      if (T.pick === '') G.button(c, `Claim $${b.gold}${b.gem ? ' + gem' : ''}`, Rx + 12, Y0 + HH - 36, pw - 24, 28, '#a8761e', () => pickDen('bounty'), { size: 13 });
+      else if (T.pick === 'bounty') { const s1 = `+$${b.gold}${b.gem ? ` and ${/^[aeiou]/i.test(G.gemInfo(b.gem).name) ? 'an' : 'a'} ${G.gemInfo(b.gem).name} gem` : ''}`; G.txt(c, s1, Rx + pw / 2, Y0 + 160, '#ffd23a', G.fitPx(c, s1, pw - 10, 13), 'center'); } }
+    G.button(c, 'View battlefield', over ? cx - 146 : cx - 64, y + h - 46, 128, 30, '#4a5a8a', () => { view = true; res.vt = G.time; spellSel = null; G.Sfx.play('cardSelect'); }, { size: 11 });
+    if (over) G.button(c, 'Back to map', cx - 4, y + h - 46, 150, 30, '#3d8b4a', cont, { size: 13 });
+    if (res.coins) for (const q of res.coins) if (q.y < G.H + 10) { const cw = Math.abs(Math.cos(q.r)) * 10 + 1; c.drawImage(G.icons.coin, q.x - cw / 2, q.y - 5, cw, 10); }
+  }
   function drawResult(c, t) {
     c.fillStyle = 'rgba(8,4,10,0.62)'; c.fillRect(0, 0, G.W, G.H);
+    if (res.won && res.tame && res.tame.bounty && res.tame.pick != null) { drawDen(c, t); return; }
     // laid out from the top: the money lines, their total, the taming line, a quip; the box grows so none of them ever meet
     // (its sentences all in one size, js/pixfont.js G.bodyPx: the quip and the taming line take two lines if they need them)
     const soft = kind === 'tame' || kind === 'mimic' || kind === 'ambush' || !!SEAK, B = G.bodyPx('body', 12), w = Math.min(G.W - 8, Math.round(360 * Math.max(1, Math.min(1.17, B / 12))));

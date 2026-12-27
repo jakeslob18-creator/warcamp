@@ -1311,6 +1311,12 @@ Mana works differently for everybody: a unit fills its ability by striking, slow
 **Special packs** (user, 27 Dec 10:01: "Lets change the special card pack opening color to come out of the pack rather than surrounding it. Also make it a little more subtle"): js/ui.js PackScene wells(): a soft fan of the rarity's color with a few narrow, swaying rays rises from between the lips of the pack and nowhere else, behind the front lip; fewer and smaller stars, all of them out of the mouth; no bloom and no wheel of rays round the pack any more.
 **The map's chest** (user, 27 Dec 10:03: "Simplify the chest icon node a tiny bit to match the others more"): a 16 x 16 mark of its own (js/art.js icon 'lonechest'): oak, two iron straps, a brass lock.
 
+## v0.9.154
+- Goblin King: Frenzy no longer piles up on itself (his archers shot in every frame), royal archers shoot at most twice a second, fewer goblins (3 / 4 / 4 a call, 0 / 1 / 1 archers, at most 5 / 7 / 8 at once); his horn makes every goblin hit harder and everyone else strike faster.
+- Bounties (js/bounty.js): every beast's den shows the price on the beast's head on the map; after the win you try to tame it (75%, legendary 50%) or claim the bounty (gold by rarity, tier and strength, sometimes a gem). With the Tamer's Whistle, or a druid in the fight, taming never fails.
+- King of the Undead: the Tier 3 skeleton dragon is as strong as a young (Tier 2) dragon; he himself has a little less health.
+- Dragons: no more lines in the colour of their breath on their faces; the green and the black dragon have thinner, sharper snouts.
+
 ## Next up / ideas
 - More spells and relics, and more map events
 - Real boss fights for each stage and the demon lord

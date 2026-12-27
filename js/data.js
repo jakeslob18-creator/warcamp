@@ -150,7 +150,7 @@ G.RELICS = {
   bigpacks:    { name: 'Overstuffed Packs', desc: 'Packs show one extra card.', icon: 'pack' },
   charter:     { name: 'Guild Charter', grade: 'lesser', desc: 'Elite merchants sell 4 cards instead of 3.', icon: 'charter' },
   treasuremap: { name: 'Treasure Map', grade: 'lesser', desc: 'Treasure caches give +$6 gold, and +$4 gold alongside gems, scrolls and recruits.', icon: 'tmap' },
-  whistle:     { name: "Tamer's Whistle", grade: 'lesser', desc: 'Taming chance 75% instead of 50%.', icon: 'whistle' },
+  whistle:     { name: "Tamer's Whistle", grade: 'lesser', desc: 'Taming a beast never fails.', icon: 'whistle' },
   dice:        { name: 'Loaded Dice', grade: 'lesser', desc: "Luck is on your side. Good thing you're gonna need it.", icon: 'dice' },
   // --- the warband ---
   pennant:     { name: 'Field Pennant', grade: 'lesser', desc: '+1 team size.', icon: 'x_pennant' },

@@ -1,0 +1,73 @@
+// ---------- bounties: tame it or claim the price on its head (v0.9.154) ----------
+// User, 27 Dec: "Tame or slay is a cool idea, like a bounty system". Every beast's den on the map has a price on its head, pinned to it as a
+// small note. Beat the beast and you choose: try to tame it (75%, a legendary one 50%; Loaded Dice help, and with the Tamer's Whistle or a druid it never fails), or turn it in
+// for the bounty, which is certain: gold, and for the rarer ones a gem as well. One or the other, never both.
+//   G.Bounty.of(n)            -> { gold, gem: rarity | null } of a den's node (the one you are at without n); fixed by the run's seed and kept on the node
+//   G.Bounty.gold(id, tier)   -> what is paid for this beast at this tier
+//   G.Bounty.chance(id, druid) -> how likely this beast is tamed just now (0..1); druid: one fought with you
+//   G.Bounty.says(b)          -> '$8' or '$8 + gem'
+//   G.Bounty.note(c, x, y, b, dim) the note on the map, its top left corner at x, y; noteW(c, b): how wide it is (NOTE_H high)
+//   G.Bounty.row(...)         the lines about it in the details of a den's beast (js/ui.js G.unitInfo)
+//   G.Bounty.poster(c, x, y, w, h, o) the WANTED poster: { card, b, t, paid: seconds since it was claimed | null }
+(() => {
+  const RN = G.Run;
+  // User, 27 Dec: "Bounty gold should be based on the rarity and strength of the unit we are facing. High amounts like legendary creatures can be higher than your normal boss payout, with rates being about a
+  // fortress lv" (a fortress pays $8 for the win, a boss $10: js/run.js G.WIN_GOLD). gold: a beast of middling strength, by rarity and by the tier it is fought at; strong ones of their rarity up to a quarter more,
+  // weak ones up to a fifth less (might: health with armor times what it deals; more: what its numbers don't show, a phoenix that rises again, the many heads of a hydra). gem: how often one comes with it, and which (js/run.js G.GEM_ODDS)
+  G.BOUNTY = { gold: { rare: [8, 9, 10], epic: [11, 13, 15], legendary: [15, 18, 22] }, lean: 0.6, low: 0.8, high: 1.25, more: { phoenix: 1.8, hydra: 1.5, wyvern: 1.3, forest_troll: 1.3, spider_queen: 1.3, basilisk: 1.1, cerberus: 1.1 }, gem: { rare: 0.15, epic: 0.4, legendary: 1 }, from: { rare: 'fort', epic: 'fort', legendary: 'boss' } };
+  const hash = (str) => { let h = 2166136261; for (let i = 0; i < str.length; i++) { h ^= str.charCodeAt(i); h = Math.imul(h, 16777619); } return h >>> 0; };
+  const might = (id, t) => { const d = G.UNITS[id], q = G.tierStats(d, t), n = q.count || 1; return Math.sqrt(q.hp * n / (1 - G.armorPct(q.armor) / 100) * q.atk * n / (d.aspd || 1) * (d.ranged ? 1.15 : 1)) * (G.BOUNTY.more[id] || 1); }, MID = {};
+  const mid = (r, t) => { const k = r + t; if (MID[k]) return MID[k]; const L = G.tameables().filter((d) => d.rarity === r); let a = 0; for (const d of L) a += Math.log(might(d.id, t)); return (MID[k] = L.length ? Math.exp(a / L.length) : 1); };
+  const gold = (id, t) => { const T = G.BOUNTY, r = G.UNITS[id].rarity, g = T.gold[r] || T.gold.rare; return Math.max(1, Math.round(g[Math.min(g.length, Math.max(1, t)) - 1] * Math.min(T.high, Math.max(T.low, Math.pow(might(id, t) / mid(r, t), T.lean))))); };
+  const nodeNow = () => RN.s && RN.s.map && RN.s.map.nodes.find((n) => n.id === RN.s.node);
+  const of = (n = nodeNow()) => { if (!n || n.type !== 'tame' || !n.beast || !G.UNITS[n.beast]) return null; if (n.bounty) return n.bounty;
+    const s = RN.s, st = s.stage | 0, T = G.BOUNTY, r = G.UNITS[n.beast].rarity, R = G.Art.rng((((s.seed | 0) >>> 0) ^ Math.imul(st + 1, 6607) ^ hash('bounty:' + n.id)) | 0); R(); R();
+    return (n.bounty = { gold: gold(n.beast, G.tameTier ? G.tameTier(st, n.beast) : 1), gem: R() < (T.gem[r] == null ? T.gem.rare : T.gem[r]) ? G.rollGem(T.from[r] || 'fort', R) : null }); };
+  // how likely it is tamed (user, 27 Dec: "Up taming chance to 75% ... Legendary tames should still be 50%"; until v0.9.153 50% for all of them): x1.25 for Loaded Dice, at most 95%; and certain with the Tamer's Whistle or a druid in the fight (user, 27 Dec: "Affected druid and whistle tame rate should be 100% if theyre active"; before that they gave 25% each)
+  G.TAME_CHANCE = { rare: 0.75, epic: 0.75, legendary: 0.5 };
+  const chance = (id, druid) => { if (druid || RN.has('whistle')) return 1; const T = G.TAME_CHANCE, d = G.UNITS[id], k = (d && T[d.rarity]) || T.rare; return RN.luck ? RN.luck(k) : k; };
+  const says = (b) => `$${b.gold}${b.gem ? ' + gem' : ''}`;
+
+  // ---- the note on the map: a scrap of parchment on a nail, the price in ink, a little gem beside it if there is one ----
+  const NH = 15, INK = '#3a1c0c', PAPER = '#ecd9a8', PAPER2 = '#d3b77c', EDGE = '#3a2412';
+  const nw = (c, b) => { c.font = `700 10px ${G.FONT}`; return Math.ceil(c.measureText('$' + b.gold).width) + 8 + (b.gem ? 10 : 0); };
+  function note(c, x, y, b, dim) { const w = nw(c, b); x = Math.round(x); y = Math.round(y); c.save(); if (dim) c.globalAlpha = 0.8;
+    c.fillStyle = 'rgba(0,0,0,0.35)'; c.fillRect(x + 1, y + 2, w, NH); c.fillStyle = EDGE; c.fillRect(x - 1, y, w + 2, NH - 1); c.fillRect(x, y - 1, w, NH + 1);
+    c.fillStyle = PAPER; c.fillRect(x, y, w, NH - 1); c.fillStyle = PAPER2; c.fillRect(x, y + NH - 3, w, 2); c.fillRect(x + w - 1, y, 1, NH - 1); c.fillStyle = '#fbf0cc'; c.fillRect(x, y, w - 1, 1);
+    c.fillStyle = EDGE; c.fillRect(x + 3, y + NH - 2, 2, 1); c.fillRect(x + w - 6, y + NH - 2, 3, 1); // (a torn edge)
+    G.txt(c, '$' + b.gold, x + 4, y + NH / 2 - 0.5, INK, 10, 'left', false); if (b.gem) G.drawGem(c, b.gem, x + w - 13, y + 1.5, 11, 0);
+    c.fillStyle = '#1c1216'; c.fillRect(x + (w >> 1) - 1, y - 2, 3, 3); c.fillStyle = '#c8ccd4'; c.fillRect(x + (w >> 1) - 1, y - 2, 2, 1); c.restore(); }
+
+  // ---- in the beast's details, before you go there: a strip of parchment that says what it pays, and what taming it takes ----
+  function row(c, x, y, w, b, z, id) { const h = 20, t = `Bounty ${'$' + b.gold}`, g = b.gem ? G.gemInfo(b.gem) : null; c.fillStyle = EDGE; c.fillRect(x - 1, y, w + 2, h); c.fillStyle = PAPER; c.fillRect(x, y + 1, w, h - 2); c.fillStyle = PAPER2; c.fillRect(x, y + h - 3, w, 2);
+    c.font = `700 ${z}px ${G.FONT}`; let q = x + 6; G.txt(c, t, q, y + h / 2, INK, z, 'left', false); q += c.measureText(t).width + 5;
+    if (g) { G.drawGem(c, b.gem, q, y + 3, 14, 0); q += 17; c.font = `700 ${z}px ${G.FONT}`; const s = `${g.name} gem`; if (q + c.measureText(s).width < x + w - 2) { G.txt(c, s, q, y + h / 2, INK, z, 'left', false); q += c.measureText(s).width; } }
+    if (id) { const dr = chance(id) < 1 && RN.s.hand.some((q) => G.UNITS[q.id] && G.UNITS[q.id].druid), s = dr ? '100% with a druid' : `${Math.round(chance(id) * 100)}% to tame`; c.font = `700 ${z}px ${G.FONT}`; if (q + 10 + c.measureText(s).width < x + w - 6) G.txt(c, s, x + w - 6, y + h / 2, '#2f6a2c', z, 'right', false); } }
+
+  // ---- the poster: WANTED, the beast drawn in brown ink, the reward; PAID stamped across it once it is claimed ----
+  const ART = new Map();
+  function sketch(card, w, h) { const k = [card.id, card.tier || 1, w, h].join('|'); if (ART.has(k)) return ART.get(k); let cv = null;
+    try { const d = G.UNITS[card.id], key = d.sprite, L = G.Eight && G.Eight.lives ? G.Eight.lives(key) : null, p = { idle: 1, unarmed: false }; if (L) { p.in = L.idle; p.ii = 0; }
+      let f = null; try { f = G.Eight.frame(key, card.tier || 1, 'e', p); } catch (e) { f = null; } if (!f || !f.c) f = G.Art.sprite(key, card.tier || 1).walk[0];
+      // what there is of it in its picture, then fitted into the frame of the poster (a great one shows its head and shoulders, not a speck)
+      const g0 = f.c.getContext('2d').getImageData(0, 0, f.c.width, f.c.height).data, W = f.c.width, H = f.c.height; let x0 = W, x1 = 0, y0 = H, y1 = 0; for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) if (g0[(y * W + x) * 4 + 3] > 40) { if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; }
+      const bw = Math.max(1, x1 - x0 + 1), bh = Math.max(1, y1 - y0 + 1), iw = w - 4, ih = h - 4, all = Math.min(iw / bw, ih / bh), kk = Math.min(2, Math.max(all, Math.min(1, 0.92 * ih / bh), 0.6)), big = bw * kk > iw + 1 || bh * kk > ih + 1; let sx = x0 + bw / 2 - iw / kk / 2, sy = y0 + bh / 2 - ih / kk / 2;
+      if (big) { const fx = f.face ? f.face.x : x1 - bw * 0.2, fy = f.face ? f.face.y : y0 + bh * 0.25; if (bw * kk > iw) sx = Math.min(x1 + 2 - iw / kk, fx - iw / kk * 0.6); if (bh * kk > ih) sy = Math.max(y0 - 2, fy - ih / kk * 0.4); }
+      const [cc, g] = G.Art.canvas(w, h); g.imageSmoothingEnabled = false; g.drawImage(f.c, sx, sy, iw / kk, ih / kk, 2, 2, iw, ih); const im = g.getImageData(0, 0, w, h), D = im.data, a = [58, 28, 12], b = [236, 217, 168];
+      for (let i = 0; i < D.length; i += 4) if (D[i + 3]) { let l = (D[i] * 0.3 + D[i + 1] * 0.59 + D[i + 2] * 0.11) / 255; l = Math.min(1, Math.max(0, (Math.round(Math.pow(l, 0.75) * 5) / 5) * 0.92)); for (let j = 0; j < 3; j++) D[i + j] = a[j] + (b[j] - a[j]) * l; } // (five shades of ink on the paper)
+      g.putImageData(im, 0, 0); cv = cc; } catch (e) { cv = null; }
+    ART.set(k, cv); return cv; }
+  const paper = new Map();
+  function sheet(w, h) { const k = w + 'x' + h; if (paper.has(k)) return paper.get(k); const [cv, g] = G.Art.canvas(w + 2, h + 2), R = G.Art.rng(4711);
+    g.fillStyle = EDGE; g.fillRect(0, 1, w + 2, h); g.fillRect(1, 0, w, h + 2); g.fillStyle = PAPER; g.fillRect(1, 1, w, h); for (let i = 0; i < w * h / 26; i++) { g.fillStyle = R() < 0.5 ? 'rgba(150,104,48,0.16)' : 'rgba(255,248,220,0.3)'; g.fillRect(1 + Math.floor(R() * w), 1 + Math.floor(R() * h), 1 + Math.floor(R() * 3), 1); }
+    g.fillStyle = 'rgba(140,92,40,0.28)'; g.fillRect(1, 1, 2, h); g.fillRect(w - 1, 1, 2, h); g.fillRect(1, h - 1, w, 2); g.fillStyle = '#fbf0cc'; g.fillRect(2, 1, w - 2, 1); for (let i = 0; i < 9; i++) { g.clearRect(w + 2 - (9 - i), h + 1 - i, 9 - i, 1); g.fillStyle = EDGE; g.fillRect(w + 1 - (9 - i), h + 1 - i, 1, 1); g.fillStyle = PAPER2; if (i) g.fillRect(w + 2 - (9 - i), h + 1 - i - 0, Math.max(0, 0), 1); } g.fillStyle = PAPER2; for (let i = 0; i < 8; i++) g.fillRect(w - 7 + 0, h - 7 + i, 8 - i, 1); g.fillStyle = EDGE; g.fillRect(w - 8, h - 8, 9, 1); g.fillRect(w - 8, h - 8, 1, 9); // (one corner folded over)
+    paper.set(k, cv); return cv; }
+  function poster(c, x, y, w, h, o) { const { card, b, paid } = o; x = Math.round(x); y = Math.round(y); c.fillStyle = 'rgba(0,0,0,0.35)'; c.fillRect(x + 2, y + 3, w, h); c.drawImage(sheet(w, h), x - 1, y - 1);
+    G.txt(c, 'WANTED', x + w / 2, y + 12, '#6a1f12', 14, 'center', false, true); c.fillStyle = INK; c.fillRect(x + 8, y + 21, w - 16, 1);
+    const ph = h - 50, pw = w - 16, px = x + 8, py = y + 24; c.fillStyle = 'rgba(120,76,32,0.18)'; c.fillRect(px, py, pw, ph); c.strokeStyle = 'rgba(58,28,12,0.7)'; c.lineWidth = 1; c.strokeRect(px + 0.5, py + 0.5, pw - 1, ph - 1); const sk = sketch(card, pw, ph); if (sk) c.drawImage(sk, px, py);
+    const t = '$' + b.gold, my = y + h - 13; c.font = `700 16px ${G.FONT_H}`; const tw = c.measureText(t).width, gw = b.gem ? 23 : 0, x0 = x + (w - tw - gw) / 2; G.txt(c, t, x0, my, INK, 16, 'left', false, true); if (b.gem) G.drawGem(c, b.gem, x0 + tw + 5, my - 9, 18, o.t || 0);
+    c.fillStyle = '#1c1216'; c.fillRect(x + (w >> 1) - 2, y - 2, 4, 4); c.fillStyle = '#d8dce4'; c.fillRect(x + (w >> 1) - 2, y - 2, 2, 2); // (the nail)
+    if (paid != null) { const k = Math.min(1, paid / 0.16), z = 1 + (1 - k) * 1.1; c.save(); c.globalAlpha *= 0.35 + 0.55 * k; c.translate(x + w / 2, y + 24 + ph / 2); c.rotate(-0.24); c.scale(z, z); c.strokeStyle = '#b01818'; c.lineWidth = 3; c.strokeRect(-34, -14, 68, 28); c.lineWidth = 1; c.strokeRect(-30.5, -10.5, 61, 21); G.txt(c, 'PAID', 0, 1, '#b01818', 18, 'center', false, true); c.restore(); } }
+
+  G.Bounty = { of, gold, chance, says, note, noteW: nw, NOTE_H: NH, row, poster };
+})();
