@@ -107,6 +107,7 @@ G.FLAVOR = {
     vampire: 'Never drinks... wine.',
     yeti: "Abominable? Rude. He prefers 'snow-adjacent'.",
     chimera: 'Lion, goat and dragon: a committee that agrees on violence.',
+    giant_eagle: 'It gives free flights. It does not do landings.',
     purple_wurm: 'Eats first, asks never, burrows off to digest.',
     // ---- constructs and elementals ----
     animated_armor: 'Nobody is home, but the door still hits hard.',

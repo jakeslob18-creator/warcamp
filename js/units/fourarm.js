@@ -101,7 +101,7 @@
     M.hang = (uu, fr, o, time) => (G.Fourarm.hang ? G.Fourarm.hang(uu, fr, o, time) : null);
     M.at = (g) => { const v = g.v, p = fistAt(u, g.i), e = Math.min(1, (api.B.time - g.t) / 0.1), z = Math.max(0, p[1] - (v.spr ? v.spr.h : 20) * 0.55); g.x = g.x0 + (p[0] - g.x0) * e; g.z = z * e; g.face = M.face; };
     const end = () => { for (const g of M.list.slice()) drop(g); u.grab = null; u._look = null; u._own = 0; u.swing = 0; u.aoe = null; u._gc = N.grab.cd[T - 1] * (0.85 + api.R() * 0.3); u.grabCD = Math.max(u.grabCD || 0, 1.5); }; M.end = end;
-    const P = (dm) => u.atk * (u.ap || 1) * dm, charge = () => { u.mana = Math.min(u.manaMax, u.mana + 10); }, B = api.B;
+    const P = (dm) => u.atk * (u.ap || 1) * dm, charge = () => api.manaHit(u), B = api.B;
     // out of its fist and on his own again, from where it held him
     const free = (g) => { const v = g.v, p = fistAt(u, g.i); letGo(g); v.x = u.x + p[0]; v.y = u.y + 0.6 + (g.i % 2 ? -1 : 1) * 2; v.z = Math.max(1, p[1] - (v.spr ? v.spr.h : 20) * 0.5); v.vx = v.vy = v.vz = 0; return v; };
     const seizeAll = () => { const L = pick(); if (!L.length) return false; const rt = [-Math.sin(th), Math.cos(th)], side = (v) => (v.x - u.x) * rt[0] + (v.y - u.y) * rt[1]; // the bigger ones for the great fists; of each pair the one on its right goes to the right

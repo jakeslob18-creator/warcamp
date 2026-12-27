@@ -120,7 +120,7 @@
       else { const pr = M.pullT <= 0 && M.last !== 'lash' ? mid.filter((w) => light(w) && low(api, w) && !(w._tmPull > B.time)).sort((a, b) => (canEat(api, u, b) ? 2 : 0) + (api.rngd(b) ? 1 : 0) - (canEat(api, u, a) ? 2 : 0) - (api.rngd(a) ? 1 : 0) || b.atk - a.atk)[0] : null;
         if (pr) { act = 'pull'; v = pr; M.pullT = N.pull.cool[i]; }
         else { v = near[0] || mid[0] || far[0]; const lo = low(api, v), z = at(v), can = []; if (z < 2) can.push(['lash', lo ? 1 : 3]); if (lo && z === 0 && M.full !== 3) can.push(['bite', 1.1]); if (lo) { const n = pack(v); can.push(['spear', 0.5 + n * 0.35]); can.push(['furrow', 0.5 + onLine(api, u, v.x, v.y, N.furrow.wide, 20).length * 0.35]); } const L = can.length > 1 ? can.filter((c) => c[0] !== M.last) : can; let r = api.R() * L.reduce((a, c) => a + c[1], 0); act = L[L.length - 1][0]; for (const c of L) if ((r -= c[1]) <= 0) { act = c[0]; break; } } }
-      M.n++; start(api, u, act, v); u.atkT = u.aspd; u.mana = Math.min(u.manaMax, u.mana + (u.status.shock > 0 ? 5 : 10)); if (act === 'lash' || act === 'pull') api.S.play('swish', { vol: 0.7 }); return true; },
+      M.n++; start(api, u, act, v); u.atkT = u.aspd; api.manaHit(u); if (act === 'lash' || act === 'pull') api.S.play('swish', { vol: 0.7 }); return true; },
     onDeath(api, u) { const B = api.B; for (const q of B._tmW || []) if (q.src === u) q.t = Math.min(q.t, 0.5 + Math.random() * 0.8); for (let i = 0; i < 7; i++) api.FX.leaf(u.x + (Math.random() - 0.5) * 60, u.y, 20 + Math.random() * 60); api.S.play('creak'); u._look = null; if (u._tm) u._tm.act = null; },
   };
 

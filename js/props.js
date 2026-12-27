@@ -346,7 +346,7 @@
     api.shoot(u, v, { kind: 'prop', dmg, chance: 0.75, poise: dmg * 1.5, knock: 30 + m * 3, speed: 175 - m * 3.5, arc: 12 + m * 1.3,
       img, mass: m, pkind: L.kind, held: H, dir: u.face, spinR: (L.kind === 'rock' ? 9 : 6.5) - m * 0.2, rot0: at.a, onLand: P.onLand });
     const pr = api.B.proj[api.B.proj.length - 1]; if (pr && pr.src === u && pr.kind === 'prop') { pr.z = pr.sz = at.z; pr.x = pr.sx = at.x; }
-    L.released = true; P.stats.throws++; u.swing = 0.12; u._propT = api.B.time;
+    if (api.manaHit) api.manaHit(u); L.released = true; P.stats.throws++; u.swing = 0.12; u._propT = api.B.time;
   }
   // a held prop let go of (its holder stunned, grabbed or killed): it falls where it is
   function drop(api, u) {

@@ -16,14 +16,14 @@
   G.BIOME_THEME = {
     // 1-1: goblin warbands, wild beasts, elves of the glade, trolls under the bridge, country folk
     forest: { home: S(`goblin_stabbers goblin_slingers goblin_bombers goblin_sneaks goblin_shamans hobgoblins goblin_chieftain worg_riders goblin_stomper
-        wolves giant_spiders wild_boars brown_bear dire_wolves worgs owlbear giant_crocodile giant_ape werewolf spider_queen
+        wolves giant_spiders wild_boars brown_bear dire_wolves worgs owlbear giant_eagle giant_crocodile giant_ape werewolf spider_queen
         elf_scouts glade_sentinels elf_rangers hawk_riders elf_druid elven_lifebinder elven_spellweaver elf_shadowblade eagle_knight elf_outrider roc ent
         green_dragon hydra wyvern forest_troll hill_giant ogre farmhands hobbits militia_archers hedge_witch human_druid
         orc_grunts boar_riders orc_axethrowers wyvern_rider
         sproutlings thistle_darts gourd_guards sporecaps sunpetal bramble_lashers flytrap strangler_vine prickleback mandrake shambling_mound gorgebloom`),
       deny: any(race('Demons', 'Undead', 'Angels', 'Aberrations', 'Constructs'), not(FIRE), not(ICE)) },
     // 1-2: wolf packs, frost giants and ogres, barrow dead, northern militia, ice and storm
-    tundra: { home: S(`wolves ice_wolves dire_wolves worgs brown_bear yeti werewolf ogre hill_giant frost_giant cyclops storm_giant
+    tundra: { home: S(`wolves ice_wolves dire_wolves worgs brown_bear giant_eagle yeti werewolf ogre hill_giant frost_giant cyclops storm_giant
         ice_golem air_elemental draugr spectre death_knight white_dragon wyvern drake_rider tempest_mage footmen crossbowmen militia_archers
         hawk_riders eagle_knight elf_outrider roc elf_archmage worg_riders wyvern_rider orc_berserker skeletons`),
       deny: any(race('Demons', 'Angels', 'Aberrations', 'Plants'), not(FIRE), not(S('giant_crocodile spider_queen'))) },
@@ -68,7 +68,7 @@
   const LET = { f: 'forest', t: 'tundra', v: 'volcano', c: 'caves', g: 'grotto', m: 'magma', s: 'styx', h: 'hell', r: 'throne' };
   G.LANDS = {}; for (const [k, l] of Object.entries({
     f: `farmhands hobbits hedge_witch human_druid war_elephant elf_scouts glade_sentinels elf_druid elven_lifebinder elven_spellweaver elf_shadowblade ent wild_boars giant_crocodile thistle_darts sunpetal prickleback gorgebloom`,
-    ft: `worg_riders militia_archers footmen crossbowmen human_cleric archmage colossus werewolf elf_rangers hawk_riders eagle_knight elf_outrider roc elf_archmage moonstag brown_bear dire_wolves worgs owlbear`,
+    ft: `worg_riders militia_archers footmen crossbowmen human_cleric archmage colossus werewolf elf_rangers hawk_riders eagle_knight elf_outrider roc elf_archmage moonstag brown_bear giant_eagle dire_wolves worgs owlbear`,
     ftv: `goblin_blimp wyvern_rider wyvern`,
     ftvcgm: `ogre`,
     ftvcm: `orc_grunts orc_berserker undefeated dragon_hermit cyclops`,
@@ -164,9 +164,9 @@
       W('The Drowned Wood', ['shambling_mound', 3], [['flytrap', 2], ['bramble_lashers', 3], ['strangler_vine', 3], ['mandrake', 1], ['sporecaps', 2], ['sporecaps', 2]], 0.98), // (as in 2-1; it was 0.9)
     ],
     [ // 3-2 Avernus Wastes (it was 3-1: one escort a tier up; the Black Wings bring a hellhound more as well)
-      W("The Pit's Vanguard", ['horned_devil', 3], [['chain_devil', 2], ['lemure', 3], ['glabrezu', 3], ['horned_devil', 3], ['dretch', 3], ['imp', 3]], 0.86),
-      W('The Chained Host', ['chain_devil', 3], [['glabrezu', 2], ['lemure', 3], ['chain_devil', 2], ['stormhoof', 3], ['hellhound', 3], ['imp', 3]], 0.97),
-      W('Black Wings Over Avernus', ['black_dragon', 2], [['dragonfolk', 3], ['wyrmsworn', 2], ['drakebrute', 3], ['kobolds', 3], ['hellhound', 3], ['imp', 3], ['hellhound', 3]], 1.08, 0.95),
+      W("The Pit's Vanguard", ['horned_devil', 3], [['chain_devil', 2], ['lemure', 3], ['glabrezu', 3], ['horned_devil', 3], ['dretch', 3], ['imp', 3]], 0.88),
+      W('The Chained Host', ['chain_devil', 3], [['glabrezu', 2], ['lemure', 3], ['chain_devil', 2], ['stormhoof', 3], ['hellhound', 3], ['imp', 3]], 1),
+      W('Black Wings Over Avernus', ['black_dragon', 2], [['dragonfolk', 3], ['wyrmsworn', 2], ['drakebrute', 3], ['kobolds', 3], ['hellhound', 3], ['imp', 3], ['hellhound', 3]], 1.12, 0.98),
     ],
   ];
   // which of the three waves this run meets at a stage: fixed by the run's seed (a reload never rerolls it)

@@ -1296,6 +1296,9 @@ Fighters with a weapon in each hand keep both of them ready in front: the Minota
 ## v0.9.149
 The Thorn Mother folds up like a bud and is drawn smoothly down through an opening in the earth, her roots slipping in after her, and unfolds again as she comes up. Balor, Pit Fiend, Horned Devil, Imp and Wyrmfiend beat their wings down past their side when they fly sideways. Nobody is hurt any more once a fight is decided: fire, poison and acid go out. The Cathedral of Bones is called Cathedral on its card.
 
+## v0.9.150
+Mana works differently for everybody: a unit fills its ability by striking, slowly over time, and by being hurt. Fighters and tanks get more from being hurt, archers and casters more from their shots. Goblins the Goblin King calls up no longer feed the abilities of whoever cuts them down, and their deaths no longer hurry his next call. New rare Beast: the Giant Eagle, which carries man-sized enemies up and drops them on their friends; dragons, wyverns, the Chimera and the Roc do so too. The great ones tear the wings off Horned Devils, Wyrmfiends, Wyrmsworn, eagles and any other flyer their next blow would kill. The Giant Ape is now the Goreback, redrawn in blood red, broader, without the lump on his chest. The five great dragons have new wings and faces at every tier. The Water Elemental rises out of a pool that lies flat on the ground and flows.
+
 ## Next up / ideas
 - More spells and relics, and more map events
 - Real boss fights for each stage and the demon lord

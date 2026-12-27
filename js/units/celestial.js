@@ -1151,7 +1151,7 @@ keenAcid: true, sweep: 'swipe', softFlash: true, // (keenAcid: its acid does not
       if (Math.abs(v.x - u.x) > 2) u.face = Math.sign(v.x - u.x);
       if (d <= reach && u.atkT <= 0) {
         u.atkT = aspd; u.swing = 0.3; u.swingKind = 'heal'; u.atkVar = 'heal';
-        if (u.manaMax) u.mana = Math.min(u.manaMax, u.mana + 10 * (u.status.shock > 0 ? 0.5 : 1));
+        if (u.manaMax) api.manaHit(u);
         lwMend(api, u, v);
       }
       return true;

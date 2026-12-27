@@ -314,6 +314,10 @@
   A.register('elf_hawkrider_foot', footGen('hawk'), {});
   A.register('elf_eagleknight_foot', footGen('eagle'), {});
   A.register('elf_roc', rocGen, { fly: true });
+  // the giant eagle: the mount of the riders without a rider, a good deal bigger (user, 27 Dec: "essentialy what the elves ride on as they shoot but slightly bigger")
+  A.register('beast_eagle', (pose, T) => { const s = [1.3, 1.45, 1.62][T - 1] * G.artScale('beast_eagle', T), W = 80 * s, H = 70 * s, [c, g, P] = cv(W, H), fly = !!pose.wing, mode = fly ? pose.wing : 0, atk = pose.atk || 0, ph = pose.walk || 0, cx = W * 0.52, fy = H - 12 * s, by = fly ? fy - 14 * s - (mode === 1 ? 1.2 : -0.8) * s : fy - 9.4 * s, pal = EAGLE[T - 1];
+    const b = bird(P, { s, cx, by, fy, fly, mode, atk, ph, pal, span: [18, 19.5, 21][T - 1], gear: 0, crest: T >= 2 ? T : 0, bars: T >= 3 ? '#ffffff' : null, screech: true }); G._H.seal(c); A.finish(c, { seed: 711 + T * 9 + ph * 3 + mode * 5 + atk * 11, noise: 0.07, outline: '#140c10' }); eye2(c, b.eye[0], b.eye[1], '#f4d040', '#140c10');
+    return { c, ax: cx * K, ay: fy * K, h: (fy - (b.hy - b.hr) + 1.5 * s) * K, face: { x: b.hx * K, y: b.hy * K, r: 4.4 * s * K }, claw: fly ? [-3.4 * s * K, (b.B + 5.8 * s - fy) * K] : null }; }, { fly: true });
 
   // ---------- unit data ----------
   const U = {
@@ -334,6 +338,9 @@
     roc: { name: 'Roc', tierNames: ['Young Roc', 'Roc', 'Storm Roc'], race: 'Elves', cls: 'brawler', rarity: 'epic', count: 1, hp: 250, atk: 20, armor: 28,
       range: 20, speed: 40, aspd: 1.25, cost: 5, tierMul: [1, 1.66, 2.85], sprite: 'elf_roc', weapon: 'bite', fly: true, hover: true, poise: 70, rad: [15, 16, 17], body: 'quad', foot: [5, 'claw'], biomes: ['forest', 'tundra'],
       ability: { id: 'elf_skysnatch', mana: 60, name: 'Sky Snatch', desc: 'Swoops on a smaller enemy, carries it high into the sky — helpless — and drops it for heavy fall damage.', up: ['T2: Climbs higher and drops it onto its friends, crushing them too.', 'T3: Lifts bigger prey, and snatches a second victim straight after.'] } },
+    giant_eagle: { name: 'Giant Eagle', tierNames: ['Giant Eagle', 'Mountain Eagle', 'King of the Peaks'], race: 'Beasts', cls: 'brawler', rarity: 'rare', count: 1, hp: 77, atk: 11.2, armor: 10,
+      range: 18, speed: 45, aspd: 1.15, cost: 3, tierMul: [1, 1.74, 2.8], sprite: 'beast_eagle', weapon: 'bite', fly: true, hover: true, poise: 30, rad: [12, 12.5, 13], body: 'quad', foot: [4, 'claw'], grabP: 0.08, tameable: true, biomes: ['forest', 'tundra'],
+      ability: { id: 'eagle_drop', mana: 60, name: 'Talon Drop', desc: 'Seizes an enemy no bigger than a man, carries it up into the sky, helpless, and drops it onto its friends: heavy damage to the one that falls and to everyone it lands on. With nothing it can lift, it rakes its target with its talons.', up: ['T2: Climbs higher: a harder fall.', 'T3: Higher still, and it wheels round for a second victim at once.'] } },
   };
   for (const k in U) G.UNITS[k] = Object.assign(U[k], { id: k });
 
@@ -375,6 +382,12 @@
         } }
     });
   };
+  ABI.eagle_drop = (api, u, t, T) => {
+    const h = T >= 3 ? 74 : T >= 2 ? 66 : 56, mul = (T >= 3 ? 0.78 : T >= 2 ? 0.74 : 0.72) * ap(u), prey = api.enemies(u).filter((v) => api.canSnatch(u, v, true) && api.dist(u, v) < 200);
+    if (!prey.length) { const tg = t && t.alive ? t : api.nearest(u, api.enemies(u)); if (!tg) return; api.damage(u, tg, u.atk * ap(u) * (T >= 3 ? 2.2 : 1.9), { knock: 30 }); api.FX.blood(tg.x, tg.y, 10, 6, u.face, tg); api.S.play('hit'); return; }
+    // the one whose friends stand thickest about it, archers and casters before the others
+    const friends = (v) => api.enemies(u).filter((w) => w !== v && !api.flying(w) && api.dist(v, w) < 60).length, worth = (v) => Math.min(3, friends(v)) * 60 + (v.def.ranged ? 90 : 0) + v.atk * 3 - api.dist(u, v) * 0.5; prey.sort((a, b) => worth(b) - worth(a));
+    if (api.snatch(u, prey[0], { h, mul, splash: true, again: T >= 3, medium: true })) { api.label(u, 'Talon Drop!'); api.S.play('roar'); } };
   ABI.elf_skysnatch = (api, u, t, T) => {
     const medium = T >= 3, mul = T >= 3 ? 1.4 : T >= 2 ? 1.12 : 1, est = u.atk * ap(u) * mul * (1 + (T >= 3 ? 78 : T >= 2 ? 70 : 58) / 40);
     const prey = api.enemies(u).filter((v) => api.canSnatch(u, v, medium) && api.dist(u, v) < 220);
