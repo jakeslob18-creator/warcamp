@@ -1077,8 +1077,8 @@ G.Battle = function (cfg) {
   // It never costs the fight: blade to blade nobody cares (nor with the last steps to a foe still to go), a foe standing in the flames is
   // fought there, and one who has been walking round a fire for G.FIREWISE.patience seconds runs through. The fireproof just walk on.
   G.FIREWISE = G.FIREWISE || { off: false, patience: 2.4, rush: 1.6, near: 14, resist: 0.65 };
-  const hotAt = (x, y) => (T.fireAt(x, y) ? 1 : T.fireAt(x + 5, y) || T.fireAt(x - 5, y) || T.fireAt(x, y + 4) || T.fireAt(x, y - 4) ? 0.35 : 0); // (1: in the flames, 0.35: they lick at its feet)
-  const wary = (u) => !G.FIREWISE.off && T.fireAt && T.burningCount && T.burningCount() > 0 && u.alt < 4 && !(u.z > 1) && !u.channel && !u.def.holeFight && resistOf(u, 'fire') < G.FIREWISE.resist;
+  const hotAt = (x, y) => (T.fireAt(x, y) || (T.lava && T.isLava(x, y)) ? 1 : T.fireAt(x + 5, y) || T.fireAt(x - 5, y) || T.fireAt(x, y + 4) || T.fireAt(x, y - 4) ? 0.35 : 0); // (1: in the flames, 0.35: they lick at its feet)
+  const wary = (u) => !G.FIREWISE.off && T.fireAt && T.burningCount && (T.lava || T.burningCount() > 0) && u.alt < 4 && !(u.z > 1) && !u.channel && !u.def.holeFight && resistOf(u, 'fire') < G.FIREWISE.resist;
   const BENDS = [0.35, 0.75, 1.15, 1.55, 1.95, 2.4];
   // the heading to take instead of (ux, uy) toward a place d away: null: straight on, 0: wait a moment, else [x, y]
   function aroundFire(u, ux, uy, d, dt) {
@@ -1096,7 +1096,7 @@ G.Battle = function (cfg) {
   // standing in the flames with nobody at its throat: a few steps to the nearest ground that doesn't burn (a shooter keeps shooting as it goes)
   function leaveFire(u, t, reach, dt) {
     if (!wary(u) || u.pin) return false; let o = u._fo;
-    if (!T.fireAt(u.x, u.y) && !(o && B.time < o.t)) return false;
+    if (!T.fireAt(u.x, u.y) && !(T.lava && T.isLava(u.x, u.y)) && !(o && B.time < o.t)) return false;
     if (!o || B.time >= o.t) { o = null; const x1 = maxX(u), y0 = yTopOf(u), a0 = t ? Math.atan2(u.y - t.y, u.x - t.x) : 0;
       for (const q of [9, 15, 22, 30, 40]) { let best = 1e9; for (let k = 0; k < 12; k++) { const a = a0 + (k >> 1) * (k & 1 ? -1 : 1) * Math.PI / 6 + (k === 11 ? Math.PI : 0), x = u.x + Math.cos(a) * q, y = u.y + Math.sin(a) * q; if (x < X0 || x > x1 || y < y0 || y > Y1 || hotAt(x, y)) continue; const far = t ? Math.max(0, Math.hypot(t.x - x, t.y - y) - reach * 0.95) : 0, sc = far * 0.2 + k * 0.05; if (sc < best) { best = sc; o = [x, y]; } } if (o) break; }
       if (!o) { u._fo = null; return false; } o = u._fo = { x: o[0], y: o[1], t: B.time + 0.6 }; }
@@ -1652,7 +1652,12 @@ G.ELDER = 0.25; // the Elder Wyrm's share of the other Dragonkind's attack and h
     if (u.stalk > 0) u.stalk -= dt;
     if (u.after > 0) { u.after -= dt; if (u.after <= 0.2 && u.after > 0 && u.aoe !== 'stomp' && u.alt < 4 && !u.pend && !u.channel && !u.throwA && !u.grab) aoe(u, 'stomp', u.after); /* (up comes the foot again) */ if (u.after <= 0 && u.alt < 4) { if (u.aoe === 'stomp') aoeLand(u, 'stomp'); label(u, 'Aftershock'); doStomp(u, 0.7, 62); } }
     // fire
-    if (u.alt < 4 && u.z < 2 && T.fireAt(u.x, u.y)) u.burn = Math.max(u.burn, 2.5);
+    // (user, 26 Dec: "ensure creatures standing in fire for more than 2 seconds, or a creature standing in a lava pool catch fire"): right in the flames at once; with flames anywhere under its body, a big one's most of all, after two
+    // seconds; in a lava pool at once, for as long as it stands there. (The fireproof wade through lava as they please)
+    if (u.alt < 4 && u.z < 2) { if (T.fireAt(u.x, u.y)) u.burn = Math.max(u.burn, 2.5);
+      else if (T.lava && B.started && T.isLava(u.x, u.y) && resistOf(u, 'fire') < G.FIREWISE.resist) { if (!(u.burn > 0)) { S.play('sizzle'); FX.smoke(u.x, u.y); } u.burn = Math.max(u.burn, 2.5); }
+      let hot = false; if (!(u.burn > 1) && T.burningCount && T.burningCount() > 0) { const rx = Math.max(4, u.rad * 0.95), ry = rx * 0.55; for (let k = 0; k < 8 && !hot; k++) hot = T.fireAt(u.x + Math.cos(k * 0.785) * rx, u.y + Math.sin(k * 0.785) * ry) || T.fireAt(u.x + Math.cos(k * 0.785) * rx * 0.5, u.y + Math.sin(k * 0.785) * ry * 0.5); }
+      if (hot) { u._hotT = (u._hotT || 0) + dt; if (u._hotT > 2) { u._hotT = 0; u.burn = Math.max(u.burn, 3); } } else if (u._hotT > 0) u._hotT = Math.max(0, u._hotT - dt * 0.5); }
     if (u.burn > 0) {
       u.burn -= dt; damageTick(u, soak(u, 'fire', (STATUS.burnFlat + u.maxhp * STATUS.burnPct + (u.burnDps || 0)) * dt, u.burnSrc), u.burnSrc); if (u.burn <= 0) u.burnDps = 0; // burning: the fiercest damage over time
       if (R() < dt * 14) FX.fireBit(u.x + (R() - 0.5) * u.rad * 2, u.y - u.alt - R() * u.spr.h, u.z);

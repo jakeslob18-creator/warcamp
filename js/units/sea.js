@@ -579,11 +579,11 @@
     const slam = () => { api.damage(u, v, u.atk * (tier >= 2 ? 1.7 : 1.4), { knock: 50 }); api.B.shake = Math.max(api.B.shake || 0, 4); api.FX.dust(v.x, v.y, 12); if (B.T.crack) B.T.crack(v.x, v.y);
       if (tier >= 3) for (const q of api.enemies(u)) if (q !== v && api.dist(q, v) < 30 && !api.flying(q)) api.stun(q, 0.6); };
     if (v.big || v.heavy || (v.card && v.card.boss)) { u.swing = 0.3; slam(); return; }
-    const hold = { t: 0, T: 2.2 };
+    const hold = { t: 0, T: 2.2, n: 0 }, BEAT = 0.55; // (it squeezes four times, once a beat, and that is when it hurts. It used to hurt anew with every picture, sixty times a second: a buzzing clank on anyone in armour, sparks and flinching all the while. User, 26 Dec: "when a kraken grabs something there is an aggressive vibrating sound and visual match")
     v.coiled = u; api.stun(v, hold.T + 0.1);
     // an arm of the crossing's kind (js/sea.js G.Sea.Art.limb) reaches from the rail to its victim and winds round it: the turns behind the body are drawn behind it, the others over it. Painted again 15 times a second
     const tr = clampT(u.card && u.card.tier), w = TW[tr - 1] * K * 0.46, slots = [], arms = { f: -1, back: [], front: [] };
-    const wind = (time) => { const f = Math.floor(time * 15); if (arms.f === f) return; arms.f = f; arms.back.length = arms.front.length = 0; const R = G.Sea.Art; if (!R) return; const bx = u.x, by = u.y - (u.rail === 'near' ? 4 : 7), vx = v.x, vy = v.y - v.z - v.spr.h * 0.42, sd = bx >= vx ? 1 : -1, sq = 1 + Math.sin(time * 14) * 0.08, rx = Math.max(6, v.rad * 1.15) * sq, in1 = Math.min(1, hold.t / 0.25), ry = rx * 0.34, P = [], ex = vx + sd * rx, ey = vy + 6, qy = Math.min(by, ey) - 24 + Math.sin(time * 5) * 2, turns = 1.95 * in1, dr = sd > 0 ? 1 : -1, a0 = sd > 0 ? 0 : PI;
+    const wind = (time) => { const f = Math.floor(time * 15); if (arms.f === f) return; arms.f = f; arms.back.length = arms.front.length = 0; const R = G.Sea.Art; if (!R) return; const bx = u.x, by = u.y - (u.rail === 'near' ? 4 : 7), vx = v.x, vy = v.y - v.z - v.spr.h * 0.42, sd = bx >= vx ? 1 : -1, sq = 1 - 0.13 * Math.exp(-7 * ((hold.t / BEAT) % 1)) * (hold.n > 0 ? 1 : 0), rx = Math.max(6, v.rad * 1.15) * sq, in1 = Math.min(1, hold.t / 0.25), ry = rx * 0.34, P = [], ex = vx + sd * rx, ey = vy + 6, qy = Math.min(by, ey) - 24 + Math.sin(time * 5) * 2, turns = 1.95 * in1, dr = sd > 0 ? 1 : -1, a0 = sd > 0 ? 0 : PI;
       for (let i = 0; i <= 16; i++) { const t = i / 16 * (0.6 + 0.4 * in1), q = 1 - t; P.push([q * q * bx + 2 * q * t * (bx + ex) / 2 + t * t * ex, q * q * by + 2 * q * t * qy + t * t * ey, w * (1 - 0.42 * t), 1]); }
       const n = Math.round(turns * 16); for (let i = 1; i <= n; i++) { const t = i / n, a = a0 + dr * t * turns * PI * 2, s1 = Math.sin(a); P.push([vx + Math.cos(a) * rx * (1 - t * 0.12), ey - t * 14 + s1 * ry, Math.max(1.3, w * (0.58 - 0.4 * t)), s1 >= 0 ? 1 : 0]); }
       let run = [P[0]], k = 0; const end = () => { if (run.length > 1) { const p = R.limb(run, tr, { roll: dr * 1.4, t: time, into: slots[k] && slots[k].c }); if (p) { slots[k++] = p; (run[run.length - 1][3] ? arms.front : arms.back).push(p); } } }; for (let i = 1; i < P.length; i++) { if (P[i][3] !== run[run.length - 1][3]) { const j = run[run.length - 1]; end(); run = [[j[0], j[1], j[2], P[i][3]]]; } run.push(P[i]); } end(); };
@@ -591,8 +591,8 @@
     fxList(B).push({ y: () => v.y - 0.3, life, draw: lay(arms.back) }, { y: () => v.y + 0.3, life, draw: lay(arms.front) });
     tick(B, (dt) => { hold.t += dt; if (!u.alive || !v.alive || v.gone || v.held || v.team === u.team || api.gap(u, v) > reach + v.rad + 40) { if (v.coiled === u) v.coiled = null; hold.t = hold.T; /* (cut, dead, or its prey is out of its reach: swallowed, carried off, on its side now) */ if (v.alive) v.stun = Math.min(v.stun, 0.2); return false; }
       v.grounded = Math.max(v.grounded || 0, 0.12); if (v.z > 0) { v.z = Math.max(0, v.z - dt * 90); v.vz = Math.min(0, v.vz || 0); } v.vx = v.vy = 0; // (wound up tight, it is held down on the planks)
-      v.stun = Math.max(v.stun, 0.15); api.damage(u, v, u.atk * (tier >= 2 ? 1.25 : 1.0) * dt, { knock: 0, dot: true });
-      if (Math.random() < dt * 6) api.FX.blood(v.x, v.y, v.spr.h * 0.5, 2, 0, v);
+      v.stun = Math.max(v.stun, 0.15);
+      if (hold.n < Math.floor(hold.t / BEAT + 1e-6)) { hold.n++; api.damage(u, v, u.atk * (tier >= 2 ? 1.25 : 1.0) * BEAT, { knock: 0, dot: true }); api.S.play('creak', { pitch: -3 + hold.n, vol: 0.5 }); if (v.alive) api.FX.blood(v.x, v.y, v.spr.h * 0.5, 3, 0, v); if (!v.alive) return true; }
       if (hold.t >= hold.T) { v.coiled = null; slam(); return false; } return true; });
   };
 

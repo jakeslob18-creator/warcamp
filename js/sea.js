@@ -833,7 +833,7 @@ const p = Q.wet > 0.5 ? vn(x / 44, y / 7, s0 + 811) + ed * 0.05 : 0; if (p > 0.8
       if (T.onSpawn) T.onSpawn('splinters', x, y); };
     T.crack = (x, y) => T.crater(x, y, 5);
     T.scorch = (x, y, r) => { if (!onDeck(x, y)) return; dg.fillStyle = 'rgba(16,10,6,0.45)'; dg.beginPath(); dg.ellipse(x, y, r, r * 0.55, 0, 0, 7); dg.fill(); };
-    T.trample = () => {}; T.knockTreesNear = () => {}; T.isWater = () => false;
+    T.trample = () => {}; T.knockTreesNear = () => {}; T.isWater = () => false; T.lava = false; T.isLava = () => false;
     T.solidsAt = (y) => (y > L.DK - 6 && y < L.NR + 6 ? [{ x0: 0, x1: L.FX - 2, h: 400, side: 1 }] : []); // the forecastle (as js/terrain.js's castle): bodies thrown against its break slide down onto the main deck
     // ---- fire on the planks: catches slowly (sea-damp wood), burns, spreads a little, leaves scorch ----
     const burning = new Set(), lit = new Float32Array(bw * bh), kindle = (i, s) => { fire[i] = lit[i] = s; burning.add(i); };

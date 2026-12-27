@@ -1277,6 +1277,11 @@ Five dragons with one body, winning about 60 %; the Orc Warlock flies and throws
 - Rare cards: a redder copper, both border styles.
 - Snik: his two arms are one drawing and its mirror image; his hands lie thumb to thumb and slide along each other when he rubs them.
 
+## v0.9.145
+- Fire: a creature with flames under its body for two seconds catches fire, one in a lava pool at once (js/battle.js, T.isLava in js/terrain.js); those who mind fire walk round lava too.
+- Buttons in a block that stands lower on the screen (chests, hoards, sea loot, tall screens) press down and light up again (G.blockY: js/ui.js midBlock / shiftBlock, js/core.js btnState).
+- The kraken's coil squeezes in four beats instead of hurting sixty times a second (the buzzing clank and the flinching are gone; same damage).
+
 ## Next up / ideas
 - More spells and relics, and more map events
 - Real boss fights for each stage and the demon lord

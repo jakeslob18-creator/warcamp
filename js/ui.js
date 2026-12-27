@@ -786,7 +786,7 @@ G.TitleScene = () => {
         G.prose(c, `Your current run${info ? ` (at ${info.where}, ${info.units} unit${info.units === 1 ? '' : 's'}, $${info.money})` : ''} will be deleted. This can't be undone.`, PX + 18, PY + 45, PW - 36, { col: '#f0e4c8', h: 54 });
         G.button(c, 'Keep my run', PX + 18, PY + PH - 50, 147, 38, '#3d6bff', () => { confirmNew = false; }, { size: 15 });
         G.button(c, 'Start new', PX + PW - 165, PY + PH - 50, 147, 38, '#c0402a', startNew, { size: 15 });
-        G.txt(c, 'v0.9.144', G.W / 2, G.H - 12, '#a098b0', 10, 'center'); return;
+        G.txt(c, 'v0.9.145', G.W / 2, G.H - 12, '#a098b0', 10, 'center'); return;
       }
       if (has) { // a run in progress: Continue is the big button; New Run sits apart below it, smaller, and asks first
         G.button(c, 'Continue', G.W / 2 - 90, 182 + oy, 180, 36, '#3d6bff', () => G.continueRun(), { size: 15 }); // (js/resume.js)
@@ -799,7 +799,7 @@ G.TitleScene = () => {
       // the three saves, bottom right: small tabs like those of the records page; over them what the chosen one holds
       { const w = 62, h = 22, y = G.H - h - 9; let x = G.W - 8 - RN.slots * (w + 4) + 4; const I = RN.saveInfo(), note = I ? (I.over ? `Fallen at ${I.where}` : `${I.where} · ${I.units} unit${I.units === 1 ? '' : 's'} · $${I.money}`) : 'Empty'; G.txt(c, note, G.W - 9, y - 9, I ? '#e8dcc0' : '#a89cb4', G.bodyPx('note', 10), 'right');
         for (let k = 1; k <= RN.slots; k++, x += w + 4) { const on = k === RN.slot; G.button(c, `Save ${k}`, x, y, w, h, on ? '#b08a2a' : '#4a3e58', () => { if (!on) RN.useSlot(k); }, { size: 11 }); if (!on && RN.hasSave(k)) { c.fillStyle = '#140c10'; c.fillRect(x + w - 8, y - 2, 6, 6); c.fillStyle = '#ffd23a'; c.fillRect(x + w - 7, y - 1, 4, 4); } } } // (a gold stud: a run waits in there)
-      G.txt(c, 'v0.9.144', G.W / 2, G.H - 12, '#a098b0', 10, 'center'); if (G.Menu.slow) G.hit(G.W / 2 - 34, G.H - 22, 68, 22, { click: () => G.Menu.slow() }); // (js/slowlog.js)
+      G.txt(c, 'v0.9.145', G.W / 2, G.H - 12, '#a098b0', 10, 'center'); if (G.Menu.slow) G.hit(G.W / 2 - 34, G.H - 22, 68, 22, { click: () => G.Menu.slow() }); // (js/slowlog.js)
     },
   };
 };
@@ -1179,15 +1179,15 @@ G.plaque = (c, x, y, w, h) => { c.fillStyle = 'rgba(0,0,0,0.3)'; c.fillRect(Math
 // layouts still adapt). Backgrounds should be drawn before calling this, at the full G.W x G.H.
 G.midBlock = (c, fn, h = 360) => {
   const dy = Math.max(0, Math.round((G.H - h) / 2)); if (!dy) return fn();
-  const h0 = G.hit, o0 = G.over, H0 = G.H;
-  G.hit = (x, y, w, hh, o) => h0(x, y + dy, w, hh, o); G.over = (x, y, w, hh) => o0(x, y + dy, w, hh); G.H = h;
+  const h0 = G.hit, o0 = G.over, H0 = G.H, b0 = G.blockY || 0;
+  G.hit = (x, y, w, hh, o) => h0(x, y + dy, w, hh, o); G.over = (x, y, w, hh) => o0(x, y + dy, w, hh); G.H = h; G.blockY = b0 + dy; // (blockY: how far down it all stands on the real screen: G.btnState)
   c.save(); c.translate(0, dy);
-  try { fn(); } finally { c.restore(); G.hit = h0; G.over = o0; G.H = H0; }
+  try { fn(); } finally { c.restore(); G.hit = h0; G.over = o0; G.H = H0; G.blockY = b0; }
 };
 
 // the same, any number of px down (hits and hovers with it)
-G.shiftBlock = (c, dy, fn) => { if (!dy) return fn(); const h0 = G.hit, o0 = G.over; G.hit = (x, y, w, hh, o) => h0(x, y + dy, w, hh, o); G.over = (x, y, w, hh) => o0(x, y + dy, w, hh);
-  c.save(); c.translate(0, dy); try { fn(); } finally { c.restore(); G.hit = h0; G.over = o0; } };
+G.shiftBlock = (c, dy, fn) => { if (!dy) return fn(); const h0 = G.hit, o0 = G.over, b0 = G.blockY || 0; G.blockY = b0 + dy; G.hit = (x, y, w, hh, o) => h0(x, y + dy, w, hh, o); G.over = (x, y, w, hh) => o0(x, y + dy, w, hh);
+  c.save(); c.translate(0, dy); try { fn(); } finally { c.restore(); G.hit = h0; G.over = o0; G.blockY = b0; } };
 // where a scene built round a chest stands: DN px down its 360-tall block, so the chest is in the middle of the screen, not at its top. What comes
 // out of it may need the room: low, the lowest thing drawn at no drop (px); strip, the hand is up at the foot. Then it slides up just as far as it must.
 G.sceneDrop = (DN) => { let v = null; return (strip, low) => { const mid = Math.max(0, Math.round((G.H - 360) / 2)), foot = strip ? G.H - 78 - (Math.round(G.HAND_H * G.handK()) - G.HAND_H) - 16 : mid + 352, want = Math.max(0, Math.min(DN, foot - mid - low));

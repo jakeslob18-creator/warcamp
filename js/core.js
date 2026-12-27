@@ -248,7 +248,8 @@ G.panel = (c, x, y, w, h, col = '#2a2030', edge = '#140c10', lite) => {
 // is a button lit / pushed in? Only when the pointer is really on it: not while something lies over it (the Sell button over
 // Next Round), and not for a press that began on something else (selling takes the Sell button away under the finger)
 G.btnState = (label, x, y, w, h, dis) => {
-  const I = G.input, mine = (q) => q.label === label && Math.abs(q.x - x) < 8 && Math.abs(q.y - y) < 8;
+  // (in a block that stands further down the screen, as around a chest, what was hit is noted where it really lies: G.blockY. Without that no button in there ever went down. User, 26 Dec: "ensure the 'take it' button's press-down animation works when taking a unit from a chest")
+  const I = G.input, mine = (q) => q.label === label && Math.abs(q.x - x) < 8 && Math.abs(q.y - y - (G.blockY || 0)) < 8;
   const hov = !dis && G.over(x, y, w, h) && (!I.topHit || mine(I.topHit));
   return [hov, hov && I.down && !!I.pressHit && mine(I.pressHit) && performance.now() - (G.soldAt || -1e9) > 400];
 };

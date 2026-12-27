@@ -410,6 +410,7 @@ G.Terrain = function (biomeIdx, seed, opts = {}) {
   T.scorch = (x, y, r) => each(x, y, r, (i, d) => { if (d < 0.8 && type[i] !== WATER) { type[i] = BURNT; fuel[i] = 0; paintCell(i); } });
   T.fireAt = (x, y) => { const i = idx(x, y); return i >= 0 && fire[i] > 0; };
   T.isWater = (x, y) => { const i = idx(x, y); return i >= 0 && type[i] === WATER; };
+  T.lava = WTYPE === 'lava' && wf.pools.length > 0; T.isLava = T.lava ? T.isWater : () => false; // (the molten pools of the fire lands: js/battle.js 'fire')
   function knockTree(t) { t.fallen = true; t.burning = 0; if (T.onSpawn) T.onSpawn('splinters', t.x, t.y - 10); }
   T.knockTreesNear = (x, y, r) => { for (const t of T.trees) if (!t.fallen && Math.hypot(t.x - x, t.y - y) < r) knockTree(t); };
   T.burningCount = () => burning.size;
