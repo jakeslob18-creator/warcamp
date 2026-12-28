@@ -525,10 +525,12 @@
         if (i === 0 && lo < 3) return Math.floor(p / 5.7) % 2 ? sv(b, -0.62) : sv(b, f - 0.1); return tp ? tp(p, q) : sv(b, f - 0.02); }; }, topTex('flat', sh(K.stone, 0.1), 3));
       // a gate tower: one stands north of the way in (behind the gatehouse, up the screen), one south of it (in front, down the screen)
       const TN = [FN[0] + 7, FN[1] - 3], TS = [FS[0] + (stone ? 4 : 6), FS[1]], TR = 7;
-      const turret = (c, ht, sd, o = {}) => { const [x, y] = c, kd = kind === 'rough' || t === 'skull' ? 'brick' : kind; prism(Pc, ring(x, y, TR, 12), 0, ht, sideTex(kd, sh(K.stone, 0.06), sd, (p, q, Lf, Hh, f) => (q > Hh - 5 ? sv(RGB(K.stone), f - 0.16) : undefined)), topTex('flat', sh(K.dark, -0.3), sd));
+      const turret = (c, ht, sd, o = {}) => { const [x, y] = c, kd = kind === 'rough' || t === 'skull' ? 'brick' : kind;
+        // (no dark lines down its two sides: they were drawn over all that stood before it, and cut through the gatehouse. User, 28 Dec: "Get rid of the lines that cu through castles from the gates". The one in front throws a soft shadow on the wall beside it instead)
+        if (o.cast) { const f = () => { const d = Pc.d, X = Math.round(x + TR) - Pc.x0, y1 = Math.round(y) - Pc.y0; for (let yy = Math.max(0, Math.round(y - ht + 4) - Pc.y0); yy < Math.min(Pc.h, y1); yy++) for (let k = 0; k < 4; k++) { const i = (yy * Pc.w + X + k) * 4, m = [0.7, 0.76, 0.84, 0.92][k]; if (X + k < Pc.w && d[i + 3]) { d[i] *= m; d[i + 1] *= m; d[i + 2] *= m; } } }; if (FQ) FQ.push(f, 4 * ht); else f(); }
+        prism(Pc, ring(x, y, TR, 12), 0, ht, sideTex(kd, sh(K.stone, 0.06), sd, (p, q, Lf, Hh, f) => (q > Hh - 5 ? sv(RGB(K.stone), f - 0.16) : undefined)), topTex('flat', sh(K.dark, -0.3), sd));
         prism(Pc, ring(x, y, TR + 1.4, 12), ht - 5, ht, sideTex(kd === 'brick' ? 'flat' : kd, sh(K.stone, 0.08), sd), null);
         if (o.cone) coneOn(Pc, x, y, TR + 2.6, ht, o.cone, K.roof, sd); else crenOn(Pc, x, y, TR + 1.4, ht, kd === 'brick' ? 'flat' : kd, sh(K.stone, 0.06), sd);
-        dec(Pc, (P, at) => { const [sx, sy] = at(x, y, 0), h0 = ht - 5; for (const d of [-TR - 1, TR]) P.r(sx + d, sy - h0, 1, h0, sh(K.dark, -0.45)); });
         westSlit(Pc, x, y, TR, ht * 0.62, 5); if (o.lit) glow(x - TR + 1, y + 1, ht * 0.62 + 2, 9); };
       const cutRound = (c) => (x) => Math.max(FS[1], c[1] + TR * FY * Math.sqrt(Math.max(0, 1 - ((x - c[0]) / TR) ** 2)) * 0.96);
       // the drawbridge, let down to the left on its chains
@@ -546,7 +548,7 @@
         const HS = Math.round(46 * big), th = HS + 3, S = SKULL(big), dw = 32 * big, dh = 25 * big, way = portal({ w: dw, h: dh, shape: 'flat', tw: 3, trim: sh(K.stone, 0.12), jc: sh(K.stone, -0.1), floor: sh(K.stone, -0.2), glowc: K.win.split(',').map(Number) }), wt = front(LIT, 3), sd = RGB(sh(K.dark, -0.5));
         house(HS, (p, z) => { const c = way(p, z); if (c) return c; const d = S(0, p - C, z); return d < 9 ? mixc(wt(p, HS - z), sd, 0.62 * (1 - Math.max(0, d) / 9)) : null; }); gallery(HS - 8, HS, 4); battle(HS, { x: 4, e: [3, 2, 0] });
         hewn(Pc, K, S, fp(C), [kx, ky / FY], { up: 74 * big, out: 32 * big, hw: 22 * big, dn: 17 * big, H: HS });
-        battle(HS, { x: 4, e: [0], k: 6 }); battle(HS, { e: [1] }); prism(Pc, ring(TS[0], TS[1], TR + 2.6, 12), 0, th + 6, () => () => RGB(sh(K.trim, 0.06)), null); prism(Pc, ring(TS[0], TS[1], TR + 1.8, 12), 0, th - 6, sideTex('flat', sh(K.dark, -0.45), 2), null); turret(TS, th, 42, { lit: 1 }); // (dark round its own tower, so it stands off from the pale skull behind)
+        battle(HS, { x: 4, e: [0], k: 6 }); battle(HS, { e: [1] }); prism(Pc, ring(TS[0], TS[1], TR + 2.6, 12), 0, th + 6, () => () => RGB(sh(K.trim, 0.06)), null); prism(Pc, ring(TS[0], TS[1], TR + 1.8, 12), 0, th - 6, sideTex('flat', sh(K.dark, -0.45), 2), null); turret(TS, th, 42, { lit: 1, cast: 1 }); // (dark round its own tower, so it stands off from the pale skull behind)
         out.cutS = cutRound(TS); out.key = FS[1] + TR * FY; out.yN = FN[1] - 6; out.H = HS;
         const at = (f, s2, z) => { const q = fp(C + s2 * big, z * big); return [q[0] - f * big * ky / FY, q[1] + f * big * kx * FY - q[2]]; }, e = at(16, 11, 44); fxs.push({ f: ['eyes', e[0], e[1], e[0] - 1, e[1], 3.5], ox: 0, oy: 0, ph: gy }); glow(...fp(C, 8, 8), 17); { const q = fp(C); out.door = [q[0] - 13 * big, q[1] + 3, 0]; } // (the fires stand clear of its chin)
       }
@@ -564,7 +566,7 @@
           fxp('smoke', FS[0] + 6, FS[1] - 2, H + 10, 2);
           dec(Pc, (P, at) => { for (const [u, z] of [[8, 34], [22, 36], [36, 34], [6, 14], [45, 12]]) { const [x, y] = at(...fp(u, z)); P.px(x, y, '#8a7a72'); } for (let k = 0; k < 9; k++) { const a = at(FS[0] + 13 + k * 2, FS[1], 6 + (k % 3)); P.px(a[0], a[1], '#6a5a54'); } });
           const s = prj(...fp(C, 7, 2)); fxs.push({ f: ['glow', s[0], s[1], 30, '255,120,30'], ox: 0, oy: 0, ph: gy }, { f: ['flicker', s[0] - 6, s[1] + 4], ox: 0, oy: 0, ph: gy }); }
-        else turret(TS, th, 42, { cone: t === 'gothic' ? 30 : L.cone && !L.horns ? 17 : 0, lit: 1 });
+        else turret(TS, th, 42, { cast: 1, cone: t === 'gothic' ? 30 : L.cone && !L.horns ? 17 : 0, lit: 1 });
         if (t !== 'furnace') { out.cutS = cutRound(TS); out.key = FS[1] + TR * FY; out.yN = FN[1] - 6; }
         if (t === 'gothic') { // a rose window over the arch, turned with the front
           dec(Pc, (P, at) => { for (let k = 0; k < 12; k++) { const a = k / 12 * 6.283; line(P, at, [C, H - 13], [C + Math.cos(a) * 8, H - 13 + Math.sin(a) * 4.6], 1, k % 2 ? sh(K.light, 0.1) : '#120608'); } });

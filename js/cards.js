@@ -814,6 +814,8 @@ G.tierStar = (c, x, y, r, rarity) => { const R2 = r * 0.46, col = G.CBC ? (G.RAR
   const bannerAt = (ax, ay, aw, w, NUM, S) => { const bw = Math.min(24, Math.max(9, NUM * 1.55, (w - 60) * 0.545)), dd = Math.max(0, S.rn * 0.6); return [ax + aw - bw / 2 - 0.9 - dd * 0.35, ay + 2 + dd * 0.6, bw]; };
   // where the team size banner of a unit card drawn at x, y lies: [x, y, w, h] (js/guide.js points at it)
   G.cardBanner = (card, x, y, w, h) => { w = Math.round(w); h = Math.round(h); const def = G.cardDef(card), L = layoutOf(card, def, w, h, card.tier || 1), S = buildFrame(def.rarity, w, h, 'unit', L.plates ? { plates: L.plates } : {}).S, r = G.bannerBox(...bannerAt(L.ax, L.ay, L.aw, w, L.NUM, S)); return [Math.round(x) + r[0], Math.round(y) + r[1], r[2], r[3]]; };
+  const haloOf = (fr, col, w, h) => { const S = G.S || 1, k = col + '|' + S; if (fr.halo && fr.halo.k === k) return fr.halo; const m = Math.ceil(20 + 8 / S), cv = document.createElement('canvas'); cv.width = Math.ceil((w + m * 2) * S); cv.height = Math.ceil((h + m * 2) * S); const x = cv.getContext('2d'); x.setTransform(S, 0, 0, S, m * S, m * S);
+    x.shadowColor = x.strokeStyle = col; x.shadowBlur = 6 * S; x.lineWidth = 5; x.lineJoin = 'round'; x.stroke(fr.sil); return (fr.halo = { k, cv, m, w: cv.width / S, h: cv.height / S }); };
   G.drawCard = (c, card, x, y, w, h, o = {}) => {
     const def = G.cardDef(card), rar = G.RAR[def.rarity], spell = card.kind === 'spell', t = o.time || 0, tier = card.tier || 1;
     w = Math.round(w); h = Math.round(h);
@@ -825,7 +827,7 @@ G.tierStar = (c, x, y, r, rarity) => { const R2 = r * 0.46, col = G.CBC ? (G.RAR
     const aw0 = w - Math.max(3, Math.round(w * 0.06)) * 2; // the art keeps the size it had before the frames grew thicker
     // the still parts of a face are kept as pictures (face(), below): the art, and what is written over it; between them goes the light that sweeps over the finest cards
     const art = (c) => { if (spell) drawSpellArt(c, card, def, ax, ay, aw, ah, t, aw0, mini ? ay + ah : plates ? py0 : ny); else drawArt(c, card, def, ax, ay, aw, ah, t, big, aw0, o.soft); };
-    const sweep = () => { if (rar.idx >= 4) { const gx = ax - aw + ((t * 0.6) % 2) * aw * 1.6, yb = plates ? py0 : ay + ah; c.fillStyle = 'rgba(255,255,255,0.18)'; c.beginPath(); c.moveTo(gx, yb); c.lineTo(gx + aw * 0.25, yb); c.lineTo(gx + aw * 0.75, ay); c.lineTo(gx + aw * 0.5, ay); c.fill(); } };
+    const sweep = () => { if (rar.idx >= 4) { const gx = ax - aw + ((t * 0.6) % 2) * aw * 1.6, yb = plates ? py0 : ay + ah; if (gx > ax + aw) return; c.fillStyle = 'rgba(255,255,255,0.035)'; for (let i = 0; i < 4; i++) { const d = aw * (0.2 - i * 0.06), x0 = gx + aw * 0.125; c.beginPath(); c.moveTo(x0 - d, yb); c.lineTo(x0 + d, yb); c.lineTo(x0 + aw * 0.5 + d, ay); c.lineTo(x0 + aw * 0.5 - d, ay); c.fill(); } } }; // (soft at both its edges: a hard bar of light that ran over the picture looked like a flicker)
     const over = (c) => {
     if (plates) { // the recessed panel under the plate: dark, with the art showing dimly through it
       const pg = c.createLinearGradient(0, ny, 0, ay + ah); pg.addColorStop(0, 'rgba(16,9,18,0.62)'); pg.addColorStop(1, 'rgba(10,6,12,0.76)');
@@ -876,7 +878,9 @@ G.tierStar = (c, x, y, r, rarity) => { const R2 = r * 0.46, col = G.CBC ? (G.RAR
     c.restore();
     // highlights go down before the frame and follow its silhouette: the frame covers their inner half, so none ever
     // crosses the border (a pulsing rarity halo, a coloured ring, the selected card's white outline)
-    if (o.halo) { c.save(); c.globalAlpha *= Math.max(0, 0.45 + Math.sin(G.time * 5) * 0.3); c.shadowColor = o.halo; c.shadowBlur = 6 * (G.S || 2); c.strokeStyle = o.halo; c.lineWidth = 5; c.lineJoin = 'round'; c.stroke(fr.sil); c.restore(); }
+    // (the light of its rarity round a card: one soft picture, painted once, that hardly breathes; o.haloA 0..1: how much of it. User, 28 Dec: "Ensure cards background lighting doesnt flicker weirdly in packs": it was blurred afresh every frame and swung
+    // between next to nothing and its full strength in little more than half a second)
+    if (o.halo && (o.haloA == null || o.haloA > 0.01)) { const q = haloOf(fr, o.halo, w, h); c.save(); c.globalAlpha *= (o.haloA == null ? 1 : Math.min(1, o.haloA)) * (0.6 + Math.sin(G.time * 1.7) * 0.05); c.imageSmoothingEnabled = true; c.drawImage(q.cv, -q.m, -q.m, q.w, q.h); c.restore(); }
     // a card that says EVOLVE(S) glows green all round: a soft wide band and a bright one inside it, breathing slowly
     if (o.evolve || (o.label && /^evolve/i.test(o.label))) { const a = 0.5 + 0.5 * Math.sin(G.time * 3.6), k = o.sel ? 4 : 0; c.save(); c.lineJoin = 'round'; c.strokeStyle = G.sg('#35e65c'); const A = c.globalAlpha; c.globalAlpha = A * (0.22 + 0.2 * a); c.lineWidth = 12 + k; c.stroke(fr.sil); c.globalAlpha = A * (0.82 + 0.18 * a); c.strokeStyle = G.sg('#5dff7c'); c.lineWidth = 6.5 + k; c.stroke(fr.sil); c.restore(); }
     else if (o.ring) { c.save(); c.globalAlpha *= o.ringA == null ? 1 : Math.max(0, Math.min(1, o.ringA)); c.strokeStyle = o.ring; c.lineWidth = o.sel ? 10 : 6.5; c.lineJoin = 'round'; c.stroke(fr.sil); c.restore(); }

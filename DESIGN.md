@@ -1465,6 +1465,12 @@ A place just taken is greyed out under its flag on the map, a beaten boss too. G
 ## v0.9.187
 - The team size bar is one smooth bar now, without any lines in it: in the shop, on the map, in the warband and before a battle.
 
+## v0.9.188
+- The opening story: the dark energy circles round the final boss now, behind and before him, and some of it lets go and floats away. It no longer pours out of his eyes.
+- In a fight, how many still stand on both sides is shown to the left of the stage, and the gold your money units have gathered to the right of it.
+- Castles: no more dark lines from the gate's towers down through the walls.
+- Packs: the light round the cards stays calm. It comes up softly as a card lands and hardly changes after that, the light that sweeps over the finest cards has soft edges, and a tap that skips ahead no longer makes the pack and its light vanish at a stroke.
+
 ## Next up / ideas
 - More spells and relics, and more map events
 - Real boss fights for each stage and the demon lord

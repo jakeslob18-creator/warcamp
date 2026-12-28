@@ -59,8 +59,8 @@
       for (let i = 0; i < Math.min(8, n * 2); i++) S.drops.push({ x: u.x, y: u.y, z: top(u) * 0.6, vx: (Math.sin(i * 2.4) * 40), vz: 60 + (i % 3) * 25, t: 0 });
     },
     carried(B) { let n = 0; for (const u of B.units) if (u.team === 0 && u.alive && u.purse) n += u.purse; return n; },
-    // drawn by BattleScene over the field (screen space): coins flying to the purse counter beside the "3 vs 4" score
-    drawHud(c, B, toScreen, t) {
+    // drawn by BattleScene over the field (screen space): coins flying to the purse counter, at (px, py): right of the stage's plaque
+    drawHud(c, B, toScreen, t, px = Math.round(G.W / 2 + 40), py = 2) {
       const S = B.econ;
       for (const u of B.units) { const m = u.econMark; if (!m || !u.alive || !m.v || !m.v.alive) continue; // a bounty taker's mark
         const [sx, sy] = toScreen(m.v.x, m.v.y - top(m.v) - 10), p = 0.6 + 0.4 * Math.sin(t * 8);
@@ -69,7 +69,7 @@
         c.globalAlpha = 1; G.txt(c, '$', sx, sy, '#ffd23a', 8, 'center', true); }
       if (!S || !S.has) return;
       const dt = S.last == null ? 0 : Math.max(0, Math.min(0.1, t - S.last)); S.last = t;
-      const px = Math.round(G.W / 2 + 40), py = 25, pw = 50, ph = 21, tx = px + 13, ty = py + 11; // the purse plaque, beside the "3 vs 4"
+      const pw = 50, ph = 21, tx = px + 13, ty = py + 11; // the purse plaque
       const carried = EC.carried(B);
       let arrived = 0;
       for (const q of S.coins) { q.t += dt;

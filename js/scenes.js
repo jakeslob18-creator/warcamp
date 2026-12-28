@@ -227,6 +227,7 @@ G.BattleScene = (kind, col = 0, keep = null) => {
     if (G.icons.coin) c.drawImage(G.icons.coin, x0, cy - 6, 12, 12); G.txt(c, m, x0 + 15, cy, '#ffd23a', fs, 'left', true);
     if (it) { G.txt(c, it, x0 + 19 + mw, cy, W.it >= RN.interestCap() ? '#ffe08a' : W.it ? '#8ee08a' : '#9a90a8', fs * 0.8, 'left', true);
       GOLD_TIP.name = `Your gold: ${m}`; GOLD_TIP.desc = bounty ? `Win, and you may claim the bounty of $${bounty.gold}${bounty.gem ? ' and a gem' : ''} instead of taming the beast.${W.total ? ` Interest pays $${W.total} on top, whichever you choose.` : ''}` : !W.lines.length ? 'If you win as things stand, this fight pays no gold.' : `If you win as things stand: ${W.lines.map(([l, v]) => `${l} +$${v}`).join(', ')}. In all +$${W.total}, which leaves you with $${Math.round((s.money || 0) + W.total)}. Interest is counted last, so what unused team slots pay counts toward it.`; G.hit(x, y, w, h, { info: { status: GOLD_TIP } }); }
+    return w;
   }
   const PAY = 0.28;
   function finish() {
@@ -302,7 +303,7 @@ G.BattleScene = (kind, col = 0, keep = null) => {
       if (live && !spellSel && !spellDrag) fieldHits();
       c.save(); c.beginPath(); c.rect(0, 0, G.W, FH); c.clip();
       c.translate(-cam.x * cam.z, -cam.y * cam.z); c.scale(cam.z, cam.z);
-      B.viewTop = cam.y + (phase === 'deploy' ? 25 : 47) / cam.z; // the world y under the title's plaque (and the fight's "3 vs 4"): health bars and status icons stay below it
+      B.viewTop = cam.y + (B.hudLow ? 48 : 25) / cam.z; // the world y under the title's plaque (and what hangs under it when there is no room beside it): health bars and status icons stay below it
       G.drawBattle(c, B, t);
       if (AMB) AMB.drawWorld(c, t);
       if (ORC) ORC.drawWorld(c, t);
@@ -311,14 +312,16 @@ G.BattleScene = (kind, col = 0, keep = null) => {
       if (aimSp && G.input.y < BT) { const sp = G.SPELLS[aimSp.id], r0 = G.spellTier ? G.spellTier(sp, aimSp.tier || 1).r : sp.radius, r = r0 > 200 ? 30 : r0, [wx, wy] = toWorld(G.input.x, G.input.y); c.strokeStyle = '#ffd23a'; c.lineWidth = 1.5 / cam.z; c.setLineDash([3, 2]); c.beginPath(); if (sp.aim) sp.aim(c, wx, wy, G.spellTier(sp, aimSp.tier || 1), B); else c.ellipse(wx, wy, r, r * 0.55, 0, 0, 7); c.stroke(); c.setLineDash([]); }
       c.restore();
       if (AMB) AMB.drawHud(c, t);
-      if (G.Econ && phase !== 'deploy') G.Econ.drawHud(c, B, toScreen, t); // coins flying to the purse counter (js/units/econ.js)
-      // header
-      { const label = `${G.BIOMES[s.stage].stage} · ${title}`; c.font = `700 12px ${G.FONT_H}`; const lw = Math.ceil(c.measureText(label).width) + 24;
-        if (phase !== 'deploy') goldPlate(c, t, 32, 2, 0, 22); // (before the fight it stands beside the Spells button: drawDeploy)
-        G.plaque(c, Math.round(G.W / 2 - lw / 2), 1, lw, 23); G.txt(c, label, G.W / 2, 13, kind === 'boss' ? '#ff6a5a' : kind === 'elite' ? '#ffc531' : beastCol || '#fff', 12, 'center', true, true); }
-      if (phase !== 'deploy') { const a = B.units.filter((u) => u.alive && u.team === 0).length, e = B.units.filter((u) => u.alive && u.team === 1 && u.gone !== 'lurk').length;
-        c.font = `700 12px ${G.FONT}`; const sw = Math.ceil(Math.max(c.measureText(`${a}`).width, c.measureText(`${e}`).width)), pw = 2 * (sw + 19); G.plaque(c, Math.round(G.W / 2 - pw / 2), 25, pw, 21); // (the same wooden plaque as the title, hung under it)
-        G.txt(c, `${a}`, G.W / 2 - 9, 36, '#7ab4ff', 12, 'right', true); G.txt(c, 'vs', G.W / 2, 36, '#e0d0b8', 9, 'center'); G.txt(c, `${e}`, G.W / 2 + 9, 36, '#ff7a72', 12, 'left', true); }
+      // header: the stage in the middle; in the fight how many still stand to the left of it, and what your money units have gathered to the right (user, 28 Dec: "Make the x vs x unit count sit to the left of the stage that
+      // currently sits above it, and have any gold collected by econ units sit on the opposite side, to the right of the stage ui")
+      { const label = `${G.BIOMES[s.stage].stage} · ${title}`, on = phase !== 'deploy'; c.font = `700 12px ${G.FONT_H}`; const lw = Math.ceil(c.measureText(label).width) + 24, x0 = Math.round(G.W / 2 - lw / 2), x1 = x0 + lw;
+        const gw = on ? goldPlate(c, t, 32, 2, 0, 22) || 0 : 0; // (before the fight it stands beside the Spells button: drawDeploy)
+        G.plaque(c, x0, 1, lw, 23); G.txt(c, label, G.W / 2, 13, kind === 'boss' ? '#ff6a5a' : kind === 'elite' ? '#ffc531' : beastCol || '#fff', 12, 'center', true, true);
+        if (on) { const a = B.units.filter((u) => u.alive && u.team === 0).length, e = B.units.filter((u) => u.alive && u.team === 1 && u.gone !== 'lurk').length;
+          c.font = `700 12px ${G.FONT}`; const sw = Math.ceil(Math.max(c.measureText(`${a}`).width, c.measureText(`${e}`).width)), pw = 2 * (sw + 19), low = x0 - 4 - pw < 32 + gw + 3 /* (no room beside a very long name: under its left end) */, px = low ? x0 : x0 - 4 - pw, py = low ? 26 : 2, side = x1 + 4 + 50 <= G.W - 65, m = px + pw / 2, my = py + 11;
+          G.plaque(c, px, py, pw, 21); G.txt(c, `${a}`, m - 9, my, '#7ab4ff', 12, 'right', true); G.txt(c, 'vs', m, my, '#e0d0b8', 9, 'center'); G.txt(c, `${e}`, m + 9, my, '#ff7a72', 12, 'left', true);
+          B.hudLow = low || (!side && B.econ && B.econ.has);
+          if (G.Econ) { G.Econ.drawHud(c, B, toScreen, t, side ? x1 + 4 : x1 - 50, side ? 2 : 26); } } } // (coins flying to it: js/units/econ.js)
       // zoom controls
       if (live) {
         const zy = phase === 'deploy' ? 3 : 25; // (in the corner; in the fight right under the Stats button there, the two of them as wide as it is)
@@ -416,7 +419,7 @@ G.BattleScene = (kind, col = 0, keep = null) => {
     // speed: ½× → 1× → 2× → 3×, and pause / resume underneath (paused: nothing moves, but details, stats and the menu still work)
     G.fightCtl(c, { TY, TCH, FH, speed, paused, B, speedTo: (v) => (speed = v), pause: () => (paused = !paused) });
     if (paused && !B.over) { const py = BT - 14; c.fillStyle = 'rgba(10,6,12,0.6)'; c.fillRect(0, py - 13, G.W, 26); G.txt(c, 'PAUSED', G.W / 2, py - 2, '#ffd23a', 16, 'center', true, true); G.txt(c, 'tap Resume to continue', G.W / 2, py + 9, '#cfc6d8', 8, 'center'); }
-    if (B.time > (G.SUDDEN_DEATH || 120)) G.txt(c, 'SUDDEN DEATH', G.W / 2, 56, '#ff4a4a', 14, 'center', true, true); // (under the "3 vs 4" counter)
+    if (B.time > (G.SUDDEN_DEATH || 120)) G.txt(c, 'SUDDEN DEATH', G.W / 2, 38, '#ff4a4a', 14, 'center', true, true); // (under the stage)
   }
   // ---------- battle stats: the Stats button (top-right corner) slides out a panel on the right with each unit's share of
   // damage dealt, healing done and damage tanked (raw, before armor). Live during the fight (refreshed a few times a

@@ -819,7 +819,7 @@ G.TitleScene = () => {
         G.prose(c, `Your current run${info ? ` (at ${info.where}, ${info.units} unit${info.units === 1 ? '' : 's'}, $${info.money})` : ''} will be deleted. This can't be undone.`, PX + 18, PY + 45, PW - 36, { col: '#f0e4c8', h: 54 });
         G.button(c, 'Keep my run', PX + 18, PY + PH - 50, 147, 38, '#3d6bff', () => { confirmNew = false; }, { size: 15 });
         G.button(c, 'Start new', PX + PW - 165, PY + PH - 50, 147, 38, '#c0402a', startNew, { size: 15 });
-        G.txt(c, 'v0.9.187', G.W / 2, G.H - 12, '#a098b0', 10, 'center'); return;
+        G.txt(c, 'v0.9.188', G.W / 2, G.H - 12, '#a098b0', 10, 'center'); return;
       }
       if (has) { // a run in progress: Continue is the big button; New Run sits apart below it, smaller, and asks first
         G.button(c, 'Continue', G.W / 2 - 90, 182 + oy, 180, 36, '#3d6bff', () => G.continueRun(), { size: 15 }); // (js/resume.js)
@@ -832,7 +832,7 @@ G.TitleScene = () => {
       // the three saves, bottom right: small tabs like those of the records page; over them what the chosen one holds
       { const w = 62, h = 22, y = G.H - h - 9; let x = G.W - 8 - RN.slots * (w + 4) + 4; const I = RN.saveInfo(), note = I ? (I.over ? `Fallen at ${I.where}` : `${I.where} · ${I.units} unit${I.units === 1 ? '' : 's'} · $${I.money}`) : 'Empty'; G.txt(c, note, G.W - 9, y - 9, I ? '#e8dcc0' : '#a89cb4', G.bodyPx('note', 10), 'right');
         for (let k = 1; k <= RN.slots; k++, x += w + 4) { const on = k === RN.slot; G.button(c, `Save ${k}`, x, y, w, h, on ? '#b08a2a' : '#4a3e58', () => { if (!on) RN.useSlot(k); }, { size: 11 }); if (!on && RN.hasSave(k)) { c.fillStyle = '#140c10'; c.fillRect(x + w - 8, y - 2, 6, 6); c.fillStyle = '#ffd23a'; c.fillRect(x + w - 7, y - 1, 4, 4); } } } // (a gold stud: a run waits in there)
-      G.txt(c, 'v0.9.187', G.W / 2, G.H - 12, '#a098b0', 10, 'center'); if (G.Menu.slow) G.hit(G.W / 2 - 34, G.H - 22, 68, 22, { click: () => G.Menu.slow() }); // (js/slowlog.js)
+      G.txt(c, 'v0.9.188', G.W / 2, G.H - 12, '#a098b0', 10, 'center'); if (G.Menu.slow) G.hit(G.W / 2 - 34, G.H - 22, 68, 22, { click: () => G.Menu.slow() }); // (js/slowlog.js)
     },
   };
 };
@@ -901,7 +901,7 @@ G.PackScene = (kind, cards, o = {}) => {
   const CUT = 0.42, SLASH = 0.085, POP = 0.52, GAPE = 0.34, OPEN = 1.14, cued = {}, cue = (name, at) => { const s = at - lead + 0.035; if (cued[name] || pt + 0.02 < s) return; cued[name] = 1; if (pt < at + 0.12 || name === 'pack') G.Sfx.play(name, { wait: Math.max(0, s - pt) }); };
   // Nothing calls a sound back once it is asked for, so (user, 26 Dec: the cut was heard before it was seen) from the first one on the opening goes by the real clock, however long a picture takes: a frame that hangs makes it leap ahead, never fall behind its sounds.
   // And the device's word on its delay is taken with care (lead): the least it has said since the pack appeared, only three quarters of that, and never more than a tenth of a second. A sound a few hundredths late still seems to belong to what is seen, one that comes before it never does
-  let lead = 9, was = 0, skip = false; const clock = (dt) => { const now = performance.now(), real = (now - was) / 1000; was = now; lead = Math.min(lead, G.Sfx.lag * 0.75, 0.1); return phase === 'pack' && cued.packSlice ? Math.max(dt, real) : dt; };
+  let lead = 9, was = 0, skip = false, rush = false; const clock = (dt) => { const now = performance.now(), real = (now - was) / 1000; was = now; lead = Math.min(lead, G.Sfx.lag * 0.75, 0.1); return phase === 'pack' && cued.packSlice ? Math.max(dt, real) : dt; };
   const STAG = n <= 3 ? 0.155 : n <= 4 ? 0.14 : 0.125, DOWN = 0.24, RISE = 0.25, FLY = 0.36, T0 = (i) => DOWN * 0.8 + i * STAG, OUT = T0(cards.length - 1) + RISE, GONE = OUT + 0.42, END = OUT + FLY + 0.32;
   const HOVER = () => (foot ? 3 : 1.5); // how far a card rises under the mouse here (it stays clear of the title)
   const sm = (v) => { v = Math.max(0, Math.min(1, v)); return v * v * (3 - 2 * v); };
@@ -950,7 +950,7 @@ G.PackScene = (kind, cards, o = {}) => {
         () => { for (const cd of cards) glow(G.RAR[cdef(cd).rarity].color); takeY(0); if (SPC) shafts(); }, ...Array.from({ length: G.LOGO_STEPS || 0 }, (_, f) => () => G.logoStep(f))].map(at);
     },
     update(dt) {
-      dt = clock(dt); pt += dt; if (popS >= 0) popS += dt; dt = Math.min(dt, 0.05); if (done && !G.fade && G.scene === this && performance.now() - doneAt > 1500) onward();
+      dt = clock(dt); pt += dt * (rush && phase === 'reveal' && pt < END ? 7 : 1) /* (a tap: the rest of it in a third of a second, light and all, not in one leap) */; if (popS >= 0) popS += dt; dt = Math.min(dt, 0.05); if (done && !G.fade && G.scene === this && performance.now() - doneAt > 1500) onward();
       if (skip && phase === 'pack' && pt < OPEN && (!cued.packSlice || pt > POP + 0.12)) { pt = OPEN; if (!burst) { burst = true; spawnMotes(); } }
       if (phase === 'pack') { cue('packSlice', CUT - 0.024); cue('packPop', POP); cue('pack', OPEN); }
       if (phase === 'pack' && pt > POP + 0.25 && !burst) { burst = true; spawnMotes(); }
@@ -962,7 +962,7 @@ G.PackScene = (kind, cards, o = {}) => {
     },
     draw(c, t) {
       lay();
-      G.hit(0, 0, G.W, G.H, { click: () => { if (phase === 'reveal' && pt < END) pt = END; if (G.handSel) G.handSel = null; if (sel >= 0 && !done) { sel = -1; G.Sfx.play('cardSelect'); } } }); // tapping nothing puts the picked card (pack or hand) down
+      G.hit(0, 0, G.W, G.H, { click: () => { if (phase === 'reveal' && pt < END) rush = true; if (G.handSel) G.handSel = null; if (sel >= 0 && !done) { sel = -1; G.Sfx.play('cardSelect'); } } }); // tapping nothing puts the picked card (pack or hand) down
       const gr = c.createRadialGradient(G.W / 2, 150, 10, G.W / 2, 150, 380 * Math.max(1, G.W / 640)); gr.addColorStop(0, '#3a2a4a'); gr.addColorStop(1, '#120a16'); c.fillStyle = gr; c.fillRect(0, 0, G.W, G.H);
       for (let i = 0; i < 30; i++) { c.fillStyle = 'rgba(255,220,150,0.25)'; const yy = (i * 53 - t * 14 * (1 + i % 3)) % G.H; c.fillRect((i * 97 + t * 10) % G.W, yy < 0 ? yy + G.H : yy, 1, 1); }
       const P = pack(), e0 = phase === 'pack' ? 0 : sm(pt / DOWN), sink = phase === 'pack' ? 0 : Math.pow(Math.max(0, Math.min(1, (pt - OUT - 0.02) / 0.5)), 2);
@@ -1019,7 +1019,7 @@ G.PackScene = (kind, cards, o = {}) => {
           if (front && isR) relCard(c, cd, -cw / 2, -ch / 2, cw, ch, t); else if (front) G.drawCard(c, cd, -cw / 2, -ch / 2, cw, ch, { time: t, sel: sel === i }); else drawBack(c, -cw / 2, -ch / 2, cw, ch);
           c.restore();
         } else if (isR) G.liftFx(c, cd, fx, y, cw, ch, { sel: sel === i, liftPx: HOVER() }, G.itemPath({ type: 'relic', id: cd.id }, cw, ch), (c2, X, Y) => relCard(c2, cd, X, Y, cw, ch, t, sel === i));
-        else { const evolve = front && !done && RN.evolves(cd); G.drawCardFx(c, cd, fx, y, cw, ch, { time: t, sel: sel === i, liftPx: HOVER(), evolve, halo: front && !evolve && rar.idx >= 3 ? rar.color : null }); }
+        else { const evolve = front && !done && RN.evolves(cd); G.drawCardFx(c, cd, fx, y, cw, ch, { time: t, sel: sel === i, liftPx: HOVER(), evolve, halo: front && !evolve && rar.idx >= 3 ? rar.color : null, haloA: sm((pt - t0 - FLY - 0.05) / 0.55) }); /* (it comes up as the light it landed in goes down) */ }
         if (front && settled) {
           if (!isR && !done && sel !== i && RN.evolves(cd)) G.txt(c, 'EVOLVES!', fx + cw / 2, y + ch + G.frameBelow(cw) + 9, '#7dff8a', 11, 'center', true, true); // (once taken, the card is in the hand: don't flash a false 'evolves'; the chosen card's line below says it)
         }
