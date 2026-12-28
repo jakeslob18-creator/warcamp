@@ -292,6 +292,7 @@ for (const k in G.UNITS) { const a = G.UNITS[k].ability; if (a) a.up = G.ABILITY
 
 // ===== TRAITS (TFT-style). Count = DISTINCT card types fielded with that trait. =====
 // vals[i] is the effect strength at level i+1 (read by battle.js).
+G.SOLO = [0, 0.25, 0.5]; // (what Giants do more to an enemy that stands alone, by the level of their bonus)
 G.TRAITS = {
   // (v0.9.127: each bonus measured with and without in 3,600 fights of one-species armies: Undead +64 points of margin, Goblins 46, Plants 43, Aberrations 42, Dragonkind 37, Elves 36, Angels 33, Giants 33, Beasts 32, Humans 31, Orcs 28, Constructs 27, Demons 25; brought closer together)
   // --- species: unique effects --- (mine: n: the player's alone from that level on, so that an enemy army of one kind doesn't get it: G.foeTraits)
@@ -307,8 +308,8 @@ G.TRAITS = {
     mine: 3, icon: 'crown', color: '#6a7bd8',
     about: 'Your strongest Dragonkind wears the crown of bones: it gains 25% of all the others\' attack and health.',
     levels: ['Dragonkind +4% attack and health.', 'Dragonkind +8% attack and health.', 'Dragonkind +12% attack and health.'] },
-  Giants:     { name: 'Giants', kind: 'species', thresholds: [1, 2, 4], vals: [0.22, 0.5, 0.78], mine: 3, icon: 'stone', color: '#b07a52',
-    levels: ['Colossus: Giants +22% max HP.', 'Colossus: Giants +50% max HP and cannot be stunned.', 'Colossus: Giants +78% max HP, cannot be stunned, and their blows shake the ground: half the damage to every enemy around the target.'] },
+  Giants:     { name: 'Giants', kind: 'species', thresholds: [1, 2, 4], vals: [0.22, 0.4, 0.58], mine: 3, icon: 'stone', color: '#b07a52',
+    levels: ['Colossus: Giants +22% max HP.', 'Colossus: Giants +40% max HP, cannot be stunned, and deal +25% damage to an enemy that stands alone.', 'Colossus: Giants +58% max HP, cannot be stunned, and their blows shake the ground: half the damage to every enemy around the target, or +50% to one that stands alone.'] },
   Beasts:     { name: 'Beasts', kind: 'species', thresholds: [2, 4, 6], vals: [0.18, 0.36, 0.48], mine: 3, icon: 'paw', color: '#a08060',
     levels: ['Pack hunger: Beasts heal 18% of damage dealt.', 'Pack hunger: Beasts heal 36% of damage dealt.', 'Pack hunger: Beasts heal 48% of damage dealt, and every kill drives the whole pack wild: +30% attack speed for 4s.'] },
   Plants:     { name: 'Plants', kind: 'species', thresholds: [2, 4, 6], vals: [0.3, 0.5, 0.65], mine: 3, icon: 'leaf', color: '#3fae7a',

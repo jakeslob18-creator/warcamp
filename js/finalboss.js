@@ -106,6 +106,21 @@ G.finalPick = (seed, n) => { let h = Math.imul(seed | 0, 2654435761) >>> 0; h = 
   //   label                      ('Accolades')
   // }
   // ===================================================================================================================
+  // HE STANDS BACK UP (user, 28 Dec: "Make it so the final boss' have a reanimation of them standing back up, rather than spawning back when they go into their 2nd phase. Just like how units can revive as zombies, but they stand back up with the revive in a smooth
+  // transition"): the husk stirs, what is in it burns through (the last form, slumped just as he lies there, comes up from under the first), it heaves once, sinks back, and gets to its feet. r.t: seconds into the rising; it stands at STAND, a moment before the second form is there to fight.
+  // key: the last form's sprite; col: { husk, tint }. The pictures are the two forms' own 'limp' ones (js/eight.js), painted while the box of the false victory stands there (ctl.ready)
+  const UP = [[0, 0], [0.75, 0], [0.98, 0.2], [1.16, 0.12], [1.3, 0.16], [2.08, 1]], UPS = 20, STAND = 2.08;
+  FB.upPose = (i) => ({ limp: 1, s: i / UPS }); FB.UPS = UPS;
+  FB.standUp = (c, t, f, r, key, col) => {
+    const L = G.Eight && G.Eight.lives(key), a = f.husk || (f.husk = f.fr); let i = 0; while (i < UP.length - 2 && UP[i + 1][0] <= r.t) i++; const [t0, u0] = UP[i], [t1, u1] = UP[i + 1], up = u0 + (u1 - u0) * ease((r.t - t0) / (t1 - t0)), mix = ease((r.t - 0.3) / 0.5), sh = r.t < 1.2 ? Math.round(Math.sin(t * 61) * 1.4 * clamp01(r.t / 0.3)) : 0, hot = Math.sin(Math.PI * clamp01((r.t - 0.1) / 1.3)), T = G.tintOf;
+    const b = L ? G.Eight.frame(key, 1, 'e', FB.upPose(Math.round((1 - up) * UPS))) : (() => { try { return G.Art.sprite(key, 1).walk[0]; } catch (e) { return null; } })();
+    const lay = (fr, al, q) => { if (!fr || al <= 0.01) return; const x = -Math.round(fr.ax), y = -Math.round(fr.ay); c.globalAlpha = al; c.drawImage(fr.c, x, y); const d = al * 0.66 * (1 - ease(q)); if (T && d > 0.01) { c.globalAlpha = d; c.drawImage(T(fr.c, col.husk), x, y); } if (T && hot > 0.01) { c.globalAlpha = al * 0.4 * hot; c.drawImage(T(fr.c, col.tint), x, y); } };
+    c.save(); c.translate(Math.round(f.x) + sh, Math.round(f.y)); if ((f.face || -1) < 0) c.scale(-1, 1); if (!L && b) c.scale(1, 0.68 + 0.32 * up);
+    lay(a, mix < 0.5 ? 1 : 1 - (mix - 0.5) * 2, 0); lay(b, Math.min(1, mix * 2), up); c.restore();
+    if (b && mix > 0.5) f.fr = b; }; // (ctl.face: the light in his eyes goes up with him)
+  // a low fire round him on the ground while it happens, and one ring running out from him as he stands
+  FB.riseGlow = (c, t, f, r, col) => { const a = clamp01(r.t / 0.5) * (1 - clamp01((r.t - 2.5) / 0.5)), w = 44 + 26 * ease(r.t / 1.6) + 3 * Math.sin(t * 9); c.save(); c.translate(Math.round(f.x), Math.round(f.y)); c.scale(1, 0.4); const g = c.createRadialGradient(0, 0, 2, 0, 0, w); g.addColorStop(0, rgba(col.core, 0.5 * a)); g.addColorStop(0.35, rgba(col.a, 0.42 * a)); g.addColorStop(1, rgba(col.b, 0)); c.fillStyle = g; c.beginPath(); c.arc(0, 0, w, 0, 7); c.fill(); c.restore();
+    const q = clamp01((r.t - 1.7) / 0.7); if (q > 0 && q < 1) { c.strokeStyle = rgba(col.ring, 0.8 * (1 - q)); c.lineWidth = 2; c.beginPath(); c.ellipse(f.x, f.y, 26 + 70 * ease(q), (26 + 70 * ease(q)) * 0.36, 0, 0, 7); c.stroke(); } };
   FB.controller = (getB, s, restart, spec) => {
     const PK = spec.phaseKey || 'finalPhase', P1K = spec.p1Key || 'finalP1', col = Object.assign({ husk: '#2a2a2a', a: '#ff8a2a', b: '#ff3a1a', core: '#fff4e0', ring: '#ffb04a' }, spec.col || {});
     const RISE_AT = spec.riseAt || 3.9, SPAWN_AT = spec.spawnAt || 2.2;
@@ -140,7 +155,7 @@ G.finalPick = (seed, n) => { let h = Math.imul(seed | 0, 2654435761) >>> 0; h = 
     // the pictures of his scene: painted while the screen is black before the fight (js/ui.js making()), or in the quiet of the false victory
     const cine = spec.cine || {}, art = {}, W = (ctl.W = G.WinBreak.board());
     ctl.pic = (k) => { if (art[k] === undefined) { art[k] = null; art[k] = cine.art[k](ctl); } return art[k]; };
-    ctl.ready = () => (ctl.stage !== 1 ? [] : [() => { if (spec.sprite2) G.Art.sprite(spec.sprite2, 1); }].concat(Object.keys(cine.art || {}).filter((k) => art[k] === undefined).map((k) => () => { ctl.pic(k); }))); // (his last form first: it is the largest of them, and used to be painted the moment he climbs out of the ground)
+    ctl.ready = () => (ctl.stage !== 1 ? [] : [() => { if (spec.sprite2) G.Art.sprite(spec.sprite2, 1); }].concat(Object.keys(cine.art || {}).filter((k) => art[k] === undefined).map((k) => () => { ctl.pic(k); }), spec.sprite2 && G.Eight && G.Eight.lives(spec.sprite2) ? Array.from({ length: UPS + 1 }, (_, i) => () => { G.Eight.frame(spec.sprite2, 1, 'e', FB.upPose(UPS - i)); }) : [])); // (his last form first: it is the largest of them, and used to be painted the moment he climbs out of the ground)
     // js/scenes.js drawResult has just drawn the box of the false victory (o: what is on it, js/winbreak.js W.fit): get ready for it, or take it as it is once the button was pressed
     ctl.box = (c, o) => {
       if (!ctl.fake()) return; const c2 = ctl.cin; if (W.fit(o)) { if (cine.box) cine.box(ctl, W); for (const f of ctl.ready()) W.job(f); }
@@ -164,7 +179,7 @@ G.finalPick = (seed, n) => { let h = Math.imul(seed | 0, 2654435761) >>> 0; h = 
       if (r) {
         r.t += dt;
         const f = B && B.finalFall;
-        if (B && r.t > 0.2 && !r.cr) { r.cr = true; if (B.T && B.T.crater && f) B.T.crater(f.x, f.y, 14); B.shake = Math.max(B.shake || 0, 8); G.Sfx.play('boom'); }
+        if (B && r.t > 0.35 && !r.cr) { r.cr = true; B.shake = Math.max(B.shake || 0, 4); G.Sfx.play('boom'); } if (B && r.t > 1.3 && !r.cr2) { r.cr2 = true; B.shake = Math.max(B.shake || 0, 7); G.Sfx.play('thud'); if (B.api && B.api.FX && f) B.api.FX.dust(f.x, f.y, 16); }
         if (f && r.t < SPAWN_AT && B.api && spec.riseFx) spec.riseFx(B.api, f, dt);
         if (!r.spawned && r.t > SPAWN_AT) { r.spawned = true; if (B) spec.revive(B); ctl.stage = 2; s[PK] = 2; s.inBattle = s.node; G.Run.save(); restart(); }
         if (r.t > 3) { ctl.rise = null; ctl.cin = null; W.free(); for (const k in art) delete art[k]; }
@@ -179,34 +194,16 @@ G.finalPick = (seed, n) => { let h = Math.imul(seed | 0, 2654435761) >>> 0; h = 
       if (ctl.stage === 2 && B.over && B.winner === 0 && G.Story && G.Story.seep) { if (ctl.dark == null) { ctl.dark = t; const u = B.units.find((q) => q.card && q.card.uid === 'boss2') || B.units.find((q) => q.team === 1 && q.card && q.card.boss); ctl.from = u ? [u.x, u.y - 14] : [500, 150]; } const a = t - ctl.dark - 0.3; if (a > 0) G.Story.seep(c, t, [ctl.from[0], ctl.from[1], 22, 12], [26, 150 + (((B.T && B.T.H) || 272) - 272) / 2], clamp01(a / 2.5), { n: 40, s: 0.17, big: 1.1 }); }
       if (spec.drawWorld && spec.drawWorld(c, t, ctl, B) === true) return;
       const f = B.finalFall, r = ctl.rise;
-      if (f && f.spr && (!r || r.t < 1.2)) { // the husk: on his knees, slumped, dark and smoking
-        const src = f.spr.walk[0]._src, sink = ease(f.t / 1.1), fr = (src && G.Eight && G.Eight.lives(src.key) && G.Eight.frame(src.key, src.tier, 'e', { limp: 1, s: Math.round(sink * 12) / 12 })) || f.spr.walk[0], cl = Math.min(1, f.t / 0.8), fade = r ? 1 - clamp01((r.t - 0.4) / 0.8) : 1; f.fr = fr;
+      if (f && f.spr && !r) { // the husk: on his knees, slumped, dark and smoking
+        const src = f.spr.walk[0]._src, sink = ease(f.t / 1.1), fr = (src && G.Eight && G.Eight.lives(src.key) && G.Eight.frame(src.key, src.tier, 'e', { limp: 1, s: Math.round(sink * 12) / 12 })) || f.spr.walk[0], cl = Math.min(1, f.t / 0.8), fade = 1; f.fr = fr;
         c.save(); c.translate(Math.round(f.x), Math.round(f.y)); if ((f.face || -1) < 0) c.scale(-1, 1);
         c.globalAlpha = fade; if (fr === f.spr.walk[0]) { c.scale(1, 1 - 0.32 * sink); c.rotate(0.12 * sink); } // (painted sinking to his knees, js/eight/bosses.js: never a squashed picture)
         c.drawImage(fr.c, -Math.round(fr.ax), -Math.round(fr.ay));
         c.globalAlpha = fade * (0.35 + 0.35 * cl); c.drawImage(G.tintOf ? G.tintOf(fr.c, col.husk) : fr.c, -Math.round(fr.ax), -Math.round(fr.ay));
-        if (r) { c.globalAlpha = fade * clamp01(r.t / 0.5) * 0.8; c.drawImage(G.tintOf ? G.tintOf(fr.c, col.tint || col.ring) : fr.c, -Math.round(fr.ax), -Math.round(fr.ay)); }
         c.restore();
         if (!r && Math.random() < 0.35) { c.fillStyle = rgba(col.husk, 0.5); const sx = f.x + (Math.random() - 0.5) * 40, sy = f.y - Math.random() * 70; c.fillRect(sx | 0, sy | 0, 2, 2); }
       }
-      if (r && f) { // a column of fire, and his last form climbing out of the earth
-        const a = clamp01(r.t / 0.4) * (1 - clamp01((r.t - 2.6) / 0.4));
-        const colH = 40 + 160 * ease(r.t / 1.2), w0 = 30 + 20 * Math.sin(t * 7);
-        const gr = c.createLinearGradient(0, f.y - colH, 0, f.y);
-        gr.addColorStop(0, rgba(col.a, 0)); gr.addColorStop(0.5, rgba(col.a, 0.35 * a)); gr.addColorStop(1, rgba(col.b, 0.5 * a));
-        c.fillStyle = gr; c.fillRect(f.x - w0 / 2, f.y - colH, w0, colH);
-        c.fillStyle = rgba(col.core, 0.55 * a); c.fillRect(f.x - 3, f.y - colH * 0.9, 6, colH * 0.9);
-        c.strokeStyle = rgba(col.ring, 0.8 * a); c.lineWidth = 2; c.beginPath(); c.ellipse(f.x, f.y, 30 + 40 * ease(r.t / 1.4), 10 + 14 * ease(r.t / 1.4), 0, 0, 7); c.stroke();
-        if (r.t > 0.7 && !r.spawned && spec.sprite2) { // rising: clipped at the ground line, so he climbs up out of it
-          let S2 = null; try { S2 = G.Art.sprite(spec.sprite2, 1); } catch (e) { S2 = null; }
-          if (S2) { const up = ease((r.t - 0.7) / 1.4), L2 = G.Eight && G.Eight.lives(spec.sprite2), at = up < 0.6 ? 4.5 : Math.max(0.5, 4.5 - Math.floor((up - 0.6) / 0.1)), fr = (L2 && G.Eight.frame(spec.sprite2, 1, 'e', { k: Math.floor(at / L2.atk * 9), s: at / L2.atk })) || S2.atk[0], sc = L2 ? 1 : 0.82 + 0.18 * up; // (arms flung up as he climbs, coming down as he stands)
-            c.save(); c.beginPath(); c.rect(f.x - 200, f.y - 400, 400, 400 + 2); c.clip();
-            c.translate(Math.round(f.x), Math.round(f.y + (1 - up) * fr.ay * 0.95)); if ((f.face || -1) < 0) c.scale(-1, 1); c.scale(sc, sc);
-            c.drawImage(fr.c, -Math.round(fr.ax), -Math.round(fr.ay));
-            c.globalAlpha = 0.5 * (1 - up); c.drawImage(G.tintOf ? G.tintOf(fr.c, col.tint || col.ring) : fr.c, -Math.round(fr.ax), -Math.round(fr.ay));
-            c.restore(); }
-        }
-      }
+      if (r && f) { FB.riseGlow(c, t, f, r, col); if (!r.spawned && spec.sprite2) FB.standUp(c, t, f, r, spec.sprite2, { husk: col.husk, tint: col.tint || col.ring }); } // (the light of it at his feet, and he gets up)
     };
     // on screen: the hand's own cinematic (the box is drawn by it, as it was when the button was pressed)
     ctl.drawScreen = (c, t) => {

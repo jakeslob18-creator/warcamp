@@ -192,6 +192,29 @@
   // ---------------------------------------------------------------- 2D dressing (drawn over a piece before it is finished)
   // dressing is queued as [fn(P, ox, oy)] in ground coords; ox/oy turn ground+height into the piece's canvas
   const dec = (Pc, fn) => Pc.dec.push(fn);
+  // the skull that is the gate of the castles of bone, in the units' own paint (js/hyart.js): a horned demon's, in profile with its face turned a little to the field, its jaws wide open over the road (user, 28 Dec: "Update the skull on the bone castle in the 3-x bosses to look a bit better.")
+  // k: px to a unit. -> { c, ax, ay (the ground under its jaw's hinge), eyes: [[x, y] near, far] from there, mouth }
+  const skullPic = (K, k) => {
+    const Hy = G.Hy, S = Hy.stage3({ c: -0.93, s: 0.37 }, k, { l: 52, r: 50, up: 108, dn: 22, line: '#120e12' }), BN = { c: sh(K.light, -0.12), q: { tex: 'bone', id: 'gk' } }, B2 = { c: sh(K.stone, -0.06), q: { tex: 'bone', id: 'gj' } }, HN = { c: sh(K.stone, -0.3), q: { tex: 'horn', id: 'gh' } }, TT = { c: sh(K.light, 0.22), q: { tex: 'bone', id: 'gt' } }, DK = '#15110f', L3 = (P, c, q) => S.limb3(P.map((p) => [p[0], p[1], p[2] + 6, p[3]]), c, q), T3 = (P, c, q) => S.tube3(P.map((p) => [p[0], p[1], p[2] + 6, p[3]]), c, q), E3 = (p, R, c) => S.ball3([p[0], p[1], p[2] + 6], R, c) /* (6: how much wider its jaws stand open than they were drawn) */, two = [1, -1]; // (-1: the near side)
+    const pts2 = (P) => P.map((p) => { const a = S.p3(p[0], p[1], p[2] + 6); return [a[0] / k, a[1] / k]; });
+    for (const s of two) { S.part('horn' + s, { kin: [] }); L3([[-13, s * 9, 47, 6.6], [-22, s * 17, 57, 6.4], [-27, s * 23, 69, 5.6], [-22, s * 26, 82, 4.4], [-9, s * 25, 92, 2.9], [4, s * 21, 97, 0.7]], HN, { mk: 1 }); S.part('root' + s, { kin: [] }); L3([[-10, s * 7, 43.5, 7.4], [-16, s * 12, 50.5, 7.6]], BN, { mk: 1 }); }
+    S.part('maw', { kin: [] }); S.poly3([[-20, 0, 34], [27, 0, 27], [31, 0, 4], [-14, 0, 3]], DK); 
+    // the lower jaw: up from the ground to its hinge behind the cheek
+    for (const s of two) { S.part('jaw' + s, { kin: ['jaw' + -s] }); S.limb3([[-23, s * 12, 33, 3.8], [-23, s * 12.5, 18, 5.2], [-12, s * 12, 5.6, 5.4], [6, s * 9.5, 3.4, 4.6], [22, s * 6, 4.4, 4.2], [31, s * 1.5, 6, 3.8]], B2, { mk: 1 }); }
+    for (const s of two) { S.part('low' + s, { kin: [] }); for (const [f, z, h] of [[-3, 10.4, 5], [4, 9.6, 6.5], [11, 8.4, 6], [18, 7, 7], [24.5, 5, 7.5], [30, 2.4, 12]]) S.tube3([[f, s * z, 6.4, 2.1], [f + 0.6, s * z, 6.4 + h * 0.6, 1.5], [f + (h > 9 ? -1.6 : 0.4), s * z * 0.96, 6.4 + h, 0.4]], TT, { mk: 0.5 }); }
+    // the braincase, the face running out into the snout
+    S.part('case', { kin: ['face', 'root1', 'root-1'] }); E3([-15, 0, 38], [16.5, 14.5, 14.5], BN); E3([-22, 0, 30], [10, 12.5, 10], BN);
+    S.part('face', { kin: ['case'] }); L3([[-8, 0, 37, 13], [4, 0, 34.5, 11.8], [16, 0, 30.5, 9.8], [27, 0, 27.5, 7.8], [34, 0, 25, 5.6]], BN, { mk: 1 });
+    for (const s of two) { S.part('cheek' + s, { kin: ['face', 'case'] }); L3([[19, s * 8, 25, 3.2], [9, s * 12, 27.6, 4], [-2, s * 14.6, 27.4, 4.2], [-14, s * 14.8, 28.6, 4], [-22, s * 13.4, 27.6, 4.2]], BN, { mk: 1 }); }
+    // the teeth of the upper jaw, the great fang in front
+    for (const s of two) { S.part('up' + s, { kin: [] }); for (const [f, z, h] of [[2, 11.6, 5], [8, 10.8, 6.5], [14, 9.6, 6], [20, 8.4, 7.5], [26, 6.8, 8.5], [32, 4.4, 15]]) T3([[f, s * z, 22.6, 2.3], [f + 0.4, s * z, 22.6 - h * 0.55, 1.8], [f + (h > 12 ? -2.4 : -0.4), s * z * 0.96, 22.6 - h, 0.4]], TT, { mk: 0.5 }); }
+    S.part('gum', { kin: ['face', 'cheek1', 'cheek-1'] }); for (const s of two) L3([[0, s * 11.6, 23.6, 2.3], [14, s * 9.8, 22.8, 2.2], [26, s * 7, 22.2, 2.2], [34, s * 3.4, 22, 2.4]], B2, { mk: 1 });
+    // the hollows: eyes under a heavy brow, the nose
+    for (const s of two) { S.part('eye' + s, { kin: ['face'] }); E3([3.4, s * 11.2, 35.6], [7.4, 3.4, 6], DK); S.part('nose' + s, { kin: ['face'] }); E3([31, s * 4.6, 29], [4.6, 2.6, 3.4], DK); E3([26.6, s * 6.2, 30.6], [2.4, 1.6, 1.6], DK); S.part('brow' + s, { kin: ['case'] }); L3([[-9, s * 12, 41, 3.4], [-1, s * 12.6, 43.4, 4], [8, s * 10.4, 41, 3.6], [15, s * 7, 36, 2.4]], BN, { mk: 1 }); }
+    S.part('ridge', { kin: ['face', 'case'] }); for (const f of [8, 15, 22, 28]) E3([f, 0, 46.4 - (f - 8) * 0.62], [2.8, 2.2, 2.2], BN);
+    const line = (P, c = '#5e5340', w = 0.9) => S.path(pts2(P).map((p) => [p[0], p[1], 60]), w, c, { on: 1, z: 60 });
+    line([[-16, -14, 39.5], [-22, -12.6, 38]]); line([[17, -8.6, 34], [20, -8.8, 30], [18, -9, 27]]); line([[-24, -10, 45], [-26, -11, 38], [-24, -12.6, 33]]);
+    const f = S.done(), e = (p) => { const a = S.p3(p[0], p[1], p[2] + 6); return [a[0], a[1]]; }; return { c: f.c, ax: f.ax, ay: f.ay, eyes: [e([4, -12.6, 35.6])], mouth: e([10, 0, 9]) }; };
   function bake(Pc, fin) {
     const [c, g] = G.Art.canvas(Pc.w, Pc.h), im = g.createImageData(Pc.w, Pc.h); im.data.set(Pc.d); g.putImageData(im, 0, 0);
     if (Pc.dec.length) { const P = G.Art.pen(g), at = (x, y, z = 0) => { const s = prj(x, y, z); return [s[0] - Pc.x0, s[1] - Pc.y0]; }; for (const f of Pc.dec) f(P, at, g); }
@@ -619,8 +642,8 @@
         out.cutS = (x) => FS[1] + 1 - Math.max(0, x - FS[0]) * 0.16; out.key = FS[1] + 5; out.yN = FN[1] - 4; }
       else if (t === 'skull') { // a giant horned skull for a gate, in profile: it bites at the field, and the road runs in between its jaws
         { const w = [[FN[0] + 16, FN[1] + 4], [FS[0] + 6, FS[1] - 2], [FS[0] + D + 2, FS[1] - 2], [FN[0] + D + 2, FN[1] + 4]]; prism(Pc, w, 0, H * 0.55, sideTex('bone', K.stone, 3), topTex('bone', K.light, 3)); } // the charnel house behind it, on the wall's line
-        const s = big * 0.98, ox = FS[0] - 12, oy = FS[1] - 2, Q = (x, y) => [ox + x * s, oy + y * s, 0]; sideSkull(Pc, Q, s);
-        { const e1 = Q(9, -33), e2 = Q(-0.5, -34), a = prj(...e2), b = prj(...e1); fxs.push({ f: ['eyes', a[0], a[1], b[0], b[1], 6], ox: 0, oy: 0, ph: gy }); const m = Q(4, -6); glow(m[0], m[1] - 0, 0, 17); }
+        const ox = FS[0] - 12, oy = FS[1] - 2, pic = skullPic(K, L.big ? 0.96 : 0.9), X = ox + 15, Y = oy + 7; out.pic = Object.assign(pic, { x: X, y: Y });
+        { const [b] = pic.eyes; fxs.push({ f: ['eyes', X + b[0], Y + b[1], X + b[0] - 1, Y + b[1], 6] /* (the far one is hidden by its brow) */, ox: 0, oy: 0, ph: gy }); glow(X + pic.mouth[0], Y + pic.mouth[1], 0, 17); }
         out.door = [ox - 4, oy, 0]; out.cutS = () => FS[1] + 4; out.key = FS[1] + 6; out.yN = FN[1]; }
       else if (t === 'bridge') { // the troll's bridge: the road crosses black water on a mossy arch, straight out to the left from the ruined gate tower
         const dw = 26, zb = 8, ruinTop = (i, p, z, Ln, Hh) => { const e = 5 * hsh(Math.floor((i === 0 ? p / 2.4 : p) / 4), i, 7) + (i === 1 ? Math.max(0, p - Ln * 0.55) * 0.7 : 0); if (z > Hh - e) return null; return undefined; };
@@ -671,16 +694,17 @@
     {
       const [cv, g] = G.Art.canvas(CWd, CHt), fxs = [], B = builders(L, K, snow, fxs), pieces = [];
       yield; // (setting up is a step of its own: on a fresh page it also pays for compiling the builders)
-      const add = (r, back, fx) => { if (!r) return; const c = bake(r.Pc, { seed: Math.round(r.key) + 3 }), p = { c, x: r.Pc.x0, y: r.Pc.y0, key: r.key, yN: r.yN, back: !!back, fx: fxs.slice(fx[0], fx[1]) }; pieces.push(p); return p; };
+      const add = (r, back, fx) => { if (!r) return; const c = bake(r.Pc, { seed: Math.round(r.key) + 3 }); if (r.pic) c.getContext('2d').drawImage(r.pic.c, Math.round(r.pic.x - r.pic.ax) - r.Pc.x0, Math.round(r.pic.y - r.pic.ay) - r.Pc.y0); const p = { c, x: r.Pc.x0, y: r.Pc.y0, key: r.key, yN: r.yN, back: !!back, fx: fxs.slice(fx[0], fx[1]) }; pieces.push(p); return p; };
       const make = (f) => { const n0 = fxs.length, q = queued(f); q.fx = [n0, fxs.length]; return q; }; // (fx: the lights this piece brought)
       // the gatehouse straddles the wall line, its front standing out toward the field: the curtain runs into its two sides
       // (or into its south tower), never across its door
       const G0 = make(() => B.gate(GC, WX, WT)), gate = G0.r; yield; yield* fillQ(G0.q); yield;
       // the towers: one up the wall, one down it (a third further up on a tall field), standing on the wall line
-      const tr = L.big ? 13 : 12, tys = [Math.round(GC - 64 - DY * 0.2), Math.round(GC + 74 + DY * 0.3)];
+      const tr = L.big ? 13 : 12, tys = [Math.round(GC - 64 - DY * 0.2), Math.round(GC + (L.gate === 'skull' ? 85 : 74) + DY * 0.3)];
       if (tys[0] - 70 > 30) tys.unshift(tys[0] - 84);
       const towers = tys.map((ty, i) => ({ ty, type: L.tw[(i + (tys.length > 2 ? 1 : 0)) % 2] || L.tw[0] }));
       // the wall runs between them, each end cut flush against what it meets
+      if (gate.pic) gate.key = towers.find((tw) => tw.ty > GC).ty; // (the great skull lies before the wall that runs on from it, not behind it)
       const arcS = (cy, r) => (x) => cy + r * FY * Math.sqrt(Math.max(0, 1 - ((x - WCX) / r) ** 2)) * 0.98;
       const arcN = (cy, r) => (x) => cy - r * FY * Math.sqrt(Math.max(0, 1 - ((x - WCX) / r) ** 2)) * 0.98;
       const ends = [];
@@ -712,7 +736,7 @@
     }
   }
   // the build in progress per key (a prewarm may have started it); run(): finish it now
-  const BUILDS = new Map(), ckey = (lookName, STYLE, W, H) => `csc4:${lookName}:${STYLE}:${W}x${H}`;
+  const BUILDS = new Map(), ckey = (lookName, STYLE, W, H) => `csc5:${lookName}:${STYLE}:${W}x${H}`;
   const buildOf = (lookName, W, H, k) => { let b = BUILDS.get(k); if (!b) { b = { it: castleSteps(lookName, W, H), res: null }; BUILDS.set(k, b); } return b; };
   // the last few finished pictures (castle and yard) by key, kept here as well: the shared picture cache empties itself
   // when it fills up, which a few fights between the prewarm and the boss could make it do

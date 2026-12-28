@@ -1514,7 +1514,7 @@
   const U = {
     // --- common ---
     // v0.9.14: no longer ranged: they sprint in holding a big lit bomb and blow themselves up on contact (or when they're cut down)
-    goblin_bombers: { name: 'Goblin Bombers', race: 'Goblins', cls: 'brawler', rarity: 'common', count: 3, hp: 9, atk: 3, armor: 0,
+    goblin_bombers: { name: 'Goblin Bombers', race: 'Goblins', cls: null, /* (user, 28 Dec: "just goblin for a trait and no class is ok") */ rarity: 'common', count: 3, hp: 9, atk: 3, armor: 0,
       range: 6, speed: 46, aspd: 1.2, cost: 2, sprite: 'goblin_bomber', weapon: 'shank', foot: [2, 'boot'], passive: 'gob_bomber',
       ability: { id: 'gob_fuse', mana: 30, name: 'Short Fuse', desc: 'Each bomber runs in holding a big lit bomb and blows itself up on reaching an enemy, blasting everything nearby for heavy damage (a pack can blow up a tougher unit). Cut one down first and its bomb still goes off. Short Fuse: a sprint at +70% speed.',
         up: ['T2: A bigger blast that throws enemies off their feet.', 'T3: A barrel bomb: a huge blast that sets the ground alight.'] } },

@@ -349,7 +349,7 @@
     B.over = false; B.winner = -1; B.endT = 0;
     B.sdShift = B.time; // the overtime clock starts over for his last stand
     const api = B.api; api.FX.ring(u.x, u.y, 96, MAGMA); api.FX.ring(u.x, u.y, 64, EMBER); embers(api, u.x, u.y, 4, 60, MAGMA, 120);
-    if (api.T && api.T.crater) api.T.crater(u.x, u.y, 18);
+    /* (no crater: he got to his feet, he did not come out of the ground) */
     api.text(u.x, u.y - u.spr.h - 30, 'VHARZUL REFORGED', EMBER, 1.8); api.S.play('roar'); api.S.play('boom'); B.shake = Math.max(B.shake || 0, 16);
     for (const v of api.enemies(u)) if (v.alive && Math.hypot(v.x - u.x, v.y - u.y) < 70 + v.rad && !v.big) { const d = Math.hypot(v.x - u.x, v.y - u.y) || 1; v.vx = (v.x - u.x) / d * 160; v.vy = (v.y - u.y) / d * 60; v.vz = 40; }
     if (!o.quiet && G.setMusic) G.setMusic('final');

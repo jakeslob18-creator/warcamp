@@ -1382,6 +1382,17 @@ Aberrations can drain the mana of one and the same enemy for 3 seconds at most, 
 ## v0.9.174
 A new relic, Snik's Spare Plank ($20): merchants put 5 cards on their top shelf instead of 4, and rerolls bring 5. The Kobold Slingers have more health and hold their own one to one at every tier. The Dragonkin is full size from the moment he transforms. The Clear button sits closer to your units.
 
+## v0.9.175
+Great creatures turn as they tear a flyer's wings off: a fist on each wing, in clear view from every side, and it runs more smoothly.
+Phoenix Flight is a great living firebird now, with beating flame wings, a long burning train and eyes of fire; more splendid with each tier.
+When a final boss comes back, he gets to his feet again where he fell, instead of rising out of the ground.
+Music: the throne of the demon emperor-empress is ominous, the ending's victory theme slowly turns dark, and sea crossings, fishing, the dragon turtle, pirates, the kraken and the sirens have music of their own.
+The cards lie neatly inside the inventory box, clear of its frame; Sell sits right on the picked card and never covers Take, Next Round or a price.
+Giants: +25% damage (+50% at the third level) to an enemy that stands alone, and a little less extra health for it: +22 / 40 / 58%.
+Horned Devil much stronger, Hellhound Rider weaker from Tier 2 on, the Giant Eagle easier in its den, the Fourfist quicker with whoever it picks up. Goblin Bombers have no class any more. Two Aberrations are enough for better odds of their legendary.
+The skull gate of the bone castles is new. The Tier 3 Minotaur's axes are smaller. No more eyes in the beasts' caves. The crown of bones grows with the Dragon Hermit when he changes.
+A place just taken is greyed out under its flag on the map, a beaten boss too. Gold is counted 20% faster. Elves dodge or weave. Even letters on the stats screen's buttons, the team flag in the middle of its box.
+
 ## Next up / ideas
 - More spells and relics, and more map events
 - Real boss fights for each stage and the demon lord

@@ -759,7 +759,7 @@ G.tierStar = (c, x, y, r, rarity) => { const R2 = r * 0.46, col = G.CBC ? (G.RAR
     for (let i = 0; i < 10; i++) { const a = t * 0.8 + i * 0.63, r = aw * (0.22 + (i % 3) * 0.08);
       c.fillStyle = i % 2 ? 'rgba(255,255,255,0.55)' : sh(col, 0.5); c.fillRect(Math.round(ax + aw / 2 + Math.cos(a) * r), Math.round(ay + ah * 0.4 + Math.sin(a) * r * 0.8), aw > 80 ? 2 : 1, aw > 80 ? 2 : 1); }
     const ic = G.icons && G.icons[G.SPELL_ICON[card.id]];
-    if (ic) { const s = Math.max(1, Math.floor((aw0 * 0.66) / 16)); c.imageSmoothingEnabled = false;
+    if (ic) { const s = Math.max(aw0 >= 43 ? 2 : 1 /* (as large in the hand) */, Math.floor((aw0 * 0.66) / 16)); c.imageSmoothingEnabled = false;
       c.drawImage(ic, Math.round(ax + aw / 2 - 8 * s), Math.round(ay + ah * 0.4 - 8 * s + Math.sin(t * 2) * Math.max(1, s * 0.4)), 16 * s, 16 * s); }
   }
 

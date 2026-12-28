@@ -1,12 +1,14 @@
 // ===== WARCAMP — procedural soundtrack (WebAudio, no audio files) =====
 // G.Music.unlock()            create/resume the AudioContext (js/sound.js does it whenever the player touches something)
 // G.Music.setTrack(name|null) crossfade to: town1 town2 town3 battle1 battle2 battle3 boss final
+//                             or, for the story (js/story.js), one short piece per picture: omen1 omen2 (the prologue), fall1 .. fall8 (the ending), reign (what comes after it);
+//                             at sea (js/sea.js, js/sirens.js): voyage, styx, mist, fishing, awe (something is on the line), and the fights raid (pirates), deep (merfolk and the kraken), turtle, lure (sirens)
 // G.Music.muted / toggle()    persisted in localStorage 'warcamp_music_mute'
 // G.Music.volume              master level, 0..0.35 (0.0875 when the game is first opened: 25% in the settings)
 // G.Music.duck(on)            halve the music while something important plays
 // G.Music._renderOffline(name, seconds) -> Promise<AudioBuffer>   (testing)
 G.Music = (() => {
-  const LS = 'warcamp_music_mute', LOOK = 0.3, FADE = 1.5;
+  const LS = 'warcamp_music_mute', LOOK = 0.3, FADE = 1.5, CUT = 0.6;
   let muted = false; try { muted = localStorage.getItem(LS) === '1'; } catch (e) {}
   let vol = 0.0875, duckF = 1, E = null, cur = null, want = null, timer = null;
   try { const v = parseFloat(localStorage.getItem('warcamp_music_vol')); if (v >= 0 && v <= 0.35) vol = v; } catch (e) {}
@@ -91,8 +93,26 @@ G.Music = (() => {
       const c = E.ctx, o1 = osc(c, 'sawtooth', f), o2 = osc(c, 'sawtooth', f * 1.006), lp = filt(c, 'lowpass', cut, 0.8), g = gain(c, 0);
       env(g, t, 0.4, v, 1, t + dur, 0.6); o1.connect(lp); o2.connect(lp); lp.connect(g); g.connect(out); run([o1, o2], t, t + dur + 0.7);
     },
+    // the story's own voices. o: b how bright (0 a dull growl .. 1 a trumpet), w what the choir sings (0 'aah' .. 1 'ooh'), a attack, det how far its two voices are apart (cents), sag how far it sinks as it ends (semitones)
+    horn(E, t, f, dur, v, out, o = {}) {
+      const c = E.ctx, b = o.b == null ? 1 : o.b, a = o.a || 0.04, o1 = osc(c, 'sawtooth', f), o2 = osc(c, 'sawtooth', f), lp = filt(c, 'lowpass', f, 1.1), g = gain(c, 0);
+      o2.detune.value = o.det || 6; lp.frequency.automationRate = 'k-rate'; /* (its colour worked out once per block, not for every sample) */ if (o.sag) for (const q of [o1, o2]) { const d0 = q.detune.value; q.detune.setValueAtTime(d0, t + dur * 0.45); q.detune.linearRampToValueAtTime(d0 - 100 * o.sag, t + dur + 0.2); }
+      lp.frequency.setValueAtTime(f * 1.1, t); lp.frequency.linearRampToValueAtTime(f * (2 + 4 * b), t + a + 0.05); lp.frequency.setTargetAtTime(f * (1.8 + 1.8 * b), t + a + 0.05, 0.22);
+      env(g, t, a, v, 0.74, t + dur, 0.42 - 0.26 * b); o1.connect(lp); o2.connect(lp); lp.connect(g); g.connect(out); run([o1, o2], t, t + dur + 0.6);
+    },
+    choir(E, t, f, dur, v, out, o = {}) { // (f: one note, or a whole chord through the same two filters)
+      const c = E.ctx, w = o.w || 0, g = gain(c, 0), b1 = filt(c, 'bandpass', 720 - 320 * w, 3), b2 = filt(c, 'bandpass', 1180 - 440 * w, 4), g1 = gain(c, 1.25 + w * 0.5), os = [];
+      for (const h of [].concat(f)) for (const d of [-1, 1]) { const q = osc(c, 'sawtooth', h), d0 = d * (8 + (o.det || 0)); q.detune.value = d0; if (o.sag) { q.detune.setValueAtTime(d0, t + dur * 0.5); q.detune.linearRampToValueAtTime(d0 - 100 * o.sag, t + dur + 0.4); } q.connect(b1); q.connect(b2); os.push(q); }
+      b1.connect(g1); b2.connect(g1); g1.connect(g); env(g, t, Math.min(o.a || 0.5, dur * 0.8), v, 0.9, t + dur, 0.7); g.connect(out); run(os, t, t + dur + 0.8);
+    },
+    gong(E, t, f, dur, v, out) { const c = E.ctx; [[1, 0.8, 1], [1.483, 1, 0.9], [2.09, 0.7, 0.8], [2.13, 0.5, 0.7], [3.61, 0.35, 0.4]].forEach(([h, a, d]) => { const q = osc(c, 'sine', f * h), g = gain(c, 0), e = t + dur * d; g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(v * a, t + 0.03); g.gain.exponentialRampToValueAtTime(0.0005, e); q.connect(g); g.connect(out); run([q], t, e + 0.05); }); },
+    // breath: a whisper that comes and goes; rise: a cymbal swelling, up to the very moment it is cut off; crash: one struck
+    breath(E, t, f, dur, v, out) { const c = E.ctx, n = noiseSrc(E), bp = filt(c, 'bandpass', 2100, 2.5), g = gain(c, 0); bp.frequency.setValueAtTime(2100, t); bp.frequency.linearRampToValueAtTime(900, t + dur); g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(v, t + dur * 0.4); g.gain.linearRampToValueAtTime(0, t + dur); n.connect(bp); bp.connect(g); g.connect(out); n.start(t, Math.random() * 0.5); n.stop(t + dur + 0.02); },
+    rise(E, t, f, dur, v, out) { const c = E.ctx, n = noiseSrc(E), hp = filt(c, 'highpass', 2600), g = gain(c, 0); g.gain.setValueAtTime(0.0005, t); g.gain.exponentialRampToValueAtTime(v, t + dur); g.gain.linearRampToValueAtTime(0, t + dur + 0.06); n.connect(hp); hp.connect(g); g.connect(out); n.start(t, Math.random() * 0.5); n.stop(t + dur + 0.08); },
+    crash(E, t, f, dur, v, out) { const c = E.ctx, n = noiseSrc(E), hp = filt(c, 'highpass', 4200), g = gain(c, 0); g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(v, t + 0.006); g.gain.exponentialRampToValueAtTime(0.0005, t + dur); n.connect(hp); hp.connect(g); g.connect(out); n.start(t, Math.random() * 0.5); n.stop(t + dur + 0.02); },
   };
   const DRUM = {
+    heart(E, t, v, out) { const c = E.ctx; for (const [d, a, f] of [[0, 1, 98], [0.26, 0.62, 84]]) { const q = t + d, o = osc(c, 'triangle', f), g = gain(c, 0); o.frequency.setValueAtTime(f, q); o.frequency.exponentialRampToValueAtTime(f * 0.46, q + 0.16); g.gain.setValueAtTime(0, q); g.gain.linearRampToValueAtTime(v * a, q + 0.008); g.gain.exponentialRampToValueAtTime(0.001, q + 0.3); o.connect(g); g.connect(out); run([o], q, q + 0.32); } },
     kick(E, t, v, out) { const c = E.ctx, o = osc(c, 'sine', 150), g = gain(c, 0); o.frequency.setValueAtTime(150, t); o.frequency.exponentialRampToValueAtTime(45, t + 0.12);
       g.gain.setValueAtTime(v, t); g.gain.exponentialRampToValueAtTime(0.001, t + 0.35); o.connect(g); g.connect(out); run([o], t, t + 0.4); },
     taiko(E, t, v, out) { const c = E.ctx, o = osc(c, 'sine', 110), g = gain(c, 0); o.frequency.setValueAtTime(115, t); o.frequency.exponentialRampToValueAtTime(48, t + 0.3);
@@ -232,8 +252,110 @@ G.Music = (() => {
     for (const key in sp.sec) { const s = sp.sec[key]; s.ev = s.mel ? s.mel.map((b) => parseBar(sp, b)) : genMel(sp, key, s.ch); }
   }
 
+  // ---------- the story's music: a short piece for each picture, as long as that picture stays (js/story.js). Turned over early, the next one comes in on its first beat, and the one before dies away under it ----------
+  // User, 28 Dec: "Ensure there is ominous music upon seeing the demon emperor-empress in the beginning scene, as well as victorious music slowly turning ominous as the final scene watches the player grow more corrupt"
+  // All of it is one tune, the one the game opens with (town1: 1 - 3 4 5): a fanfare in D major at first; then its sixth goes flat, its third, its second and at last its fifth, while it gets slower, lower and duller. What it has become in the end
+  // is what is heard in the prologue, where the last one it happened to sits on the throne.
+  // p.mel(voice, octave, tokens (eighths, degrees of D major), loudness, its o, from beat) p.ch(voice, from beat, beats, [semitones from D4], loudness, o) p.dr(drum, sixteenths, loudness) p.hit(drum, [beats], loudness)
+  const KEY = { root: 62, mode: 'major' }, SAIL = ['1 2 3 5 - 5 8 - 7 5 - - 7 - 5 4 3 2 3 - 1 1 - - 1 2 3 5 - 5 6 - 8 9 - 8 7 5 4 3 2 7, 1 - - 1 - .', '10 - 10 10 9 8 9 - 7 4 - - 6 - 6 6 7 8 5 - - 5 - 5 10 - 10 10 9 8 9 - 7 11 - 9 8 - 6 7 - 5 8 - - 8 - .', [1, 1, 7, 1, 1, 4, 7, 1], [3, 7, 4, 1, 3, 7, 4, 1]] /* (the sea's tune: two halves, and the chord under each bar) */, SC = {
+    omen1: { bpm: 60, gain: 1.3, len: 5.2, over: 1.5, write(p) { // the throne, and two eyes that open
+      p.ch('drone', 0, 7, [-24, -12], 0.075, 300); p.ch('gong', 0.05, 4.6, [-24], 0.13); p.hit('heart', [1.1, 3.1, 4.6], 0.6);
+      p.ch('choir', 0.9, 4.2, [-12, -5, 3], 0.06, { w: 0.8, a: 1.3 }); p.ch('choir', 3, 2.2, [1], 0.05, { w: 0.7, a: 1.2 }); p.ch('bell', 1.5, 2, [12], 0.05);
+      p.mel('horn', -12, '1 - b3 4 b5 - -', 0.13, { b: 0.3, a: 0.12, det: 12 }, 1.9); } },
+    omen2: { bpm: 60, gain: 1.3, len: 5.8, write(p) { // the dark that pours out of them
+      p.ch('drone', 0, 7.6, [-24, -12], 0.08, 320); p.ch('breath', 0, 2.8, [0], 0.09); p.hit('heart', [0.1, 1.5, 2.9, 4.1, 5], 0.7);
+      p.ch('choir', 0, 2.9, [-11, -4, 1, 5], 0.055, { w: 0.6, a: 0.6 }); p.ch('choir', 2.9, 2.8, [-18, -12, -6, 3], 0.065, { w: 0.4, a: 0.5, sag: 0.5 }); p.ch('bell', 2.9, 2, [-6, 6], 0.05); p.ch('rise', 3.6, 2.1, [0], 0.09);
+      p.mel('horn', -12, '4 - b3 - b2 - 1 - - - -', 0.14, { b: 0.35, a: 0.1, det: 16, sag: 0.4 }, 0.2); } },
+
+    fall1: { bpm: 120, len: 8, over: 0.7, write(p) { // The Demon Emperor is dead
+      p.mel('horn', 0, '1 - 3 4 5 - 5 - 6 - 7 - 8 - - -', 0.14); p.mel('horn', 12, '1 - 3 4 5 - 5 - 6 - 7 - 8 - - -', 0.06); p.mel('horn', 0, '5, - 1 1 3 - 3 - 4 - 5 - 5 - - -', 0.075, { b: 0.8 }); p.mel('bass', -24, '1 - 1 - 5, - 1 - 4 - 5 - 1 - - -', 0.2);
+      p.ch('choir', 0, 3.9, [0, 4, 7], 0.045, { a: 0.1 }); p.ch('choir', 4, 1, [5, 9, 12], 0.05, { a: 0.06 }); p.ch('choir', 5, 1, [7, 11, 14], 0.05, { a: 0.06 }); p.ch('choir', 6, 4.5, [7, 12, 16], 0.06, { a: 0.06 });
+      p.ch('crash', 0, 3, [0], 0.16); p.ch('crash', 6, 3, [0], 0.18); p.mel('bell', 24, '. . . . . . . . . . . . 1 3 5 8', 0.03); p.dr('taiko', 'X...x.x.X...x.x.X...X...X..xx.X.', 0.45); p.dr('snare', '....x..xx...x.xxx.x.x.xxX.......', 0.5); } },
+    fall2: { bpm: 96, len: 8, write(p) { // the land is clean again
+      p.mel('flute', 0, '6 - 5 4 6 - 4 - 5 - 4 3 2 - - -', 0.15); p.mel('horn', 0, '4 - 3 2 4 - 2 - 3 - 2 1 7, - - -', 0.06, { b: 0.6, a: 0.07 }); p.mel('bass', -24, '4 - - - 2 - - - 1 - - - 5 - - -', 0.2);
+      p.ch('choir', 0, 3.9, [-3, 5, 9], 0.04, { a: 0.3 }); p.ch('choir', 4, 2, [-5, 4, 7], 0.04, { a: 0.2 }); p.ch('choir', 6, 4, [-5, 2, 11], 0.045, { a: 0.2 });
+      p.mel('pluck', 0, '4, 1 4 6 8 6 4 1 1 3 5 8 7, 2 5 7', 0.12); p.mel('pluck', 12, '. . . . 4 6 8 11 . . . . . 5 7 9', 0.05); p.dr('taiko', 'X.......o.......x.......o...o.x.', 0.4); p.dr('tamb', '....x.......x.......x.......x...', 0.6); } },
+    fall3: { bpm: 480 / 5.8, len: 8, write(p) { // the empty throne, and we climb to it: the first flat note
+      p.mel('horn', 0, '1 - 3 4 5 - - - b6 - 5 4 5 - - -', 0.11, { b: 0.55, a: 0.07 }); p.mel('horn', -12, '1 - 3 4 5 - - - b6 - 5 4 1 - - -', 0.08, { b: 0.5, a: 0.07 });
+      p.ch('organ', 0, 3.9, [0, 4, 7], 0.07); p.ch('organ', 4, 1.9, [0, 5, 8], 0.075); p.ch('organ', 6, 1.9, [0, 4, 7], 0.075); p.ch('drone', 0, 10.4, [-24, -12], 0.045, 400);
+      p.ch('choir', 0, 3.9, [-5, 4], 0.035, { w: 0.2 }); p.ch('choir', 4, 2, [-4, 5], 0.045, { w: 0.4 }); p.ch('choir', 6, 3.5, [-5, 4], 0.04, { w: 0.3 }); p.ch('bell', 0, 2, [12], 0.05); p.dr('taiko', 'X...o...x...o...X...o...x...o...', 0.45); } },
+    fall4: { bpm: 360 / 4.6, gain: 1.2, len: 6, write(p) { // the crown is still warm: its third falls while one looks at it
+      p.mel('bell', 12, '1 - 3 4 5 - - - b3 - - -', 0.06); p.mel('pluck', 0, '1 5 3 4 5 1 5 8 b3 b6 8 b6', 0.1); p.mel('horn', -12, '1 - - - - - - - b6, - - -', 0.09, { b: 0.35, a: 0.2, det: 8 });
+      p.ch('choir', 0, 4, [-5, 0, 4], 0.05, { w: 0.4, a: 0.6 }); p.ch('choir', 4, 3.5, [-4, 0, 3], 0.06, { w: 0.6, a: 0.3 }); p.ch('drone', 0, 8.4, [-24, -12], 0.055, 340); p.ch('breath', 2.6, 3, [0], 0.05); p.hit('heart', [4], 0.5); } },
+    fall5: { bpm: 72, gain: 1.25, len: 6, write(p) { // the first year: it is in the minor now, and somebody whispers
+      p.mel('horn', -12, '1 - b3 4 5 - - - b6 - 5 -', 0.13, { b: 0.4, a: 0.08, det: 10 }); p.mel('choir', 0, '1 - b3 4 5 - - - b6 - 5 -', 0.04, { w: 0.7, a: 0.15 });
+      p.ch('choir', 0, 4, [-12, -5, 3], 0.05, { w: 0.7 }); p.ch('choir', 4, 3.5, [-12, -4, 3], 0.055, { w: 0.7, a: 0.3 }); p.ch('drone', 0, 8, [-24, -17], 0.06, 300); p.ch('bell', 0, 3, [-12], 0.07); p.ch('breath', 1, 2.2, [0], 0.06); p.ch('breath', 3.8, 2.2, [0], 0.075); p.hit('heart', [1, 4], 0.6); } },
+    fall6: { bpm: 72, gain: 1.2, len: 6, write(p) { // the tenth: our own tune, and what answers in our voice
+      p.mel('flute', 0, '1 - b3 4 5 - - - . . . .', 0.11); p.mel('horn', -12, '. . . . 1 - b3 4 b5 - - -', 0.15, { b: 0.35, a: 0.08, det: 18, sag: 0.5 }); p.mel('choir', -12, '. . . . 1 - b3 4 b5 - - -', 0.05, { w: 0.8, a: 0.12, det: 8 });
+      p.ch('choir', 0, 3, [-12, -5, 3], 0.055, { w: 0.8 }); p.ch('choir', 3, 4.5, [-11, -4, 5], 0.06, { w: 0.7, a: 0.4, sag: 0.3 }); p.ch('drone', 0, 8, [-24, -12], 0.07, 290); p.ch('bell', 4, 3, [-6], 0.07); p.ch('breath', 0, 2.4, [0], 0.07); p.ch('breath', 3, 2.6, [0], 0.08); p.hit('heart', [0, 2, 4], 0.7); } },
+    fall7: { bpm: 60, gain: 1.2, len: 6, write(p) { // the hundredth: lower, flat in every note that can be, and it swells
+      const L = '1 - b3 - 4 - b5 - 4 b3 b2 -'; p.mel('horn', -12, L, 0.15, { b: 0.35, a: 0.08, det: 18 }); p.mel('horn', -24, L, 0.1, { b: 0.7, a: 0.08, det: 12 });
+      p.ch('organ', 0, 2, [-12, 0, 3], 0.07); p.ch('organ', 2, 2, [-11, 1, 5], 0.08); p.ch('organ', 4, 1.9, [-18, -6, 3], 0.09); p.ch('choir', 0, 2, [-12, -5, 3], 0.05, { w: 0.7 }); p.ch('choir', 2, 2, [-11, -4, 5], 0.06, { w: 0.5, a: 0.4 }); p.ch('choir', 4, 3.2, [-12, -6, 3, 6], 0.07, { w: 0.3, a: 0.6 });
+      p.ch('drone', 0, 7.5, [-24, -12], 0.075, 280); p.ch('rise', 3, 2.95, [0], 0.1); p.hit('heart', [0, 1, 2, 3, 4], 0.7); p.dr('taiko', 'o.......o.......x.....x.x...x.x.x.x.xxXX', 0.45); } },
+    fall8: { bpm: 60, gain: 1.45, len: 32, loop: 1, write(p) { // long live the demon emperor
+      const L = '1 - - - b3 - 4 - b5 - - - 4 - b3 - b2 - - - b3 - b2 - 1 - - - - - . . 1 - - - b3 - 4 - 5 - b6 - b5 - - - 4 - b3 - b2 - b7, - 1 - - - - - . .', H = [[0, 4, [0, 3], [-12, -5, 3]], [4, 4, [-6, 1], [-18, -6, 1]], [8, 4, [1, 5], [-11, -4, 5]], [12, 4, [0, 3], [-17, -12, 3]], [16, 4, [0, 3], [-12, -5, 3]], [20, 2, [-4, 3], [-16, -4, 0]], [22, 2, [-6, 3], [-18, -6, 0]], [24, 4, [1, 5], [-11, -4, 5]], [28, 4, [0, 3], [-17, -12, 3]]];
+      p.mel('horn', -12, L, 0.16, { b: 0.35, a: 0.09, det: 18 }); p.mel('horn', -24, L, 0.1, { b: 0.7, a: 0.09, det: 12 }); p.mel('choir', 0, L, 0.05, { w: 0.5, a: 0.25, det: 6 });
+      H.forEach(([t, d, o, c], i) => { p.ch('organ', t, d * 0.97, o, 0.1); p.ch('choir', t, d, c, i ? 0.06 : 0.08, { w: i ? 0.6 : 0.35, a: i ? 0.5 : 2.6, det: 4 }); }); // (the first of them swells while he comes apart: js/meld.js)
+      for (let i = 0; i < 4; i++) p.ch('drone', i * 8, 8, [-24, -12], 0.07, 280); p.ch('gong', 0, 6, [-24], 0.12); p.ch('gong', 16, 6, [-24], 0.1); p.ch('crash', 0, 3.4, [0], 0.07); for (const b of [4, 22]) p.ch('bell', b, 3, [-6], 0.07); for (const b of [12, 28]) { p.ch('bell', b, 3, [-12], 0.07); p.ch('breath', b, 3.4, [0], 0.08); }
+      for (let b = 0; b < 32; b += 2) p.hit('heart', [b + 0.01], 0.7); p.dr('taiko', 'X.......o.....o.'.repeat(7) + 'X...o...x.x.xxXX', 0.5); } },
+    reign: { bpm: 66, gain: 2.1, len: 64, loop: 1, over: 1.5, write(p) { // and life at the new court: the tune in the minor, played softly, and at the end of it, for a moment, the third it once had
+      const L = "1 - b3 4 5 - 5 - b6 - 5 4 b6 - 4 - 5 4 b3 2 b3 - 1 - 2 - - - 7, - 5, - 1 - b3 4 5 - 8 - b7 b6 5 4 b6 - 4 - 5 - 4 - b2 - b3 - 1 - - - . . . .", C = [[0, 3, 7], [-4, 0, 3], [-7, -4, 0], [-5, -1, 2], [0, 3, 7], [-4, 0, 3], [-11, -7, -4], [-12, -5, 4]];
+      p.mel('pluck', 0, L, 0.16); p.mel('bell', 12, L, 0.018); p.mel('flute', 0, L, 0.12, null, 32); p.mel('pluck', 12, L, 0.05, null, 32);
+      for (let r = 0; r < 2; r++) C.forEach((c, i) => { const t = (r * 8 + i) * 4; p.ch('choir', t, 4, i === 7 ? [-5, 4] : c.slice(1), 0.03, { w: 0.6, a: 0.7 }); [0, 1, 2, 1].forEach((k, j) => p.ch('pluck', t + j, 1.2, [c[k] - 12], j ? 0.07 : 0.11)); }); for (let i = 0; i < 8; i++) p.ch('drone', i * 8, 8, [-24], 0.04, 340);
+      p.ch('bell', 0, 3, [-12], 0.06); p.ch('bell', 32, 3, [-12], 0.05); p.dr('frame', 'x.......o.......'.repeat(16), 0.35); } },
+    // ---------- at sea ----------
+    // User, 28 Dec: "Give the travel scenes a different music as well, as well as a super relaxing one for the fishing scene, that changes if a dragonturtle is found. Combat like pirates and others obv change from the travel scene prior as well"
+    // The crossing has a tune of its own, rolling along in sixes (SAIL); the pirates come aboard to the same one, twice as fast and in the minor, and over the Styx it creeps
+    voyage: { bpm: 99, len: 96, loop: 1, over: 1.5, gain: 1.2, rev: 0.4, six: 1, key: { root: 62, mode: 'dorian' }, write(p) {
+      p.mel('flute', 0, SAIL[0], 0.15); p.mel('pluck', 0, SAIL[0], 0.07); p.mel('horn', 0, SAIL[0], 0.075, { b: 0.55, a: 0.05 }, 24); p.mel('flute', 12, SAIL[0], 0.055, null, 24); p.mel('horn', 0, SAIL[1], 0.09, { b: 0.65, a: 0.05 }, 48); p.mel('choir', -12, SAIL[1], 0.06, { w: 0.2, a: 0.08 }, 48); p.mel('flute', 0, SAIL[0], 0.14, null, 72); p.mel('pluck', 12, SAIL[0], 0.06, null, 72);
+      [...SAIL[2], ...SAIL[2], ...SAIL[3], ...SAIL[2]].forEach((d, i) => { const c = p.tri(d), t = i * 3, r = c[0] - 24; p.ch('bass', t, 1.1, [r], 0.2); p.ch('bass', t + 1.5, 1, [r + (c[0] > 5 ? -5 : 7)], 0.15); for (const q of [1, 2.5]) p.ch('pluck', t + q, 0.5, [c[1] - 12, c[2] - 12], 0.09); if (i % 2 === 0) p.ch('organ', t, 5.8, [c[0] - 12, c[2] - 12], 0.035); });
+      for (let i = 0; i < 8; i++) p.ch('breath', i * 12 + 2, 6, [0], 0.04); p.dr('frame', 'X...o.x...o.'.repeat(32), 0.5); p.dr('tamb', '....x.....x.'.repeat(32), 0.55); } },
+    styx: { bpm: 58, len: 48, loop: 1, over: 1.5, gain: 1.4, six: 1, key: { root: 62, mode: 'phrygian' }, write(p) {
+      p.mel('choir', 0, SAIL[0], 0.06, { w: 0.7, a: 0.2 }); p.mel('horn', -12, SAIL[0], 0.06, { b: 0.3, a: 0.12, det: 10 }); p.mel('flute', 0, SAIL[1], 0.07, null, 24); p.mel('choir', -12, SAIL[1], 0.06, { w: 0.6, a: 0.2 }, 24); p.mel('bell', 12, '1 - - - - - - - - - - - 5 - - - - - 1 - - - - -', 0.035);
+      [...SAIL[2], ...SAIL[3]].forEach((d, i) => { const c = p.tri(d); p.ch('choir', i * 3, 3, [c[0] - 12, c[2] - 12], 0.035, { w: 0.9, a: 0.6 }); p.ch('pluck', i * 3, 2, [c[0] - 12], 0.1); p.ch('pluck', i * 3 + 1.5, 1.5, [c[2] - 12], 0.06); }); for (let i = 0; i < 6; i++) { p.ch('drone', i * 8, 8, [-24, -12], 0.05, 290); p.ch('breath', i * 8 + 1, 5, [0], 0.06); } p.dr('frame', 'X.....o.....'.repeat(16), 0.4); } },
+    // the sirens' rocks: next to nothing, a hollow fifth and the swell, for they do the singing (js/sirens.js, in the same D minor)
+    mist: { bpm: 60, len: 32, loop: 1, over: 1.5, gain: 1.6, write(p) { for (let i = 0; i < 4; i++) { p.ch('drone', i * 8, 8, [-24, -17], 0.055, 300); p.ch('breath', i * 8, 5.5, [0], 0.06); p.ch('breath', i * 8 + 4, 5, [0], 0.045); } p.ch('choir', 2, 12, [-12, -5], 0.025, { w: 1, a: 3 }); p.ch('choir', 18, 12, [-12, -5], 0.025, { w: 1, a: 3 }); p.ch('bell', 0, 3, [-12], 0.05); p.ch('bell', 16, 3, [-5], 0.035); } },
+    // a calm day with the rods out: few notes, a great deal of room between them, the swell coming and going under it
+    fishing: { bpm: 56, len: 64, loop: 1, over: 1.5, rev: 0.7, gain: 1.8, key: { root: 65, mode: 'major' }, write(p) {
+      const I = [0, 4, 7, 11], V = [-3, 0, 4, 7], F = [-7, -3, 0, 4], S = [-5, 0, 2, 7], D = [-10, -3, 0, 5];
+      p.mel('flute', 0, '5 - - - 3 - 2 - 1 - - - - - . . 6, - 1 - 3 - - - 2 - - - - - . . 5 - - - 6 - 5 - 3 - - - 1 - - - 2 - 1 - 6, - - - 1 - - - - - . .', 0.085); const L = '8 - - - 6 - 5 - 3 - - - - - . . 4 - 6 - 8 - - - 5 - - - - - . . 8 - - - 9 - 8 - 6 - - - 5 - - - 3 - 2 - 1 - 6, - 1 - - - - - . .'; p.mel('bell', 0, L, 0.05, null, 32); p.mel('pluck', 0, L, 0.08, null, 32);
+      [I, V, F, S, I, V, F, I, F, I, D, S, I, V, F, I].forEach((c, i) => { const t = i * 4; [0, 1, 2, 3, 2].forEach((k, j) => { if (j < 4 || i % 2) p.ch('pluck', t + [0, 0.5, 1, 2, 3][j], 2, [c[k] - (j ? 0 : 12)], j ? 0.06 : 0.1); }); p.ch('choir', t, 4.4, [c[1] - 12, c[3] - 12], 0.026, { w: 0.9, a: 1.6 }); });
+      for (let i = 0; i < 8; i++) { p.ch('drone', i * 8, 8, [-24], 0.026, 300); p.ch('breath', i * 8, 5.5, [0], 0.045); p.ch('breath', i * 8 + 4.4, 4.6, [0], 0.03); } p.hit('drip', [6.3, 14.8, 23.1, 38.6, 47.2, 55.4], 0.35); } },
+    awe: { bpm: 60, len: 2.9, over: 0.9, gain: 1.3, write(p) { p.ch('drone', 0, 4.5, [-22, -10], 0.085, 320); p.ch('gong', 0, 4, [-22], 0.12); p.ch('choir', 0.1, 4, [-10, -4, 2], 0.07, { w: 0.5, a: 1.7 }); p.ch('rise', 0.5, 2.4, [0], 0.12); p.hit('heart', [0.3, 1.2, 1.9, 2.5], 0.7); p.ch('horn', 1.6, 1.8, [-22, -15], 0.12, { b: 0.5, a: 0.7, det: 14 }); } },
+    turtle: { bpm: 84, len: 64, loop: 1, over: 0.8, key: { root: 52, mode: 'phrygian' }, write(p) {
+      const L = '1 - - - - - 1 2 1 - - - 5, - - - 1 - - - - - 2 3 2 - - - - - . . 4 - - - - - 3 2 3 - - - 1 - - - 2 - - 1 7, - 1 2 1 - - - - - . . 5 - - - - - 6 5 4 - - - 1 - - - 5 - - - 6 - 8 - 7 - - - - - . . 8 - - - 7 - 6 - 5 - - - 3 - - - 4 - 3 - 2 - 7, - 1 - - - - - . .';
+      p.mel('horn', 0, L, 0.16, { b: 0.55, a: 0.06, det: 12 }); p.mel('horn', -12, L, 0.13, { b: 0.8, a: 0.06, det: 10 }); p.mel('choir', 12, L.split(' ').map((q, i) => (i < 64 ? '.' : q)).join(' '), 0.06, { w: 0.2, a: 0.12 });
+      [1, 1, 1, 2, 4, 1, 2, 1, 1, 4, 6, 7, 6, 1, 2, 1].forEach((d, i) => { const c = p.tri(d), t = i * 4, r = c[0] - 12 - (c[0] > 5 ? 12 : 0); p.ch('choir', t, 4, [c[0], c[1], c[2]], 0.04, { w: 0.4, a: 0.3 }); for (const q of [0, 1, 2, 3, 3.5]) p.ch('bass', t + q, 0.7, [r], q ? 0.17 : 0.24); if (i % 4 === 0) p.ch('gong', t, 5, [-12], 0.09); });
+      p.dr('taiko', ('X.......X.....x.' + 'X.......X...x.x.').repeat(7) + 'X.......X...x.x.X.x.x.xxX.xxXxXX', 0.7); p.dr('kick', 'X...X...X...X...'.repeat(16), 0.5); p.dr('snare', '....o.......x...'.repeat(16), 0.5); } },
+    raid: { bpm: 186, len: 96, loop: 1, over: 0.8, rev: 0.25, six: 1, key: { root: 62, mode: 'aeolian' }, write(p) {
+      for (const [t, k] of [[0, 0], [24, 0], [48, 1], [72, 0]]) p.mel('horn', 0, SAIL[k], k ? 0.12 : 0.13, { b: 0.9, a: 0.02 }, t); p.mel('flute', 12, SAIL[0], 0.075, null, 24); p.mel('choir', 0, SAIL[1], 0.05, { w: 0, a: 0.05 }, 48); p.mel('horn', -12, SAIL[0], 0.1, { b: 0.8, a: 0.03 }, 72); p.mel('pluck', 12, SAIL[0], 0.07, null, 72);
+      [...SAIL[2], ...SAIL[2], ...SAIL[3], ...SAIL[2]].forEach((d, i) => { const c = p.tri(d), t = i * 3, r = c[0] - 24; for (const [q, m] of [[0, 0], [1, 0], [1.5, 0], [2.5, c[0] > 5 ? -5 : 7]]) p.ch('bass', t + q, 0.5, [r + m], q ? 0.18 : 0.24); p.ch('choir', t, 1.2, [c[0], c[2]], 0.04, { w: 0.1, a: 0.04 }); if (i % 8 === 0) p.ch('crash', t, 3.5, [0], 0.1); });
+      p.dr('kick', 'X.....X.....'.repeat(32), 0.6); p.dr('snare', ('x.o.o.X.o.o.'.repeat(7) + 'x.o.o.X.xxxx').repeat(4), 0.42); p.dr('taiko', ('X...........'.repeat(7) + 'X...x.X.x.x.').repeat(4), 0.6); p.dr('tamb', 'x.....x.....'.repeat(32), 0.6); } },
+    deep: { bpm: 112, len: 64, loop: 1, over: 0.8, rev: 0.45, key: { root: 57, mode: 'phrygian' }, write(p) {
+      const L = '1 - - - 3 - 4 - 5 - - - - - 4 5 6 - - - 5 - 3 - 4 - - - 2 - - - 1 - - - 3 - 5 - 8 - - - - - 7 6 5 - 4 - 3 - 2 - 1 - - - - - . .', M = '5 - - 6 5 - 3 - 4 - - 5 4 - 2 - 3 - - 4 3 - 1 - 2 - - - 5 - - - 8 - - 9 8 - 6 - 7 - - 8 7 - 5 - 6 - 5 - 4 - 3 - 2 - - - 7, - - -';
+      p.mel('horn', 0, L, 0.13, { b: 0.6, a: 0.05, det: 10 }); p.mel('choir', 12, L, 0.045, { w: 0.3, a: 0.15 }); p.mel('horn', 0, M, 0.13, { b: 0.75, a: 0.04, det: 10 }, 32); p.mel('horn', -12, M, 0.09, { b: 0.8, a: 0.04 }, 32);
+      [1, 1, 6, 2, 1, 1, 4, 1, 1, 2, 6, 2, 1, 7, 6, 2].forEach((d, i) => { const c = p.tri(d), t = i * 4, r = c[0] - 12 - (c[0] > 4 ? 12 : 0); [0, 1, 1.5, 2, 3, 3.5].forEach((q, j) => p.ch('bass', t + q, 0.45, [r + [0, 0, 1, 0, -5, 0][j]], j ? 0.17 : 0.24)); /* (it coils round its note and back) */ p.ch('choir', t, 4, c, 0.035, { w: 0.6, a: 0.3 }); }); for (const t of [0, 16, 32, 48]) { p.ch('breath', t, 6, [0], 0.07); p.ch('rise', t + 12, 3.95, [0], 0.07); }
+      p.dr('taiko', ('X..x..x.X...x.x.'.repeat(7) + 'X..x..x.XxxxXxXx').repeat(2), 0.62); p.dr('snare', '....x.......x..o'.repeat(16), 0.45); p.dr('kick', 'X.......X.......'.repeat(16), 0.5); } },
+    lure: { bpm: 118, len: 64, loop: 1, over: 0.8, rev: 0.6, key: { root: 62, mode: 'aeolian' }, write(p) {
+      const L = '5 - - - 8 - - - 7 - 6 - 5 - - - 4 - - - 6 - 5 - 3 - - - - - . . 5 - - - 8 - 9 - 10 - 9 - 8 - 6 - 5 - - - #7, - - - 1 - - - - - . .', M = '1 - 3 - 5 - 4 3 4 - - - 1 - - - 3 - 5 - 8 - 7 5 6 - - - - - 5 4 3 - - - 6 - 5 - 4 - - - 2 - - - 5 - 4 - #7, - 2 - 1 - - - - - . .', V = [-5, -1, 2];
+      p.mel('choir', 12, L, 0.1, { w: 0.25, a: 0.14 }); p.mel('choir', 0, L, 0.05, { w: 0.6, a: 0.14 }); p.mel('horn', 0, M, 0.12, { b: 0.7, a: 0.04 }, 32); p.mel('flute', 12, M, 0.06, null, 32);
+      [1, 3, 4, 6, 1, 6, V, 1, 1, 4, 1, 6, 6, 4, V, 1].forEach((d, i) => { const c = Array.isArray(d) ? d : p.tri(d), t = i * 4, r = c[0] - 24 + (c[0] < 0 ? 12 : 0); [0, 0.5, 1.5, 2, 2.5, 3.5].forEach((q, j) => p.ch('bass', t + q, 0.45, [r + (j === 2 || j === 5 ? 12 : 0)], j ? 0.16 : 0.22)); [0, 1, 2, 1, 0, 1, 2, 1].forEach((k, j) => p.ch('pluck', t + j / 2, 0.7, [c[k]], j % 4 ? 0.06 : 0.09)); });
+      for (const t of [0, 32]) p.ch('crash', t, 4, [0], 0.09); p.dr('kick', 'X.......X..x....'.repeat(16), 0.55); p.dr('snare', ('....X.......X...'.repeat(7) + '....X..x..x.XxXx').repeat(2), 0.42); p.dr('hat', 'x.x.x.x.x.x.x.x.'.repeat(16), 0.6); } },
+  };
+  for (const k in SC) SC[k].name = k;
+  // written out once, when it is first wanted: [[second, (E, second, out) => ..], ...]
+  function score(sp) { if (sp.ev) return sp.ev; const b = 60 / sp.bpm, R = rng(hash(sp.name)), ev = [], K = sp.key || KEY, bar = sp.six ? 3 : 4, put = (t, f, m) => ev.push([Math.max(0, t * b + (t > 0 ? (R() - 0.5) * 0.01 : 0)), f, m]);
+    const note = (ins, t, m, d, v, o) => { v *= 0.92 + R() * 0.16; put(t, (E, q, out) => INST[ins](E, q, mtof(m), d * b, v, out, o || undefined), [ins, m, d * b]); };
+    sp.write({ mel: (ins, oct, str, v, o, at = 0) => { for (const e of parseBar(K, str)) note(ins, at + e.slot / 2, e.midi + oct, e.len / 2 * 0.97, v * (e.slot % bar ? 0.9 : 1), o); }, tri: (d) => triad(K, d).map((m) => m - K.root), ch: (ins, t, d, L, v, o) => { if (ins === 'choir') put(t, (E, q, out) => INST.choir(E, q, L.map((m) => mtof(K.root + m)), d * b, v, out, o), [ins, L.map((m) => K.root + m), d * b]); else for (const m of L) note(ins, t, K.root + m, d, v, o); },
+      dr: (k, str, v) => { for (let i = 0; i < str.length; i++) { const x = vel(str[i]) * v; if (x) put(i / 4, (E, q, out) => DRUM[k](E, q, x, out), [k]); } }, hit: (k, L, v) => { for (const t of L) put(t, (E, q, out) => DRUM[k](E, q, v, out), [k]); } });
+    return (sp.ev = ev.sort((x, y) => x[0] - y[0])); }
+  // what of it comes before the moment `until`; now: what lies further back than this moment is let go
+  function pump(E, inst, until, now) { for (;;) { if (inst.i >= inst.ev.length) { if (inst.fading) return; inst.start += inst.len; inst.i = 0; } const e = inst.ev[inst.i], t = inst.start + e[0]; if (t >= until || (inst.fading && t > inst.endAt)) return; inst.i++; if (t > now - 0.08 && !(E.live && muted)) try { e[1](E, Math.max(now, t), inst.bus); } catch (q) { /* one note less */ } } }
+
   // ---------- scheduling ----------
   function startTrack(E, name, t, fade) {
+    if (SC[name]) { const sp = SC[name], c = E.ctx, bus = c.createGain(), sg = c.createGain(); bus.gain.value = sp.gain || 1; sg.gain.value = sp.rev || 0.5; bus.connect(E.master); bus.connect(sg); sg.connect(E.send); // (a picture that stays longer than its music, on a slow device: its last chord and its drone hold on a while, and then it is heard again)
+      const inst = { name, sp, bus, sg, ev: score(sp), i: 0, t0: t, start: t, len: sp.len * 60 / sp.bpm + (sp.loop ? 0 : 2.2), barDur: 7, fading: false, endAt: 0 }; E.insts.push(inst); return inst; }
     const sp = TR[name], c = E.ctx, bus = c.createGain(), sg = c.createGain();
     bus.gain.setValueAtTime(fade ? 0 : sp.gain, t); if (fade) bus.gain.linearRampToValueAtTime(sp.gain, t + fade);
     sg.gain.value = sp.rev; bus.connect(E.master); bus.connect(sg); sg.connect(E.send);
@@ -270,6 +392,7 @@ G.Music = (() => {
   function tick() {
     if (!E) return; const now = E.ctx.currentTime;
     for (const inst of E.insts) {
+      if (inst.ev) { pump(E, inst, now + LOOK, now); continue; }
       if (muted) { inst.nextBar = Math.max(inst.nextBar, now + 0.1); continue; }
       while (inst.nextBar < now + LOOK && !(inst.fading && inst.nextBar > inst.endAt)) {
         if (inst.nextBar < now - 0.05) inst.nextBar = now + 0.05;
@@ -283,16 +406,18 @@ G.Music = (() => {
   function go(name) {
     if (!E) return; const t = E.ctx.currentTime;
     if (cur && cur.name === name && !cur.fading) return;
-    if (cur) { cur.fading = true; cur.endAt = t + FADE; const g = cur.bus.gain; g.cancelScheduledValues(t); g.setValueAtTime(g.value, t); g.linearRampToValueAtTime(0, t + FADE); }
-    cur = name && TR[name] ? startTrack(E, name, t + 0.05, FADE) : null;
+    // (from one of the story's pictures to the next: a short overlap; and leafed through quickly, only the one it comes to rest on starts)
+    const sc = SC[name], wait = cur && cur.ev && cur.t0 > t + 0.05, out = wait ? 0.12 : sc ? sc.over || CUT : FADE, on = sc && cur && cur.ev && !sc.over ? (wait ? cur.t0 : Math.max(t + 0.03, cur.t0 + 0.6)) : t + (sc ? 0.03 : 0.05);
+    if (cur) { cur.fading = true; cur.endAt = t + out; const g = cur.bus.gain; g.cancelScheduledValues(t); g.setValueAtTime(g.value, t); g.linearRampToValueAtTime(0, t + out); }
+    cur = name && (TR[name] || sc) ? startTrack(E, name, on, FADE) : null;
   }
   if (typeof document !== 'undefined') document.addEventListener('visibilitychange', () => { if (!E) return; try { document.hidden ? E.ctx.suspend() : E.ctx.resume(); } catch (e) {} });
 
   // (a new context, js/sound.js: the same track goes on from the bar it was in)
-  G.Sound.add({ name: 'music', ctx: () => E && E.ctx, make: (c) => { const old = cur; E = makeEngine(c, true); cur = null; if (!timer) timer = setInterval(tick, 25); if (want) go(want); if (cur && old && old.name === cur.name) cur.bar = old.bar; } });
+  G.Sound.add({ name: 'music', ctx: () => E && E.ctx, make: (c) => { const old = cur, t0 = old && old.ev && E ? E.ctx.currentTime - old.start : 0; E = makeEngine(c, true); cur = null; if (!timer) timer = setInterval(tick, 25); if (want) go(want); if (cur && old && old.name === cur.name) { if (old.ev) cur.start = c.currentTime + 0.03 - Math.max(0, t0 % old.len); else cur.bar = old.bar; } } });
 
   return {
-    TRACKS: Object.keys(TR),
+    TRACKS: Object.keys(TR).concat(Object.keys(SC)),
     unlock() { G.Sound.wake(true); },
     setTrack(name) { want = name || null; try { go(want); } catch (e) {} },
     get track() { return want; },
@@ -300,11 +425,14 @@ G.Music = (() => {
     toggle() { muted = !muted; try { localStorage.setItem(LS, muted ? '1' : '0'); } catch (e) {} applyMaster(); G.Sound.look(); },
     get volume() { return vol; }, set volume(v) { vol = Math.max(0, Math.min(0.35, v)); applyMaster(); G.Sound.look(); try { localStorage.setItem('warcamp_music_vol', String(vol)); } catch (e) {} }, // capped: above ~0.35 the mix can clip
     duck(on) { duckF = on ? 0.5 : 1; applyMaster(); },
+    _notes: (n) => score(SC[n]).map((e) => [+e[0].toFixed(2), ...e[2]]), // (testing)
     _renderOffline(name, seconds = 8, volume) {
       const OAC = window.OfflineAudioContext || window.webkitOfflineAudioContext; const sr = 44100;
       const ctx = new OAC(2, Math.ceil(sr * seconds), sr), Eo = makeEngine(ctx, false);
       if (volume != null) Eo.master.gain.value = volume;
-      const inst = startTrack(Eo, name, 0, 0);
+      if (Array.isArray(name)) { let c0 = null; name.forEach(([t, n], k) => { const sc = SC[n], out = sc ? sc.over || CUT : FADE, end = name[k + 1] ? name[k + 1][0] : seconds; if (c0) { c0.bus.gain.setValueAtTime(1, t); c0.bus.gain.linearRampToValueAtTime(0, t + out); } // (testing: [[second, track], ...], as setTrack would do it)
+          c0 = startTrack(Eo, n, t + 0.03, k ? FADE : 0); if (c0.ev) pump(Eo, c0, end + 0.1, 0); else while (c0.nextBar < Math.min(seconds, end + FADE)) { scheduleBar(Eo, c0); c0.nextBar += c0.barDur; c0.bar++; } }); return ctx.startRendering(); }
+      const inst = startTrack(Eo, name, 0, 0); if (inst.ev) { pump(Eo, inst, seconds, 0); return ctx.startRendering(); }
       while (inst.nextBar < seconds) { scheduleBar(Eo, inst); inst.nextBar += inst.barDur; inst.bar++; }
       return ctx.startRendering();
     },

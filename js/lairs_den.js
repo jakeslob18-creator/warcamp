@@ -1,21 +1,21 @@
 // ===== WARCAMP — the general cave, where every beast waits that has no hideout of its own (js/lairs.js: the kit, the registry; js/scenery.js calls it for { kind: 'den' }) =====
 // (user, 27 Dec: "Update the art on the general cave for beast/tame fights"; before that it was a cliff up the whole right edge with a ragged black hole in it.)
-// A heap of great boulders grown together, a heavy slab lying over the gap between them: a low, wide mouth, black inside, two eyes in it. Its earth is trodden bare, gnawed bones lie about, claws were whetted on the
+// A heap of great boulders grown together, a heavy slab lying over the gap between them: a low, wide mouth, black inside. Its earth is trodden bare, gnawed bones lie about, claws were whetted on the
 // stone beside the way in. Each land lays its own hand on it: ivy and a birch root, snow and icicles, glowing caps, embers in the joints...
 (() => {
   if (!G.Lairs) return;
   const { LOOSE, HOLE, WALL, clamp, rng, RGB, mixc, hsh, vn, mat, at, surf, lay } = G.Lairs.kit, TAU = Math.PI * 2;
-  // the stone and what is behind it, land by land: [stone, its dark, its light], the dark inside (rim .. deep), the eyes
+  // the stone and what is behind it, land by land: [stone, its dark, its light], the dark inside (rim .. deep)
   const LAND = {
-    lush: { r: ['#807c70', '#1e1a20', '#fff0cc'], in: ['#3a3432', '#292426', '#1b181c', '#110f14'], eye: '#ffb040' },
-    snow: { r: ['#7f8896', '#1a1c2c', '#f2f8ff'], in: ['#363c4c', '#262b3a', '#191c2a', '#10111c'], eye: '#ffb040' },
-    ash: { r: ['#6a5a50', '#180e10', '#f2d8ba'], in: ['#382a26', '#281c1a', '#1a1112', '#110a0c'], eye: '#ffb040' },
-    cobble: { r: ['#646a80', '#151422', '#dfe6ff'], in: ['#2c3044', '#202334', '#151724', '#0d0e18'], eye: '#8affc0' },
-    ice: { r: ['#7898b2', '#14203a', '#f4fdff'], in: ['#304a64', '#20344c', '#152238', '#0c1424'], eye: '#ffb040' },
-    magma: { r: ['#5e4844', '#150a0e', '#ffcf9e'], in: ['#4a1e14', '#351410', '#220c0d', '#14080a'], eye: '#ffc040' },
-    styx: { r: ['#5c5470', '#120e1c', '#d8e8d0'], in: ['#263632', '#1a2628', '#11191e', '#0a0f14'], eye: '#8affc0' },
-    hell: { r: ['#6e4038', '#1a080c', '#ffc39a'], in: ['#521a12', '#38110e', '#240b0c', '#150709'], eye: '#ffd040' },
-    throne: { r: ['#5c3c3e', '#14070c', '#ffc8a4'], in: ['#46181a', '#300f14', '#1f0a0f', '#12060a'], eye: '#ffd040' },
+    lush: { r: ['#807c70', '#1e1a20', '#fff0cc'], in: ['#3a3432', '#292426', '#1b181c', '#110f14'] },
+    snow: { r: ['#7f8896', '#1a1c2c', '#f2f8ff'], in: ['#363c4c', '#262b3a', '#191c2a', '#10111c'] },
+    ash: { r: ['#6a5a50', '#180e10', '#f2d8ba'], in: ['#382a26', '#281c1a', '#1a1112', '#110a0c'] },
+    cobble: { r: ['#646a80', '#151422', '#dfe6ff'], in: ['#2c3044', '#202334', '#151724', '#0d0e18'] },
+    ice: { r: ['#7898b2', '#14203a', '#f4fdff'], in: ['#304a64', '#20344c', '#152238', '#0c1424'] },
+    magma: { r: ['#5e4844', '#150a0e', '#ffcf9e'], in: ['#4a1e14', '#351410', '#220c0d', '#14080a'] },
+    styx: { r: ['#5c5470', '#120e1c', '#d8e8d0'], in: ['#263632', '#1a2628', '#11191e', '#0a0f14'] },
+    hell: { r: ['#6e4038', '#1a080c', '#ffc39a'], in: ['#521a12', '#38110e', '#240b0c', '#150709'] },
+    throne: { r: ['#5c3c3e', '#14070c', '#ffc8a4'], in: ['#46181a', '#300f14', '#1f0a0f', '#12060a'] },
   };
   // one boulder: an angular outline (its corners from a seed, or o.pts: [x, y] in -1 .. 1), its face broken into flat planes that turn from the light at the upper left to the shade at the lower right; a lit lip where a plane
   // stands over the next, a dark seam under it; grain and a few beds of the rock along its lean (o.a). (cx, cy): its middle; rx, ry: half its size; o.f: how many planes
@@ -63,7 +63,7 @@
       if (st === 'cobble') { const cap = (x, y, r, h, c) => { const Q = mat(c, { dk: '#120c26', lt: '#ffffff', kl: 0.8 }); S.on(x - r - 2, by + y - h - r - 2, r * 2 + 5, h + r + 5, (q) => { const cx = r + 2, cy = r + 2; for (let j = 0; j < h; j++) for (let i = -1; i <= (r > 3 ? 1 : 0); i++) q.put(cx + i, cy + j, [206 - (i > 0 ? 70 : 0), 214 - (i > 0 ? 70 : 0), 226 - (i > 0 ? 60 : 0)], LOOSE); q.ell(cx + 0.5, cy + 0.5, r + 0.6, r * 0.72, (X, Y) => (Y > cy ? null : at(Q, 5.4 - (X - cx) * 0.5 - (Y - cy + r) * 0.3))); }, { cast: 1 }); }; cap(63, -6, 5, 9, '#3cc0c8'); cap(70, 2, 3, 5, '#3cc0c8'); cap(148, -8, 4, 7, '#a46ae8'); cap(155, -4, 3, 5, '#a46ae8'); }
       // ---- what it dragged home
       K.bone(S, 84, by + 9, 94, by + 6); K.bone(S, 119, by + 8, 127, by + 11); K.bone(S, 64, by + 11, 70, by + 9); K.skull(S, 91, by + 8, 0); K.landFoot(S, st, { x0: 40, x1: 74, y: () => by + 10, n: 3, seed: 6 });
-      K.data.eye = L.eye; K.data.hot = hot; return S;
+      K.data.hot = hot; return S;
     },
     back(K) {
       const { by, STYLE, X0 } = K, L = LAND[STYLE] || LAND.lush, E = RGB(K.E.dirt || '#6a5038'), BONE = [214, 204, 180];
@@ -72,7 +72,7 @@
         for (const [x, y, l] of [[52, 12, 11], [84, 16, 13], [118, 17, 10]]) for (let k = 0; k < 3; k++) for (let s = 0; s < l - (k & 1 ? 0 : 2); s++) { g.globalAlpha = 0.42; g.fillStyle = '#120a0c'; g.fillRect(Math.round(ox + x - s), Math.round(by + y + k * 2 + s * 0.22), 1, 1); }
         for (const [x, y, w] of [[38, 9, 3], [44, 15, 2], [66, 18, 4], [73, 11, 2], [96, 20, 3], [110, 13, 2], [134, 17, 3], [30, 13, 2]]) { g.globalAlpha = 0.85; g.fillStyle = `rgb(${BONE})`; g.fillRect(ox + x, by + y, w, 1); g.globalAlpha = 0.4; g.fillStyle = '#120a0c'; g.fillRect(ox + x, by + y + 1, w, 1); } g.globalAlpha = 1; });
     },
-    // two eyes in the dark that blink and look about now and then; where fire runs in the stone, a dull glow breathes in there with them
-    live(K) { const { X0, by } = K, col = K.data.eye, x = Math.round(X0 + MX), y = by - 17, glow = K.data.hot ? K.pulse(x, by - 8, 20, '255,110,40', 0.12, 0.5) : null; return (ctx, t) => { if (glow) glow(ctx, t); const p = (t * 0.23) % 1; if (p > 0.86 || (p > 0.4 && p < 0.425)) return; const dx = p < 0.3 ? 0 : p < 0.62 ? -2 : 1; ctx.fillStyle = col; for (const s of [-1, 1]) { const ex = x + dx + (s < 0 ? -6 : 3); ctx.globalAlpha = 0.22; ctx.fillRect(ex - 1, y - 1, 5, 4); ctx.globalAlpha = 0.9; ctx.fillRect(ex, y, 3, 1); ctx.fillRect(s < 0 ? ex + 1 : ex, y + 1, 2, 1); } ctx.globalAlpha = 1; }; },
+    // (nobody looks out of it: the beast is out on the field. User, 28 Dec: "Remove the eyes from within the caves in beast fights, as the beast is already on the field".) Where fire runs in the stone, a dull glow breathes in there
+    live(K) { return K.data.hot ? K.pulse(Math.round(K.X0 + MX), K.by - 8, 20, '255,110,40', 0.12, 0.5) : null; },
   });
 })();

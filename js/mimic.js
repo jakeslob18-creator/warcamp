@@ -198,31 +198,31 @@
     const gemR = keep ? keep.gemR : G.rollGem('hoard', Math.random);
     const cards = keep ? keep.cards : []; let g = 0; while (!keep && cards.length < 3 && g++ < 40) { const cd = RN.foundUnit(Math.random, { mode: 'special' }); if (!cards.some((o) => o.id === cd.id)) cards.push(cd); }
     if (!keep) { s.money += gold; if (relic) { s.relics.push(relic); RN.gotRelic(relic); } else s.gems.push(gemR); RN.save(); }
-    let pick = null, t0 = 0;
-    const back = () => G.go(G.MapScene());
+    let pick = null, t0 = 0, left = false; G.handSel = null; const full = () => !left && cards.every((cd) => !['ok', 'merge'].includes(RN.canAdd(cd)));
+    const back = () => { left = true; G.go(G.MapScene()); };
     return {
       mark: () => ({ k: 'loot', gold, relic, gemR, cards }), band: true,
       update(dt) { t0 += dt; },
       draw(c, t) {
         if (G.envBackdrop) G.envBackdrop(c, t, 'mimic:' + RN.s.node); else { const B = G.BIOMES[st]; c.fillStyle = B.sky; c.fillRect(0, 0, G.W, G.H); }
         const gr = c.createRadialGradient(G.W / 2, G.H / 2 - 40, 5, G.W / 2, G.H / 2 - 40, 300); gr.addColorStop(0, 'rgba(255,200,90,0.45)'); gr.addColorStop(1, 'rgba(0,0,0,0)'); c.fillStyle = gr; c.fillRect(0, 0, G.W, G.H);
-        G.midBlock(c, () => this.body(c, t));
+        G.midBlock(c, () => this.body(c, t)); if (full()) G.drawHandStrip(c, t, G.H - 78, { noGems: true }); // (a full hand can sell a card to make room, as at the other hoards)
       },
       body(c, t) {
-        const cx = G.W / 2;
+        const cx = G.W / 2, F = full();
         G.txt(c, "The Mimic's Hoard", cx, 24, '#ffd23a', 20, 'center', true, true);
         G.txt(c, 'Far richer than any supply cache', cx, 44, '#e8d8b8', G.bodyPx(), 'center');
         // gold and the relic / gem, side by side
-        const by = 58, bw = 150;
+        const by = F ? 53 : 58, bw = 150;
         G.panel(c, cx - bw - 8, by, bw, 50, '#1a1220'); c.drawImage(G.icons.coin, cx - bw, by + 9, 32, 32); G.txt(c, `+$${gold}`, cx - bw + 42, by + 19, '#ffd23a', 18, 'left', true, true); G.txt(c, 'gold', cx - bw + 42, by + 37, '#cfc6d8', 9, 'left');
         G.panel(c, cx + 8, by, bw, 50, '#1a1220');
         if (relic) { const R = G.RELICS[relic]; c.drawImage(G.icons[R.icon], cx + 16, by + 9, 32, 32); G.prizeName(c, R.name, 'Relic', cx + 56, by, bw - 56, '#ffc531', 12); G.hit(cx + 8, by, bw, 50, { info: { relic } }); }
         else { G.drawGem(c, gemR, cx + 16, by + 9, 32); G.txt(c, `${G.RAR[gemR].name} Gem`, cx + 56, by + 19, G.RAR[gemR].color, 12, 'left', true); G.txt(c, 'Evolves a card', cx + 56, by + 36, '#cfc6d8', 9, 'left'); G.hit(cx + 8, by, bw, 50, { info: { item: { type: 'gem', rarity: gemR } } }); }
-        G.txt(c, 'Something still squirms in its belly: take one', cx, 119, '#e0d8ea', G.bodyPx('body', 12), 'center');
-        cards.forEach((cd, i) => { const x = cx - (cards.length * 84) / 2 + i * 84 + 6, y = 139; G.drawOffer(c, cd, x, y, 72, 100, { time: t, sel: pick === cd, halo: G.RAR[G.cardDef(cd).rarity].idx >= 3 ? G.RAR[G.cardDef(cd).rarity].color : null });
+        G.txt(c, 'Something still squirms in its belly: take one', cx, F ? 109.5 : 119, '#e0d8ea', G.bodyPx('body', 12), 'center');
+        cards.forEach((cd, i) => { const x = cx - (cards.length * 84) / 2 + i * 84 + 6, y = F ? 130 : 139; G.drawOffer(c, cd, x, y, 72, 100, { time: t, sel: pick === cd, halo: G.RAR[G.cardDef(cd).rarity].idx >= 3 ? G.RAR[G.cardDef(cd).rarity].color : null });
           G.hit(x, y, 72, 100, { info: cd, click: () => { pick = pick === cd ? null : cd; G.Sfx.play('cardSelect'); } });
-          if (pick === cd) G.button(c, 'Take', x - 4, y + 109, 80, 27, '#3d8b4a', () => { const r = RN.addCard(cd); if (!r.ok) { G.toast(r.msg, '#ff7a7a'); G.Sfx.play('deny'); return; } G.Sfx.play(r.merged ? 'tierup' : 'buy'); RN.save(); back(); }, { size: 16 }); });
-        G.button(c, 'Onward', cx - 50, 300, 100, 24, '#7a4a3a', back, { size: 12 });
+          if (pick === cd) G.button(c, 'Take', x - 4, y + (F ? 100 : 109), 80, F ? 24 : 27, '#3d8b4a', () => { const r = RN.addCard(cd); if (!r.ok) { G.toast(r.msg + (F ? ' — sell a card below to make room' : ''), '#ff7a7a'); G.Sfx.play('deny'); return; } G.Sfx.play(r.merged ? 'tierup' : 'buy'); RN.save(); back(); }, { size: 16 }); });
+        if (F) G.button(c, 'Onward', cx + (cards.length * 84) / 2 + 12, 176, 92, 24, '#7a4a3a', back, { size: 12 }); else G.button(c, 'Onward', cx - 50, 300, 100, 24, '#7a4a3a', back, { size: 12 });
       },
     };
   };

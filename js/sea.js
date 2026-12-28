@@ -1090,6 +1090,8 @@ const p = Q.wet > 0.5 ? vn(x / 44, y / 7, s0 + 811) + ed * 0.05 : 0; if (p > 0.8
   const worldOf = (st) => Math.floor(st / 3) + 1;
 
   const SEA = G.Sea = Object.assign(G.Sea || {}, {
+    // the music of each part of it (js/music.js): the crossing's own, a calm one for the fishing, and each who comes aboard has theirs. User, 28 Dec: "Combat like pirates and others obv change from the travel scene prior as well"
+    tune: (k) => ({ pirates: 'raid', merfolk: 'deep', turtle: 'turtle', sirens: 'lure', fishing: 'fishing', awe: 'awe', mist: 'mist' })[k] || (soulCrossing() ? 'styx' : 'voyage'),
     CHANCE: 0.4, WORLD_CHANCE: 1, TURTLE: 0.1, TUNE, FAR: 0.72, // FAR: how big the pirates look across on their own deck
     EVENTS: [['pirates', 36], ['merfolk', 28], ['fishing', 36]],
     kinds: {
@@ -1285,7 +1287,7 @@ const p = Q.wet > 0.5 ? vn(x / 44, y / 7, s0 + 811) + ed * 0.05 : 0; if (p > 0.8
     const mood = soulCrossing() ? Object.assign({}, base, VOY_SOUL, { chop: base.chop * 0.5 }) : base, R = ART, S0 = Math.sin, C0 = Math.cos, pir = kind === 'pirates', mer = kind === 'merfolk';
     const FO = mood.soul ? ['#e4fff2', '#8af0c4', '#3aa888'] : mer ? ['#dceef6', '#9cc4d6', '#4e7e98'] : ['#ffffff', '#cfe8f2', '#86b8cc'], tier = clamp(s.stage <= 1 ? 1 : s.stage <= 4 ? 2 : 3, 1, 3), low = () => !!G.LOW;
     let t0 = 0, revealed = false, rows = null, key = '', jolt = 0, joltAt = -9, lastHit = {}; const [lc, lg] = A.canvas(360, 240), SL = []; // SL: a canvas for each arm, painted again and again
-    G.setMusic('town' + G.world());
+    G.setMusic(SEA.tune());
     const go = () => { if (kind === 'fishing') { v.step = 'fish'; G.Run.save(); G.go(G.FishingScene()); } else { v.step = 'fight'; G.Run.save(); G.go(G.fight(kind)); } };
     // ---- what comes for her ----
     // the kraken's arms: [x from amidships, y from the waterline, length, thickness, which way it works, when it rises, how often it strikes, its phase, in front of the ship?, how long it holds on]
@@ -1324,7 +1326,7 @@ const p = Q.wet > 0.5 ? vn(x / 44, y / 7, s0 + 811) + ed * 0.05 : 0; if (p > 0.8
         if (mer) L.push(() => R.head(tier), () => { MF = A.sprite('merfolk_warrior', tier); }, ...[0, 1, 2, 3].map((i) => () => touch(MF.walk[i])), ...[0, 1].map((i) => () => MF.atk && touch(MF.atk[i])));
         if (pir) L.push(() => { for (const [n, co, tr] of [['swing', 'plum', 'red'], ['swing', 'tan', 'bone'], ['swing', 'slate', 'red'], ['swing', 'plum', 'bone'], ['swing', 'tan', 'red'], ['swing', 'slate', 'bone'], ['haul0', 'tan', 'red'], ['haul1', 'tan', 'red'], ['haul0', 'plum', 'bone'], ['haul1', 'plum', 'bone'], ['haul0', 'slate', 'red'], ['haul1', 'slate', 'red']]) R.fig(n, co, tr); });
         return L; },
-      update(dt) { t0 += dt; if (t0 > 0.8 && warm.length && ++tick % 5 === 0) warm.shift()(); if (t0 > 3.4 && !revealed) { revealed = true; G.Sfx.play(kind === 'fishing' ? 'coin' : 'horn'); } },
+      update(dt) { t0 += dt; if (t0 > 0.8 && warm.length && ++tick % 5 === 0) warm.shift()(); if (t0 > 3.4 && !revealed) { revealed = true; G.Sfx.play(kind === 'fishing' ? 'coin' : 'horn'); if (kind !== 'fishing') G.setMusic(SEA.tune(kind)); /* (they are upon us: their music, right into the fight) */ } },
       draw(c, t) {
         const w = Math.round(G.W), h = Math.round(G.H); if (lc.width !== w || lc.height !== h) { lc.width = w; lc.height = h; }
         const g = lg, hz = Math.round(h * 0.42), wl = Math.round(h * 0.72); g.imageSmoothingEnabled = false; sea(w, h);
@@ -1699,7 +1701,7 @@ const p = Q.wet > 0.5 ? vn(x / 44, y / 7, s0 + 811) + ed * 0.05 : 0; if (p > 0.8
   G.FishingScene = () => {
     const RNr = RN(), s = RNr.s, v = s.voyage || (s.voyage = { kind: 'fishing', seed: 7, to: s.stage, step: 'fish' }), st = s.stage;
     v.haul = v.haul || []; v.casts = v.casts || 0;
-    G.setMusic('town' + G.world());
+    G.setMusic(SEA.tune('fishing'));
     const FW = Math.max(640, Math.ceil(G.W)), FH = 272, T = G.ShipTerrain(st, v.seed || 7, { w: FW, h: FH, ship: 'fishing' }), L = T.L;
     // the anglers: up to three of the army's own units, rods out over the far rail, each with room for its body and its rod
     // (the tall ones a step back from the rail, so nobody fishes off the top of the screen)
@@ -1774,9 +1776,9 @@ const p = Q.wet > 0.5 ? vn(x / 44, y / 7, s0 + 811) + ed * 0.05 : 0; if (p > 0.8
         if (!cast) return; const C = cast; C.t += dt;
         if (C.res.id === 'turtle' && /cast|wait|bite/.test(C.phase)) { C.n = (C.n || 0) + 1; const i = C.n >> 2; if (C.n % 4 === 0 && i < 29) pic(i < 5 ? POSE[i - 1] : idleAt(i - 5), st0); }
         if (C.phase === 'cast' && C.t > 0.6) { C.phase = 'wait'; C.t = 0; for (let i = 0; i < 6; i++) parts.push({ x: C.bx, y: C.by, vx: (R() - 0.5) * 30, vy: -30 - R() * 30, t: 0.5, c: T.foam[i % 2] }); }
-        else if (C.phase === 'wait' && C.t > C.wait) { C.phase = 'bite'; C.t = 0; G.Sfx.play('click'); }
+        else if (C.phase === 'wait' && C.t > C.wait) { C.phase = 'bite'; C.t = 0; G.Sfx.play('click'); if (C.res.id === 'turtle') G.setMusic(SEA.tune('awe')); }
         else if (C.phase === 'bite' && C.t > (C.res.id === 'turtle' ? 1.6 : 0.7)) { C.phase = 'reel'; C.t = 0; G.Sfx.play('whoosh'); if (C.res.id === 'turtle') G.Sfx.play('roar'); }
-        else if (C.phase === 'reel' && C.t > (C.res.id === 'turtle' ? 1.3 : 0.9)) { const turtle = C.res.id === 'turtle'; land(); if (turtle) { C.phase = 'turtle'; C.t = 0; G.Sfx.play('boom'); for (let i = 0; i < 7; i++) T.wet(landX(C) - 60 + i * 20, landY + (i % 3) * 5 - 4, 14); } else cast = null; }
+        else if (C.phase === 'reel' && C.t > (C.res.id === 'turtle' ? 1.3 : 0.9)) { const turtle = C.res.id === 'turtle'; land(); if (turtle) { C.phase = 'turtle'; C.t = 0; G.Sfx.play('boom'); G.setMusic(SEA.tune('turtle')); for (let i = 0; i < 7; i++) T.wet(landX(C) - 60 + i * 20, landY + (i % 3) * 5 - 4, 14); } else cast = null; }
       },
       draw(c, time) {
         const z = cam(), oy = 0; c.fillStyle = '#0a1a24'; c.fillRect(0, 0, G.W, G.H);
@@ -1823,7 +1825,7 @@ const p = Q.wet > 0.5 ? vn(x / 44, y / 7, s0 + 811) + ed * 0.05 : 0; if (p > 0.8
     let pick = null, took = !L.cards.length, t0 = 0;
     const fishCard = (v.haul || []).map((h) => h.card).find((cd) => cd) || null; let fishTook = !fishCard || v.fishCardTaken;
     const noRoom = (cd) => !['ok', 'merge'].includes(RNr.canAdd(cd)), full = () => (won && kind !== 'fishing' ? !took && L.cards.length > 0 && L.cards.every(noRoom) : !fishTook && noRoom(fishCard)), MORE = ' — sell a card below to make room';
-    G.townMusic();
+    G.setMusic(SEA.tune(kind === 'fishing' ? 'fishing' : won ? '' : 'mist')); // (sailing on; or, beaten, hardly a sound)
     const title = kind === 'fishing' ? 'The Day\'s Catch' : !won ? (kind === 'turtle' ? (L.drowned ? 'Dragged Under' : 'It Got Away') : 'Driven Off') : kind === 'pirates' ? 'Plunder from the Pirates' : kind === 'merfolk' ? 'The Merfolk\'s Tribute' : 'The Dragon Turtle\'s Hoard';
     const sub = kind === 'fishing' ? 'Whatever the sea gave up' : !won ? (L.lines[0] ? L.lines[0][0] : '') : kind === 'merfolk' ? 'The kraken is gone; the merfolk hand over their treasure' : kind === 'pirates' ? 'Their captain\'s strongbox and a hold full of loot' : 'Pearls, wreck-gold and a gem from its gullet';
     return {
@@ -1837,7 +1839,7 @@ const p = Q.wet > 0.5 ? vn(x / 44, y / 7, s0 + 811) + ed * 0.05 : 0; if (p > 0.8
       body(c, t) {
         const cx = G.W / 2, strip = full();
         G.txt(c, title, cx, 24, won ? '#ffd23a' : '#ff9a7a', 20, 'center', true, true); G.txt(c, sub, cx, 44, '#e8d8b8', G.fitPx(c, sub, G.W - 24, G.bodyPx()), 'center');
-        let y = 58;
+        let y = strip && won && kind !== 'fishing' ? 53 : 58;
         if (kind === 'fishing') { // the haul, item by item
           const hl = v.haul || [], tot = hl.reduce((a, h) => a + (h.gold || 0), 0);
           hl.forEach((h, i) => catchBox(c, h, cx - (hl.length * 156 - 6) / 2 + i * 156, y, 150, 46, t));
@@ -1871,10 +1873,10 @@ const p = Q.wet > 0.5 ? vn(x / 44, y / 7, s0 + 811) + ed * 0.05 : 0; if (p > 0.8
             if (it.relic) { const R = G.RELICS[it.relic]; c.drawImage(G.icons[R.icon], x + 8, y + 9, 32, 32); G.txt(c, R.name, x + 48, y + 19, '#ffc531', 12, 'left', true); G.txt(c, 'Relic', x + 48, y + 36, '#cfc6d8', 9, 'left'); G.hit(x, y, w, 50, { info: { relic: it.relic } }); }
             else { G.drawGem(c, it.gem, x + 8, y + 9, 32); G.txt(c, `${G.gemInfo(it.gem).name} Gem`, x + 48, y + 19, G.gemInfo(it.gem).color, 12, 'left', true); G.txt(c, 'Evolves a card', x + 48, y + 36, '#cfc6d8', 9, 'left'); G.hit(x, y, bw, 50, { info: { item: { type: 'gem', rarity: it.gem } } }); } });
           if ((v.haul || []).length && kind === 'turtle' && !strip) G.txt(c, `...on top of the day's catch (${v.haul.length} item${v.haul.length > 1 ? 's' : ''})`, cx, y + 60, '#cfe4ff', G.bodyPx('note', 10), 'center');
-          if (!took) { G.txt(c, strip ? 'Your army is full: sell a card below, then take one of these' : kind === 'turtle' ? 'Something else washed up in its wake: take one' : 'And a recruit from among the prisoners: take one', cx, strip ? 116 : 134, '#e0d8ea', G.bodyPx('body', 12), 'center');
-            L.cards.forEach((cd, i) => { const x = cx - (L.cards.length * 84) / 2 + i * 84 + 6, yy = strip ? 138 : 150; G.drawOffer(c, cd, x, yy, 72, 100, { time: t, sel: pick === cd, halo: G.RAR[G.cardDef(cd).rarity].idx >= 3 ? G.RAR[G.cardDef(cd).rarity].color : null });
+          if (!took) { G.txt(c, strip ? 'Your army is full: sell a card below, then take one of these' : kind === 'turtle' ? 'Something else washed up in its wake: take one' : 'And a recruit from among the prisoners: take one', cx, strip ? 109.5 : 132, '#e0d8ea', G.bodyPx('body', 12), 'center');
+            L.cards.forEach((cd, i) => { const x = cx - (L.cards.length * 84) / 2 + i * 84 + 6, yy = strip ? 130 : 150; G.drawOffer(c, cd, x, yy, 72, 100, { time: t, sel: pick === cd, halo: G.RAR[G.cardDef(cd).rarity].idx >= 3 ? G.RAR[G.cardDef(cd).rarity].color : null });
               G.hit(x, yy, 72, 100, { info: cd, click: () => { pick = pick === cd ? null : cd; G.Sfx.play('cardSelect'); } });
-              if (pick === cd) G.button(c, 'Take', x - 4, yy + (strip ? 91 : 109), 80, strip ? 25 : 27, '#3d8b4a', () => { const r = G.Run.addCard(cd); if (!r.ok) { G.toast(r.msg + MORE, '#ff7a7a'); G.Sfx.play('deny'); return; } G.Sfx.play(r.merged ? 'tierup' : 'buy'); took = true; L.cards = []; RNr.save(); }, { size: 16 }); }); }
+              if (pick === cd) G.button(c, 'Take', x - 4, yy + (strip ? 100 : 109), 80, strip ? 24 : 27, '#3d8b4a', () => { const r = G.Run.addCard(cd); if (!r.ok) { G.toast(r.msg + MORE, '#ff7a7a'); G.Sfx.play('deny'); return; } G.Sfx.play(r.merged ? 'tierup' : 'buy'); took = true; L.cards = []; RNr.save(); }, { size: 16 }); }); }
         }
         if (strip) G.button(c, 'Make landfall', G.W - 132, 8, 120, 26, '#7a4a3a', () => SEA.arrive(), { size: 12 }); /* (out of the way of your hand) */ else G.button(c, 'Make landfall', cx - 64, 300, 128, 26, '#3d8b4a', () => SEA.arrive(), { size: 12 });
       },

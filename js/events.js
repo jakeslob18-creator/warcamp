@@ -301,7 +301,7 @@
         else if (phase === 'reveal') rt += dt;
       },
       body(c, t) {
-        G.txt(c, "The Trickster's Cards", G.W / 2, 22, '#d890ff', 18, 'center', true, true);
+        G.txt(c, "The Trickster's Cards", G.W / 2, 17, '#d890ff', 18, 'center', true, true);
         const ax = Math.round(G.W / 2 - AW * 1.5), ay = 34;
         G.panel(c, ax - 5, ay - 5, AW * 3 + 10, 64 * 3 + 10, '#140c10', '#0a0608', '#7a3a8a');
         const e = low('trick', AW, 64); (G.EventArtB ? G.EventArtB.trickster : drawTrickster)(e.g, t, mood, { phase, st, si, swaps, rt, outcome }); blit(c, e, ax, ay, 3);
@@ -324,7 +324,7 @@
         });
         // words and choices
         const full = outcome === 'win' && !kept && wonCard && !['ok', 'merge'].includes(RN.canAdd(wonCard));
-        const ty = full ? slotY + CH + 8 : slotY + CH + 14, row = full ? slotY + CH + 18 : slotY + CH + 32;
+        const ty = full ? slotY + CH + 12 : slotY + CH + 14, row = slotY + CH + 32;
         const B = (label, x, w, col, fn, dis) => G.button(c, label, Math.round(x), row, w, 26, col, fn, { disabled: dis, size: 12 });
         if (G.Voice) { if (phase === 'pick' && !chosen) G.Voice.line('trickster', '"Pick a card, any card! Follow it through my shuffle and it\'s yours."'); else if (phase === 'flip' || phase === 'shuffle') G.Voice.line('trickster', '"Round and round she goes..."'); }
         if (phase === 'pick') {
@@ -337,13 +337,14 @@
           const line0 = outcome === 'win' ? (kept ? `The ${G.cardDef(wonCard).name} joins your army!` : `You found it! The ${G.cardDef(chosen).name} is yours.`)
             : outcome === 'cheat' ? `"Oh dear, not that one!" ...wasn't it under your finger a moment ago?` : `Wrong card! Your ${G.cardDef(chosen).name} was elsewhere.`;
           G.txt(c, line0, G.W / 2, ty, outcome === 'win' ? '#9affb0' : outcome === 'cheat' ? '#d890ff' : '#ff9a8a', G.fitPx(c, line0, G.W - 24, G.bodyPx('body', 12)), 'center', true);
-          if (outcome === 'win' && !kept) { B('Take it', G.W / 2 - 110, 104, '#3d8b4a', takeWin); B('Leave it', G.W / 2 + 6, 104, '#7a4a3a', () => G.go(G.MapScene())); }
+          if (full) { const bx = Math.round(G.W / 2 + AW * 1.5 + 14); G.button(c, 'Take it', bx, 156, 104, 30, '#3d8b4a', takeWin, { size: 14 }); G.button(c, 'Leave it', bx, 196, 104, 24, '#7a4a3a', () => G.go(G.MapScene()), { size: 12 }); } // (beside the felt: your hand is up at the foot)
+          else if (outcome === 'win' && !kept) { B('Take it', G.W / 2 - 110, 104, '#3d8b4a', takeWin); B('Leave it', G.W / 2 + 6, 104, '#7a4a3a', () => G.go(G.MapScene())); }
           else if (outcome === 'win') B('Onward', G.W / 2 - 52, 104, '#3d8b4a', () => G.go(G.MapScene()));
           else B('Leave', G.W / 2 - 52, 104, '#7a4a3a', () => G.go(G.MapScene())); // one game a visit: win or lose, you move on
         }
-        // a full hand can sell a card to make room for the prize
-        if (full) G.drawHandStrip(c, t, G.H - 78, { noGems: true, sellAt: () => [16, row] });
       },
+      // a full hand can sell a card to make room for the prize
+      after: (c, t) => { if (phase !== 'pick' && outcome === 'win' && !kept && wonCard && !['ok', 'merge'].includes(RN.canAdd(wonCard))) G.drawHandStrip(c, t, G.H - 78, { noGems: true }); },
     };
     const sc = mkScene(o); sc.band = () => phase === 'pick' || phase === 'reveal'; // (not while he shuffles)
     sc._dbg = () => ({ phase, cards: cards.map((c0) => c0.id + ':' + G.UNITS[c0.id].rarity), chosen: chosen && chosen.id, slotOf: slotOf.slice(), outcome, plays, money: RN.s.money, kept, swaps: swaps.length });
@@ -377,8 +378,7 @@
         if (res.gem && G.gemIcon[res.gem]) G.drawGem(c, res.gem, L.px + (res.card ? 66 : 0), y, 30, t);
         onward(c, L);
       }
-      if (cfg.strip) cfg.strip(c, t, ctx, res, L);
-    } });
+    }, after: cfg.strip ? (c, t) => cfg.strip(c, t, ctx, res) : null }); // (your hand lies at the foot of the screen, however tall it is)
     sc._dbg = () => ({ ctx: Object.fromEntries(Object.entries(ctx).filter(([k]) => typeof ctx[k] !== 'function').map(([k, v]) => [k, v && v.id ? v.id : v])), res: res && { head: res.head, msg: res.msg } });
     sc._ctx = ctx; sc.evState = () => ({ ctx, res });
     sc._opt = (i) => { const o = cfg.options(ctx)[i]; if (!o || o.disabled || res) return false; const r = o.act(ctx); if (r) { res = r; RN.save(); } return !!r; };

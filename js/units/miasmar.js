@@ -185,7 +185,7 @@
     B.finalFall = null; B.finalPhase = 2; B.over = false; B.winner = -1; B.endT = 0;
     B.sdShift = B.time; // the overtime clock starts over for his last stand
     const api = B.api; api.FX.ring(u.x, u.y, 96, ICHOR); api.FX.ring(u.x, u.y, 64, BRUISE); motes(api, u.x, u.y, 4, 60, ICHOR, 120); motes(api, u.x, u.y, 40, 30, FLY, 120);
-    if (api.T && api.T.crater) api.T.crater(u.x, u.y, 18); api.S.play('roar'); api.S.play('toll'); B.shake = Math.max(B.shake || 0, 16);
+    /* (no crater: he got to his feet, he did not come out of the ground) */ api.S.play('roar'); api.S.play('toll'); B.shake = Math.max(B.shake || 0, 16);
     for (const v of api.enemies(u)) if (v.alive && Math.hypot(v.x - u.x, v.y - u.y) < 70 + v.rad && !v.big) { const d = Math.hypot(v.x - u.x, v.y - u.y) || 1; v.vx = (v.x - u.x) / d * 160; v.vy = (v.y - u.y) / d * 60; v.vz = 40; } // the blast shoves back whoever stood over his body
     const n = riseAll(B, u, 0.55); G.FinalBoss.say(api, u, n ? 'rise' : 'alone'); api.text(u.x, u.y - u.spr.h - 30, n ? 'RISE, MY FLOCK' : 'THE MASK IS BROKEN', ICHOR, 1.8);
     if (!o.quiet && G.setMusic) G.setMusic('final');

@@ -491,7 +491,7 @@
     return {
       band: () => !spring, update(dt) { for (let i = 0; i < n; i++) ot[i] += dt; if (spring) spring.t += dt; },
       draw(c, tm) {
-        const picking = !spring && t.prizes.some((P, i) => t.open[i] && full(P)); D = drop(picking, trove ? 280 : 270); // a full hand: the strip is up, to sell a card and make room
+        const picking = !spring && t.prizes.some((P, i) => t.open[i] && full(P)); D = drop(picking, trove ? 280 : !picking && !spring && t.open[0] && t.prizes[0].type === 'cards' && !t.prizes[0].taken ? 302 : 270); // (302: Take stands clear of Leave.) a full hand: the strip is up, to sell a card and make room
         G.treasureBackdrop(c, tm, t.kind, DN - D); // (its own nook / hoard chamber, dressed for the land)
         const gr = c.createRadialGradient(G.W / 2, G.H / 2 - 20, 5, G.W / 2, G.H / 2 - 20, 300); gr.addColorStop(0, `rgba(255,205,110,${trove ? 0.16 : 0.1})`); gr.addColorStop(1, 'rgba(0,0,0,0)'); c.fillStyle = gr; c.fillRect(0, 0, G.W, G.H);
         G.midBlock(c, () => this.body(c, tm));
@@ -531,7 +531,7 @@
       // The Take button lies right under its own cards, always; with your hand up at the foot of the screen the row moves up as far as that takes. (It used to go
       // beside the cards, where the picks of the next chest lay over it. User, 26 Dec: "Look into this UI as well. Overlapping seems to bug")
       const cw = 58, chh = 80, gap = 6, x0 = x - (P.cards.length * (cw + gap) - gap) / 2, up = t.prizes.some((Q, q) => t.open[q] && full(Q));
-      if (up) y = Math.min(y, G.H - 78 - (Math.round(G.HAND_H * G.handK()) - G.HAND_H) - 12 - Math.max(0, Math.round((G.H - 360) / 2)) - D - chh - 31);
+      if (up) y = Math.min(y, G.handTop() - 4 - Math.max(0, Math.round((G.H - 360) / 2)) - D - chh - 31);
       P.cards.forEach((cd, k) => { const cx = x0 + k * (cw + gap), cy = y - 6; G.drawOffer(c, cd, cx, cy, cw, chh, { time: tm, sel: sel[i] === k });
         G.hit(cx, cy, cw, chh, { info: cd, click: () => { const was = sel[i] === k; for (let j = 0; j < n; j++) sel[j] = null; if (!was) sel[i] = k; /* (one card in hand at a time, whichever chest it lay in: so one Take on the screen) */ G.Sfx.play('cardSelect'); } }); });
       if (sel[i] != null) G.button(c, 'Take', x - 42, y + chh + 3, 84, 28, '#3d8b4a', () => { const cd = P.cards[sel[i]], r = RN.addCard(cd); if (!r.ok) { G.toast(r.msg + ' — sell a card below to make room', '#ff7a7a'); G.Sfx.play('deny'); return; }
@@ -585,18 +585,17 @@
         const cx = G.W / 2;
         G.txt(c, swarm ? "The Swarm's Hoard" : "The Mimic's Hoard", cx, 24, '#ffd23a', 20, 'center', true, true);
         G.txt(c, swarm ? 'Three mimics, and everything they ever swallowed' : 'Far richer than any supply cache', cx, 44, '#e8d8b8', G.bodyPx(), 'center');
-        const items = [['gold']].concat(relic ? [['relic', relic]] : []).concat(gems.map((g) => ['gem', g])), bw = 132, gap = 8, x0 = cx - (items.length * (bw + gap) - gap) / 2, by = 58;
+        const items = [['gold']].concat(relic ? [['relic', relic]] : []).concat(gems.map((g) => ['gem', g])), bw = 132, gap = 8, x0 = cx - (items.length * (bw + gap) - gap) / 2, strip = !t.taken && H.cards.every((cd) => !['ok', 'merge'].includes(RN.canAdd(cd))), by = strip ? 53 : 58; // (strip: your hand is up at the foot: all a little higher, so that Take stands between the cards and the box; Onward goes beside the cards)
         items.forEach(([k, v], i) => { const x = x0 + i * (bw + gap); G.panel(c, x, by, bw, 50, '#1a1220');
           if (k === 'gold') { c.drawImage(G.icons.coin, x + 8, by + 9, 32, 32); G.txt(c, `+$${H.gold}`, x + 48, by + 19, '#ffd23a', 17, 'left', true, true); G.txt(c, 'gold', x + 48, by + 37, '#cfc6d8', 9, 'left'); }
           else if (k === 'relic') { const R = G.RELICS[v]; c.drawImage(G.icons[R.icon], x + 8, by + 9, 32, 32); G.prizeName(c, R.name, 'Relic', x + 46, by, bw - 54, '#ffc531', 11); G.hit(x, by, bw, 50, { info: { relic: v } }); }
           else { const gi = G.gemInfo(v); G.drawGem(c, v, x + 10, by + 11, 28, tm); G.txt(c, gi.name, x + 46, by + 19, gi.color, 11, 'left', true); G.txt(c, 'Gemstone', x + 46, by + 36, '#cfc6d8', 9, 'left'); G.hit(x, by, bw, 50, { info: { item: { type: 'gem', rarity: v } } }); } });
-        const strip = !t.taken && H.cards.every((cd) => !['ok', 'merge'].includes(RN.canAdd(cd))); // (the hand strip is up: Onward goes beside the cards)
         if (!t.taken) {
-          G.txt(c, 'Something still squirms in its belly: take one', cx, 119, '#e0d8ea', G.bodyPx('body', 12), 'center');
+          G.txt(c, 'Something still squirms in its belly: take one', cx, strip ? 109.5 : 119, '#e0d8ea', G.bodyPx('body', 12), 'center');
           const cw = 72, k = H.cards.length, gx = cx - (k * 84) / 2;
-          H.cards.forEach((cd, i) => { const x = gx + i * 84 + 6, y = 139; /* (a picked card's lift and crest stay clear of the line) */ G.drawOffer(c, cd, x, y, cw, 100, { time: tm, sel: pick === cd, halo: G.RAR[G.cardDef(cd).rarity].idx >= 3 ? G.RAR[G.cardDef(cd).rarity].color : null });
+          H.cards.forEach((cd, i) => { const x = gx + i * 84 + 6, y = strip ? 130 : 139; /* (a picked card's lift and crest stay clear of the line) */ G.drawOffer(c, cd, x, y, cw, 100, { time: tm, sel: pick === cd, halo: G.RAR[G.cardDef(cd).rarity].idx >= 3 ? G.RAR[G.cardDef(cd).rarity].color : null });
             G.hit(x, y, cw, 100, { info: cd, click: () => { pick = pick === cd ? null : cd; G.Sfx.play('cardSelect'); } });
-            if (pick === cd) G.button(c, 'Take', x - 4, y + (strip ? 92 : 109), 80, strip ? 25 : 27, '#3d8b4a', () => { const r = RN.addCard(cd); if (!r.ok) { G.toast(r.msg + ' — sell a card below to make room', '#ff7a7a'); G.Sfx.play('deny'); return; }
+            if (pick === cd) G.button(c, 'Take', x - 4, y + (strip ? 100 : 109), 80, strip ? 24 : 27, '#3d8b4a', () => { const r = RN.addCard(cd); if (!r.ok) { G.toast(r.msg + ' — sell a card below to make room', '#ff7a7a'); G.Sfx.play('deny'); return; }
               t.taken = true; G.Sfx.play(r.merged ? 'tierup' : 'buy'); RN.save(); back(); }, { size: 16 }); });
         }
         if (strip) G.button(c, 'Onward', cx + (H.cards.length * 84) / 2 + 12, 176, 92, 24, '#7a4a3a', back, { size: 12 }); else G.button(c, 'Onward', cx - 50, 294, 100, 26, '#7a4a3a', back, { size: 12 }); // (well below the Take button)

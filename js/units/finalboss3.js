@@ -425,7 +425,7 @@
     B.over = false; B.winner = -1; B.endT = 0;
     B.sdShift = B.time; // the overtime clock starts over for her last stand
     const api = B.api; api.FX.ring(u.x, u.y, 96, FIRE); api.FX.ring(u.x, u.y, 64, BRAND); embers(api, u.x, u.y, 4, 60, 120);
-    if (api.T && api.T.crater) api.T.crater(u.x, u.y, 18);
+    /* (no crater: he got to his feet, he did not come out of the ground) */
     api.text(u.x, u.y - u.spr.h - 30, 'VEXHARA UNCHAINED', HOT, 1.8); api.S.play('roar'); api.S.play('boom'); B.shake = Math.max(B.shake || 0, 16);
     for (const v of api.enemies(u)) if (v.alive && Math.hypot(v.x - u.x, v.y - u.y) < 70 + (v.rad || 6) && !v.big) { const d = Math.hypot(v.x - u.x, v.y - u.y) || 1; v.vx = ((v.x - u.x) / d) * 160; v.vy = ((v.y - u.y) / d) * 60; v.vz = 40; } // the blast shoves back whoever stood over her
     if (!o.quiet && G.setMusic) G.setMusic('final');
@@ -442,23 +442,24 @@
   const boundRope = (x1, y1, x2, y2, sag, sp) => { const n = sp.segs, r = { s: sp, n, x: new Float32Array(n + 1), y: new Float32Array(n + 1) };
     for (let i = 0; i <= n; i++) { const t = i / n; r.x[i] = x1 + (x2 - x1) * t; r.y[i] = y1 + (y2 - y1) * t + Math.sin(Math.PI * t) * sag; } return r; };
   // where each binding chain is staked (offsets from where she fell) and where it crosses her body (fractions of her height)
+  const RISE = { husk: '#1a0808', tint: '#ff9a3a', a: '#ff7a1a', b: '#c4280a', core: '#fff0b0', ring: '#ffa030' };
   const BINDS = [[-38, 8, -6, 0.62], [36, 10, 6, 0.55], [-30, -10, 2, 0.35], [32, -8, -4, 0.3]];
   function drawWorld(c, t, ctl, B) {
     const f = B.finalFall, r = ctl.rise; if (!f) return true;
     const fh = f.spr ? f.spr.walk[0].h : 100;
-    if (f.spr && (!r || r.t < 1.3)) { // the husk: on her knees, slumped, the fire in her gone dark
-      const src = f.spr.walk[0]._src, sink = ease(f.t / 1.1), fr = (src && G.Eight && G.Eight.lives(src.key) && G.Eight.frame(src.key, src.tier, 'e', { limp: 1, s: Math.round(sink * 12) / 12 })) || f.spr.walk[0], cl = Math.min(1, f.t / 0.8), fade = r ? 1 - clamp01((r.t - 0.5) / 0.8) : 1; f.fr = fr;
+    if (f.spr && !r) { // the husk: on her knees, slumped, the fire in her gone dark
+      const src = f.spr.walk[0]._src, sink = ease(f.t / 1.1), fr = (src && G.Eight && G.Eight.lives(src.key) && G.Eight.frame(src.key, src.tier, 'e', { limp: 1, s: Math.round(sink * 12) / 12 })) || f.spr.walk[0], cl = Math.min(1, f.t / 0.8), fade = 1; f.fr = fr;
       c.save(); c.translate(Math.round(f.x), Math.round(f.y)); if ((f.face || -1) < 0) c.scale(-1, 1);
       c.globalAlpha = fade; if (fr === f.spr.walk[0]) { c.scale(1, 1 - 0.3 * sink); c.rotate(0.1 * sink); } // (painted sinking to her knees, js/eight/bosses.js)
       c.drawImage(fr.c, -Math.round(fr.ax), -Math.round(fr.ay));
       c.globalAlpha = fade * (0.35 + 0.35 * cl); c.drawImage(G.tintOf ? G.tintOf(fr.c, '#1a0808') : fr.c, -Math.round(fr.ax), -Math.round(fr.ay));
-      if (r) { c.globalAlpha = fade * clamp01(r.t / 0.5) * 0.8; c.drawImage(G.tintOf ? G.tintOf(fr.c, '#ff7a1a') : fr.c, -Math.round(fr.ax), -Math.round(fr.ay)); }
       c.restore();
       if (!r && Math.random() < 0.3) { c.fillStyle = 'rgba(120,30,10,0.6)'; c.fillRect((f.x + (Math.random() - 0.5) * 40) | 0, (f.y - Math.random() * 60) | 0, 1, 1); }
     }
     // the chains of the pit: out of the ground, over her, staked down; they heat up as she stirs and burst when she rises
-    const wrap = ease((f.t - 0.2) / 0.7), heat = r ? clamp01(r.t / 0.6) : 0, sinkH = fh * (1 - 0.3 * ease(f.t / 1.1));
-    if (r && r.t > 0.62 && !r.burst) { r.burst = true; if (B.api) { G.Sfx.play('clank'); G.Sfx.play('boom');
+    const wrap = ease((f.t - 0.2) / 0.7), heat = r ? clamp01(r.t / 1.2) : 0, sinkH = fh * (1 - 0.3 * ease(f.t / 1.1));
+    if (r && !r.spawned) { G.FinalBoss.riseGlow(c, t, f, r, RISE); G.FinalBoss.standUp(c, t, f, r, 'chainqueen2', RISE); } // (she gets up again, js/finalboss.js: the chains hold her down once more, and burst)
+    if (r && r.t > 1.28 && !r.burst) { r.burst = true; if (B.api) { G.Sfx.play('clank'); G.Sfx.play('boom');
       for (const [ox, oy, , fy] of BINDS) for (let i = 0; i < 6; i++) { const x = f.x + ox * (0.3 + i * 0.12), y = f.y + oy * 0.5, a = Math.random() * 6.283, v = 60 + Math.random() * 120;
         if (B.parts && B.parts.length < 1400) B.parts.push({ k: 'gib', x, y, z: sinkH * fy * (1 - i * 0.12), vx: Math.cos(a) * v, vy: Math.sin(a) * v * 0.4, vz: 60 + Math.random() * 80, life: 3, c: i % 2 ? '#ffb060' : '#6a6470', w: 2, h: 1, g: 360, bounce: 1, dry: true }); } } }
     if (wrap > 0 && !(r && r.burst)) {
@@ -467,22 +468,6 @@
         const sx = f.x + ox, sy = f.y + oy, ex = f.x + bxo * (f.face || -1), ey = f.y - sinkH * fy;
         const tx = sx + (ex - sx) * wrap, ty = sy + (ey - sy) * wrap;
         G.drawRope(c, boundRope(tx + jit, ty + jit, sx, sy, 6 * wrap, sp), 0, 0, 1);
-      }
-    }
-    if (r) { // a pillar of hellfire, and her unchained form climbing up out of it
-      const a = clamp01(r.t / 0.4) * (1 - clamp01((r.t - 2.6) / 0.4)), colH = 40 + 170 * ease(r.t / 1.2), w0 = 32 + 18 * Math.sin(t * 7);
-      const gr = c.createLinearGradient(0, f.y - colH, 0, f.y); gr.addColorStop(0, 'rgba(255,122,26,0)'); gr.addColorStop(0.5, `rgba(255,122,26,${0.35 * a})`); gr.addColorStop(1, `rgba(196,40,10,${0.55 * a})`);
-      c.fillStyle = gr; c.fillRect(f.x - w0 / 2, f.y - colH, w0, colH);
-      c.fillStyle = `rgba(255,240,176,${0.55 * a})`; c.fillRect(f.x - 3, f.y - colH * 0.9, 6, colH * 0.9);
-      c.strokeStyle = `rgba(255,160,48,${0.8 * a})`; c.lineWidth = 2; c.beginPath(); c.ellipse(f.x, f.y, 30 + 42 * ease(r.t / 1.4), 10 + 14 * ease(r.t / 1.4), 0, 0, 7); c.stroke();
-      if (r.t > 0.7 && !r.spawned) {
-        let S2 = null; try { S2 = G.Art.sprite('chainqueen2', 1); } catch (e) { S2 = null; }
-        if (S2) { const up = ease((r.t - 0.7) / 1.4), L2 = G.Eight && G.Eight.lives('chainqueen2'), at = up < 0.6 ? 4.5 : Math.max(0.5, 4.5 - Math.floor((up - 0.6) / 0.1)), fr = (L2 && G.Eight.frame('chainqueen2', 1, 'e', { k: Math.floor(at / L2.atk * 9), s: at / L2.atk })) || S2.atk[0], sc = L2 ? 1 : 0.82 + 0.18 * up;
-          c.save(); c.beginPath(); c.rect(f.x - 220, f.y - 420, 440, 420 + 2); c.clip();
-          c.translate(Math.round(f.x), Math.round(f.y + (1 - up) * fr.ay * 0.95)); if ((f.face || -1) < 0) c.scale(-1, 1); c.scale(sc, sc);
-          c.drawImage(fr.c, -Math.round(fr.ax), -Math.round(fr.ay));
-          c.globalAlpha = 0.5 * (1 - up); c.drawImage(G.tintOf ? G.tintOf(fr.c, '#ff9a3a') : fr.c, -Math.round(fr.ax), -Math.round(fr.ay));
-          c.restore(); }
       }
     }
     return true;

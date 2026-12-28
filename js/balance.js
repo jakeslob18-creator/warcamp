@@ -481,4 +481,7 @@
   { const M = { gibbering_mouther: [1.08, 1.09, 1.13], beholder: [1.13, 1.07, 1.22], brood_wyrm: [1.12, 1.13, 1.16], mind_flayer: [1.12, 1.12, 1.15] }; for (const id in M) { const d = G.UNITS[id]; if (d) d.tierMul = (d.tierMul || [1, 1.6, 2.5]).map((v, i) => Math.round(v * M[id][i] * 1000) / 1000); } }
   // v0.9.142 (user, 26 Dec): the Orc Warlock flies and throws orbs now, and won far more for it (duels 63 -> 78 %, armies 52 -> 59): a little lighter, most of all at Tier 1. (v0.9.143: he no longer flies off from a single foe, and got some of it back)
   { const d = G.UNITS.warlock, m = [0.875, 0.915, 1]; if (d) d.tierMul = (d.tierMul || [1, 1.6, 2.5]).map((v, i) => Math.round(v * m[i] * 1000) / 1000); }
+  // v0.9.175 (user, 28 Dec: "Look into hound rider balance", "look into horned devil balance"): one to one the Hellhound Rider won 58 / 66 / 73 % by tier and 62 / 67 % of his armies' fights from Tier 2 on; the Horned Devil 7 / 23 / 32 % one to one and
+  // 18 / 33 / 37 % in armies: the weakest epic of all, most of all at Tier 1 (work/sapduel.js, work/species/swap.js)
+  { const M = { horned_devil: [1.24, 1.17, 1.165], hound_rider: [0.985, 0.945, 0.905], hound_rider_foot: [0.985, 0.945, 0.905] }; for (const id in M) { const d = G.UNITS[id]; if (d) d.tierMul = (d.tierMul || [1, 1.6, 2.5]).map((v, i) => Math.round(v * M[id][i] * 1000) / 1000); } }
 })();

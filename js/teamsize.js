@@ -35,11 +35,13 @@
       if (o.big && G.pixFig && px > 0) G.pixFig(c, str, mx, my, { fig: [px, 0], room: W * 0.92, a }); else G.pixNum(c, str, mx, my, '#ffffff', fs, 'center', true); }
     c.restore();
   };
+  // where to hang one about w wide so that it is right in the middle of a box from y down, h tall (it is drawn in whole pixels, so it is seldom just as tall as asked for. User, 28 Dec: "so that it isnt slightly higher than the middle in its UI box")
+  G.bannerTop = (w, y, h) => { const small = w < 15.5 || (w >= 21 && w < 30), base = small ? 12 : 18, k = w < 10.5 ? w / base : Math.max(1, Math.round(w / base)); return y + (h - ((small ? SMALL : FULL).length + 2) * k) / 2 + k; };
   // the plate of the shop, the map and the warband: the standard with your team size, and a bar that shows how much of it
   // your units would take (blue: room left, gold: they fill it, more than fits: you choose who fights)
   G.drawTeamPlate = (c, x, y, w, h, o) => {
     const max = o.max, need = o.need, over = need > max, full = need === max; G.panel(c, x, y, w, h, '#16182c', '#0c0a14', '#c9a050');
-    const bw = (h - 13) / H, bx = x + 9 + bw / 2; G.drawTeamBanner(c, bx, y + 5.5, bw, max, { col: 'blue', big: true, sway: Math.sin((G.time || 0) * 1.8) });
+    const bw = (h - 13) / H, bx = x + 9 + bw / 2; G.drawTeamBanner(c, bx, G.bannerTop(bw, y, h), bw, max, { col: 'blue', big: true, sway: Math.sin((G.time || 0) * 1.8) });
     const tx = x + 9 + bw + 9, tw = x + w - 9 - tx, fs = Math.max(8.5, Math.min(12, h * 0.3)); G.txt(c, 'TEAM SIZE', tx, y + h * (need == null ? 0.5 : 0.36), '#cfe0ff', fs, 'left', true, true);
     if (need == null) return; const by = Math.round(y + h * 0.56), bh = Math.max(5, Math.round(h * 0.17)), n = Math.min(max, 40), pw = tw / n;
     c.fillStyle = '#08060c'; c.fillRect(tx - 1, by - 1, tw + 2, bh + 2);

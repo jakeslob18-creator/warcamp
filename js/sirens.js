@@ -104,12 +104,12 @@
   function SirenScene() {
     const s = RN.s, v = s.voyage, nb = G.BIOMES[s.stage] || G.BIOMES[0], R = SEA.Art, soul = SEA.soulCrossing && SEA.soulCrossing(), mood = soul ? MOODS.soul : MOODS.dusk, pal = soul ? ROCK.soul : ROCK.dusk, mos = soul ? ['#0c2a22', '#1c5a46', '#3a9a78'] : ['#0a1c16', '#1a3c2a', '#34623e'], FO = soul ? ['#e4fff2', '#8af0c4', '#3aa888'] : ['#eef8f4', '#a8d0cc', '#4e8488'], TI = singers(), low = () => !!G.LOW;
     const p = SEA.sirenOdds(), pc = Math.round(p * 100); let t0 = v.step === 'lured' || v.step === 'resisted' ? 9 : 0, out = v.step === 'lured' || v.step === 'resisted' ? v.step : null, ot = out ? 9 : 0, revealed = !!out, rows = null, key = '', busy = false; const [lc, lg] = A.canvas(360, 240);
-    G.setMusic('town' + G.world());
+    G.setMusic(SEA.tune(out === 'lured' ? 'sirens' : out ? '' : 'mist'));
     const has = () => s.relics.includes(RELIC);
     // the throw: the voyage's own seed decides, whenever and however often the button is pressed
     const hold = () => { if (out) return; const lucky = SEA.forceSong ? SEA.forceSong === 'resisted' : hash((v.seed | 0) ^ 0x51e5) < p; out = v.step = lucky ? 'resisted' : 'lured';
       if (lucky) { if (has()) { v.gave = { gold: 16 + Math.round(2.4 * s.stage) }; s.money += v.gave.gold; } else { v.gave = { relic: RELIC }; s.relics.push(RELIC); if (RN.gotRelic) RN.gotRelic(RELIC); } }
-      RN.save(); ot = 0; if (lucky) { Song.stop(0.25); G.Sfx.play('snap'); } else { Song.stop(2.6); G.Sfx.play('creak'); } };
+      RN.save(); ot = 0; G.setMusic(SEA.tune(lucky ? '' : 'sirens')); if (lucky) { Song.stop(0.25); G.Sfx.play('snap'); } else { Song.stop(2.6); G.Sfx.play('creak'); } };
     const on = () => { if (busy) return; busy = true; if (out === 'lured') { v.step = 'fight'; RN.save(); G.go(G.fight('sirens')); } else SEA.arrive(); };
     const CL = [0, 1, 2, 3, 4].map((i) => { const f = i < 3; return [i + 40, f ? 80 + i * 30 : 150 + (i % 3) * 40, f ? G.Hy.mix(mood.cloud, mood.sky[1], 0.45) : mood.cloud, f ? G.Hy.mix(mood.lit, mood.sky[1], 0.4) : mood.lit]; });
     const sea = (w, h) => { const k9 = w + '|' + h + '|' + G.LOW; if (key !== k9) { if (key) for (const q of [...R.KEEP.keys()]) if (/^(sky|strip)/.test(q)) R.KEEP.delete(q); key = k9; rows = R.swell(h, Math.round(h * 0.42), mood, 1, Math.round(h * 0.72) + 3); } return rows; };
