@@ -903,7 +903,7 @@ G.Battle = function (cfg) {
         for (let i = 0; i < n; i++) { const v = es[(R() * es.length) | 0] || t; shoot(u, v, { kind: 'arrow', dmg: AP, speed: 240 + (i % 4) * 20 }); } break; }
       case 'vanish': u.invis = T2 ? 4 : 3; u.tgt = null; u.retarget = 0; FX.smoke(u.x, u.y - 6); FX.smoke(u.x + 3, u.y - 4);
         if (T2) mend(u, u, 0.2); if (T3) u.backBonus = 1; break;
-      case 'whirlwind': u.channel = { id: 'spin', t: T2 ? 1.6 : 1.2, tick: 0 }; break;
+      case 'whirlwind': u.channel = { id: 'spin', t: T2 ? 1.6 : 1.2, tick: G.WHIRL.every, foot: true }; break;
       case 'pounce': { const es = enemiesOf(u).filter((v) => dist(u, v) < 140 && !flying(v) && !(v.invis > 0)).sort((a, b) => a.hp - b.hp); const v = es[0] || t;
         if (!flying(v)) { leap(u, v, (T2 ? 2.5 : 2) * u.ap); u.pounceChain = T3 ? 1 : 0; } break; }
       case 'fireball': shoot(u, t, { kind: 'fireball', dmg: AP * (T2 ? 3.5 : 3), aoe: T2 ? 34 : 26, ignite: 1, split: T3, speed: 170, aim: { x: t.x, y: t.y }, arc: 10 }); break;
@@ -929,14 +929,17 @@ G.Battle = function (cfg) {
       // a real spin (js/motion.js + FX spinFx): no flipping the facing back and forth; it keeps facing its target
       aoeHold(u, 'spin'); u.spinFor = 0.12; u.spinRate = 17; u.spinTrail = 1; if (u.tgt && u.tgt.alive) faceTo(u, u.tgt.x);
       if (R() < dt * 18) FX.dust(u.x + (R() - 0.5) * 22, u.y + (R() - 0.5) * 6, 1);
-      if (c.tick <= 0) {
-        c.tick = 0.3;
+      // it bites for as long as he turns: many small cuts, spread evenly over the whirl, and he presses on after the nearest of them, like the Undefeated in his storm (js/units/undefeated.js). (User, 27 Dec: "make it so the berserker's spin
+      // animation does damage over time like the pit champions"; before that a full blow every 0.3s, the first of them on everybody before he had even turned, and each threw them out of reach of the next)
+      { const v = enemiesOf(u).filter((q) => q.alive && !q.gone && !flying(q)).sort((a, b) => dist(u, a) - dist(u, b))[0]; if (v && dist(u, v) > u.rad + v.rad + 8) moveTo(u, v.x, v.y, G.WHIRL.go, dt); }
+      if (c.tick <= 1e-6) {
+        c.tick += G.WHIRL.every;
         for (const v of enemiesOf(u)) {
           if (flying(v)) continue; const d = dist(u, v);
-          if (d < (T2 ? 32 : 28) + v.rad) damage(u, v, u.atk * u.ap * (T2 ? 0.75 : 0.6), { knock: T3 ? 0 : 30 });
-          else if (T3 && d < 70 && !v.stunImm && v.alive) { const a = Math.atan2(u.y - v.y, u.x - v.x); v.vx += Math.cos(a) * 70; v.vy += Math.sin(a) * 45; }
+          if (d < (T2 ? 32 : 28) + v.rad) damage(u, v, u.atk * u.ap * G.WHIRL.dmg[u.tier - 1], { knock: T3 ? 0 : G.WHIRL.knock });
+          else if (T3 && d < 70 && !v.stunImm && v.alive) { const a = Math.atan2(u.y - v.y, u.x - v.x); v.vx += Math.cos(a) * 48; v.vy += Math.sin(a) * 31; }
         }
-        S.play('swish'); if (T3) FX.ring(u.x, u.y, 60, '#c0a0ff');
+        if ((c.n = (c.n || 0) + 1) % 2) { S.play('swish'); if (T3) FX.ring(u.x, u.y, 60, '#c0a0ff'); }
       }
     } else if (c.id === 'breath') {
       if (u.swing > 0.06) u.swing = Math.max(0.06, u.swing - dt * 4); // (shut again soon after the flame stops)
@@ -1597,6 +1600,7 @@ G.Battle = function (cfg) {
   // A sweep, a cleaving blow and an ability all go through aoe(); the painters have their poses for it (p.aoe; one that doesn't know it draws its usual blow)
 G.ELDER = 0.25; // the Elder Wyrm's share of the other Dragonkind's attack and health
   G.T3 = { bomb: 3, quakeR: 20, raise: 3, burst: 0.1, burstCap: 40 }; // (numbers of the species bonuses' third level: a Goblin's bomb = its attack x bomb; the Giants' shaken ground; the Undead's risen; the share of its health with which a burning enemy bursts)
+  G.WHIRL = G.WHIRL || { every: 0.2, dmg: [0.27, 0.33, 0.5], knock: 14, go: 0.4 }; // (the Berserker's whirl, 1.2s and from tier 2 on 1.6s of it: a cut every so often, x his attack; how hard it shoves; how fast he goes after them, x his speed)
   G.AOE = { wind: 0.18, // (how long an ability draws back before it lands; the sweeps have their own wind-up)
     after: { sweep: 0.26, swipe: 0.24, slam: 0.32, spin: 0.24, tail: 0.32, stomp: 0.34, burst: 0.42, wave: 0.42 }, // (how long the body takes to follow through and come home)
     of: { slash: 'sweep', swipe: 'swipe', slam: 'slam', spin: 'spin', tail: 'tail' }, // (the look of each kind of swarm sweep; a def's aoeLook: its own)

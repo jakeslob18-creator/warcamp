@@ -30,12 +30,22 @@
 
   // ---- the note on the map: a scrap of parchment on a nail, the price in ink, a little gem beside it if there is one ----
   const NH = 15, INK = '#3a1c0c', PAPER = '#ecd9a8', PAPER2 = '#d3b77c', EDGE = '#3a2412';
-  const nw = (c, b) => { c.font = `700 10px ${G.FONT}`; return Math.ceil(c.measureText('$' + b.gold).width) + 8 + (b.gem ? 10 : 0); };
+  // the gems as they are on a tag: the same six cuts as in js/ui.js G.drawGem, but drawn by hand in the tag's own pixels, which are too large to shrink the big ones into (user, 27 Dec: "Ensure gem art is proper when it's in the bounty
+  // tag on the node"). K its outline, W L M D the stone from light to dark, T S its setting, light and dark
+  const TAG = { common: ['..KKKKK..', '.KLLLMMK.', 'KLWWLMMDK', 'KLWLMMMDK', 'KLLMMMDDK', 'KMMMMDDDK', 'KMMDDDDDK', '.KDDDDDK.', '..KKKKK..'],
+    uncommon: ['....K....', '...KWK...', '..KLWMK..', '.KLLWMMK.', 'KLLLWMMDK', 'KWWWWMDDK', 'KMMMMDDDK', '.KMMMDDK.', '..KMMDK..', '...KDK...', '....K....'],
+    rare: ['.KKKKKKK.', 'KTTTTTTSK', 'KTLLLMMSK', 'KTLWWMMSK', 'KTLWLMDSK', 'KTMMMMDSK', 'KTMMDDDSK', 'KTSSSSSSK', '.KKKKKKK.'],
+    epic: ['...KKKKK...', '.KKLLMMDKK.', '.KLLWLMMDK.', 'KLLWWLMMMDK', 'KLWWLLLMMDK', 'KMLLLLMMDDK', 'KMMLLMMMDDK', 'KMMMMMMDDDK', '.KMDMMDDDK.', '.KKDDDDDKK.', '...KKKKK...'],
+    legendary: ['.....K.....', '....KTK....', '...KLLMK...', '.KKLLLMMKK.', 'KTKLWWMDKSK', 'KTKLWLMDKSK', 'KTKLLMMDKSK', '.KKLMMDDKK.', '...KMDDK...', '....KSK....', '.....K.....'],
+    mythic: ['...KKKKK...', '..KTTSTTK..', '.KTKLLMKSK.', 'KTKLLWMMKSK', 'KSKLWWWMKTK', 'KTKLLWMDKSK', 'KSKLWMWDKTK', 'KTKMMDDDKSK', '.KSKDDDKSK.', '..KTSSTSK..', '...KKKKK...'] }, SET = { rare: ['#e6ecf6', '#8a96ac'], legendary: ['#ffe07a', '#b87a1c'], mythic: ['#f0c04a', '#7a4a14'] }, tagged = new Map(); if (G.Mem) G.Mem.add(() => tagged.clear());
+  const TW = (g) => (TAG[g] ? TAG[g][0].length : 11);
+  const tagGem = (g) => { const M = TAG[g]; if (!M) return null; const col = G.sg ? G.sg(G.RAR[g].color) : G.RAR[g].color, k = g + col; let cv = tagged.get(k); if (cv) return cv; const sh = G.Art.shade, P = { K: '#1a0e14', W: '#ffffff', L: sh(col, 0.36), M: col, D: sh(col, -0.36), T: (SET[g] || [])[0], S: (SET[g] || [])[1] }, [c, q] = G.Art.canvas(M[0].length, M.length); M.forEach((row, y) => { for (let x = 0; x < row.length; x++) if (P[row[x]]) { q.fillStyle = P[row[x]]; q.fillRect(x, y, 1, 1); } }); tagged.set(k, c); return c; };
+  const nw = (c, b) => { c.font = `700 10px ${G.FONT}`; return Math.ceil(c.measureText('$' + b.gold).width) + 8 + (b.gem ? TW(b.gem) + 1 : 0); };
   function note(c, x, y, b, dim) { const w = nw(c, b); x = Math.round(x); y = Math.round(y); c.save(); if (dim) c.globalAlpha = 0.8;
     c.fillStyle = 'rgba(0,0,0,0.35)'; c.fillRect(x + 1, y + 2, w, NH); c.fillStyle = EDGE; c.fillRect(x - 1, y, w + 2, NH - 1); c.fillRect(x, y - 1, w, NH + 1);
     c.fillStyle = PAPER; c.fillRect(x, y, w, NH - 1); c.fillStyle = PAPER2; c.fillRect(x, y + NH - 3, w, 2); c.fillRect(x + w - 1, y, 1, NH - 1); c.fillStyle = '#fbf0cc'; c.fillRect(x, y, w - 1, 1);
     c.fillStyle = EDGE; c.fillRect(x + 3, y + NH - 2, 2, 1); c.fillRect(x + w - 6, y + NH - 2, 3, 1); // (a torn edge)
-    G.txt(c, '$' + b.gold, x + 4, y + NH / 2 - 0.5, INK, 10, 'left', false); if (b.gem) G.drawGem(c, b.gem, x + w - 13, y + 1.5, 11, 0);
+    G.txt(c, '$' + b.gold, x + 4, y + NH / 2 - 0.5, INK, 10, 'left', false); if (b.gem) { const q = tagGem(b.gem); if (q) { const sm = c.imageSmoothingEnabled; c.imageSmoothingEnabled = false; c.drawImage(q, x + w - 3 - q.width, y + 6 - (q.height >> 1)); c.imageSmoothingEnabled = sm; } else G.drawGem(c, b.gem, x + w - 14, y + 1, 11, 0); }
     c.fillStyle = '#1c1216'; c.fillRect(x + (w >> 1) - 1, y - 2, 3, 3); c.fillStyle = '#c8ccd4'; c.fillRect(x + (w >> 1) - 1, y - 2, 2, 1); c.restore(); }
 
   // ---- in the beast's details, before you go there: what it pays, and what taming it takes, each on a scrap of parchment torn off just around the words ----

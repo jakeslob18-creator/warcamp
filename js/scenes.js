@@ -146,7 +146,7 @@ G.BattleScene = (kind, col = 0, keep = null) => {
   // the battlefield and casts it where it's let go. Let go back over the bar (or off the field) and nothing is spent
   function spellPress(sp) {
     if (used.has(sp.uid) || B.over) return;
-    G.input.drag = { keep: true,
+    G.input.drag = { keep: true, spell: true,
       move: (x, y) => { if (!G.input.moved) return; if (!spellDrag) { spellSel = null; G.Sfx.play('cardSelect'); } spellDrag = { sp, x, y }; },
       drop: (x, y, moved) => { const d = spellDrag; spellDrag = null;
         if (!moved || !d) { spellSel = spellSel === sp ? null : sp; G.Sfx.play('cardSelect'); return; } // a tap
@@ -181,7 +181,7 @@ G.BattleScene = (kind, col = 0, keep = null) => {
   // (let go over the bar, or put a second finger down to zoom, and the spell stays picked, unspent)
   function aimPress(sp) {
     spellDrag = { sp, x: G.input.x, y: G.input.y };
-    G.input.drag = {
+    G.input.drag = { spell: true,
       move: (x, y) => { spellDrag = { sp, x, y }; },
       drop: (x, y) => { spellDrag = null; if (y >= BT || y < 22) { G.Sfx.play('card'); return; } if (B.over || used.has(sp.uid) || spellSel !== sp) return; const [wx, wy] = toWorld(x, y); B.castSpell(sp.id, wx, wy, sp.tier || 1, B._echo === sp.uid); spellSel = null; spent(sp); },
       cancel: () => { spellDrag = null; },
@@ -277,7 +277,9 @@ G.BattleScene = (kind, col = 0, keep = null) => {
         if (res.won && res.shown >= res.lines.length && !res.totalPlayed && res.t > res.lines.length * 0.35 + 0.25) { res.totalPlayed = true; if (res.total > 0) G.Sfx.play('cashTotal'); if (res.total > 0 && !(res.tame && res.tame.pick != null)) res.coins = Array.from({ length: 26 }, (_, k) => ({ x: G.W / 2 + 120, y: 62 + 52 + res.lines.length * lineStep(), vx: (Math.random() - 0.5) * 220, vy: -80 - Math.random() * 160, r: Math.random() * 6 })); }
         if (res.coins) for (const q of res.coins) { q.x += q.vx * dt; q.y += q.vy * dt; q.vy += 420 * dt; q.r += dt * 10; } }
     },
-    dbg: () => ({ placed, B, phase, cam, toScreen, speed, paused, view, stats: ST.open, start: () => { phase = 'fight'; remember(); B.start(); if (TURN.length) G.Traitor.shout(B); }, auto: autoDeploy }), // read-only peek for the test scripts (auto: the old Auto button, tests only)
+    // a right click (PC) puts the picked spell down again, wherever the pointer is (user, 27 Dec: "right clicking on pc will unselect any spell that you have selected, so you can unselect while you're hovering a spell on the field")
+    rclick() { if (phase !== 'fight' || !(spellSel || spellDrag)) return false; spellSel = null; spellDrag = null; G.Sfx.play('card'); return true; },
+    dbg: () => ({ spell: spellSel || (spellDrag && spellDrag.sp) || null, placed, B, phase, cam, toScreen, speed, paused, view, stats: ST.open, start: () => { phase = 'fight'; remember(); B.start(); if (TURN.length) G.Traitor.shout(B); }, auto: autoDeploy }), // read-only peek for the test scripts (auto: the old Auto button, tests only)
     wheel(dy, x, y) { if (y < FH && (!res || view)) zoomAt(Math.exp(-dy * 0.0018), x, y); },
     pinch(r, mx, my, dx, dy) { if (res && !view) return; zoomAt(r, mx, Math.min(my, FH)); cam.x -= dx / cam.z; cam.y -= dy / cam.z; clampCam(); },
     draw(c, t) {

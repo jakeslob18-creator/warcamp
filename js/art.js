@@ -837,7 +837,9 @@ G.Art = (() => {
       case 'drum': P.e(8, 5, 6, 2.4, '#e8d8b0'); P.r(2, 5, 12, 7, '#a0402a'); P.e(8, 12, 6, 2.4, '#802a1a'); break;
       case 'meteor': P.l(14, 2, 6, 10, 3, '#ff8a2a'); P.e(5, 11, 4, 4, '#6a5040'); P.e(4, 10, 1.6, 1.6, '#ff6a1a'); break;
       case 'map': P.r(2, 3, 12, 10, '#d8c090'); P.l(4, 11, 7, 6, 1, '#a03020'); P.l(7, 6, 12, 8, 1, '#a03020'); break;
-      case 'tent': P.p([[8, 2], [15, 14], [1, 14]], '#c0503a'); P.p([[8, 6], [10, 14], [6, 14]], '#2a1a14'); break;
+      case 'tent': { // ours: blue cloth hemmed in gold, like our flag (user, 27 Dec: "the tent should be blue"); its outline comes with every icon's
+        const T = ['.......pp.......', '.......oo.......', '......LMDD......', '......LMDD......', '.....LLMDDg.....', '.....LMMDDg.....', '....LLMMDDDg....', '....LMMooDDg....', '...LLMMkkDDDg...', '...LLMokkoDDg...', '..LLMMokkoDDDg..', '..LLMokkkkoDDg..', '.oooookkkkooooo.'], C = { k: '#1c1622', L: '#7aa4ff', M: '#3f6ef0', D: '#2648b8', g: '#1a3088', o: '#f0cc70', p: '#b08850' };
+        T.forEach((row, y) => { for (let x = 0; x < row.length; x++) if (C[row[x]]) P.r(x, y + 1, 1, 1, C[row[x]]); }); break; }
       case 'castle': P.r(2, 6, 12, 9, '#8a8a92'); for (const x of [2, 6, 10]) P.r(x, 3, 3, 3, '#8a8a92'); P.r(7, 10, 3, 5, '#2a2020'); P.p([[12, 0], [15, 2], [12, 3]], '#e8384a'); break;
       case 'paw': { // beast dens: a pixel paw, each toe its own bean with clear air between it, the pad and its neighbours
         const T = '#c09060', S = '#8e6440', H = '#e4bc8a', D = '#5a3a22';

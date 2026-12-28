@@ -1367,6 +1367,9 @@ The final boss in the intro now looks at you with his own eyes: the very pixels 
 ## v0.9.169
 The flag on the places you took is finished on its left side too, hemmed in gold and outlined, lies in a soft wave and sits a little further to the right. The Drunk Dwarf and the Plague Village tell you how much gold you have, like the other events that ask for some.
 
+## v0.9.170
+The cave that beasts without a hideout of their own wait at is repainted: great boulders under a heavy slab, a black mouth with eyes in it, claw marks, gnawed bones, and each land's own touch. The Berserker's Whirlwind cuts all the way round instead of in one first blow. A right click (PC) puts a picked spell down again. The chests that rattle do so as far to the left as to the right. The camp you start from is a blue tent without a flag. Gems on a bounty's tag are drawn in its own pixels. Treasure on the map no longer explains itself.
+
 ## Next up / ideas
 - More spells and relics, and more map events
 - Real boss fights for each stage and the demon lord

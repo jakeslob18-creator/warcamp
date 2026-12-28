@@ -159,7 +159,7 @@ G.initInput = (cv) => {
     // a right click on something that offers one (e.g. removing a sandbox unit): that alone, no press, drag or tap
     if (e.button === 2 && (e.pointerType || 'mouse') === 'mouse' && !G.overlay) { pos(e); const h = find(); if (h && h.rclick) { I.down = true; I.consumed = true; I.pressHit = null; h.rclick(I.x, I.y); return; } }
     // otherwise a right-click pins (or closes) the details of what's under the pointer, and does nothing else (ui.js G.rightTip)
-    if ((e.button === 2 || (e.button === 0 && e.ctrlKey)) && (e.pointerType || 'mouse') === 'mouse') { pos(e); I.ptype = 'mouse'; I.down = true; I.consumed = true; I.pressHit = null; if (G.rightTip) G.rightTip(); return; }
+    if ((e.button === 2 || (e.button === 0 && e.ctrlKey)) && (e.pointerType || 'mouse') === 'mouse') { pos(e); I.ptype = 'mouse'; I.down = true; I.consumed = true; I.pressHit = null; if (!G.overlay && !G.popup && !G.fade && G.scene && G.scene.rclick && G.scene.rclick()) return; /* (the scene has something in hand that a right click puts down) */ if (G.rightTip) G.rightTip(); return; }
     // a pinned (press-and-hold) detail card closes on the next tap, and that tap does nothing else
     if (G.tip && G.tip.sticky) { pos(e); const chipHit = (G.tip.lastHits || []).find((r) => r.info && r.info.trait && I.x >= r.x && I.x <= r.x + r.w && I.y >= r.y && I.y <= r.y + r.h);
       I.down = true; I.consumed = true; I.pressHit = null;
@@ -177,6 +177,7 @@ G.initInput = (cv) => {
     if (ptrs.has(e.pointerId)) ptrs.set(e.pointerId, lp(e));
     if (I.pinch && ptrs.size === 2) { const p = pinchState(); if (!G.overlay && G.scene && G.scene.pinch) G.scene.pinch(p.d / I.pinch.d, p.mx, p.my, p.mx - I.pinch.mx, p.my - I.pinch.my); I.pinch = p; return; }
     if (I.down && I.pid !== e.pointerId && !I.consumed) return; // (not the finger that holds the thing)
+    if (I.down && (e.buttons & 2) && I.drag && I.drag.spell && G.scene && G.scene.rclick) { I.drag = null; I.pressHit = null; I.consumed = true; pos(e); G.scene.rclick(); return; } // (the right button pressed while the left one holds a spell: it is put down, not cast)
     pos(e); if (I.down && Math.hypot(I.x - I.sx, I.y - I.sy) > (I.ptype === 'mouse' ? 4 : 10)) I.moved = true;
     // a card held long enough to show its details, and then moved: the details go and it is carried off after all (a slow start is still a drag)
     if (I.holdShown && I.kept && I.moved) { I.drag = I.kept; I.kept = null; I.holdShown = false; if (G.tip) { G.tip.sticky = null; G.tip.info = null; G.tip.sub = null; G.tip.subPin = false; } }

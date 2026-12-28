@@ -369,8 +369,9 @@
       c.fillStyle = `rgba(255,248,210,${0.85 * al})`; const p = Math.max(1, Math.round(S / 2)); c.fillRect(gx, gy, p, p);
       if (i % 2 === 0) { c.fillStyle = `rgba(${hot},${0.5 * al})`; c.fillRect(gx - p, gy, p, p); c.fillRect(gx + p, gy, p, p); c.fillRect(gx, gy - p, p, p); c.fillRect(gx, gy + p, p, p); } }
     c.restore(); };
-  // where a chest's picture lies: q, one of its pixels (S / 2), as near as whole screen pixels allow; x, y: its left edge and its foot
-  const chestFit = (c, cx, by, S, jx) => { const m = c.getTransform ? c.getTransform() : { a: 1, d: 1, e: 0, f: 0 }, k = m.a || 1, d = Math.max(1, Math.round(S / 2 * k)) / k, q = Math.abs(d / (S / 2) - 1) < 0.1 ? d : S / 2, on = (v, o) => (Math.round(v * k + o) - o) / k; return { q, x: on(cx - 24 * q + (jx || 0), m.e), y: on(by, m.f) }; };
+  // where a chest's picture lies: q, one of its pixels (S / 2), as near as whole screen pixels allow; x, y: its left edge and its foot. It rattles by jx round the very spot where it rests, as many screen pixels to the left as to the right
+  // (user, 27 Dec: "ensure the chests that shake before you own them don't shift slightly further to the right than they do the left. center it")
+  const chestFit = (c, cx, by, S, jx) => { const m = c.getTransform ? c.getTransform() : { a: 1, d: 1, e: 0, f: 0 }, k = m.a || 1, d = Math.max(1, Math.round(S / 2 * k)) / k, q = Math.abs(d / (S / 2) - 1) < 0.1 ? d : S / 2, on = (v, o) => (Math.round(v * k + o) - o) / k; return { q, x: on(cx - 24 * q, m.e) + Math.sign(jx || 0) * Math.round(Math.abs(jx || 0) * k) / k, y: on(by, m.f) }; };
   G.chestFit = chestFit;
   // x, bottom y, scale (S: a 24th of its width), how far the lid has swung back (0..1), jitter
   // gem: the rarity of the gemstone that is really in it (nothing given: gold, cards or scrolls, and no stone to be seen)

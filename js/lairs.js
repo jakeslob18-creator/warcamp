@@ -1,5 +1,5 @@
 // ===== WARCAMP — the hideouts of the legendary beasts (their tame fights), on the field's right edge like the cave den =====
-// G.Lairs = { has(id), build(T, E, id) -> what buildDen returns (js/scenery.js), register(id, painter), kit }
+// G.Lairs = { has(id), build(T, E, id) -> what G.EnemyScenery hands on (js/scenery.js), register(id, painter), kit }
 //
 // A PAINTER: G.Lairs.register('red_dragon', { spr(K), back(K), live(K), cw })            (one per beast, see the end of this file)
 //   spr(K)  -> the surface (or canvas) of all that stands still, K.CW x K.H, its right edge on the field's right edge. Painted once.
@@ -342,6 +342,8 @@
   // ================================================================ the registry
   const REG = {}, DONE = new Map();
   const register = (id, p) => { REG[id] = p; }, has = (id) => !!REG[id];
+  // the ground painted before a hideout (kept from one battle to the next) without what would lie on this field's water or lava
+  function dry(bk, W, T) { if (!T.isWater) return bk; const w = bk.width, h = bk.height, x0 = W - w, L = []; for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) if (T.isWater(x + x0, y)) L.push(x, y); if (!L.length) return bk; const [c, g] = G.Art.canvas(w, h); g.drawImage(bk, 0, 0); for (let i = 0; i < L.length; i += 2) g.clearRect(L[i], L[i + 1], 1, 1); return c; }
   function build(T, E, id) {
     const p = REG[id], { W, H, STYLE } = E, key = `${id}:${STYLE}:${W}x${H}`; let D = DONE.get(key);
     if (!D) { // painted once per beast, land and field size (the last few are kept)
@@ -361,7 +363,7 @@
     T.decor = T.decor.filter((o) => !off(o, 6, 20)); T.trees = T.trees.filter((t) => !off(t, 12, 48));
     const solids = []; for (let y = 0; y < H; y += 8) { let x0 = W; for (let q = y; q < y + 8; q += 2) x0 = Math.min(x0, ex(q)); solids.push({ x0, x1: W + 40, h: 400, side: -1, y0: y, y1: y + 8 }); }
     const pieces = [{ y: 0, draw: (ctx) => ctx.drawImage(c, X0, 0) }]; if (live) pieces.push({ y: 1, draw: (ctx, time) => live(ctx, time) }); if (yd) pieces.push({ y: 2, draw: (ctx) => ctx.drawImage(yd.c, YX0, 0) });
-    return { pieces, back: (ctx) => ctx.drawImage(bk, W - bk.width, 0), solids, clear: null, wallX: W - 52, baseAt: () => (y) => D.base[clamp(Math.round(y), 0, H)] };
+    const gr = dry(bk, W, T); return { pieces, back: (ctx) => ctx.drawImage(gr, W - gr.width, 0), solids, clear: null, wallX: W - 52, baseAt: () => (y) => D.base[clamp(Math.round(y), 0, H)] };
   }
   // where the beast waits: out in front of its hideout, tail, wings and legs clear of the stones (lairs/reach.js: how far each reaches behind itself at tier 1 / 2 / 3)
   const REACH = { red_dragon: [43, 64, 97], black_dragon: [42, 63, 96], green_dragon: [45, 67, 102], white_dragon: [43, 65, 98], blue_dragon: [43, 65, 98], phoenix: [47, 58, 68], spider_queen: [58, 61, 64], fourarm: [39, 41, 44], basilisk: [34, 40, 48] };

@@ -789,7 +789,7 @@ G.TitleScene = () => {
         G.prose(c, `Your current run${info ? ` (at ${info.where}, ${info.units} unit${info.units === 1 ? '' : 's'}, $${info.money})` : ''} will be deleted. This can't be undone.`, PX + 18, PY + 45, PW - 36, { col: '#f0e4c8', h: 54 });
         G.button(c, 'Keep my run', PX + 18, PY + PH - 50, 147, 38, '#3d6bff', () => { confirmNew = false; }, { size: 15 });
         G.button(c, 'Start new', PX + PW - 165, PY + PH - 50, 147, 38, '#c0402a', startNew, { size: 15 });
-        G.txt(c, 'v0.9.169', G.W / 2, G.H - 12, '#a098b0', 10, 'center'); return;
+        G.txt(c, 'v0.9.170', G.W / 2, G.H - 12, '#a098b0', 10, 'center'); return;
       }
       if (has) { // a run in progress: Continue is the big button; New Run sits apart below it, smaller, and asks first
         G.button(c, 'Continue', G.W / 2 - 90, 182 + oy, 180, 36, '#3d6bff', () => G.continueRun(), { size: 15 }); // (js/resume.js)
@@ -802,7 +802,7 @@ G.TitleScene = () => {
       // the three saves, bottom right: small tabs like those of the records page; over them what the chosen one holds
       { const w = 62, h = 22, y = G.H - h - 9; let x = G.W - 8 - RN.slots * (w + 4) + 4; const I = RN.saveInfo(), note = I ? (I.over ? `Fallen at ${I.where}` : `${I.where} · ${I.units} unit${I.units === 1 ? '' : 's'} · $${I.money}`) : 'Empty'; G.txt(c, note, G.W - 9, y - 9, I ? '#e8dcc0' : '#a89cb4', G.bodyPx('note', 10), 'right');
         for (let k = 1; k <= RN.slots; k++, x += w + 4) { const on = k === RN.slot; G.button(c, `Save ${k}`, x, y, w, h, on ? '#b08a2a' : '#4a3e58', () => { if (!on) RN.useSlot(k); }, { size: 11 }); if (!on && RN.hasSave(k)) { c.fillStyle = '#140c10'; c.fillRect(x + w - 8, y - 2, 6, 6); c.fillStyle = '#ffd23a'; c.fillRect(x + w - 7, y - 1, 4, 4); } } } // (a gold stud: a run waits in there)
-      G.txt(c, 'v0.9.169', G.W / 2, G.H - 12, '#a098b0', 10, 'center'); if (G.Menu.slow) G.hit(G.W / 2 - 34, G.H - 22, 68, 22, { click: () => G.Menu.slow() }); // (js/slowlog.js)
+      G.txt(c, 'v0.9.170', G.W / 2, G.H - 12, '#a098b0', 10, 'center'); if (G.Menu.slow) G.hit(G.W / 2 - 34, G.H - 22, 68, 22, { click: () => G.Menu.slow() }); // (js/slowlog.js)
     },
   };
 };
@@ -1096,11 +1096,7 @@ G.MapScene = (o = {}) => {
   const AIR = { windAt: (t) => 0.8 + 0.3 * Math.sin(t * 0.6), windDir: 1, windDrift: (t) => t * 0.8 }; // (for the flags on the table)
   const ICON = { camp: 'tent', battle: 'club', elite: 'castle', event: 'question', tame: 'paw', shop: 'shop', special: 'shop', boss: 'skull', trove: 'lonechest', chest: 'lonechest' }; // (treasure: one icon; trove or lone chest is found out on arrival)
   const NAME = { camp: 'Camp', battle: 'Battle', elite: 'Fortress', event: 'Mystery', tame: 'Wild Beast', shop: 'Merchant', special: 'Merchant', boss: 'BOSS', trove: 'Treasure', chest: 'Treasure' };
-  // treasure nodes (js/treasure.js) say what they may hold on hover / hold
-  const TIPS = { trove: { k: 'node_trove', pol: 0, name: 'Treasure Trove', col: '#ffd23a', desc: 'A heap of chests: usually three prizes (gold, a gem and a pick of fine recruits). About 1 in 5 is a nest: all three chests are mimics. Beat them for an even bigger hoard.' },
-    chest: { k: 'node_chest', pol: 0, name: 'Treasure', col: '#ffd23a', desc: 'A chest by the road: usually a modest prize (gold, a gem or a recruit). About 1 in 5 turns out to be a whole trove of chests, with far richer loot. Beware: now and then a chest is a mimic, or all three of a trove are.' } };
-  TIPS.trove = TIPS.chest;
-  const tipOf = (n) => { const T0 = TIPS[n.type]; if (!T0) return null; T0.icon = G.icons[ICON[n.type]]; return { status: T0 }; };
+  // (a treasure node explains nothing: user, 27 Dec: "Treasure doesn't need to explain anything when hovering it")
   // the card a beast den offers (the tier you would tame); one stable object per den, so hover details don't flicker
   const dens = new Map(), denCard = (n) => {
     if (n.type !== 'tame' || !n.beast || !G.UNITS[n.beast] || RN.s.visited.includes(n.id)) return null;
@@ -1162,13 +1158,12 @@ G.MapScene = (o = {}) => {
         c.fillStyle = '#140c10'; c.beginPath(); c.arc(x, y, r * pul + 2, 0, 7); c.fill();
         const own = vis && RN.s.inBattle !== n.id && (n.type !== 'boss' || RN.s.bossCleared); /* (taken: dark, our flag on it) */ c.fillStyle = cur ? '#ffd23a' : can ? '#fff4dc' : vis ? '#8a7658' : '#d2bc90'; c.beginPath(); c.arc(x, y, r * pul, 0, 7); c.fill();
         if (can) { const on = sel === n; if (on) { c.strokeStyle = '#140c10'; c.lineWidth = 6; c.beginPath(); c.arc(x, y, r * pul + 5, 0, 7); c.stroke(); } c.strokeStyle = on ? G.sg('#7dff8a') : '#ffd23a'; c.lineWidth = on ? 3.5 : 2; c.beginPath(); c.arc(x, y, r * pul + (on ? 5 : 4), 0, 7); c.stroke(); }
-        const s = n.type === 'boss' ? 26 : own ? 24 : 18; /* (taken: larger, so that it is seen round the flag that lies on it) */ c.globalAlpha = can || cur ? 1 : own ? 0.95 : 0.65; c.drawImage(G.icons[ICON[n.type]], x - s / 2, y - s / 2, s, s); c.globalAlpha = 1; if (own && !cur) { c.fillStyle = 'rgba(16,8,14,0.38)'; c.beginPath(); c.arc(x, y, r, 0, 7); c.fill(); } if (own) flags.push([x, y, r, n]);
+        const s = n.type === 'boss' ? 26 : n.type === 'camp' ? 20 : own ? 24 : 18; /* (taken: larger, so that it is seen round the flag that lies on it) */ c.globalAlpha = can || cur ? 1 : own ? 0.95 : 0.65; c.drawImage(G.icons[ICON[n.type]], x - s / 2, y - s / 2, s, s); c.globalAlpha = 1; if (own && !cur && n.type !== 'camp') { c.fillStyle = 'rgba(16,8,14,0.38)'; c.beginPath(); c.arc(x, y, r, 0, 7); c.fill(); } if (own && n.type !== 'camp') flags.push([x, y, r, n]); /* (the camp we start from is ours anyway: its tent is blue and bears no flag. User, 27 Dec) */
         const den = denCard(n); // a beast den: ring in the beast's rarity colour; hover / hold shows the card you can tame
         if (den) { c.strokeStyle = G.RAR[G.UNITS[den.id].rarity].color; c.lineWidth = 1.5; c.globalAlpha = can || cur ? 1 : 0.7; c.beginPath(); c.arc(x, y, r * pul + 1, 0, 7); c.stroke(); c.globalAlpha = 1; }
         if (den && den.bounty) { const nw = G.Bounty.noteW(c, den.bounty), N = { x: Math.round(Math.max(4, Math.min(G.W - nw - 4, x - nw / 2))), y: Math.round(y + r - 3), w: nw, h: G.Bounty.NOTE_H, b: den.bounty, dim: !can, den, click: can ? (peek ? () => choose(n) : () => enter(n)) : null }; hang(N, n, notes); notes.push(N); } // (the price on its head, hung on its lower rim. User, 27 Dec: "Have the bounty board sit on the bottom of the tame node")
-        const ntip = den ? null : !RN.s.visited.includes(n.id) ? tipOf(n) : null; // (a treasure node's tip)
-        if (can) { const click = peek ? () => choose(n) : () => enter(n); labels.push({ n, x, y, r, click, den, ntip }); G.hit(x - r - 6, y - r - 6, r * 2 + 12, r * 2 + 12, { click, info: den || ntip || undefined }); }
-        else if (den || ntip) G.hit(x - r, y - r, r * 2, r * 2, { info: den || ntip });
+        if (can) { const click = peek ? () => choose(n) : () => enter(n); labels.push({ n, x, y, r, click, den }); G.hit(x - r - 6, y - r - 6, r * 2 + 12, r * 2 + 12, { click, info: den || undefined }); }
+        else if (den) G.hit(x - r, y - r, r * 2, r * 2, { info: den });
         else if (cur && n.type === 'boss' && !next.size && !peek) { // nothing beyond the boss: tapping it fights it (or moves on if it's already beaten)
           const click = () => { if (RN.s.bossCleared) G.go(G.StageClearScene()); else enter(n); };
           c.strokeStyle = '#ffd23a'; c.lineWidth = 2; c.beginPath(); c.arc(x, y, r * (1 + Math.sin(t * 5) * 0.1) + 4, 0, 7); c.stroke(); labels.push({ n, x, y, r, click });
@@ -1180,7 +1175,7 @@ G.MapScene = (o = {}) => {
       // labels last, on top, each where it covers no other node or label (placeTags); a tag can be tapped like its node
       for (const L of labels) { const den = L.den; L.lab = labOf(L.n); L.lc = den ? G.RAR[G.UNITS[den.id].rarity].color : '#fff'; }
       for (const N of notes) { G.Bounty.note(c, N.x, N.y, N.b, N.dim); G.hit(N.x, N.y, N.w, N.h, N.click ? { click: N.click, info: N.den } : { info: N.den }); }
-      for (const P of placeTags(c, labels, notes)) { tag(c, P.nm, P.R.x + 1, P.R.y + 9, P.lc, true, P.fs); G.hit(P.R.x, P.R.y, P.R.w, P.R.h, { click: P.click, info: P.den || P.ntip || undefined }); }
+      for (const P of placeTags(c, labels, notes)) { tag(c, P.nm, P.R.x + 1, P.R.y + 9, P.lc, true, P.fs); G.hit(P.R.x, P.R.y, P.R.w, P.R.h, { click: P.click, info: P.den || undefined }); }
       // footer, clear of the board: a wooden panel at the bottom left (Warband, what you carry; your relics are in the Warband) and the
       // prompt on its own plaque at the bottom right
       const PY = G.H - FOOT, PH = FOOT - 6, BX = 14, TX = BX + 92 + 10;
