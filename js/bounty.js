@@ -68,11 +68,7 @@
       g.putImageData(im, 0, 0); cv = cc; } catch (e) { cv = null; }
     ART.set(k, cv); return cv; }
   const paper = new Map();
-  function sheet(w, h) { const k = w + 'x' + h; if (paper.has(k)) return paper.get(k); const [cv, g] = G.Art.canvas(w + 2, h + 2), R = G.Art.rng(4711);
-    g.fillStyle = EDGE; g.fillRect(0, 1, w + 2, h); g.fillRect(1, 0, w, h + 2); g.fillStyle = PAPER; g.fillRect(1, 1, w, h); for (let i = 0; i < w * h / 26; i++) { g.fillStyle = R() < 0.5 ? 'rgba(150,104,48,0.16)' : 'rgba(255,248,220,0.3)'; g.fillRect(1 + Math.floor(R() * w), 1 + Math.floor(R() * h), 1 + Math.floor(R() * 3), 1); }
-    g.fillStyle = 'rgba(140,92,40,0.28)'; g.fillRect(1, 1, 2, h); g.fillRect(w - 1, 1, 2, h); g.fillRect(1, h - 1, w, 2); g.fillStyle = '#fbf0cc'; g.fillRect(2, 1, w - 2, 1); for (let i = 0; i < 9; i++) { g.clearRect(w + 2 - (9 - i), h + 1 - i, 9 - i, 1); g.fillStyle = EDGE; g.fillRect(w + 1 - (9 - i), h + 1 - i, 1, 1); g.fillStyle = PAPER2; if (i) g.fillRect(w + 2 - (9 - i), h + 1 - i - 0, Math.max(0, 0), 1); } g.fillStyle = PAPER2; for (let i = 0; i < 8; i++) g.fillRect(w - 7 + 0, h - 7 + i, 8 - i, 1); g.fillStyle = EDGE; g.fillRect(w - 8, h - 8, 9, 1); g.fillRect(w - 8, h - 8, 1, 9); // (one corner folded over)
-    paper.set(k, cv); return cv; }
-  function poster(c, x, y, w, h, o) { const { card, b, paid } = o; x = Math.round(x); y = Math.round(y); c.fillStyle = 'rgba(0,0,0,0.35)'; c.fillRect(x + 2, y + 3, w, h); c.drawImage(sheet(w, h), x - 1, y - 1);
+  function poster(c, x, y, w, h, o) { const { card, b, paid } = o; x = Math.round(x); y = Math.round(y); c.drawImage(scrap(w, h, 63), x - 3, y - 1); /* (user, 27 Dec: "Make the border / style of the wanted poster after a tame battle the same style as the tame or bounty background in the beast node info": torn off like those) */
     G.txt(c, 'WANTED', x + w / 2, y + 12, '#6a1f12', 14, 'center', false, true); c.fillStyle = INK; c.fillRect(x + 8, y + 21, w - 16, 1);
     const ph = h - 50, pw = w - 16, px = x + 8, py = y + 24; c.fillStyle = 'rgba(120,76,32,0.18)'; c.fillRect(px, py, pw, ph); c.strokeStyle = 'rgba(58,28,12,0.7)'; c.lineWidth = 1; c.strokeRect(px + 0.5, py + 0.5, pw - 1, ph - 1); const sk = sketch(card, pw, ph); if (sk) c.drawImage(sk, px, py, pw, ph);
     const t = '$' + b.gold, my = y + h - 13; c.font = `700 16px ${G.FONT_H}`; const tw = c.measureText(t).width, gw = b.gem ? 23 : 0, x0 = x + (w - tw - gw) / 2; G.txt(c, t, x0, my, INK, 16, 'left', false, true); if (b.gem) G.drawGem(c, b.gem, x0 + tw + 5, my - 9, 18, o.t || 0);

@@ -789,7 +789,7 @@ G.TitleScene = () => {
         G.prose(c, `Your current run${info ? ` (at ${info.where}, ${info.units} unit${info.units === 1 ? '' : 's'}, $${info.money})` : ''} will be deleted. This can't be undone.`, PX + 18, PY + 45, PW - 36, { col: '#f0e4c8', h: 54 });
         G.button(c, 'Keep my run', PX + 18, PY + PH - 50, 147, 38, '#3d6bff', () => { confirmNew = false; }, { size: 15 });
         G.button(c, 'Start new', PX + PW - 165, PY + PH - 50, 147, 38, '#c0402a', startNew, { size: 15 });
-        G.txt(c, 'v0.9.166', G.W / 2, G.H - 12, '#a098b0', 10, 'center'); return;
+        G.txt(c, 'v0.9.167', G.W / 2, G.H - 12, '#a098b0', 10, 'center'); return;
       }
       if (has) { // a run in progress: Continue is the big button; New Run sits apart below it, smaller, and asks first
         G.button(c, 'Continue', G.W / 2 - 90, 182 + oy, 180, 36, '#3d6bff', () => G.continueRun(), { size: 15 }); // (js/resume.js)
@@ -802,7 +802,7 @@ G.TitleScene = () => {
       // the three saves, bottom right: small tabs like those of the records page; over them what the chosen one holds
       { const w = 62, h = 22, y = G.H - h - 9; let x = G.W - 8 - RN.slots * (w + 4) + 4; const I = RN.saveInfo(), note = I ? (I.over ? `Fallen at ${I.where}` : `${I.where} · ${I.units} unit${I.units === 1 ? '' : 's'} · $${I.money}`) : 'Empty'; G.txt(c, note, G.W - 9, y - 9, I ? '#e8dcc0' : '#a89cb4', G.bodyPx('note', 10), 'right');
         for (let k = 1; k <= RN.slots; k++, x += w + 4) { const on = k === RN.slot; G.button(c, `Save ${k}`, x, y, w, h, on ? '#b08a2a' : '#4a3e58', () => { if (!on) RN.useSlot(k); }, { size: 11 }); if (!on && RN.hasSave(k)) { c.fillStyle = '#140c10'; c.fillRect(x + w - 8, y - 2, 6, 6); c.fillStyle = '#ffd23a'; c.fillRect(x + w - 7, y - 1, 4, 4); } } } // (a gold stud: a run waits in there)
-      G.txt(c, 'v0.9.166', G.W / 2, G.H - 12, '#a098b0', 10, 'center'); if (G.Menu.slow) G.hit(G.W / 2 - 34, G.H - 22, 68, 22, { click: () => G.Menu.slow() }); // (js/slowlog.js)
+      G.txt(c, 'v0.9.167', G.W / 2, G.H - 12, '#a098b0', 10, 'center'); if (G.Menu.slow) G.hit(G.W / 2 - 34, G.H - 22, 68, 22, { click: () => G.Menu.slow() }); // (js/slowlog.js)
     },
   };
 };
@@ -1162,7 +1162,7 @@ G.MapScene = (o = {}) => {
         c.fillStyle = '#140c10'; c.beginPath(); c.arc(x, y, r * pul + 2, 0, 7); c.fill();
         const own = vis && RN.s.inBattle !== n.id && (n.type !== 'boss' || RN.s.bossCleared); /* (taken: dark, our flag on it) */ c.fillStyle = cur ? '#ffd23a' : can ? '#fff4dc' : vis ? '#8a7658' : '#d2bc90'; c.beginPath(); c.arc(x, y, r * pul, 0, 7); c.fill();
         if (can) { const on = sel === n; if (on) { c.strokeStyle = '#140c10'; c.lineWidth = 6; c.beginPath(); c.arc(x, y, r * pul + 5, 0, 7); c.stroke(); } c.strokeStyle = on ? G.sg('#7dff8a') : '#ffd23a'; c.lineWidth = on ? 3.5 : 2; c.beginPath(); c.arc(x, y, r * pul + (on ? 5 : 4), 0, 7); c.stroke(); }
-        const s = n.type === 'boss' ? 26 : 18; c.globalAlpha = can || cur ? 1 : own ? 0.9 : 0.65; c.drawImage(G.icons[ICON[n.type]], x - s / 2, y - s / 2 + (own ? 2 : 0), s, s); c.globalAlpha = 1; if (own && !cur) { c.fillStyle = 'rgba(16,8,14,0.45)'; c.beginPath(); c.arc(x, y, r, 0, 7); c.fill(); } if (own) flags.push([x, y, r, n]);
+        const s = n.type === 'boss' ? 26 : own ? 24 : 18; /* (taken: larger, so that it is seen round the flag that lies on it) */ c.globalAlpha = can || cur ? 1 : own ? 0.95 : 0.65; c.drawImage(G.icons[ICON[n.type]], x - s / 2, y - s / 2, s, s); c.globalAlpha = 1; if (own && !cur) { c.fillStyle = 'rgba(16,8,14,0.38)'; c.beginPath(); c.arc(x, y, r, 0, 7); c.fill(); } if (own) flags.push([x, y, r, n]);
         const den = denCard(n); // a beast den: ring in the beast's rarity colour; hover / hold shows the card you can tame
         if (den) { c.strokeStyle = G.RAR[G.UNITS[den.id].rarity].color; c.lineWidth = 1.5; c.globalAlpha = can || cur ? 1 : 0.7; c.beginPath(); c.arc(x, y, r * pul + 1, 0, 7); c.stroke(); c.globalAlpha = 1; }
         if (den && den.bounty) { const nw = G.Bounty.noteW(c, den.bounty), N = { x: Math.round(Math.max(4, Math.min(G.W - nw - 4, x - nw / 2))), y: Math.round(y + r - 3), w: nw, h: G.Bounty.NOTE_H, b: den.bounty, dim: !can, den, click: can ? (peek ? () => choose(n) : () => enter(n)) : null }; hang(N, n, notes); notes.push(N); } // (the price on its head, hung on its lower rim. User, 27 Dec: "Have the bounty board sit on the bottom of the tame node")
@@ -1175,7 +1175,7 @@ G.MapScene = (o = {}) => {
           G.hit(x - r - 6, y - r - 6, r * 2 + 12, r * 2 + 12, { click }); }
       }
       // whose land it is: a small flat sign with our flag on every place taken, over the icon of what stood there (user, 27 Dec: "no flag post and flag moving ... just a smaller flag icon sitting over the node icon. It can be 2d sat on like the nodes themselves"; none on the boss before he is beaten)
-      if (G.flagSign && G.Story) for (const [x, y, r] of flags) { const F = G.flagSign(Math.min(1, G.Story.wear())); /* (so small a cloth can't be torn much and still be known) */ c.drawImage(F, Math.round(x - F.width / 2), Math.round(y - r * 0.62 - F.height / 2 + 2)); }
+      if (G.flagSign && G.Story) for (const [x, y, r] of flags) { const F = G.flagSign(Math.min(1, G.Story.wear())); /* (so small a cloth can't be torn much and still be known) */ c.drawImage(F, Math.round(x - F.width / 2), Math.round(y - F.height / 2)); } /* (in the middle: user, 27 Dec: "Center the blue flag icon on the node after we conquered it") */
       if (!peek && G.Guide && G.scene.isMap) { const N = {}; for (const n of nodes) { if (n.id === RN.s.node || RN.s.visited.includes(n.id)) continue; const [x, y] = pos(n), r = n.type === 'boss' ? 21 : 16, w = next.has(n.id) ? -9 : n.col; if (!N[n.type] || w < N[n.type].w) { N[n.type] = [x - r, y - r, r * 2, r * 2]; N[n.type].w = w; } } G.Guide.at('map', { nodes: N, board: [MX, MY, MW, MH] }); } // (js/guide.js)
       // labels last, on top, each where it covers no other node or label (placeTags); a tag can be tapped like its node
       for (const L of labels) { const den = L.den; L.lab = labOf(L.n); L.lc = den ? G.RAR[G.UNITS[den.id].rarity].color : '#fff'; }

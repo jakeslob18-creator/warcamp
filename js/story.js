@@ -12,7 +12,7 @@
 //   the ending        after the last form has fallen: the land is clean; the throne is empty, the crown still warm; we sit down to keep watch, and in a hundred years we are what we came to slay: the picture the prologue began with
 // Whoever the run's final boss is (js/finalboss.js) IS the Demon Emperor or Empress of that run; every one of them came here to slay the last.
 //
-//   G.Story.prologue(next)  the scene, or null if this save has seen it      G.Story.ending(next)  a page: draw(c, t), .done
+//   G.Story.prologue(next)  the scene (the run's final boss, a black shape before the throne; then our flag), or null if this save has seen it      G.Story.ending(next)  a page: draw(c, t), .done
 //   G.Story.wear(stage)     0..4, how battered our flag is (G.CampFlag's last argument)     G.Story.line(stage)  the stage-clear page's line
 //   G.Story.won()           the run is won: counted for the save, once a run
 G.Story = (() => {
@@ -51,7 +51,7 @@ G.Story = (() => {
     for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { const u = (x + 0.5) / w, tail = h - (1 - Math.abs(u - 0.5) * 2) * w * 0.34; if (y > tail) continue; const f = 0.5 + 0.34 * Math.sin(u * 13 + y * 0.018 + seed) + 0.1 * Math.sin(u * 31 + seed) - (y / h) * 0.12; const hem = x < 2 || x >= w - 2 || y > tail - 3; p.d[y * w + x] = q.get(x, y) || (hem ? C(f > 0.5 ? HEM : '#b8842c') : dith(BLUE, f, x, y, 1.4)); }
     G.wornCloth(p, k, seed, 'y'); const o = new Pix(w + 8, h + 7); o.blit(p, 4, 5); o.outline('#0c0508'); o.rect(0, 2, w + 8, 3, '#4a2c20'); o.rect(0, 2, w + 8, 1, '#8a5a38'); for (const x of [0, w + 5]) o.rect(x, 1, 3, 5, '#c08a3a'); return o; }
 
-  function* paintHall(W, H) {
+  function* paintHall(W, H, bare) {
     const p = new Pix(W, H), cx = W >> 1, gy = floorY(H), nz = noise(41), n2 = noise(97), top = 12, spr = Math.round(gy * 0.42), bot = gy - 5, HW = 86, half = (y) => (y >= spr ? HW : HW * (1 - Math.pow((spr - y) / (spr - top), 1.75)));
     // the wall in courses, dark, warmer toward the window
     for (let y = 0; y < gy; y++) { const row = (y / 15) | 0; for (let x = 0; x < W; x++) { const X = x + (row & 1 ? 17 : 0), dx = Math.abs(x - cx) - HW, li = Math.max(0, 1 - dx / 210) * (0.6 + 0.4 * y / gy), joint = y % 15 < 1 || X % 34 < 1; let v = 0.12 + li * 0.32 + (nz(x * 0.05, y * 0.08) - 0.5) * 0.2 + (hash((X / 34) | 0, row, 5) - 0.5) * 0.12; if (joint) v -= 0.14; else if (y % 15 === 1) v += 0.06; p.d[y * W + x] = dith(STONE, v, x, y, 1.5); } }
@@ -72,14 +72,14 @@ G.Story = (() => {
     for (const o of cols) for (const s of [-1, 1]) { const x0 = cx + s * o, near = Math.max(0.12, 1 - (o - 128) / 300), ft = gy + 10; for (let y = 0; y < ft; y++) { const cap = y < 26 || y > ft - 13, hw = (cap ? 21 : 15) - (y > 22 && y < 26 ? (y - 22) : 0); for (let i = -hw; i < hw; i++) { const u = (i * -s + hw) / (2 * hw); let v = 0.06 + Math.pow(u, 2.2) * 0.6 * near + (nz(i * 0.3 + o, y * 0.06) - 0.5) * 0.14; if (!cap && ((i + 40) % 8) < 1) v -= 0.12; if (cap && (y === ft - 12 || y === 25)) v += 0.12; let c = dith(STONE, v, x0 + i, y, 1.4); if (u > 1 - 2.2 / (2 * hw)) c = C(near > 0.7 ? '#e07a2e' : near > 0.4 ? '#8a3a1a' : '#4a2018'); p.set(x0 + i, y, c); } p.set(x0 - hw - 1, y, '#070305'); p.set(x0 + hw, y, '#070305'); } }
     yield;
     // the throne: black iron against the fire, its back a crown of spikes
-    { const q = new Pix(130, 190), X = 65, Y = 186, L = (pts, c) => q.poly(pts.map(([a, b]) => [X + a, Y - b]), c), sh = (R, k) => (x, y) => dith(R, k + (nz(x * 0.2, y * 0.2) - 0.5) * 0.3 - Math.abs(x - X) * 0.004, x, y);
+    if (!bare) { const q = new Pix(130, 190), X = 65, Y = 186, L = (pts, c) => q.poly(pts.map(([a, b]) => [X + a, Y - b]), c), sh = (R, k) => (x, y) => dith(R, k + (nz(x * 0.2, y * 0.2) - 0.5) * 0.3 - Math.abs(x - X) * 0.004, x, y);
       for (const [a, b, w] of [[-27, 142, 6], [27, 142, 6], [-15, 160, 6], [15, 160, 6], [0, 182, 8]]) L([[a - w, 108], [a * 1.06, b], [a + w, 108]], sh(IRON, 0.4));
       L([[-30, 0], [-32, 96], [-27, 122], [0, 132], [27, 122], [32, 96], [30, 0]], sh(IRON, 0.32)); L([[-21, 40], [-22, 92], [-17, 110], [0, 117], [17, 110], [22, 92], [21, 40]], sh(ramp('#0a0305', '#1e070a', '#3a0d10', '#521418'), 0.5));
       for (const s of [-1, 1]) { L([[s * 28, 0], [s * 28, 44], [s * 46, 44], [s * 44, 0]], sh(IRON, 0.5)); L([[s * 26, 42], [s * 26, 50], [s * 49, 50], [s * 49, 42]], sh(IRON, 0.75)); q.ell(X + s * 40, Y - 34, 5, 5, C('#6a4a40')); q.rect(X + s * 40 - 3, Y - 31, 7, 4, '#6a4a40'); for (const e of [-2, 2]) q.rect(X + s * 40 + e - 1, Y - 35, 2, 2, '#0a0305'); }
       L([[-30, 0], [-30, 38], [30, 38], [30, 0]], sh(IRON, 0.46)); L([[-30, 34], [-30, 40], [30, 40], [30, 34]], sh(IRON, 0.8)); backlit(q, '#8a3014', '#ff9a3a', 0.9); p.blit(q, cx - X, gy + 6 - Y); }
     yield;
     const at = []; for (let i = 0; i + 1 <= cols.length; i++) for (const s of [-1, 1]) at.push([cx + s * (cols[i] + 46), s, i]);
-    return { cv: p.canvas(), W, H, cx, gy, cols, at };
+    return { cv: p.canvas(), W, H, cx, gy, cols, at, bare: !!bare };
   }
 
   // THE ONE ON THE THRONE, seen against the window: iron, a horned crown, a cloak that runs down the steps. cloak: its colours. The same picture for whoever sits there
@@ -116,8 +116,25 @@ G.Story = (() => {
 
   let HALL = null, FIG = null; if (G.Mem) G.Mem.add(() => { HALL = null; FIG = null; });
   const size = () => [Math.ceil(G.W), Math.ceil(G.H)];
-  const jobs = () => { const [W, H] = size(); if (HALL && (HALL.W !== W || HALL.H !== H) && !HALL.it) HALL = null; if (!HALL) HALL = { W, H, it: paintHall(W, H) }; return HALL; };
-  const paint = (ms) => { const t0 = performance.now(); let h = jobs(); while (h.it && performance.now() - t0 < ms) { const r = h.it.next(); if (r.done) HALL = h = r.value; } if (h.it) return null; if (!FIG) FIG = {}; const F = FIG, L = [['old', () => { const OLD = BLUE.map((v) => mix(v, '#26101a', 0.62)); return sitter(OLD, mix(HEM, '#26101a', 0.55)); }], ['us', () => sitter(BLUE, C(HEM))], ['walk', () => [0, 1, 2, 3].map(walker)], ['crown', crownArt], ['b4', () => [1, 2, 3, 4, 5, 6].map((i) => hang(38, 118, 4, i * 3 + 1).canvas())]];
+  const b4s = () => [1, 2, 3, 4, 5, 6].map((i) => hang(38, 118, 4, i * 3 + 1).canvas());
+  // WHO WAITS AT THE END OF THIS RUN (user, 27 Dec: "The intro scene should also not show an evil knight, but rather the dark silhouette of that runs final boss, with glowing red eyes that the darkness is pouring out of"): his own picture
+  // from the battlefield (js/eight/), seen from the front, all black against the burning window, only its rim lit; he breathes as he does there. EYES: where they are, from the middle of his face
+  const EYES = { miasmar: [[-7.5, 0.3], [6.5, 0.3]], vharzul: [[-5.5, -3], [4.5, -2.6]], chainqueen: [[-1.6, 0.2], [2.6, 0.2]], omvara: [[-7, 0.4], [7, 0.4]] }, BREATHS = 12;
+  const boss = () => { try { const f = G.Run.finalBoss(), k = f && G.UNITS[f.unit || f.id].sprite; return k && EYES[k] && G.Eight && G.Eight.has(k) ? k : null; } catch (e) { return null; } };
+  function shade(key, q) { const L = G.Eight.lives(key) || {}, n = L.idle || 24, f = G.Eight.frame(key, 1, 's', { idle: 1, in: n, ii: Math.round(q * n / BREATHS) % n }), W = f.c.width + 2, H = f.c.height + 2, [cv, g] = G.Art.canvas(W, H); g.drawImage(f.c, 1, 1); const im = g.getImageData(0, 0, W, H), D = im.data, on = new Uint8Array(W * H); for (let i = 0; i < on.length; i++) on[i] = D[i * 4 + 3] > 60 ? 1 : 0;
+    const at = (x, y) => (x < 0 || y < 0 || x >= W || y >= H ? 0 : on[y * W + x]);
+    for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) { const i = (y * W + x) * 4; if (!at(x, y)) { D[i + 3] = 0; continue; } const l = (D[i] * 0.3 + D[i + 1] * 0.59 + D[i + 2] * 0.11) / 255, e = !at(x - 1, y) || !at(x + 1, y) || !at(x, y - 1), e2 = !e && (!at(x - 2, y) || !at(x + 2, y) || !at(x, y - 2)), up = 1 - y / H, C3 = e ? [70 + 150 * up, 22 + 70 * up, 14 + 14 * up] : e2 ? [22 + 44 * up, 8 + 12 * up, 8] : [8 + l * 15, 3 + l * 6, 7 + l * 9]; D[i] = C3[0]; D[i + 1] = C3[1]; D[i + 2] = C3[2]; D[i + 3] = 255; }
+    g.putImageData(im, 0, 0); const F = f.face || { x: f.ax, y: f.ay - 60 }; return { cv, ax: f.ax + 1, ay: f.ay + 1, h: f.ay, eyes: EYES[key].map(([a, b]) => [Math.round(F.x) + 1 + a + 0.5, Math.round(F.y) + 1 + b + 0.5]) }; }
+  const shades = (key) => Array.from({ length: BREATHS }, (_, q) => ['shade ' + key + q, () => shade(key, q)]);
+  // he stands before the throne, as tall as the window; lit: his eyes (0..1). Returns where they are
+  function loom(c, h, key, t, lit) { const S = FIG['shade ' + key + (Math.floor(t * BREATHS / 4) % BREATHS)], fy = Math.min(h.gy + 60, G.H - BARS[1] - 6), k = Math.max(1, Math.round((fy - BARS[0] - 8) / FIG['shade ' + key + 0].h * 4) / 4), X = Math.round(h.cx - S.ax * k), Y = Math.round(fy - S.ay * k);
+    { const w = Math.min(S.cv.width * k * 0.42, 120), g = c.createRadialGradient(h.cx, fy, 2, h.cx, fy, w); g.addColorStop(0, 'rgba(0,0,0,0.75)'); g.addColorStop(1, 'rgba(0,0,0,0)'); c.save(); c.translate(0, fy * 0.8); c.scale(1, 0.2); c.fillStyle = g; c.fillRect(h.cx - w, fy - w, w * 2, w * 2); c.restore(); }
+    c.drawImage(S.cv, X, Y, S.cv.width * k, S.cv.height * k); const E = S.eyes.map(([a, b]) => [X + a * k, Y + b * k]), z = Math.max(1, k * 0.8);
+    if (lit > 0) for (const [x, y] of E) { const open = clamp(lit * 1.4), w = Math.min(4.6 * z, Math.abs(E[1][0] - E[0][0]) - 2), o = Math.max(1, 2.6 * z * open); c.globalAlpha = lit; glow(c, x, y, (10 + Math.sin(t * 3) * 1.2) * z, '255,24,10', 0.6); c.fillStyle = '#ff2a12'; c.fillRect(Math.round(x - w / 2), Math.round(y - o / 2), Math.round(w), Math.round(o)); c.fillStyle = '#ffd0a8'; c.fillRect(Math.round(x - w / 4), Math.round(y - o / 4), Math.max(1, Math.round(w / 2)), Math.max(1, Math.round(o / 2))); } c.globalAlpha = 1; return E; }
+  // the dark that pours out of his eyes, to both sides and down over the land
+  const pour = (c, h, t, E, k) => { if (k <= 0) return; E.forEach(([x, y], i) => { const s = i ? 1 : -1; seep(c, t + i * 3.7, [x, y, 1.5, 1], [h.cx + s * (G.W / 2 + 24), h.gy + 46], k, { n: 30, s: 0.13, big: 1.25 }); seep(c, t + 9 + i * 2.3, [x, y, 1.5, 1], [h.cx + s * G.W * 0.24, G.H - BARS[1] + 6], k, { n: 16, s: 0.15, big: 1.1 }); }); };
+  const jobs = (bare) => { const [W, H] = size(); if (HALL && (HALL.bare !== !!bare || ((HALL.W !== W || HALL.H !== H) && !HALL.it))) HALL = null; if (!HALL) HALL = { W, H, bare: !!bare, it: paintHall(W, H, bare) }; return HALL; }; // (bare: without the throne, whose spikes would stand out behind whoever waits there)
+  const paint = (ms, boss) => { const t0 = performance.now(); let h = jobs(boss); while (h.it && performance.now() - t0 < ms) { const r = h.it.next(); if (r.done) HALL = h = r.value; } if (h.it) return null; if (!FIG) FIG = {}; const F = FIG, L = boss ? [['b4', b4s], ...shades(boss)] : [['old', () => { const OLD = BLUE.map((v) => mix(v, '#26101a', 0.62)); return sitter(OLD, mix(HEM, '#26101a', 0.55)); }], ['us', () => sitter(BLUE, C(HEM))], ['walk', () => [0, 1, 2, 3].map(walker)], ['crown', crownArt], ['b4', b4s]];
     for (const [k, f] of L) if (!F[k]) { if (performance.now() - t0 > ms) return null; F[k] = f(); } return h; };
 
   // ---------- the room, alive ----------
@@ -153,11 +170,12 @@ G.Story = (() => {
   const black = (c, a) => { if (a <= 0) return; c.fillStyle = `rgba(4,1,3,${clamp(a)})`; c.fillRect(0, 0, G.W, G.H); };
 
   // ---------- the prologue ----------
-  function prologue(next) { const d = read(); if (d.seen >= d.wins) return null; const n = d.wins, T = 5.2, gone = () => { const q = read(); q.seen = q.wins; write(q); next(); };
-    const hall = (c, t, k, dark) => { const h = paint(10); if (!h) { black(c, 1); return; } room(c, t, h); if (n) seep(c, t, [h.cx, h.gy + 60, 230, 26], [h.cx, h.gy - 58], dark); seated(c, h, FIG.old, t, 1); if (!n) for (const s of [-1, 1]) seep(c, t + s, [h.cx + s * 6, h.gy - 50, 14, 22], [h.cx + s * (G.W / 2 + 20), h.gy + 40], dark, { n: 34, s: 0.13 }); }, S = n ? [n > 1 ? 'Once more, the throne did not stay empty.' : 'The throne did not stay empty.', 'The dark of the hells got into the last hero who marched under our flag.', 'Raise it anyway. This time will be different.'] : ['The Demon Emperor rules every land from the forest to the Throne of Ash.', 'The dark of the hells pours out of that throne, and the land rots under it.', 'Raise your flag. Take the land back, march on the throne, and end this.'];
+  function prologue(next) { const d = read(); if (d.seen >= d.wins) return null; const n = d.wins, T = 5.2, gone = () => { if (over) return; over = true; const q = read(); q.seen = q.wins; write(q); next(); }; let over = false;
+    const who = boss(), hall = (c, t, k, dark, lit = 1) => { const h = paint(10, who); if (!h) { black(c, 1); return; } room(c, t, h); if (who) { pour(c, h, t, loom(c, h, who, t, lit), dark); return; } if (!FIG.old && !paint(1e4)) return; seated(c, h, FIG.old, t, lit); pour(c, h, t, FIG.old.eyes.map(([a, b]) => [h.cx + a, h.gy + 4 - b]), dark); }, S = n ? [n > 1 ? 'Once more, the throne did not stay empty.' : 'The throne did not stay empty.', 'The dark of the hells got into the last hero who marched under our flag.', 'Raise it anyway. This time will be different.'] : ['The Demon Emperor rules every land from the forest to the Throne of Ash.', 'The dark of the hells pours out of those eyes, and the land rots under it.', 'Raise your flag. Take the land back, march on the throne, and end this.'];
     const flagUp = (c, t, k) => { G.ShopBack.vista(c, 0, t, 0.6); const f = ease((k - 0.3) / 1.6); G.greatFlag(c, G.W / 2 - 20, G.H - BARS[1] - 14, 190, 84, 50, t, 0, f); };
-    const R = reel([{ s: S[0], d: T, draw: (c, t, k) => { hall(c, t, k, 0); black(c, 1 - k / 1.2); } }, { s: S[1], d: T + 0.6, draw: (c, t, k, a) => { hall(c, t, k, clamp(k / 1.6)); black(c, (a - 0.92) / 0.08); } }, { s: S[2], go: () => G.Sfx.play('horn'), draw: (c, t, k) => { flagUp(c, t, k); black(c, 1 - k / 0.5); }, btnAt: 1.2, btn: (c) => G.button(c, 'March', G.W - 176, Math.round(G.H - BARS[1] - 48), 150, 34, '#c0402a', gone, { size: 15 }) }]);
-    return { story: R, ready: () => [() => paint(1e4), () => paint(1e4)], draw(c, t) { R.draw(c, t); } }; }
+    const R = reel([{ s: S[0], d: T, draw: (c, t, k) => { hall(c, t, k, 0.4 * ease((k - 1.9) / 2), ease((k - 1.1) / 0.7)); black(c, 1 - k / 1.2); } }, { s: S[1], d: T + 0.6, draw: (c, t, k, a) => { hall(c, t, k, 0.4 + 0.6 * clamp(k / 1.6)); black(c, (a - 0.92) / 0.08); } }, { s: S[2], go: () => G.Sfx.play('horn'), draw: (c, t, k) => { flagUp(c, t, k); black(c, 1 - k / 0.5); }, btnAt: 1.2, btn: (c) => G.button(c, 'March', G.W - 176, Math.round(G.H - BARS[1] - 48), 150, 34, '#c0402a', gone, { size: 15 }) }]);
+    // (user, 27 Dec: "There should be a skip button in the intro scene": straight to the free pack, from any picture but the last, whose March does the same. A tap anywhere else only turns the page)
+    return { story: R, ready: () => Array.from({ length: 18 }, () => () => paint(45, who)), draw(c, t) { R.draw(c, t); if (R.i < 2 && !over) G.button(c, 'Skip', G.W - 80, 4, 74, 30, '#4a3038', gone, { size: 13 }); } }; }
 
   // ---------- the ending ----------
   function ending(next) { let men = null, key = ''; const who = lord(), crowd = (H, W) => { if (key !== W + 'x' + H) { key = W + 'x' + H; men = G.Warband ? G.Warband.muster(W, H, 1, 110) : []; for (const q of men) { q.x0 = q.x; q.y0 = q.y; } } return men; };
