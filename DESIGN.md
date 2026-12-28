@@ -1361,6 +1361,9 @@ A den's bounty hangs on the rim of its node wherever it covers no other node, no
 ## v0.9.167
 The intro now shows this run's final boss as a dark silhouette with glowing red eyes that the darkness pours out of. There is a Skip button in the intro. Plants that die to a far too hard hit now burst apart like other creatures, with sap, seeds, spores and petals instead of blood. The wanted poster after a beast battle is the same torn parchment as the bounty on the map. The blue flag sits in the middle of the nodes you took.
 
+## v0.9.168
+The final boss in the intro now looks at you with his own eyes: the very pixels they are painted with in battle, turned to embers, so they are as slanted and as many as his (the Mother of Dragons looks with all three heads). A Clear button beside the menu button takes all your units back into your hand before a fight.
+
 ## Next up / ideas
 - More spells and relics, and more map events
 - Real boss fights for each stage and the demon lord
