@@ -324,7 +324,7 @@ G.Run = (() => {
       lines.push(sea ? [sea.won, sea.reward] : [kind === 'ambush' ? 'Ambush repelled' : kind === 'mimic' ? 'Mimic slain' : 'Territory claimed', G.WIN_GOLD[kind] != null ? G.WIN_GOLD[kind] : G.WIN_GOLD.battle]);
       if (unused > 0) lines.push([`Unused team slots ×${unused}`, unused]);
       if (spells > 0) lines.push([`Uncast spells ×${spells}`, spells]);
-      if (RN.has('trophies')) lines.push(['Trophy Rack', 4]); else if (RN.has('trophynail')) lines.push(['Trophy Nail', 2]);
+      if (RN.has('trophies')) lines.push(['Trophy Rack', 5]); else if (RN.has('trophynail')) lines.push(['Trophy Nail', 2]);
       return lines; // (then the money units and, last of all, the interest: payLines in js/scenes.js)
     },
 

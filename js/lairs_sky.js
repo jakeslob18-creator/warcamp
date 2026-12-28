@@ -48,7 +48,7 @@
       const block = (P, n) => { const x = Math.round(P.x), y = Math.round(P.y) + 3, q = surf(K.YW, K.H); q.poly([[x - 6, y], [x - 5, y - n + 3], [x - 1, y - n], [x + 4, y - n + 2], [x + 6, y]], (X, Z) => it(4.6 + (X < x - 2 ? 1.6 : X > x + 2 ? -0.9 : 0.3) + (vn(X / 4, Z / 5, 5) - 0.5)), WALL); snowcap(q, { h: 2 }); lay(Y, q, { cast: 2 }); };
       lay(Y, wall(c.far)); block(c.A, 13); lay(Y, wall(c.near), { cast: 2 }); block(c.B, 12); K.landFoot(Y, 'snow', { x0: 70, x1: 184, y: (x) => c.foot(x) + 3, n: 7, seed: 31 }); K.landFoot(Y, STYLE, { x0: 66, x1: 180, y: (x) => c.foot(x) + 5, n: 4, seed: 12 }); return Y; },
     back(K) { const c = K.data.c; return K.ground(K, (P, x0, g) => { K.floor(K, g, c, (x, y, d) => (vn(x / 9, y / 2.6, 9) > 0.62 ? [190, 208, 228] : d < 0.16 ? [212, 226, 240] : [228, 238, 247])); K.footShade(g, c.near, K.YX0 - x0); K.footShade(g, c.far, K.YX0 - x0); }); },
-    live(K) { return K.glints(K.data.gl.map(([x, y]) => [x + K.X0, y]), { every: 9, max: 2 }); },
+    live(K) { return K.glints(K.data.gl.map(([x, y]) => K.turn(x + K.X0, y)), { every: 9, max: 2 }); },
   });
 
   // ================================================================ THE BLUE DRAGON: an old gate in the sand
@@ -78,6 +78,6 @@
       for (const [x, y, w, h, a, M] of [[c.A.x + 3, c.A.y + 2, 13, 9, 0.03, A], [c.B.x + 2, c.B.y + 2, 13, 9, -0.04, A], [82, near(82), 14, 6, 0.1, B], [101, near(101), 15, 7, 0.02, A], [122, near(122), 12, 5, -0.07, B], [142, near(142), 15, 7, 0.02, A], [163, near(163), 14, 6, -0.03, B], [181, near(181), 13, 7, 0.02, A]]) K.block(Y, x, y, w, h, a, M, x | 0, { cast: 2 });
       K.landTops(Y, STYLE, { amt: 0.6 }); Y.each((x, y) => { Y.m[y * K.YW + x] = WALL; }); K.landFoot(Y, STYLE, { x0: 66, x1: 180, y: (x) => near(x) + 1, n: 5, seed: 21 }); return Y; },
     back(K) { const c = K.data.c; return K.ground(K, (P, x0, g) => { const ox = K.YX0 - x0; K.floor(K, g, c, (x, y, d) => at(SAND, 4.2 + (vn(x / 14, (y + x * 0.1) / 2.6, 5) > 0.62 ? -0.8 : 0) + (hsh(x, y, 6) < 0.05 ? 0.9 : 0) - (d < 0.12 ? 0.7 : 0))); scar((x, y, q) => { g.fillStyle = `rgb(${q.join()})`; g.fillRect(x + ox, y, 1, 1); }, [[103, K.by + 10], [97, K.by + 14, 2], [100, K.by + 18, 1], [89, K.by + 24, 1]]); K.footShade(g, c.near, ox); }); },
-    live(K) { return K.glints(K.data.gl.map(([x, y]) => [x + K.X0, y]), { every: 9, max: 1 }); },
+    live(K) { return K.glints(K.data.gl.map(([x, y]) => K.turn(x + K.X0, y)), { every: 9, max: 1 }); },
   });
 })();

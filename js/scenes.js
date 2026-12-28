@@ -396,7 +396,7 @@ G.BattleScene = (kind, col = 0, keep = null) => {
     if (placed.length && !ghost) G.button(c, 'Clear', 11, BT - 21, 38, 18, '#4a3e58', () => { if (phase !== 'deploy' || ghost) return; placed = []; build(); G.Sfx.play('card'); }, { size: 12 });
     if (kind === 'tutorial' && G.Guide) { const [z0, z1] = [toScreen((B.T.campX || 6) + 2, 26), toScreen(ZX, FH - 8)]; G.Guide.at('deploy', { team: [mx - 3, TY - 2, CW, 23], pay: [mx + 2, TY - 2 + 30, CW - 10, 14], zone: [Math.max(4, z0[0]), Math.max(26, z0[1]), z1[0] - Math.max(4, z0[0]), Math.min(BT - 6, z1[1]) - Math.max(26, z0[1])], placed: placed.length, keep: [[mx - 3, TY - 6, CW + 10, TCH + 12], [0, TY - 6, 40 + hand.length * (TCW + 6), TCH + 12]] }); }
     if (kind === 'tutorial') { // what to do on the left, how to look about on the right; on a screen too narrow for both beside each other the second stands above the first (user, 26 Dec: they ran into each other on a PC, whose picture is only 640 wide)
-      const A = 'Drag your card onto the blue zone', a = placed.length ? '' : A, b = cam.z === 1 ? 'Scroll or pinch to zoom · drag the ground to pan' : '', wide = (q, z) => { c.font = `700 ${z}px ${G.FONT}`; return q ? c.measureText(q).width : 0; }, wa = wide(A, 13), wb = wide(b, 9), xb = Math.min(G.W - 10 - wb, G.W - 210 - wb / 2 + Math.max(0, 150 + wa + 24 - (G.W - 210 - wb / 2)));
+      const A = 'Drag your card onto the blue zone', a = placed.length ? '' : A, b = cam.z === 1 ? `${G.input.ptype && G.input.ptype !== 'mouse' ? 'Pinch' : 'Scroll'} to zoom · drag the ground to pan` : '', wide = (q, z) => { c.font = `700 ${z}px ${G.FONT}`; return q ? c.measureText(q).width : 0; }, wa = wide(A, 13), wb = wide(b, 9), xb = Math.min(G.W - 10 - wb, G.W - 210 - wb / 2 + Math.max(0, 150 + wa + 24 - (G.W - 210 - wb / 2)));
       if (a) G.txt(c, a, 150, BT - 9, '#ffd23a', 13); if (b) G.txt(c, b, xb, a && 150 + wa + 14 > xb ? BT - 24 : BT - 7, '#cfc6d8', 9); }
     if (ghost) {
       const [wx] = toWorld(ghost.x, ghost.y), ok = ghost.y < BT && wx < ZX;
@@ -1163,20 +1163,20 @@ G.ShopScene = (opts = {}) => {
       // ---- the stock: one card size; a paper price tag under each slot, the green Buy once it is picked ----
       const small = cw < 74, plateY = (yy) => yy + ch + 4, lift2 = L.y2 - (L.y1 + ch + 29) >= 12 ? 0.5 : Math.max(3, Math.min(8, Math.round((L.y2 - L.y1 - ch - 26 - 4) / 1.9))); // (lift2: how far a thing of the lower row rises, pointed at and picked: never over the tags above it, nor over the RELIC and BOOSTER PACKS plaques where they hang close over it: there it only grows a little)
       const plate = (x, yy, price, on, buyFn, pickFn) => {
-        if (on) { const bw = cw + Math.max(0, Math.min(26, (yy === L.y2 ? L.gap : L.gap1) - 6)), bx = Math.round(x + cw / 2 - bw / 2), by = plateY(yy) - (yy === L.y2 && lift2 >= 1 ? 5 : yy === L.y2 ? 2 : 3), bh = yy === L.y2 && lift2 < 1 ? 24 : 25; /* (wider than the card, into the gaps beside it, so its words can be large; close under the lifted thing, clear of the box of your cards below) */ G.button(c, `Buy $${price}`, bx, by, bw, bh, '#3d8b4a', buyFn, { disabled: s.money < price, size: small ? 16 : 18 }); if (s.money < price) G.hit(bx, by, bw, bh, { click: () => deny('Not enough gold', 'broke') }); }
+        if (on) { const bw = cw + Math.max(0, Math.min(26, (yy === L.y2 ? L.gap : L.gap1) - 6)), bx = Math.round(x + cw / 2 - bw / 2), by = plateY(yy) - (yy === L.y2 ? Math.max(1, Math.min(5, lift2 * 0.9 - 1.4)) : 3), /* (clear of the white edge of the chosen thing over it) */ bh = yy === L.y2 && lift2 < 1 ? 24 : 25; /* (wider than the card, into the gaps beside it, so its words can be large; close under the lifted thing, clear of the box of your cards below) */ G.button(c, `Buy $${price}`, bx, by, bw, bh, '#3d8b4a', buyFn, { disabled: s.money < price, size: small ? 16 : 18 }); if (s.money < price) G.hit(bx, by, bw, bh, { click: () => deny('Not enough gold', 'broke') }); }
         else { ART.priceTag(c, x, plateY(yy), cw, price, s.money >= price, yy + ch); G.hit(x, plateY(yy), cw, 24, { click: pickFn }); }
       };
       // a label laid over an item tile's top: inside its frame's opening, narrowed (and its type shrunk) to fit, never over the border
-      const tag = (x, yy, txt, col) => { const fb = G.frameThick ? G.frameThick(Math.round(cw)) : 3, room = cw - fb * 2 - 4; let fs = 8; c.font = `700 ${fs}px ${G.FONT_H}`;
+      const tag = (x0, yy0, txt, col) => G.atRest(c, x0, yy0, cw, ch, (c, x, yy) => { const fb = G.frameThick ? G.frameThick(Math.round(cw)) : 3, room = cw - fb * 2 - 4; let fs = 8; c.font = `700 ${fs}px ${G.FONT_H}`;
         while (fs > 5.5 && c.measureText(txt).width + 6 > room) { fs -= 0.5; c.font = `700 ${fs}px ${G.FONT_H}`; }
-        const tw = Math.min(room, Math.ceil(c.measureText(txt).width) + 6), ty = yy + fb + 1.5; c.fillStyle = 'rgba(14,8,16,0.92)'; c.fillRect(Math.round(x + cw / 2 - tw / 2), ty, tw, 11); G.txt(c, txt, x + cw / 2, ty + 5.5, col, fs, 'center', false, true); };
+        const tw = Math.min(room, Math.ceil(c.measureText(txt).width) + 6), ty = yy + fb + 1.5; c.fillStyle = 'rgba(14,8,16,0.92)'; c.fillRect(Math.round(x + cw / 2 - tw / 2), ty, tw, 11); G.txt(c, txt, x + cw / 2, ty + 5.5, col, fs, 'center', false, true); });
       const soldOut = (x, y) => { c.fillStyle = 'rgba(10,6,8,0.35)'; c.fillRect(x, y, cw, ch); c.strokeStyle = 'rgba(255,240,200,0.3)'; c.setLineDash([3, 3]); c.strokeRect(x + 0.5, y + 0.5, cw, ch); c.setLineDash([]); G.txt(c, 'SOLD', x + cw / 2, y + ch / 2, '#d8c8b0', 12, 'center', true, true); };
       const shadow = (x, y) => { c.fillStyle = 'rgba(0,0,0,0.32)'; c.fillRect(x + 3, y + ch - 1, cw - 6, 3); };
       const toggle = (on, pk) => () => { if (on) { pick = null; G.Sfx.play('cardSelect'); } else pk(); };
       // everything on the table is picked up just like the cards are: the same lift, tilt toward the pointer, shadow, sounds and white
       // edge when chosen (js/ui.js G.liftFx)
-      const lay = (key, x, on, paint) => G.liftFx(c, key, x, y2, cw, ch, { sel: on, liftPx: lift2 }, null, (c2, X, Y) => { if (on) { c.strokeStyle = '#fff'; c.lineWidth = 6; c.lineJoin = 'round'; c.strokeRect(X + 1, Y + 1, cw - 2, ch - 2); } paint(c2, X, Y); });
-      const packUp = (p, x, on, o) => G.liftFx(c, p, x, y2, cw, ch, { sel: on, liftPx: lift2 }, G.packPath(cw, ch), (c2, X, Y) => { G.drawPack(c, p.kind, X, Y, cw, ch, t, Object.assign({ sel: on }, o));
+      const lay = (key, it, x, on, paint) => G.liftFx(c, key, x, y2, cw, ch, { sel: on, liftPx: lift2 }, G.itemPath(it, cw, ch), (c2, X, Y) => paint(c2, X, Y));
+      const packUp = (p, x, on, o) => G.liftFx(c, p, x, y2, cw, ch, { sel: on, liftPx: lift2 }, G.packPath(cw, ch), (c2, X, Y) => { if (on && o.jumbo) { c.save(); c.strokeStyle = '#fff'; c.lineWidth = 6; c.lineJoin = 'round'; c.strokeRect(X + cw / 2 - 21, Y + Math.max(3, Math.round(ch * 0.045)) - 6, 42, 12); c.restore(); } /* (the white edge goes round its band as well) */ G.drawPack(c, p.kind, X, Y, cw, ch, t, Object.assign({ sel: on }, o));
         if (o.jumbo) { const band = (g) => { g.fillStyle = '#140c10'; g.fillRect(-21, -6, 42, 12); g.fillStyle = o.elite ? '#c070ff' : '#ffc531'; g.fillRect(-20, -5, 40, 10); G.txt(g, 'JUMBO', 0, 0.5, o.elite ? '#2a0a3a' : '#3a1a00', 8, 'center', false, true); }; c.save(); c.translate(X + cw / 2, Y + Math.max(3, Math.round(ch * 0.045))); band(c); if (G.LOW && G.fine) { const p = new Path2D(); p.rect(-21, -6, 42, 12); G.fine(c, p, [-21, -6, 42, 12], band); } c.restore(); } });
       // the shelf: the cards (elite: its 3-4 elite cards, centred)
       const cards = sh().slots.filter((o) => o.card), items = sh().slots.filter((o) => o.item);
@@ -1203,7 +1203,7 @@ G.ShopScene = (opts = {}) => {
           const x = col(i), it = sl.item;
           if (sl.sold) { soldOut(x, y2); return; }
           const on = pick === sl, pk = () => { pick = sl; G.Sfx.play('cardSelect'); picked(sl.price, RN.itemInfo(it).name); };
-          shadow(x, y2); lay(sl, x, on, (c2, X, Y) => { G.drawItem(c, it, X, Y, cw, ch, t);
+          shadow(x, y2); lay(sl, it, x, on, (c2, X, Y) => { G.drawItem(c, it, X, Y, cw, ch, t, on);
             if (it.type === 'relic') G.relicName(c, G.RELICS[it.id].name, X, Y, cw, ch);
             else tag(X, Y, it.type === 'gem' ? G.gemInfo(it.rarity).name.toUpperCase() : 'MUSTER', it.type === 'gem' ? G.gemInfo(it.rarity).color : '#9ac8ff'); });
           G.hit(x, y2, cw, ch, { info: { item: it }, click: toggle(on, pk) });
@@ -1228,7 +1228,7 @@ G.ShopScene = (opts = {}) => {
         { const x = col(0), rid = sh().relic, rp = sh().relicPrice || RN.relicPrice(sh().relic) || 20;
           if (rid) {
             const r = G.RELICS[rid], on = pick === relicPick, pk = () => { pick = relicPick; G.Sfx.play('cardSelect'); picked(rp, r.name); };
-            shadow(x, y2); lay(relicPick, x, on, (c2, X, Y) => { G.drawRelic(c, r, X, Y, cw, ch, t); G.relicName(c, r.name, X, Y, cw, ch); });
+            shadow(x, y2); lay(relicPick, { type: 'relic', id: r.id }, x, on, (c2, X, Y) => { G.drawRelic(c, r, X, Y, cw, ch, t, on); G.relicName(c, r.name, X, Y, cw, ch); });
             G.hit(x, y2, cw, ch, { info: { relic: rid }, click: toggle(on, pk) });
             plate(x, y2, rp, on, () => { pick = null; if (s.money < rp) return deny('Not enough gold', 'broke'); if (keepOne()) return; pay(rp); s.relics.push(rid); sh().relic = null; if (RN.gotRelic) RN.gotRelic(rid); G.Sfx.play('relic'); sold('relic'); }, pk);
           } else soldOut(x, y2); }
@@ -1242,7 +1242,7 @@ G.ShopScene = (opts = {}) => {
           plate(x, y2, p.price, on, () => { pick = null; buy(); }, pk);
         }); if (pick) signs(); // (over the picked thing's white edge)
       }
-      if (!elite && G.scene === me && G.Guide) { const u = sh().slots.findIndex((q) => q.card && !q.sold && q.card.kind !== 'spell'); G.Guide.at('shop', { cards: [L.x0 - 4, L.y1 - 4, L.n * L.cw + (L.n - 1) * L.gap + 8, L.ch + 8], card: u >= 0 ? [L.col(u % L.n), u < L.n ? L.y1 : L.y2, L.cw, L.ch] : null }); }
+      if (!elite && G.scene === me && G.Guide && G.Guide.on()) { const q = cards.findIndex((o) => !o.sold && o.card.kind === 'spell'), hk = G.handK(), hs = s.hand.concat(s.spells).map((o) => o._hx).filter((v) => v != null); G.Guide.at('shop', { cards: [rx1(0) - 4, L.y1 - 4, rx1(cards.length - 1) + cw - rx1(0) + 8, ch + 8], spell: q >= 0 ? [rx1(q), L.y1, cw, ch] : null, relic: sh().relic ? [col(0), y2, cw, ch] : null, table: [col(0), y2, col(L.n - 1) + cw - col(0), ch], hand: hs.length ? [Math.min(...hs), G.handTop() + G.handPad(), Math.max(...hs) - Math.min(...hs) + G.HAND_W * hk, G.HAND_H * hk] : null }); } // (js/guide.js)
       // ---- Snik's speech bubble over his head ----
       if (talking) { const dur = talk.text.length / CPS + 2.6; ART.bubble(c, L, talk.text, Math.floor(talk.age * CPS), Math.min(1, (dur - talk.age) / 0.3, talk.age / 0.08), ox - 2 * sc, oy - 58 * sc - 3); }
       G.drawHandStrip(c, t, 282 + EY);
@@ -1253,7 +1253,7 @@ G.ShopScene = (opts = {}) => {
 };
 // a relic's name at the foot of its card: in the size of the unit names beside it, one line or two, always inside the frame
 G.relicFoot = (h) => Math.max(21, h * 0.22); // (what the name takes of the card)
-G.relicName = (c, name, x, y, w, h, col = '#fff2c8') => { const fb = G.frameThick ? G.frameThick(Math.round(w)) : 3, zone = G.relicFoot(h), a = G.pixScale(c), px = Math.max(1, Math.min(G.cardNamePx(c, Math.round(w)), Math.floor((zone - 1.5) * a / 18 + 0.15))); G.pixBlock(c, name === 'Quartermaster' && (G.pixSlim(name) + 1) * px / a > w - fb * 2 - 1 ? 'Quarter- master' : name, x + w / 2, y + h - fb - zone / 2 - 0.5, col, px, w - fb * 2 - 1); }; // (as large as the unit names; two lines never leave the zone)
+G.relicName = (c, name, x, y, w, h, col = '#fff2c8') => { const fb = G.frameThick ? G.frameThick(Math.round(w)) : 3, zone = G.relicFoot(h), a = G.pixScale(c) / (G.liftSc || 1), px = Math.max(1, Math.min(G.cardNamePx(c, Math.round(w)), Math.floor((zone - 1.5) * a / 18 + 0.15))); G.pixBlock(c, name === 'Quartermaster' && (G.pixSlim(name) + 1) * px / a > w - fb * 2 - 1 ? 'Quarter- master' : name, x + w / 2, y + h - fb - zone / 2 - 0.5, col, px, w - fb * 2 - 1); }; // (as large as the unit names; two lines never leave the zone)
 // the mark of a relic: a band of eight old runes that turns slowly, q units to a pixel. A lesser relic's is silver and only half its
 // runes are awake, a relic's is gold, a greater one's red with every rune lit, one after another flaring up. (Painted once per grade and size: a band, and the runes; R0: how many pixels from the middle to the runes)
 G.runeRing = (() => {
@@ -1271,16 +1271,28 @@ G.runeRing = (() => {
 G.iconOff = (() => { const kept = {}; return (name) => { if (kept[name]) return kept[name]; let r = [0, 0]; try { const cv = G.icons[name], W = cv.width, H = cv.height, k = document.createElement('canvas'); k.width = W; k.height = H; const g = k.getContext('2d', { willReadFrequently: true }); g.drawImage(cv, 0, 0); const d = g.getImageData(0, 0, W, H).data; let a = W, b = -1, e = H, f = -1, sx = 0, sy = 0, n = 0;
   for (let j = 0; j < H; j++) for (let i = 0; i < W; i++) if (d[(j * W + i) * 4 + 3] > 100) { a = Math.min(a, i); b = Math.max(b, i); e = Math.min(e, j); f = Math.max(f, j); sx += i + 0.5; sy += j + 0.5; n++; }
   if (n) r = [((a + b + 1) * 0.325 + (sx / n) * 0.35) * 16 / W - 8, ((e + f + 1) * 0.325 + (sy / n) * 0.35) * 16 / H - 8]; } catch (e) { /* a picture that can't be read stays where it is */ } return (kept[name] = r); }; })();
-G.drawRelic = (c, r, x, y, w, h, t) => {
+// silver frame: a lesser relic; gold; red gold with a crown and stones: a greater one. -> [whose frame, its options] (js/cards.js drawFrame)
+G.relicFrame = (r) => { const gr = G.relicGrade ? G.relicGrade(r.id) : { frame: 'legendary' }; return [gr.frame, r.grade === 'greater' ? {} : { gem: false, plain: true }]; };
+// What is inside the frame (its ring of runes, its picture; a horn, a scroll, a gem: js/ui.js drawItem) keeps its size to the last pixel however the relic is lifted, tilted or held: it is laid down as it lies at rest, and that picture is lifted as a whole (user, 28 Dec: "Ensure that
+// relic art size proportions dont change upon highlight / click and hold"; it used to pick its whole screen pixels anew for the larger size). sel: chosen, with a card's white edge
+let restCv = null;
+G.atRest = (c, x, y, w, h, inner) => { const M = c.getTransform(); if (!(w >= 40 && (Math.abs((G.liftSc || 1) - 1) > 1e-4 || Math.abs(M.b) > 1e-4 || Math.abs(M.a - M.d) > 1e-4))) return inner(c, x, y);
+  const a0 = (Math.hypot(M.a, M.b) || 1) / (G.liftSc || 1), W = Math.max(1, Math.round(w * a0)), H = Math.max(1, Math.round(h * a0)); if (!restCv) restCv = document.createElement('canvas'); if (restCv.width !== W || restCv.height !== H) { restCv.width = W; restCv.height = H; }
+  const g = restCv.getContext('2d'), sc = G.liftSc; g.setTransform(1, 0, 0, 1, 0, 0); g.globalAlpha = 1; g.imageSmoothingEnabled = false; g.clearRect(0, 0, W, H); g.setTransform(W / w, 0, 0, H / h, 0, 0); G.liftSc = 1; try { inner(g, 0, 0); } finally { G.liftSc = sc; } const sm = c.imageSmoothingEnabled; c.imageSmoothingEnabled = true; c.drawImage(restCv, x, y, w, h); c.imageSmoothingEnabled = sm; };
+G.drawRelic = (c, r, x, y, w, h, t, sel) => {
   const fb = G.drawFrame ? G.frameThick(Math.round(w)) : 3; // a carved gold frame (js/cards.js)
   if (!G.drawFrame) { c.fillStyle = '#140c10'; c.fillRect(x - 1, y - 1, w + 2, h + 2); c.fillStyle = '#c8a040'; c.fillRect(x, y, w, h); }
+  const inner = (c, x, y) => {
   const gr = c.createRadialGradient(x + w / 2, y + h / 2, 2, x + w / 2, y + h / 2, w); gr.addColorStop(0, '#4a3a5a'); gr.addColorStop(1, '#1a1220'); c.fillStyle = gr; c.fillRect(x + fb, y + fb, w - fb * 2, h - fb * 2);
-  const gr2 = G.relicGrade ? G.relicGrade(r.id) : { frame: 'legendary', col: '#ffd86a' }, big = r.grade === 'greater'; // silver frame: a lesser relic; gold; red gold with a crown: a greater one
+  const big = r.grade === 'greater';
   // what tells a relic: a ring of old runes turns round it (js/scenes.js G.runeRing), centred in what its name leaves free (a square tile has no name)
   const foot = y + h - fb - (h > w * 1.2 ? G.relicFoot(h) : 2), top = y + fb + (big ? 1.5 : 0), m = c.getTransform(), a = Math.hypot(m.a, m.b) || 1, snap = (v) => Math.max(1, Math.floor(v * a + 0.02)) / a, sm = c.imageSmoothingEnabled, cx = x + w / 2, cy = (top + foot) / 2; c.imageSmoothingEnabled = false;
   const io = G.iconOff(r.icon);
   if (w >= 40) { const free = Math.min(w - fb * 2 - Math.max(5, w * 0.075), foot - top - Math.max(3, w * 0.04)), q = snap(free / 44), R0 = Math.max(14, Math.min(26, Math.floor(free / q / 2) - 4)), s = snap(q * (R0 - 4) * 1.92 / 16), grade = big ? 'greater' : r.grade === 'lesser' ? 'lesser' : 'relic'; G.runeRing(c, cx, cy, q, grade, t || 0, R0); c.drawImage(G.icons[r.icon], cx - (8 + io[0]) * s, cy - (8 + io[1]) * s + Math.sin((t || 0) * 2) * q * 0.7, 16 * s, 16 * s); }
   else { const s = snap((w - fb * 2) / 16); c.drawImage(G.icons[r.icon], cx - (8 + io[0]) * s, cy - (8 + io[1]) * s + Math.sin((t || 0) * 2), 16 * s, 16 * s); }
-  c.imageSmoothingEnabled = sm;
-  if (G.drawFrame) G.drawFrame(c, gr2.frame, x, y, w, h, big ? {} : { gem: false, plain: true }); // (a greater relic's: red gold, crowned, with stones)
+  c.imageSmoothingEnabled = sm; };
+  const [fr, fo] = G.drawFrame ? G.relicFrame(r) : ['legendary', {}];
+  if (sel && G.framePath) { c.save(); c.translate(Math.round(x), Math.round(y)); c.strokeStyle = '#fff'; c.lineWidth = 6; c.lineJoin = 'round'; c.stroke(G.framePath(fr, w, h, fo)); c.restore(); }
+  G.atRest(c, x, y, w, h, inner);
+  if (G.drawFrame) G.drawFrame(c, fr, x, y, w, h, fo); // (a greater relic's: red gold, crowned, with stones)
 };

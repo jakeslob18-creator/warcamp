@@ -149,6 +149,7 @@ G.initInput = (cv) => {
   document.addEventListener('visibilitychange', () => { if (document.hidden) letGo(); });
   cv.addEventListener('pointerdown', (e) => {
     e.preventDefault(); try { cv.setPointerCapture(e.pointerId); } catch (err) {}
+    if (e.pointerType) I.ptype = e.pointerType; // (whatever the press goes on to do: a finger after a mouse counts as one at once)
     if (e.isPrimary) letGo(); // (the first finger down: no other can still be there, whatever was last heard of it)
     ptrs.set(e.pointerId, lp(e));
     if (ptrs.size > 1 && I.down && I.drag && I.drag.keep && I.moved) return; // (a card is being carried: another finger, or the palm of the hand, changes nothing)

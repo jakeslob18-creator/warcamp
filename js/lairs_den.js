@@ -38,7 +38,8 @@
   const CALM = { flat: 0.26, sat: 0.88, land: 0.1 }, MX = 108; // MX: the middle of the mouth in the sprite
 
   G.Lairs.register('den', {
-    calm: CALM, cw: 178,
+    calm: CALM, cw: 178, mx: MX,
+    wall: (K) => { const [r, d, l] = (LAND[K.STYLE] || LAND.lush).r; return G.Lairs.stone(r, d, l, { wall: 'rock', moss: K.STYLE === 'lush' || K.STYLE === 'styx' ? 1 : 0 }); },
     spr(K) {
       const { H, CW, STYLE, by } = K, L = LAND[STYLE] || LAND.lush, M = mat(L.r[0], { dk: L.r[1], lt: L.r[2], kd: 0.84, kl: 0.5 }), S = surf(CW, H), st = STYLE, snow = K.SNOWY, hot = st === 'magma' || st === 'hell' || st === 'throne', B = (cx, cy, rx, ry, o) => boulder(S, cx, by + cy, rx, ry, M, Object.assign({ style: st }, o));
       // ---- the hill at the back: three great stones, the highest in the middle
@@ -73,6 +74,6 @@
         for (const [x, y, w] of [[38, 9, 3], [44, 15, 2], [66, 18, 4], [73, 11, 2], [96, 20, 3], [110, 13, 2], [134, 17, 3], [30, 13, 2]]) { g.globalAlpha = 0.85; g.fillStyle = `rgb(${BONE})`; g.fillRect(ox + x, by + y, w, 1); g.globalAlpha = 0.4; g.fillStyle = '#120a0c'; g.fillRect(ox + x, by + y + 1, w, 1); } g.globalAlpha = 1; });
     },
     // (nobody looks out of it: the beast is out on the field. User, 28 Dec: "Remove the eyes from within the caves in beast fights, as the beast is already on the field".) Where fire runs in the stone, a dull glow breathes in there
-    live(K) { return K.data.hot ? K.pulse(Math.round(K.X0 + MX), K.by - 8, 20, '255,110,40', 0.12, 0.5) : null; },
+    live(K) { return K.data.hot ? K.pulse(...K.turn(K.X0 + MX, K.by - 8).map(Math.round), 16, '255,110,40', 0.12, 0.5) : null; },
   });
 })();

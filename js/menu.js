@@ -40,7 +40,7 @@
 
   // ---------- the settings rows, shared by the in-run menu and the title's settings panel ----------
   // (y: the middle of the first row; step: from one row to the next, as the panel has room. -> the middle of the last one)
-  const ROWS = 7;
+  const ROWS = 7, eyesH = () => (G.CBC && G.eyesShow ? 36 : 0); // (eyesH: room for what a colorblind mode does, shown under its row while one is on)
   function settingsRows(c, PX, y, PW, step) {
     const M = G.Music, sx = PX + 142, sw = PW - 142 - 56;
     G.txt(c, 'Music', PX + 46, y, '#f0e4c8', 12, 'left', true);
@@ -74,7 +74,7 @@
     y += step; // colorblind modes (js/colorsafe.js): each tap goes on to the next, and the whole screen shows it at once
     G.txt(c, 'Colorblind', PX + 46, y, '#f0e4c8', 12, 'left', true);
     { const L = G.COLORBLIND, i = Math.max(0, L.findIndex(([id]) => id === G.CB)), go = (d) => { G.setColorblind(L[(i + d + L.length) % L.length][0]); G.Sfx.play('cardHover'); };
-      G.button(c, '‹', sx, y - 12, 18, 24, '#5a4a6a', () => go(-1), { size: 12 }); G.button(c, L[i][1], sx + 20, y - 12, 108, 24, i ? '#3d8b4a' : '#5a4a6a', () => go(1), { size: 9.5 }); G.button(c, '›', sx + 130, y - 12, 18, 24, '#5a4a6a', () => go(1), { size: 12 }); }
+      G.button(c, '‹', sx, y - 12, 18, 24, '#5a4a6a', () => go(-1), { size: 12 }); G.button(c, L[i][1], sx + 20, y - 12, 108, 24, i ? '#3d8b4a' : '#5a4a6a', () => go(1), { size: 9.5 }); G.button(c, '›', sx + 130, y - 12, 18, 24, '#5a4a6a', () => go(1), { size: 12 }); if (eyesH()) { G.eyesShow(c, PX + 16, y + 18, PW - 32); y += eyesH(); } }
     return y;
   }
 
@@ -92,7 +92,7 @@
       back() { if (confirm) confirm = false; else G.overlay = null; },
       draw(c, t) {
         dim(c); G.hit(-400, -400, G.W + 800, G.H + 800, { click: () => (G.overlay = null) });
-        const locked = G.scene && G.scene.noQuit, foot = locked ? 118 : 106, step = Math.min(34, Math.floor((Math.min(G.H - 10, 380) - 58 - foot) / (ROWS - 1))), PW = confirm ? 360 : 316, PH = confirm ? 172 : 58 + step * (ROWS - 1) + foot, PX = Math.round((G.W - PW) / 2), PY = Math.round((G.H - PH) / 2);
+        const locked = G.scene && G.scene.noQuit, foot = (locked ? 118 : 106) + eyesH(), step = Math.min(34, Math.floor((Math.min(G.H - 10, 380) - 58 - foot) / (ROWS - 1))), PW = confirm ? 360 : 316, PH = confirm ? 172 : 58 + step * (ROWS - 1) + foot, PX = Math.round((G.W - PW) / 2), PY = Math.round((G.H - PH) / 2);
         if (confirm) {
           panelFrame(c, PX, PY, PW, PH, 'Return to main menu?');
           G.prose(c, G.scene && G.scene.sandbox ? 'Leave the sandbox? Your setup is not saved.' : 'Your run is kept: Continue brings you right back here. If you close the game itself, a battle in progress starts over.', PX + PW / 2, PY + 56, PW - 40, { align: 'center', h: PH - 100 });
@@ -119,7 +119,7 @@
       back() { G.overlay = null; },
       draw(c) {
         dim(c); G.hit(-400, -400, G.W + 800, G.H + 800, { click: () => (G.overlay = null) });
-        const foot = 74, step = Math.min(34, Math.floor((G.H - 16 - 58 - foot) / (ROWS - 1))), PW = 316, PH = 58 + step * (ROWS - 1) + foot, PX = Math.round((G.W - PW) / 2), PY = Math.round((G.H - PH) / 2);
+        const foot = 74 + eyesH(), step = Math.min(34, Math.floor((G.H - 16 - 58 - foot) / (ROWS - 1))), PW = 316, PH = 58 + step * (ROWS - 1) + foot, PX = Math.round((G.W - PW) / 2), PY = Math.round((G.H - PH) / 2);
         panelFrame(c, PX, PY, PW, PH, 'Settings');
         const y = settingsRows(c, PX, PY + 58, PW, step);
         if (G.Guide) { const on = G.Guide.on(); G.button(c, on ? 'Tutorial: next run' : 'Tutorial: off', PX + 20, y + 27, 142, 31, on ? '#b08a2a' : '#5a4a6a', () => { G.Guide.again(!on); G.Sfx.play('cardSelect'); if (!on) G.toast('Nib will show you around when you start your next run', '#c8f0a0'); }, { size: 12 }); } // (js/guide.js)

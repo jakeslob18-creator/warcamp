@@ -228,32 +228,169 @@
   for (const id in G.SPELLS) { const sp = G.SPELLS[id]; if (sp.txt) sp.desc = sp.txt(G.spellTier(sp, 1)); }
 
   // ---------- icons (16×16 pixel art, drawn like the rest of the game's icons) ----------
+  // The first ones, drawn anew (user, 28 Dec: "Update some of the older spell card art a little, like the battle hymn"): the same subjects in the same colours, but in light and shade (light from the upper left, dark to light in a ramp of five or six), like the later ones
+  const tone = (R, v) => R[Math.max(0, Math.min(R.length - 1, Math.floor(v * R.length)))], dab = (P, fn) => { for (let y = 0; y < 16; y++) for (let x = 0; x < 16; x++) { const c = fn(x + 0.5, y + 0.5, x, y); if (c) P.px(x, y, c); } };
+  // rows of letters, each a colour of pal ('.' none)
+  const rowsOf = (P, pal, rows, x0 = 0, y0 = 0) => rows.forEach((r, y) => [...r].forEach((ch, x) => { if (pal[ch]) P.px(x + x0, y + y0, pal[ch]); }));
+  // a round body: R its ramp, dark to light; mark(nx, ny, light) may give another colour
+  const orb = (P, cx, cy, rx, ry, R, mark) => dab(P, (x, y) => { const nx = (x - cx) / rx, ny = (y - cy) / ry, q = nx * nx + ny * ny; if (q > 1) return null; const l = 0.5 - nx * 0.38 - ny * 0.42 + Math.sqrt(1 - q) * 0.12; return (mark && mark(nx, ny, l)) || tone(R, l); });
+  // a horn, a branch, a rope of fire: thick along its points [x, y, half its thickness]; at(t, side, light): t 0..1 along it, side -1..1 across it
+  const tubeOf = (P, pts, R, at) => { const S = []; let L = 0; for (let i = 0; i < pts.length - 1; i++) { const a = pts[Math.max(0, i - 1)], b = pts[i], c = pts[i + 1], d = pts[Math.min(pts.length - 1, i + 2)]; for (let k = 0; k < 14; k++) { const t = k / 14, f = (j) => 0.5 * (2 * b[j] + (c[j] - a[j]) * t + (2 * a[j] - 5 * b[j] + 4 * c[j] - d[j]) * t * t + (3 * b[j] - a[j] - 3 * c[j] + d[j]) * t * t * t); S.push([f(0), f(1), b[2] + (c[2] - b[2]) * t]); } } S.push(pts[pts.length - 1]); L = S.length - 1;
+    dab(P, (x, y) => { let b = 1e9, bi = 0; S.forEach((s, i) => { const d = Math.hypot(x - s[0], y - s[1]) / s[2]; if (d < b) { b = d; bi = i; } }); if (b > 1) return null; const s = S[bi], p = S[Math.max(0, bi - 1)], q = S[Math.min(L, bi + 1)], tx = q[0] - p[0], ty = q[1] - p[1], l = Math.hypot(tx, ty) || 1, sd = ((x - s[0]) * -ty + (y - s[1]) * tx) / l / s[2], nx = -ty / l * sd, ny = tx / l * sd, li = 0.5 - nx * 0.36 - ny * 0.46; return (at && at(bi / L, sd, li)) || tone(R, li); }); };
+  const FIRE = ['#8a2410', '#d8481a', '#ff7a1a', '#ffa82e', '#ffd860', '#fff6c8'], GOLD = ['#6a4312', '#9a6a1e', '#d09a34', '#f2c85a', '#fff0a8'], ROCK = ['#3a3034', '#574a4a', '#7a6a60', '#9c8a78', '#c0ae96'];
+  const star = (P, x, y, c = '#ffffff', c2) => { P.px(x, y, c); if (c2) for (const [a, b] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) P.px(x + a, y + b, c2); };
   const ICONS = {
-    lesser_summoning(P) { P.e(8, 9, 7, 4, '#5a1a1a'); P.e(8, 9, 6, 3.2, '#ff5a2a'); P.e(8, 9, 4.6, 2.2, '#3a0a0a'); P.l(4, 9, 12, 9, 1, '#ffb070'); P.l(8, 7, 8, 11, 1, '#ffb070'); P.e(8, 5, 2, 2.4, '#c03020'); P.px(7, 4, '#ffd0a0'); P.px(9, 4, '#ffd0a0'); },
-    call_abyss(P) { P.e(8, 10, 7, 4, '#3a0a2a'); P.e(8, 10, 6, 3, '#c040a0'); P.e(8, 10, 4, 2, '#1a0410'); P.p([[5, 9], [6, 3], [8, 7], [10, 3], [11, 9]], '#8a2a6a'); P.px(7, 6, '#ffb0f0'); P.px(9, 6, '#ffb0f0'); },
-    rift_gate(P) { P.p([[8, 1], [12, 8], [8, 15], [4, 8]], '#2a0a4a'); P.p([[8, 3], [10.5, 8], [8, 13], [5.5, 8]], '#8a40e0'); P.p([[8, 5], [9.5, 8], [8, 11], [6.5, 8]], '#f0d8ff'); P.px(3, 3, '#c070ff'); P.px(13, 12, '#c070ff'); },
-    pact_pit(P) { P.e(8, 11, 7, 3.6, '#2a0404'); P.e(8, 11, 5.6, 2.6, '#ff3a1a'); P.p([[3, 10], [4, 2], [6, 7]], '#a01a1a'); P.p([[13, 10], [12, 2], [10, 7]], '#a01a1a'); P.e(8, 8, 2.6, 2.4, '#5a0a0a'); P.px(7, 8, '#ffd060'); P.px(9, 8, '#ffd060'); },
-    far_realm(P) { P.e(8, 8, 7, 7, '#1a0428'); P.e(8, 8, 5.6, 5.6, '#7a2ac0'); P.e(8, 8, 4, 4, '#1a0428'); P.e(8, 8, 2.4, 1.6, '#ffe080'); P.e(8, 8, 1, 1.4, '#1a0410'); P.px(2, 2, '#fff'); P.px(13, 3, '#f0d8ff'); P.px(3, 13, '#f0d8ff'); },
-    stoneskin(P) { P.p([[3, 3], [13, 3], [13, 8], [8, 14], [3, 8]], '#7a7a86'); P.p([[5, 4], [11, 4], [11, 8], [8, 12], [5, 8]], '#a8a8b4'); P.l(6, 6, 9, 9, 1, '#5a5a66'); P.l(9, 5, 10, 8, 1, '#5a5a66'); },
-    haste(P) { P.p([[3, 13], [7, 13], [9, 10], [12, 10], [12, 7], [8, 7], [7, 3], [4, 3]], '#3ac0b0'); P.l(1, 6, 5, 6, 1, '#d0fff8'); P.l(0, 9, 5, 9, 1, '#d0fff8'); P.l(1, 12, 3, 12, 1, '#d0fff8'); P.p([[10, 3], [15, 1], [12, 6]], '#ffffff'); },
-    ice_shards(P) { P.p([[8, 1], [10, 9], [8, 15], [6, 9]], '#bfe8ff'); P.p([[3, 5], [6, 10], [3, 14], [1, 10]], '#8ad0f8'); P.p([[13, 4], [15, 10], [13, 14], [11, 10]], '#8ad0f8'); P.l(8, 2, 8, 13, 1, '#ffffff'); },
-    chain_lightning(P) { P.p([[6, 1], [2, 7], [5, 7], [3, 12], [8, 6], [5, 6]], '#ffe060'); P.p([[12, 3], [9, 9], [12, 9], [10, 15], [15, 8], [12, 8]], '#9ab0ff'); },
+    heal(P) { const R = ['#6e0c26', '#a01834', '#d02c44', '#ee4a5e', '#ff8490', '#ffc4c4']; dab(P, (x, y) => { const c = x < 8 ? 5.05 : 10.95, d = Math.hypot(x - c, y - 5.4) / 3.55, low = y > 5.2 && Math.abs(x - 8) < (14.4 - y) * 0.79 && Math.abs(x - 8) < 6.4; if (d > 1 && !low) return null; if (y < 4.4 && Math.abs(x - 8) < 0.6) return null; const u = y < 6.4 ? (x - c) / 3.5 * 0.7 + (x - 8) / 12 : (x - 8) / 5.4, v = (y - 7.4) / 7; return tone(R, 0.55 - u * 0.36 - v * 0.42); }); P.px(3, 4, '#ffffff'); P.px(4, 3, '#ffffff'); P.px(4, 4, '#ffe8e8'); star(P, 14, 12, '#ffffff', '#7ae89a'); star(P, 1, 13, '#c8ffd0'); P.px(15, 1, '#c8ffd0'); P.px(3, 14, '#7ae89a'); },
+    lightning(P) { rowsOf(P, { a: '#b8780e', b: '#ffc832', c: '#ffee80', w: '#ffffff', s: '#9ac0ff', e: '#dceaff' }, [
+      '................',
+      '.......bbbbb....',
+      '......bcwcba....',
+      '......bwcba.....',
+      '.s...bcwcb......',
+      '.....bwcba....s.',
+      '....bcwcccccb...',
+      '....bccwwwcba...',
+      '....aaabwcba....',
+      '......bcwba.....',
+      '......bwca......',
+      '.....bcwa....s..',
+      '..s..bca........',
+      '.....ba..e......',
+      '..e.sb.e...s....',
+      '................']); },
+    drums(P) { const B = ['#4a140c', '#74210f', '#a0341c', '#c24c2a', '#dc6e42'], SK = ['#b8a070', '#d8c494', '#f0e2bc', '#fff8e0']; dab(P, (x, y) => { if (x < 2 || x > 14) return null; const u = (x - 8) / 6, base = 12.6 + 1.7 * Math.sqrt(Math.max(0, 1 - u * u)), top = 6; if (y < top || y > base) return null; const l = 0.62 - u * 0.42 - u * u * 0.12, k = base - y; if (k < 1.2) return tone(['#3a2410', '#6a4312', '#a8762a', '#e0b04a'], l); const z = Math.abs(((x - 2) / 3) % 2 - 1) * 5.2 + 7.6 + 1.2 * Math.sqrt(Math.max(0, 1 - u * u)) - 0.6; return Math.abs(y - z) < 0.85 ? tone(['#a89058', '#e0c888', '#f8e8b8'], l) : tone(B, l); });
+      orb(P, 8, 6.2, 6.4, 2.6, ['#6a4312', '#a8762a', '#e0b04a', '#f4d47a']); dab(P, (x, y) => { const u = (x - 8) / 5.4, v = (y - 6) / 1.8; return u * u + v * v < 1 ? tone(SK, 0.6 - u * 0.3 - v * 0.25) : null; });
+      for (const [a, b, c, d] of [[1, 1, 6, 4.6], [15, 1, 10, 4.6]]) P.l(a, b, c, d, 1, '#c89458'); for (const x of [6, 9]) { P.r(x, 4, 2, 2, '#8a4a2a'); P.px(x, 4, '#e8a070'); } },
+    fireball(P) { tubeOf(P, [[14.6, 1.4, 0.5], [12, 4, 1.7], [9, 7, 3.2], [6.4, 9.6, 4.4]], FIRE, (t, sd, l) => { if (t > 0.99) return null; const q = Math.abs(sd) + (1 - t) * 0.5; return q > 1.02 ? null : tone(FIRE, 0.98 - q * 0.86); });
+      dab(P, (x, y) => { const d = Math.hypot(x - 6, y - 10); return d < 4.9 ? tone(FIRE, 1.04 - d / 5.4 - (y - 10) * 0.03) : null; }); for (const [x, y, c] of [[8, 2, 2], [9, 3, 3], [13, 6, 2], [12, 7, 3], [11, 10, 2], [6, 4, 2], [14, 3, 4]]) P.px(x, y, FIRE[c]); P.px(4, 8, '#ffffff'); P.px(5, 8, '#ffffff'); P.px(4, 9, '#ffffff'); P.px(15, 5, '#ffa82e'); P.px(10, 14, '#ff7a1a'); P.px(1, 5, '#ffa82e'); },
+    meteor(P) { tubeOf(P, [[15, 0.8, 0.8], [12, 3.8, 2.4], [8.6, 7.2, 4.2]], FIRE, (t, sd) => tone(FIRE, 0.86 - Math.abs(sd) * 0.7 - (1 - t) * 0.2)); for (const [x, y] of [[10, 1], [14, 5], [13, 8]]) P.px(x, y, '#ff7a1a');
+      orb(P, 6.2, 9.8, 5, 5, ROCK, (nx, ny, l) => (nx - ny > 0.95 || (nx > 0.5 && ny > 0.1 && nx + ny < 1.1) ? (nx - ny > 1.1 ? '#ffa82e' : '#d8481a') : null)); // (the side that burns)
+      rowsOf(P, { a: '#574a4a', b: '#3a3034', c: '#c0ae96', o: '#ff7a1a', y: '#ffc040' }, ['...bb..', '..ba...', '..cc...', '.....y.', 'bb..oy.', 'c..oo..', '...o...', '..oo...'], 2, 6); },
+    lesser_summoning(P) { dab(P, (x, y) => { const q = Math.hypot((x - 8) / 7.4, (y - 11.8) / 3.4); if (q > 1) return null; if (q > 0.82) return x + y * 2 < 29 ? '#ffc070' : '#ff6a2a'; if (q > 0.62) return '#5a1010'; const a = Math.atan2((y - 11.8) * 2.2, x - 8) / Math.PI * 3; return Math.abs(a - Math.round(a)) < 0.2 ? '#ffb060' : '#8a1c14'; });
+      rowsOf(P, { h: '#f8e8c0', k: '#b89868', a: '#5a0f14', b: '#96201c', c: '#cc3c28', d: '#f07848', y: '#fff080', m: '#2a0508' }, [
+      '.h......k..',
+      '.hk....kk..',
+      '..kdccbk...',
+      'd.dccccb.b.',
+      '.dcyccyba..',
+      '..ccccbb...',
+      '..dcmmcb...',
+      '...bccb....',
+      '..dccccba..',
+      '.dcdccbbca.',
+      '.d.cccba.b.',
+      '...cb.ba...'], 3, 1); },
+    call_abyss(P) { dab(P, (x, y) => { const q = Math.hypot((x - 8) / 7.2, (y - 12) / 3); if (q > 1) return null; return q > 0.8 ? (x < 9 ? '#ff90e8' : '#c040a0') : q > 0.58 ? '#6a1a58' : '#1a0410'; });
+      rowsOf(P, { a: '#3a0c30', b: '#6e1e58', c: '#a03a84', d: '#d068b0', w: '#fff0fa', v: '#d8b0cc' }, [
+      '................',
+      '.....w...w......',
+      '..w..w...w......',
+      '..w..dc..dc..w..',
+      '..dc.dcb.dcb.v..',
+      '..dcb.dcbdcb.cb.',
+      '...dcbdccdcbdcb.',
+      '...cdccdcccdcba.',
+      '....cdccccccba..',
+      '.w..cdcccccbba..',
+      '.wdccdccccbba...',
+      '..ccccccccbba...',
+      '...bbcccccba....',
+      '.....bbbbba.....']); P.px(1, 5, '#ff90e8'); P.px(14, 1, '#ff90e8'); P.px(7, 0, '#d068b0'); },
+    rift_gate(P) { const C = ['#3a1470', '#6a2cc0', '#9a54f0', '#c890ff', '#f0dcff', '#ffffff'], cx = (y) => 8 + [0.8, 0.8, 1, 0.4, -0.3, -0.8, -0.2, 0.5, 0.9, 0.3, -0.5, -0.9, -0.3, 0.3, 0.2, 0][Math.floor(y)]; dab(P, (x, y) => { const w = 4.4 * Math.sin(Math.PI * Math.min(1, (y - 0.4) / 15.2)) ** 0.8, d = Math.abs(x - cx(y)) / Math.max(0.6, w); return y > 0.9 && y < 15 && d < 1 ? tone(C, 1.05 - d) : null; });
+      for (const [x, y, c] of [[2, 3, 3], [2, 4, 2], [1, 9, 2], [2, 12, 3], [3, 13, 2], [13, 2, 2], [14, 6, 3], [14, 7, 2], [13, 11, 3], [14, 12, 2], [12, 13, 4]]) P.px(x, y, C[c]); },
+    pact_pit(P) { dab(P, (x, y) => { const q = Math.hypot((x - 8) / 7.3, (y - 12.4) / 2.9); if (q > 1) return null; return q > 0.8 ? (x < 9 ? '#ffb040' : '#ff5a1a') : q > 0.55 ? '#c8240e' : '#ff7a1a'; });
+      rowsOf(P, { h: '#fff0c8', i: '#d8b880', j: '#8a6040', a: '#3c0408', b: '#700c10', c: '#a81c18', d: '#d8402a', e: '#ff8050', y: '#ffe860', w: '#ffffff', m: '#1a0204' }, [
+      '.h............i.',
+      '.hi..........ij.',
+      '.hij........iij.',
+      '..hij.eddc..ij..',
+      '..hiieddccciij..',
+      '...jeddccccbj...',
+      '....dbbccbbb....',
+      '...edwybbywcb...',
+      '...eddyccyccb...',
+      '....ddcbbccb....',
+      '....dcmmmmcb....',
+      '....cmwmmwmb....',
+      '.....ccccbb.....',
+      '......cbba......']); },
+    far_realm(P) { const C = ['#24083a', '#4a1480', '#7a2ac0', '#a858f0', '#dca8ff']; dab(P, (x, y) => { const dx = x - 8, dy = y - 8, d = Math.hypot(dx, dy); if (d > 7.3) return null; const l = 0.5 - dx / 7 * 0.34 - dy / 7 * 0.38; if (d > 5.1) return Math.abs(Math.abs(dx) - Math.abs(dy)) < 0.6 && d > 5.4 && d < 6.9 ? '#ffe890' : tone(C, 0.28 + l * 0.68); return Math.sin(Math.atan2(dy, dx) * 3 + d * 1.7) > 0.4 && d > 3 ? '#3a1068' : '#0e0218'; });
+      rowsOf(P, { y: '#ffd860', w: '#fff8d0', o: '#ff8a2a', k: '#160208', e: '#b86a1a' }, ['..wwww..', '.wwookyy', 'wwyokoyy', '.yyokoe.', '..yyee..'].map((r) => r), 4, 5); },
+    stoneskin(P) { const R = ['#46464f', '#62626e', '#80808e', '#a0a0ae', '#c4c4d0', '#e6e6ee']; dab(P, (x, y) => { const u = (x - 8) / 5.8, v = (y - 1.4) / 13.2, w = v < 0.42 ? 1 : Math.sqrt(Math.max(0, 1 - ((v - 0.42) / 0.58) ** 2)); if (v < 0 || v > 1 || Math.abs(u) > w || (v < 0.07 && Math.abs(u) > 0.94)) return null; const e = Math.min((w - Math.abs(u)) * 5.8, v * 13.2), row = Math.floor((y - 1) / 3.4), sx = (x + (row % 2) * 2.6 + 0.4) % 5.2, sy = (y - 1) - row * 3.4;
+        if (e < 1.15) return tone(R, u < 0 || v < 0.1 ? 0.92 - v * 0.3 : 0.36 - v * 0.12); if (sx < 1 || sy > 2.5) return '#3a3a44'; const n = Math.sin(row * 12.9 + Math.floor((x + (row % 2) * 2.6 + 0.4) / 5.2) * 7.7); return tone(R, 0.52 + n * 0.13 - u * 0.16 - v * 0.14 + (sy < 1 ? 0.18 : 0)); }); for (const [x, y, c] of [[4, 4, '#6a9a4a'], [5, 4, '#8aba5a'], [4, 5, '#4e7a38'], [10, 10, '#6a9a4a'], [9, 11, '#4e7a38']]) P.px(x, y, c); },
+    haste(P) { rowsOf(P, { a: '#0e5a58', b: '#1c8a84', c: '#36bcae', d: '#74e8d8', e: '#c0fff2', g: '#d09a34', G: '#ffe48a', w: '#ffffff', v: '#c4dce8', u: '#86a8c0', s: '#4a3018', l: '#c8fff6' }, [
+      '..........ww.ww.',
+      '........wwvwwvu.',
+      '...GGGg.wvwvvu..',
+      '...dccgwwvwvwwu.',
+      'll.edccwvwvvwu..',
+      '...dccbwwvwwu...',
+      '...edccbvwvu....',
+      'll.dcccbbuu.....',
+      '...edccbb.......',
+      '...ddccccba.....',
+      'll.edcccccccba..',
+      '...ddcccccccccba',
+      '...GGggggggggggs',
+      '...sss..sssssss.'], 0, 1); },
+    ice_shards(P) { const cr = (x0, y0, x1, y1, w) => { const L = Math.hypot(x1 - x0, y1 - y0), ux = (x1 - x0) / L, uy = (y1 - y0) / L; dab(P, (x, y) => { const t = ((x - x0) * ux + (y - y0) * uy) / L, s = (x - x0) * -uy + (y - y0) * ux; if (t < 0 || t > 1) return null; const h = t < 0.72 ? w * (0.2 + 0.8 * t / 0.72) : w * (1 - t) / 0.28; if (Math.abs(s) > h) return null; const q = s / h; return q > 0.35 ? (t > 0.72 ? '#e8faff' : '#c4ecff') : q > -0.2 ? (t > 0.72 ? '#ffffff' : '#8ad0f6') : t > 0.72 ? '#8ad0f6' : '#3a8ad0'; }); };
+      cr(4.4, 15, 1.6, 4.4, 1.9); cr(11.6, 15, 14.6, 4, 1.9); cr(8, 15.6, 8, 0.6, 2.9); P.px(4, 2, '#ffffff'); P.px(12, 1, '#c4ecff'); P.px(8, 3, '#ffffff'); },
+    chain_lightning(P) { rowsOf(P, { a: '#a8700e', b: '#ffc832', c: '#fff08a', w: '#ffffff', p: '#3a52d0', q: '#7a96ff', r: '#c8d8ff', o: '#e8f0ff' }, [
+      '.......bb.......',
+      '..o...bcb.......',
+      '.....bwba....q..',
+      '....bwcbbb..qr..',
+      '...bcwwwca.qrq..',
+      '...aabwcaqrwqp..',
+      '....bwca.qwrqqq.',
+      '....bca.qrwwwrp.',
+      '...bca..ppqwrp..',
+      '...ba.....qwqp..',
+      '..ba..o..qwqp...',
+      '..b......qrp....',
+      '.........qp...o.',
+      '.o......qp......',
+      '........q.......',
+      '................']); },
     poison_cloud(P) { P.r(3, 5, 10, 8, '#4e9a30'); for (const [x, y, rx, ry, q] of [[2.6, 9.2, 2.3, 2.1, 1], [13.4, 8.6, 2.3, 2.1, 1], [4, 12.3, 2.7, 2.1, 1], [8.4, 13, 2.8, 2, 1], [12.4, 12.2, 2.3, 1.9, 1], [4, 4.8, 2.8, 2.5, 0], [12.2, 4.8, 2.5, 2.3, 0], [8.2, 3.2, 3, 2.6, 0]]) P.e(x, y, rx, ry, q ? '#58ac36' : '#78cc48'); P.r(3, 3, 2, 1, '#b8ff8a'); P.r(7, 1, 2, 1, '#b8ff8a'); P.r(11, 3, 1, 1, '#b8ff8a'); P.r(1, 8, 1, 1, '#a8f07a');
       const B = '#f0ecd6', S = '#c2c69e', D = '#182410', G2 = '#33691f'; P.r(4, 4, 8, 1, G2); P.r(3, 5, 10, 5, G2); P.r(4, 10, 8, 2, G2); P.r(5, 4, 6, 1, B); P.r(4, 5, 8, 4, B); P.r(5, 9, 6, 2, B); P.r(5, 11, 1, 1, B); P.r(7, 11, 2, 1, B); P.r(10, 11, 1, 1, S); P.r(11, 5, 1, 4, S); P.r(10, 9, 1, 2, S); P.r(5, 6, 2, 2, D); P.r(9, 6, 2, 2, D); P.r(7, 8, 2, 1, D); }, // (a death's head in the middle of the gas)
     hex(P) { P.e(8, 8, 7, 4.4, '#3a1050'); P.e(8, 8, 5.6, 3.4, '#c070ff'); P.e(8, 8, 2.6, 2.6, '#1a0420'); P.e(8, 8, 1, 2.2, '#ff3a5a'); P.l(1, 8, 3, 8, 1, '#c070ff'); P.l(13, 8, 15, 8, 1, '#c070ff'); },
-    regrowth(P) { P.p([[3, 13], [5, 6], [11, 2], [13, 4], [9, 10]], '#3a9a4a'); P.l(4, 13, 11, 4, 1, '#9aff9a'); P.p([[7, 14], [9, 9], [14, 8], [12, 13]], '#5ac060'); P.px(12, 2, '#d0ffd0'); },
-    blizzard(P) { for (const [x, y] of [[4, 3], [11, 2], [8, 7], [3, 11], [13, 9], [9, 13]]) { P.l(x - 1.5, y, x + 1.5, y, 1, '#ffffff'); P.l(x, y - 1.5, x, y + 1.5, 1, '#ffffff'); } P.l(1, 6, 6, 4, 1, '#9ad8ff'); P.l(9, 11, 15, 6, 1, '#9ad8ff'); },
-    earthquake(P) { P.p([[0, 10], [7, 8], [8, 15], [0, 15]], '#8a6a44'); P.p([[9, 7], [16, 9], [16, 15], [9, 15]], '#7a5a3a'); P.l(0, 10, 7, 8, 1, '#c09a64'); P.l(9, 7, 16, 9, 1, '#c09a64');
-      P.p([[7, 8], [9, 7], [10, 10], [8, 12], [9, 15], [7, 15], [6, 12], [8, 10]], '#140c08'); P.e(4, 4, 1.6, 1.4, '#a07a4a'); P.e(12, 3, 1.4, 1.2, '#a07a4a'); P.e(8, 2, 1, 1, '#c09a64'); P.l(3, 6, 4, 5, 1, '#e8d8b0'); P.l(13, 5, 12, 4, 1, '#e8d8b0'); },
-    battle_hymn(P) { P.p([[3, 14], [2, 10], [4, 7], [8, 4], [13, 2], [15, 6], [10, 7], [6, 9], [5, 13]], '#e8c060'); P.e(14, 4, 1.8, 2.6, '#6b4a2e'); P.l(9, 9, 9, 14, 1, '#fff'); P.e(8, 14, 1.4, 1, '#fff'); },
-    holy_nova(P) { for (let i = 0; i < 8; i++) { const a = i / 8 * Math.PI * 2; P.l(8, 8, 8 + Math.cos(a) * 7, 8 + Math.sin(a) * 7, 1, '#ffe680'); } P.e(8, 8, 3.6, 3.6, '#fff6c0'); P.e(8, 8, 2, 2, '#ffffff'); },
-    time_warp(P) { P.r(4, 1, 8, 2, '#c8a060'); P.r(4, 13, 8, 2, '#c8a060'); P.p([[5, 3], [11, 3], [8, 8]], '#a0e0ff'); P.p([[5, 13], [11, 13], [8, 8]], '#a0e0ff'); P.p([[6, 13], [10, 13], [8, 10]], '#e0f8ff'); P.px(8, 6, '#ffffff'); },
-    firestorm(P) { for (const [x, y] of [[4, 4], [11, 3], [7, 9], [13, 10]]) { P.l(x + 3, y - 3, x, y, 1.6, '#ff8a2a'); P.e(x, y, 2, 2, '#ffd060'); } P.r(1, 14, 14, 2, '#ff5a1a'); },
-    vortex(P) { P.e(8, 8, 7, 5, '#2a1050'); for (let s = 0; s < 22; s++) { const q = s / 22, a = q * 9, r = 6.5 * (1 - q); P.px(8 + Math.cos(a) * r, 8 + Math.sin(a) * r * 0.75, q < 0.5 ? '#c090ff' : '#ffffff'); } },
-    judgment(P) { P.r(6, 0, 4, 13, '#fff6c0'); P.r(7, 0, 2, 13, '#ffffff'); P.e(8, 13, 6, 2.4, '#ffe680'); P.l(2, 4, 5, 7, 1, '#ffe680'); P.l(14, 4, 11, 7, 1, '#ffe680'); },
+    regrowth(P) { const lf = (x0, y0, x1, y1, w, R) => { const L = Math.hypot(x1 - x0, y1 - y0), ux = (x1 - x0) / L, uy = (y1 - y0) / L; dab(P, (x, y) => { const t = ((x - x0) * ux + (y - y0) * uy) / L, s = (x - x0) * -uy + (y - y0) * ux, h = w * Math.sin(Math.PI * Math.pow(Math.max(0, Math.min(1, t)), 0.8)); if (t < 0 || t > 1 || Math.abs(s) > h) return null; if (Math.abs(s) < 0.5 && t > 0.08 && t < 0.86) return '#d8ffc0'; return tone(R, 0.5 - (s * -uy) * 0.16 - (s * ux) * 0.2 + (t - 0.5) * 0.2); }); };
+      const R = ['#14502c', '#1f7a3a', '#36a64c', '#5ccc62', '#9af08a']; lf(8, 12.6, 14.4, 5, 2.6, R); lf(7.6, 11, 4.2, 0.6, 3.1, R); P.l(8, 15, 7.6, 10, 1, '#5ccc62'); P.px(8, 14, '#1f7a3a'); lf(7.6, 14, 1, 11, 1.7, R); star(P, 13, 2, '#ffffff', '#9affb0'); P.px(1, 7, '#c8ffd0'); P.px(12, 13, '#c8ffd0'); },
+    blizzard(P) { const W = ['#3a86c4', '#7ac0ee', '#bfe8ff', '#ffffff'], fl = (x, y, b) => { P.r(x - 1, y, 3, 1, '#ffffff'); P.r(x, y - 1, 1, 3, '#ffffff'); P.px(x, y, '#9ad4f6'); if (b) for (const [i, j] of [[-1, -1], [1, 1], [-1, 1], [1, -1]]) P.px(x + i, y + j, '#cfeeff'); };
+      tubeOf(P, [[0.6, 6.6, 0.8], [5, 6.4, 1.1], [9, 6.2, 1.15], [11.6, 4.4, 1.1], [10.4, 2, 1], [8.2, 2.8, 0.8]], W); tubeOf(P, [[0.4, 10, 0.8], [6, 9.8, 1.1], [11.4, 9.6, 1.2], [14.2, 11.4, 1.1], [13, 13.8, 1], [10.8, 13, 0.8]], W); tubeOf(P, [[2.4, 13.6, 0.8], [5, 13.6, 1], [7.6, 13.4, 0.8]], W); fl(3, 2, 1); fl(14, 6, 1); P.px(14, 1, '#ffffff'); }, // (the wind, and the snow in it)
+    earthquake(P) { rowsOf(P, { g: '#8a9a4a', G: '#b8c86a', a: '#3a2414', b: '#5c3c22', c: '#80583a', d: '#a87c50', e: '#d0a874', k: '#140a08', o: '#ff7a1a', y: '#ffd860' }, [
+      '................',
+      '...ed.......ed..',
+      '...dc..ed...cb..',
+      '.......dcb......',
+      '.d...........e..',
+      '..........d.dcb.',
+      '....de..........',
+      'GGGGg........GGg',
+      'eddddGg..GGgeddd',
+      'ddcccddk.kedddcc',
+      'dcccccbkokcddccc',
+      'ccbccckoyokccccb',
+      'cccbbbkoyokbccbb',
+      'bccbbkoyokbbbbbb',
+      'bbbbbkoyyokbbbba',
+      'abbaakoyyokaabba']); },
+    battle_hymn(P) { const R = ['#5c3216', '#8e5826', '#c48a40', '#e8b868', '#ffe0a0', '#fff6d8']; tubeOf(P, [[0.9, 14.4, 0.7], [4.4, 13.4, 1.4], [8, 10.6, 2.2], [10.4, 7.6, 2.9]], R, (t, sd, l) => (t < 0.14 || (t > 0.44 && t < 0.56) ? tone(GOLD, l + 0.16) : null));
+      dab(P, (x, y) => { const dx = x - 11.2, dy = y - 5.9, a = (dx * 0.8 + dy * 0.6) / 4.5, b = (dx * 0.6 - dy * 0.8) / 2.3, q = Math.hypot(a, b); return q > 1 ? null : q > 0.66 ? tone(GOLD, 0.92 - a * 0.42 + b * 0.1) : b > 0 ? '#3a1a0c' : '#7a4420'; }); // (into its mouth, with a rim of gold)
+      rowsOf(P, { n: '#ffffff', m: '#ffe9a0' }, ['.nnnn', '.nnnm', '.n..m', 'nn.mm', 'nn.mm'], 1, 1); rowsOf(P, { n: '#ffffff', m: '#ffe9a0' }, ['.nm', '.n.', 'nn.', 'nn.'], 12, 11); },
+    holy_nova(P) { dab(P, (x, y) => { const dx = Math.abs(x - 8), dy = Math.abs(y - 8), a = Math.max(dx, dy), b = Math.min(dx, dy), p = Math.abs(dx - dy) * 0.707, d = Math.hypot(dx, dy), s = x + y - 16; if (d < 3.7) return d < 1.8 ? '#ffffff' : s < -2 ? '#ffffff' : s < 1.6 ? '#fff6c0' : s < 3.6 ? '#ffe070' : '#ffc83a'; if (b < 1 && a < 7.9) return a < 5.5 ? '#fff0a8' : s < 0 ? '#ffe070' : '#ffc83a'; if (p < 0.8 && d < 6.6) return s < -3 ? '#fff0a8' : '#ffc83a'; return d < 4.8 ? (s < 0 ? '#e0a02c' : '#b0701a') : null; }); },
+    time_warp(P) { dab(P, (x, y) => { if (y < 3 || y > 13) return null; const v = Math.abs(y - 8) / 5, w = 0.7 + 3.9 * Math.pow(v, 0.8), u = (x - 8) / w; if (Math.abs(u) > 1) return null; if (Math.abs(u) > 1 - 1 / w && w > 1.6) return u < 0 ? '#f0fcff' : '#9ad0ee'; const sand = y < 8 ? y > 4.9 : y > 11.4 - (1 - Math.abs(x - 8) / 4) * 1.6; return sand ? (u < -0.1 ? '#8ae0ff' : u < 0.4 ? '#4ab4f0' : '#2a80c8') : u < -0.3 ? '#4a7ea0' : '#2c5474'; }); P.l(8, 8, 8, 11, 1, '#c4f2ff');
+      for (const y of [1, 13]) { P.r(3, y, 10, 2, '#d09a34'); P.r(3, y, 9, 1, '#ffe48a'); P.r(11, y + 1, 2, 1, '#8a5a1a'); P.px(2, y, '#d09a34'); P.px(13, y, '#9a6a1e'); P.px(2, y + 1, '#9a6a1e'); P.px(13, y + 1, '#6a4312'); } P.l(3, 3, 3, 12, 1, '#d09a34'); P.l(12, 3, 12, 12, 1, '#9a6a1e'); star(P, 14, 5, '#ffffff'); star(P, 1, 9, '#c4f2ff'); },
+    firestorm(P) { dab(P, (x, y) => { const h = 2.2 + 1.5 * Math.sin(x * 1.5 + 0.6) + 0.8 * Math.sin(x * 3.1), k = (15.4 - y) / Math.max(1, h); return y > 11 && k < 1 && x > 0.6 && x < 15.4 ? tone(FIRE, 0.8 - k * 0.72) : null; }); const b = (x, y, r) => { tubeOf(P, [[x + r * 2.4, y - r * 2.4, 0.4], [x + r, y - r, r * 0.6], [x, y, r]], FIRE, (t, sd) => tone(FIRE, 0.3 + t * 0.5 - Math.abs(sd) * 0.3)); dab(P, (a, c) => { const d = Math.hypot(a - x, c - y); return d < r ? tone(FIRE, 1.08 - d / r * 0.6) : null; }); };
+      b(11.2, 4.4, 1.7); b(3.6, 5.6, 2); b(8.2, 9.2, 2.3); P.px(14, 9, '#ffa82e'); P.px(1, 9, '#ff7a1a'); },
+    vortex(P) { const C = ['#1c0a3c', '#3c1c80', '#6a3cc8', '#a070f4', '#d8b8ff', '#ffffff']; dab(P, (x, y) => { const dx = (x - 8) / 7.3, dy = (y - 8) / 6.2, d = Math.hypot(dx, dy); if (d > 1) return null; const a = Math.atan2(dy, dx), s = 0.5 + 0.5 * Math.cos(a * 2 - d * 9.5 + 1.2); if (d < 0.17) return '#ffffff'; if (d < 0.3) return '#d8b8ff'; return tone(C, s * (0.86 - d * 0.2) * (d > 0.86 ? 0.7 : 1) + (dx + dy < 0 ? 0.05 : -0.05)); }); P.px(1, 2, '#d8b8ff'); P.px(14, 13, '#d8b8ff'); P.px(14, 1, '#a070f4'); P.px(1, 14, '#a070f4'); },
+    judgment(P) { dab(P, (x, y) => { const u = Math.abs(x - 8), w = 1.6 + y * 0.17, q = Math.hypot((x - 8) / 7.8, (y - 13) / 2.6); if (y < 13 && u < w) return u < w * 0.42 ? '#ffffff' : u < w * 0.74 ? '#fff6c0' : x < 8 ? '#ffe070' : '#f0c048'; if (q > 1) return null; return q > 0.84 ? '#e0a02c' : q > 0.62 ? '#fff0a8' : q > 0.46 ? '#ffd04a' : '#ffffff'; });
+      for (const [x, y, c] of [[3, 2, '#ffffff'], [12, 3, '#ffffff'], [2, 7, '#ffe070'], [13, 8, '#ffd860']]) { P.px(x, y, c); P.px(x, y + 1, '#ffd860'); } },
   };
+  const OUTL = { blizzard: '#12304e' }; // (the wind has a softer line round it)
   G.SPELL_ICON = G.SPELL_ICON || {};
   for (const id in ICONS) G.SPELL_ICON[id] = 'sp_' + id;
   const mk = G.makeIcons;
-  G.makeIcons = () => { mk(); for (const id in ICONS) G.lazy(G.icons, 'sp_' + id, () => { const [c, g] = G.Art.canvas(16, 16), P = G.Art.pen(g); ICONS[id](P); return G.Art.finish(c, { seed: 11, noise: 0.04 }); }); }; // (made on first use: G.lazy)
+  G.makeIcons = () => { mk(); for (const id in ICONS) G.lazy(G.icons, 'sp_' + id, () => { const [c, g] = G.Art.canvas(16, 16), P = G.Art.pen(g); ICONS[id](P); return G.Art.finish(c, OUTL[id] ? { seed: 11, noise: 0.04, outline: OUTL[id] } : { seed: 11, noise: 0.04 }); }); }; // (made on first use: G.lazy)
 })();

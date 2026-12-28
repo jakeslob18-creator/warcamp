@@ -69,7 +69,7 @@
       const stone = (P, h) => { const x = Math.round(P.x), y = Math.round(P.y) + 3, q = surf(K.YW, K.H); for (let z = 0; z < h; z++) { const w = z > h - 5 ? 5 * Math.sqrt(Math.max(0, 1 - Math.pow((z - h + 5) / 5.4, 2))) : 5; for (let i = Math.round(-w); i <= w; i++) q.put(x + i, y - z, at(CUT, 4.3 - i / 5 * 1.6 + (z > h - 4 ? 0.7 : z < 2 ? -0.8 : 0)), WALL); } K.landTops(q, STYLE, { amt: 0.7 }); lay(S, q, { cast: 2 }); };
       lay(S, kerb(c.far)); stone(c.A, 13); lay(S, kerb(c.near), { cast: 2 }); stone(c.B, 12); K.landFoot(S, STYLE, { x0: 68, x1: 180, y: (x) => c.foot(x) + 4, n: 5, seed: 14 }); return S; },
     back(K) { const c = K.data.c, F = mat('#a8866a', { dk: '#3a2430', lt: '#f4e0c0', kd: 0.7, kl: 0.4 }); return K.ground(K, (P, x0, g) => { K.floor(K, g, c, (x, y) => at(F, 3.6 + (vn(x / 10, y / 3, 8) - 0.5) * 1.8 + (hsh(x, y, 6) < 0.05 ? 0.9 : 0))); K.footShade(g, c.near, K.YX0 - x0); K.footShade(g, c.far, K.YX0 - x0); }); },
-    live(K) { const { X0, data: { cx, ny } } = K, x = X0 + cx; return K.many(K.pulse(x, ny - 2, 24, '255,150,70', 0.13, 0.4), fires([[x - 17, ny + 1, 6], [x + 16, ny + 1, 7]]), K.embers({ x, y: ny - 4, w: 34, n: 3, rise: 44, cols: ['#ffc870', '#f09040', '#b85028'], seed: 3 })); },
+    live(K) { const { X0, data: { cx, ny: n0 } } = K, [x, ny] = K.turn(X0 + cx, n0); return K.many(K.pulse(x, ny - 2, 24, '255,150,70', 0.13, 0.4), fires([[x - 11, ny - 3, 6], [x + 10, ny + 4, 7]]), K.embers({ x, y: ny - 4, w: 22, n: 3, rise: 44, cols: ['#ffc870', '#f09040', '#b85028'], seed: 3 })); },
   });
 
   // ================================================================ THE SPIDER QUEEN: a web-choked hollow
@@ -117,9 +117,9 @@
       const sac = (x, y, r) => S.on(x - r - 2, y - r * 2 - 3, r * 2 + 5, r * 2 + 6, (q) => { const c = r + 2, m = r * 1.1 + 2; q.ell(c, m, r, r * 1.12, (X, Y) => { const a = (X + 0.5 - c) / r, b = (Y + 0.5 - m) / r; return at(SACK, 2.6 - a * 0.9 - b * 0.9); }, LOOSE); q.put(c - r * 0.4, m - r * 0.55, SACK[4], LOOSE); }, { cast: 1, line: [44, 36, 48] }); sac(137, by + 1, 5); sac(146, by + 5, 6); sac(129, by + 6, 4);
       K.landFoot(S, STYLE, { x0: 54, x1: 100, y: () => by + 9, n: 3, seed: 6 });
       // ---- a few threads over it (half clear, on the finished picture)
-      K.quiet(S, STYLE, QUEEN); const c = S.bake(), T = threads(c.getContext('2d'), CW, H), top = (x) => { for (let y = 0; y < H; y++) if (S.is(x, y)) return y; return by; }; c.m = S.m;
+      const [c, g] = G.Art.canvas(CW, H), T = threads(g, CW, H), top = (x) => { for (let y = 0; y < H; y++) if (S.is(x, y)) return y; return by; }; S.over = c;
       for (let i = 0; i < NS; i++) { const a = i / NS * TAU, r = rb(a); if (Math.sin(a) > 0.4) continue; const l = 5 + hsh(i, 7, 3) * 9; T.th(TX + Math.cos(a) * (r - 1), TY + Math.sin(a) * (r - 1), TX + Math.cos(a) * (r + l), TY + Math.sin(a) * (r + l), 0, 0.4); }
-      for (const [x, x1, y1] of [[63, 50, by + 11], [73, 57, by + 14]]) T.th(x, top(x) + 1, x1, y1, 2, 0.4); for (let i = 0; i < 6; i++) T.th(TX - 8 + i * 4, by + 2, TX - 26 + i * 10, by + 12 - Math.abs(i - 2.5), 0, 0.34); T.done(); return c;
+      for (const [x, x1, y1] of [[63, 50, by + 11], [73, 57, by + 14]]) T.th(x, top(x) + 1, x1, y1, 2, 0.4); for (let i = 0; i < 6; i++) T.th(TX - 8 + i * 4, by + 2, TX - 26 + i * 10, by + 12 - Math.abs(i - 2.5), 0, 0.34); T.done(); return S;
     },
     // the border: a few stakes and long bones driven into the ground, slung together with silk
     yard(K) { const { by, STYLE, BONE } = K, S = surf(K.YW, K.H), c = (K.data.c = K.court(K)), WOOD = mat('#6a564c', { dk: '#1c1216', lt: '#dcc8b4' }), INK = [40, 32, 48];
@@ -130,6 +130,6 @@
       K.landTops(S, STYLE, { amt: K.SNOWY ? 0.75 : 0.3, seed: 9 }); guard(S, [c.far, c.near]); K.landFoot(S, STYLE, { x0: 70, x1: 180, y: (x) => c.foot(x) + 4, n: 4, seed: 21 }); return S; },
     back(K) { const c = K.data.c, E = mat('#5c5460', { dk: '#201a28', lt: '#d8d0dc', kd: 0.7, kl: 0.4 }); return K.ground(K, (P, x0, g) => { K.floor(K, g, c, (x, y) => at(E, 3.2 + (vn(x / 9, y / 3, 6) - 0.5) * 1.8 + (hsh(x, y, 8) < 0.05 ? 0.9 : 0))); K.footShade(g, c.near, K.YX0 - x0); }); },
     // what hangs in the cleft gives one short kick now and then
-    live(K) { const { X0, by } = K, q = surf(13, 17); wrapped(q, 6, 1, Array.from({ length: 14 }, (_, j) => Math.max(0.7, 4 * Math.pow(Math.sin(Math.PI * Math.pow((j + 0.6) / 14.4, 0.7)), 0.8)))); K.quiet(q, K.STYLE, QUEEN); const im = q.bake(), x = X0 + 119, y = by - 33; return (ctx, t) => { const h = t % 9, k = h < 0.7 ? Math.round(Math.sin(h * 22) * 1.4 * (1 - h / 0.7)) : 0; ctx.fillStyle = '#8f8aa4'; ctx.fillRect(x, y - 9, 1, 10); ctx.drawImage(im, 0, 0, im.width, 8, x - 6, y, im.width, 8); ctx.drawImage(im, 0, 8, im.width, im.height - 8, x - 6 + k, y + 8, im.width, im.height - 8); }; },
+    live(K) { const { X0, by } = K, q = surf(13, 17); wrapped(q, 6, 1, Array.from({ length: 14 }, (_, j) => Math.max(0.7, 4 * Math.pow(Math.sin(Math.PI * Math.pow((j + 0.6) / 14.4, 0.7)), 0.8)))); K.quiet(q, K.STYLE, QUEEN); const im = q.bake(), [x, y] = K.turn(X0 + 119, by - 33).map(Math.round); return (ctx, t) => { const h = t % 9, k = h < 0.7 ? Math.round(Math.sin(h * 22) * 1.4 * (1 - h / 0.7)) : 0; ctx.fillStyle = '#8f8aa4'; ctx.fillRect(x, y - 9, 1, 10); ctx.drawImage(im, 0, 0, im.width, 8, x - 6, y, im.width, 8); ctx.drawImage(im, 0, 8, im.width, im.height - 8, x - 6 + k, y + 8, im.width, im.height - 8); }; },
   });
 })();

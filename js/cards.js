@@ -250,7 +250,8 @@ G.tierStar = (c, x, y, r, rarity) => { const R2 = r * 0.46, col = G.CBC ? (G.RAR
     if (s.cv.width !== W || s.cv.height !== H) { s.cv.width = W; s.cv.height = H; } else { s.x.setTransform(1, 0, 0, 1, 0, 0); s.x.globalCompositeOperation = 'source-over'; s.x.clearRect(0, 0, W, H); }
     s.x.setTransform(1, 0, 0, 1, 0, 0); s.x.globalCompositeOperation = 'source-over'; s.x.globalAlpha = 1; return s.x; };
 
-  function gem(c, cx, cy, r, col, set) { // a diamond-cut gem (a lozenge, taller than wide) in a diamond-shaped bezel; r = half its height
+  function gem(c, cx, cy, r, col, set, idx) { // a diamond-cut gem (a lozenge, taller than wide) in a diamond-shaped bezel; r = half its height
+    if (G.CBC && G.CBC.shaped && idx != null) { G.CBC.gem(c, cx, cy, r * 1.12, col, idx); return; } // (colorblind modes: a shape for each rarity, js/colorsafe.js)
     const rw = r * 0.78, D = (k, kw = k) => [[cx, cy - r * k], [cx + rw * kw, cy], [cx, cy + r * k], [cx - rw * kw, cy]];
     const poly = (pts) => { c.beginPath(); pts.forEach(([x, y], i) => (i ? c.lineTo(x, y) : c.moveTo(x, y))); c.closePath(); };
     if (set) {
@@ -572,7 +573,7 @@ G.tierStar = (c, x, y, r, rarity) => { const R2 = r * 0.46, col = G.CBC ? (G.RAR
       c.fillStyle = 'rgba(255,255,255,0.85)'; c.beginPath(); c.arc(x - rr * 0.35, y - rr * 0.38, Math.max(u * 0.6, rr * 0.2), 0, 7); c.fill(); }
     // ---- gems: bigger and more numerous with rarity, on the cartouche, the tab, the side mounts, the corner lobes ----
     if (gemsOn) {
-      const add = (x, y, r) => { gem(c, x, y, r, col, set); gems.push({ x, y, r }); };
+      const add = (x, y, r) => { gem(c, x, y, r, col, set, idx); gems.push({ x, y, r }); };
       add(gx0, gy0, S.gemR);
       if (S.tabG) add(w / 2, S.gemBY, S.gemB);
       if (S.sideG) { const sy = Math.max(S.q + S.rL, Math.min(pl ? pl.y0 - S.gemS * 1.4 : h, S.sideY)); add((b - S.es) / 2, sy, S.gemS); add(w - (b - S.es) / 2, sy, S.gemS); }
@@ -602,7 +603,9 @@ G.tierStar = (c, x, y, r, rarity) => { const R2 = r * 0.46, col = G.CBC ? (G.RAR
     const gem = S.gemR - S.gemY, crown = idx >= 4 ? S.gemR + b * (0.3 + (idx >= 5 ? 0.08 : 0)) + Math.max(0.45, b * 0.17) * 1.5 + b * 0.12 - S.gemY : 0;
     return Math.max(gem, crown, S.et + S.e0) + 0.75; };
   G.frameBelow = (w) => { if (G.CARD_FRAME === 'pixel') return buildFrame('mythic', Math.round(w), 100).below + 0.3; const S = shapeOf(5, Math.round(w), 100, 'unit', true, null); return Math.max(S.eb + S.e0, S.tabG ? (S.eb + S.e0 - S.b) / 2 + S.gemB : 0) + 0.75; };
-  G.drawFrame = (c, rarity, x, y, w, h, o = {}) => { w = Math.round(w); h = Math.round(h); const fr = buildFrame(rarity, w, h, 'item', o); blitFrame(c, fr, Math.round(x), Math.round(y)); return fr; };
+  // (sel: the white edge of a chosen one, all round the frame's own outline as a chosen card has it; user, 28 Dec: "Ensure the highlighting of cards on packs and relics look as good as it currently does with the cards")
+  G.drawFrame = (c, rarity, x, y, w, h, o = {}, sel) => { w = Math.round(w); h = Math.round(h); const fr = buildFrame(rarity, w, h, 'item', o); x = Math.round(x); y = Math.round(y); if (sel && fr.sil) { c.save(); c.translate(x, y); c.strokeStyle = '#fff'; c.lineWidth = 6; c.lineJoin = 'round'; c.stroke(fr.sil); c.restore(); } blitFrame(c, fr, x, y); return fr; };
+  G.framePath = (rarity, w, h, o = {}) => { const fr = buildFrame(rarity, Math.round(w), Math.round(h), 'item', o); return fr && fr.sil; };
 
   // ---------- stat emblems: hand-made pixel art (native res, scaled by whole numbers) ----------
   // G.CARD_STAT_STYLE: 'A' = number over sword / inside shield / inside heart along the bottom (default)
@@ -1022,7 +1025,7 @@ G.tierStar = (c, x, y, r, rarity) => { const R2 = r * 0.46, col = G.CBC ? (G.RAR
     const lipK = Math.min(1, tear * 1.25), lipAt = (xx) => cutAt(xx) + (by0 + 1 - cutAt(xx)) * lipK; // the mouth's corners settle level as it opens: both sides alike
     if (!o.stripOnly) { // (stripOnly: just the flying cut strip, for the pack scene once the pack itself has gone)
     if (o.hover) { const hc = rel ? '255,226,110' : el ? '200,120,255' : spell ? '120,180,255' : '255,190,90'; c.save(); c.translate(w / 2, h / 2); c.scale(w / h, 1); const hg = c.createRadialGradient(0, 0, h * 0.3, 0, 0, h * 0.8); hg.addColorStop(0, `rgba(${hc},0.42)`); hg.addColorStop(0.6, `rgba(${hc},0.16)`); hg.addColorStop(1, `rgba(${hc},0)`); c.fillStyle = hg; c.fillRect(-h * 0.8, -h * 0.8, h * 1.6, h * 1.6); c.restore(); } // a soft glow round it
-    c.fillStyle = 'rgba(0,0,0,0.35)'; c.beginPath(); c.ellipse(w / 2 + 2, h + 2, w * 0.45, Math.max(2, h * 0.03), 0, 0, 7); c.fill(); if (o.under) { c.restore(); return; }
+    if (!o.sel) { c.fillStyle = 'rgba(0,0,0,0.35)'; c.beginPath(); c.ellipse(w / 2 + 2, h + 2, w * 0.45, Math.max(2, h * 0.03), 0, 0, 7); c.fill(); } /* (a chosen one is lifted off the table: its white edge stays white) */ if (o.under) { c.restore(); return; }
     const tL = tear > 0 ? lipAt(0) : by0, tR = tear > 0 ? lipAt(w) : by0; // cut open: the sides end exactly at the lip's corners, nothing of the old edge above them
     const body = () => { c.beginPath(); c.moveTo(1, tL); c.lineTo(w - 1, tR); c.quadraticCurveTo(w + bow, h / 2, w - 1, by1); c.lineTo(1, by1); c.quadraticCurveTo(-bow, h / 2, 1, tL); c.closePath(); };
     body(); c.lineWidth = 2; c.strokeStyle = '#100a0e'; c.lineJoin = tear > 0 ? 'round' : 'miter'; c.stroke(); c.lineJoin = 'miter';

@@ -139,7 +139,7 @@ G.Battle = function (cfg) {
       blocker: G.shieldBlocks(def, tier), blockT: 0, blockK: 0, blockDir: 1, blocks: 0, fighting: false, // shield block: raise time left, impact recoil, side the shot came from
       status: {}, resist: def.resist || {}, revives: def.revive ? def.revive.slice() : null, gone: null, burrowCd: 2 + R() * 2,
       // trait-driven stats (filled by applyTraits)
-      aspdMul: 1, ap: 1, critC: 0, backMul: 3, backBonus: 0, dodge: 0, fireRes: 0, burnHit: 0, ls: def.lifesteal || 0, bloodrage: 0, regen: def.regen || 0, stunImm: false, rangerK: 0, gobFrenzy: false,
+      aspdMul: 1, ap: def.pow || 1, critC: 0, backMul: 3, backBonus: 0, dodge: 0, fireRes: 0, burnHit: 0, ls: def.lifesteal || 0, bloodrage: 0, regen: def.regen || 0, stunImm: false, rangerK: 0, gobFrenzy: false,
     };
   }
   function spawnCard(c, team, idx) {
@@ -180,7 +180,7 @@ G.Battle = function (cfg) {
     if (c === 'ranger' && v.ranger) u.rangerK = v.ranger;
     if (c === 'marksman' && v.marksman) u.aspdMul *= 1 + v.marksman;
     if (c === 'assassin' && v.assassin) { u.critC = v.assassin; if (lv.assassin >= 2) u.backMul = 4; }
-    if (c === 'mage' && v.mage) { u.ap = 1 + v.mage; u.mana = u.manaMax * (lv.mage >= 2 ? 0.5 : 0.3); }
+    if (c === 'mage' && v.mage) { u.ap *= 1 + v.mage; u.mana = u.manaMax * G.MAGE_MANA[Math.min(3, lv.mage) - 1]; u.weave = lv.mage >= 3 ? G.WEAVE : 0; } // (weave: a spell of one of them feeds the others, castU)
     if (c === 'summoner' && lv.summoner >= 2) u.mana = Math.max(u.mana, u.manaMax * 0.3);
     if (c === 'shapeshifter' && v.shapeshifter) { u.shiftEarly = v.shapeshifter; { const i = Math.min(3, lv.shapeshifter) - 1, k = u.def.druid || u.def.id === 'facetaker' ? 0.5 : 1; u.shiftHeal = [0.12, 0.2, 0.25][i] * k; u.shiftDmg = [0.12, 0.18, 0.24][i] * k; } /* (druids, Facetakers: half. Half of the health they had from it, 25 / 40 / 50 %, is harder blows in the new shape now: user, 26 Dec) */ if (u.def.id === 'facetaker') u.mana = u.manaMax * 2 * v.shapeshifter; /* (it turns by its mana, not by its health) */ u.shiftBack = lv.shapeshifter >= 3 ? 1 : 0; }
     if (c === 'support' && v.support) { u.supportAura = v.support; u.supportArmor = lv.support >= 2 ? 5 : 0; }
@@ -820,6 +820,9 @@ G.Battle = function (cfg) {
   // empty-handed, and he is down, or low enough: it goes for that one first (unless a rival is right on top of it)
   function goFor(u) { let b = null, bd = G.THROW.goFor; for (const q of u.arms.out) { const v = q.in; if (!v || !v.alive || v.gone || v.held || v.invis > 0 || v.team === u.team || !reachUp(u, v)) continue; const d = reachDist(u, v); if (d < bd) { bd = d; b = v; } } if (!b || bd < u.range + u.rad + b.rad) return b;
     return enemiesOf(u).some((v) => v !== b && !(v.invis > 0) && !flying(v) && !rngd(v) && reachDist(u, v) < u.range + u.rad + v.rad + G.THROW.fetchFight) ? null : b; }
+  // a shot that keeps after its mark (home: how far off it looks for another one, should that fall on the way): where it comes down moves along with whoever it is after
+  const seek = (p, dt) => { let t = p.tgt; if (p.done || p.T - p.t < 0.02) return; if (!t || !t.alive || t.gone || t.swallowed) { let b = p.home; t = null; for (const v of B.units) if (v.alive && !v.gone && !v.swallowed && !(v.invis > 0) && p.src && v.team !== p.src.team) { const d = Math.hypot(v.x - p.x, v.y - p.y); if (d < b) { b = d; t = v; } } if (!t) return; p.tgt = t; p.T = Math.max(p.T, p.t + b / 190); }
+    const k = 1 - Math.exp(-dt * 14); p.tx += (t.x - p.tx) * k; p.ty += (t.y - p.ty) * k; p.tz += (t.alt + t.z + t.spr.h * 0.5 - p.tz) * k; if (p.T - p.t < 0.06) { p.tx = t.x; p.ty = t.y; } };
   function resolve(p) { const pc = CREDIT; if (!p.src) CREDIT = p.credit || pc || 'spells'; try { resolveP(p); } finally { CREDIT = pc; } }
   function resolveP(p) {
     if (p.aoe) {
@@ -889,11 +892,12 @@ G.Battle = function (cfg) {
   // (ability.far, px) does it then
   function charged(u, t, dt) {
     if (!u.manaMax || u.mana < u.manaMax || u.pend || !t || !t.alive || t.gone) { u._mwT = 0; return false; }
-    const A = u.def.ability, d = A.near ? reachDist(u, t) - u.range - u.rad - t.rad : 0; if (!A.near || d <= A.near) { u._mwT = 0; return true; }
+    const A = u.def.ability, d = A.near ? reachDist(u, t) - u.range - u.rad - t.rad : 0; if (!A.near || d <= A.near || (A.any && enemiesOf(u).some((v) => !(v.invis > 0) && !v.swallowed && reachDist(u, v) - u.range - u.rad - v.rad <= A.near))) { u._mwT = 0; return true; } /* (any: it takes whoever is near enough) */
     u._mwT = (u._mwT || 0) + dt; if (u._mwT > 1.2) { if (A.far && d <= A.far) { u._mwT = 0; return true; } u._rush = B.time + 0.1; } return false; }
   function cast(u) { withCtx('a', u, () => atBody(u, () => castU(u))); }
   function castU(u) {
     const ab = u.def.ability, t = u.tgt, T2 = u.tier >= 2, T3 = u.tier >= 3, AP = u.atk * u.ap; u.mana = 0; u._sap = null; if (B.manaLog) (u._ml || (u._ml = { hit: 0, time: 0, hurt: 0, kill: 0, cast: 0 })).cast++;
+    if (u.weave) for (const v of B.units) if (v !== u && v.team === u.team && v.alive && !v.gone && v.weave && !v.channel && v.mana < v.manaMax) { gainMana(v, v.manaMax * u.weave, 'time'); FX.sparkle(v.x, v.y - v.alt - v.z, '#7ab8ff', 5); } // (Mages, the third level: what one of them lets loose, the others draw from)
     label(u, ab.name + (u.tier > 1 ? (T3 ? ' III' : ' II') : '')); u._castV = B.time; u._hm = null; // (a caster thrusts its staff or its hand out with it: js/eight.js poseOf)
     // one that strikes all around: the body draws back for it, and it goes off as the blow lands (a channel of a moment, on its feet)
     const look = aoeCast(u, ab.id, t); if (look) { if (t && t.alive) faceTo(u, t.x, 1); aoe(u, look, G.AOE.wind); if (look === 'spin') { u.spinFor = G.AOE.turn.spin; u.spinRate = 21; u.spinTrail = 1; }
@@ -1966,14 +1970,14 @@ G.ELDER = 0.25; // the Elder Wyrm's share of the other Dragonkind's attack and h
         u.stride += md;
         let f = u.foot || FOOT[u.def.sprite] || [2, 'boot']; if (G.Gait) { const bd = G.bodyOf(u.def, u.spr); f = bd === 'spirit' || bd === 'construct' ? null : [Math.max(3, u.rad * 1.1), 'smear']; } // (no feet of its own: what crawls, oozes or slithers drags a smear along, what floats leaves nothing)
         if (f && u.stride >= f[0] * (f[1] === 'smear' ? 0.9 : 1.8) + 1.5) {
-          u.stride = 0; u.footSide = -u.footSide;
+          u.stride = 0; u.footSide = -u.footSide; const hvT = !G.heavyTread || G.heavyTread(u);
           const ang = Math.atan2(u.y - oy, u.x - ox), px = -Math.sin(ang), py = Math.cos(ang), off = f[0] * 0.6 + (u.big ? 6 : 0);
-          if (T.footstep && f[1] === 'smear') T.footstep(u.x, u.y, ang, f[0], f[1]);
+          if (T.footstep && f[1] === 'smear') T.footstep(u.x, u.y, ang, f[0], f[1], 1, false, hvT);
           else if (T.footstep) { // each print lands under one of the sprite's own feet (its standing frame's), in turn
             const fx0 = G.footXs ? G.footXs(u.spr.walk[0]) : [0], vfx = (G.Motion ? G.Motion.faceOf(u) : u.face) < 0 ? -1 : 1;
             u.footI = ((u.footI || 0) + 1) % fx0.length; const lat = (fx0.length > 1 ? f[0] * 0.45 : off) * u.footSide;
-            T.footstep(u.x + fx0[u.footI] * vfx + px * lat, u.y + py * lat * 0.5, ang, f[0], f[1]);
-            if (u.big && fx0.length > 1) { const k2 = (u.footI + (fx0.length >> 1)) % fx0.length; T.footstep(u.x + fx0[k2] * vfx - px * lat, u.y - py * lat * 0.5, ang, f[0], f[1]); }
+            T.footstep(u.x + fx0[u.footI] * vfx + px * lat, u.y + py * lat * 0.5, ang, f[0], f[1], 1, false, hvT);
+            if (u.big && fx0.length > 1) { const k2 = (u.footI + (fx0.length >> 1)) % fx0.length; T.footstep(u.x + fx0[k2] * vfx - px * lat, u.y - py * lat * 0.5, ang, f[0], f[1], 1, false, hvT); }
           } else if (u.heavy) T.trample(u.x, u.y, u.rad * 0.7, 0.6);
           if (u.heavy) { FX.dust(u.x + px * off * u.footSide, u.y, 2); if (u.big || u.rad >= 12) B.shake = Math.max(B.shake, 1.5); }
         }
@@ -2211,7 +2215,7 @@ G.ELDER = 0.25; // the Elder Wyrm's share of the other Dragonkind's attack and h
     for (const u of B.units) if (u.alive && u.def.fly && !u.gone) { const hi = Math.max(u.alt || 0, u.z || 0); if (hi > 11) u._up = true; else if (u._up && hi < 0.8) { u._up = false; if (u.rad >= 8 || u.big) FX.landing(u); else FX.dust(u.x, u.y, 4); } } // a flyer touching down: dust rolls away from a big one
     separate(dt);
     B.stepRopes(dt);
-    for (const p of B.proj) { p.t += dt; if (p.hold && p.t < p.hold + 0.034 && p.src && p.src.alive) { const q = G.Cast.pt(p.src, B); if (q.drawn) { p.sx = q.x; p.sy = q.y; p.sz = q.z; } } const s = Math.min(1, p.hold ? Math.max(0, p.t - p.hold) / (p.T - p.hold) : p.t / p.T); p.x = p.sx + (p.tx - p.sx) * s; p.y = p.sy + (p.ty - p.sy) * s; p.z = p.sz + (p.tz - p.sz) * s + p.arc * 4 * s * (1 - s); p.spin += dt * 20;
+    for (const p of B.proj) { p.t += dt; if (p.home) seek(p, dt); if (p.hold && p.t < p.hold + 0.034 && p.src && p.src.alive) { const q = G.Cast.pt(p.src, B); if (q.drawn) { p.sx = q.x; p.sy = q.y; p.sz = q.z; } } const s = Math.min(1, p.hold ? Math.max(0, p.t - p.hold) / (p.T - p.hold) : p.t / p.T); p.x = p.sx + (p.tx - p.sx) * s; p.y = p.sy + (p.ty - p.sy) * s; p.z = p.sz + (p.tz - p.sz) * s + p.arc * 4 * s * (1 - s); p.spin += dt * 20;
       if (!p.aoe && !p.braced && p.tgt && p.tgt.blocker && p.T - p.t < 0.15) { p.braced = true; if (canBlock(p.tgt)) raiseShield(p.tgt, p); } // shield comes up as the shot closes in
       if (!p._dr && p.tgt && p.tgt.dodge && p.src && !p.aoe && !p.type && !p.fire && !p.explode && p.T - p.t < 0.11 && p.tgt.alive) p._dr = dodges(p.tgt, p.src, p.sx, p.sy, true);
       if (p.kind === 'fireball' || p.kind === 'meteor' || p.kind === 'firebolt') FX.fireBit(p.x, p.y - p.z, 0, p.kind === 'meteor' ? 3 : 1);

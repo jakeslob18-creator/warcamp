@@ -419,7 +419,7 @@ G.Terrain = function (biomeIdx, seed, opts = {}) {
   T.snowy = SNOWY;
 
   // Footprints. ang = facing (radians), size = foot length px, kind = boot | bare | claw | paw.
-  // Light feet flatten the grass in the foot's shape; heavy feet (size >= 6) stamp a dirt imprint with a crushed rim.
+  // Light feet flatten the grass in the foot's shape; the feet of heavy ones (an ogre's size and up, prints of 6 px or more) stamp a dirt imprint with a crushed rim.
   const seg = (u, v, u1, v1, u2, v2) => { const du = u2 - u1, dv = v2 - v1, t = Math.max(0, Math.min(1, ((u - u1) * du + (v - v1) * dv) / (du * du + dv * dv))); return Math.hypot(u - u1 - du * t, v - v1 - dv * t); };
   const ell = (u, v, cu, cv, ru, rv) => ((u - cu) / ru) ** 2 + ((v - cv) / rv) ** 2 <= 1;
   function inFoot(u, v, kind, s) {
@@ -457,9 +457,9 @@ G.Terrain = function (biomeIdx, seed, opts = {}) {
   G.footShape = inFoot; // (js/sea.js stamps the same shapes on a deck)
   // flat: how much of its length a foot pointing up or down the field shows (the ground is seen from a little above); then ang is the way it points on the ground itself
   // drawn: only the picture of it (js/gait.js: what a heavy foot does to the grass is T.tread's)
-  T.footstep = (x, y, ang, size, kind = 'boot', flat = 1, drawn = false) => {
+  T.footstep = (x, y, ang, size, kind = 'boot', flat = 1, drawn = false, weighs = true) => { // (weighs: whoever made it is heavy enough to press through to the earth: G.heavyTread, js/gait.js)
     if (!clampP(x | 0, y | 0) || wm[(y | 0) * W + (x | 0)]) return;
-    const s = Math.max(1.6, size), heavy = s >= 6, ca = Math.cos(ang), sa = Math.sin(ang), rr = Math.ceil(s * 0.7) + 2, rim = kind === 'mech' ? 1 + 2 / s : 1.2, cells = new Set();
+    const s = Math.max(1.6, size), heavy = weighs && s >= 6, ca = Math.cos(ang), sa = Math.sin(ang), rr = Math.ceil(s * 0.7) + 2, rim = kind === 'mech' ? 1 + 2 / s : 1.2, cells = new Set();
     for (let py = (y - rr) | 0; py <= y + rr; py++) for (let px = (x - rr) | 0; px <= x + rr; px++) {
       if (!clampP(px, py)) continue; const p = py * W + px; if (wm[p]) continue;
       const dx = px + 0.5 - x, dy0 = py + 0.5 - y, dy = dy0 / flat, u = (dx * ca + dy * sa) / s, v = (-dx * sa + dy * ca) / s;

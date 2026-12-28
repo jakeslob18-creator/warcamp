@@ -250,7 +250,7 @@
     if (P.hop) { // a hop lands as the cycle wraps: a puff of dust and the base board's print
       const q = (((a % 4) + 4) % 4) / 4, pq = m.hq == null ? q : m.hq; m.hq = q;
       if (u.moving && alt < 2 && pq > 0.7 && q < 0.3) { dust(B, u.x, u.y, P.small ? 2 : 3);
-        const f = u.foot || [4, 'box']; if (B && B.T && B.T.footstep) B.T.footstep(u.x, u.y, Math.atan2(u.mvy || 0, u.mvx || u.face), f[0], f[1]); }
+        const f = u.foot || [4, 'box']; if (B && B.T && B.T.footstep) B.T.footstep(u.x, u.y, Math.atan2(u.mvy || 0, u.mvx || u.face), f[0], f[1], 1, false, !G.heavyTread || G.heavyTread(u)); }
     }
     m.lastAnim = a;
   }

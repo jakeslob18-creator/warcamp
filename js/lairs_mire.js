@@ -75,9 +75,9 @@
       palisade(S, A.slice(0, -4), 12, { hi: 0.55 }); post(c.A, 14, 31); palisade(S, B.slice(5), 8, { hi: 0.55 }); post(c.B, 13, 37);
       K.landTops(S, STYLE, { amt: K.SNOWY ? 0.75 : 0.35 }); footed(S, A, B); K.landFoot(S, STYLE, { x0: 68, x1: 180, y: (x) => c.foot(x) + 4, n: 4, seed: 53 }); return S; },
     back(K) { const c = K.data.c; return K.ground(K, (P, x0, g) => { K.floor(K, g, c, (x, y) => (vn(x / 9, y / 4, 81) > 0.72 ? [40, 50, 42] : at(MUD, 3.6 + (vn(x / 8, y / 3.5, 84) - 0.5) * 1.8 + (hsh(x, y, 85) < 0.06 ? 0.9 : 0)))); K.footShade(g, c.near, K.YX0 - x0); }); },
-    live(K) { const { X0, by } = K, RP = []; for (let i = 0; i < 5; i++) RP.push([X0 + 66 + hsh(i, 1, 3) * 76, by + 6 + ((hsh(i, 2, 3) * 8) | 0), 4 + hsh(i, 3, 3) * 6, hsh(i, 4, 3)]);
+    live(K) { const { X0, by } = K, RP = []; for (let i = 0; i < 5; i++) RP.push([...K.turn(X0 + 66 + hsh(i, 1, 3) * 76, by + 6 + ((hsh(i, 2, 3) * 8) | 0)), 4 + hsh(i, 3, 3) * 4, hsh(i, 4, 3)]);
       const rip = (ctx, t) => { ctx.fillStyle = '#6c8462'; for (const [x, y, w, p] of RP) { const h = (t * 0.1 + p) % 1, l = w * Math.sin(h * 3.14); if (l < 1.5) continue; ctx.globalAlpha = 0.26 * Math.sin(h * 3.14); ctx.fillRect((x + h * 6 - l / 2) | 0, y, l | 0, 1); } ctx.globalAlpha = 1; }; // slow glimmers on the black water
-      return K.many(rip, K.glints(K.data.gl.map(([x, y]) => [x + X0, y]), { every: 9, max: 1, col: '#f0e8c0', col2: '#b0a45c' })); },
+      return K.many(rip, K.glints(K.data.gl.map(([x, y]) => K.turn(x + X0, y)), { every: 9, max: 1, col: '#f0e8c0', col2: '#b0a45c' })); },
   });
 
   // ================================================================ THE GREEN DRAGON: a castle the forest has swallowed
@@ -118,6 +118,6 @@
     yard(K) { const { by, STYLE } = K, S = surf(K.YW, K.H), c = (K.data.c = K.court(K)), A = line(c.far), B = line(c.near); hedge(S, A.slice(0, -4), 5); boulder(S, c.A.x + 1, c.A.y + 3, 6.5, 31, PALE, VINE); hedge(S, B.slice(4), 9); boulder(S, c.B.x + 1, c.B.y + 3, 6, 37, PALE, VINE);
       K.landTops(S, STYLE, { amt: K.SNOWY ? 0.8 : 0.3 }); footed(S, A, B); K.landFoot(S, STYLE, { x0: 68, x1: 180, y: (x) => c.foot(x) + 4, n: 5, seed: 51 }); return S; },
     back(K) { const c = K.data.c; return K.ground(K, (P, x0, g) => { K.floor(K, g, c, (x, y) => (vn(x / 7, y / 3, 96) > 0.6 ? VINE[vn(x / 4, y / 2, 97) > 0.55 ? 3 : 2] : at(SOIL, 3.8 + (vn(x / 6, y / 2.5, 98) - 0.5) * 1.8 + (hsh(x, y, 99) < 0.06 ? 0.9 : 0)))); K.footShade(g, c.near, K.YX0 - x0); }); },
-    live(K) { return K.glints(K.data.gl.map(([x, y]) => [x + K.X0, y]), { every: 9, max: 2 }); },
+    live(K) { return K.glints(K.data.gl.map(([x, y]) => K.turn(x + K.X0, y)), { every: 9, max: 2 }); },
   });
 })();

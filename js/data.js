@@ -143,7 +143,7 @@ G.RELICS = {
   token:       { name: 'Discount Token', grade: 'lesser', desc: 'Everything the merchants sell costs 10% less, rounded down.', icon: 'x_token' },
   quartermaster: { name: 'Quartermaster', grade: 'greater', from: 'token', desc: 'Everything the merchants sell costs 25% less, rounded down.', icon: 'sack' },
   trophynail:  { name: 'Trophy Nail', grade: 'lesser', desc: '+$2 after every won battle.', icon: 'x_nail' },
-  trophies:    { name: 'Trophy Rack', grade: 'greater', from: 'trophynail', desc: '+$4 after every won battle.', icon: 'r_skull' },
+  trophies:    { name: 'Trophy Rack', grade: 'greater', from: 'trophynail', desc: '+$5 after every won battle.', icon: 'r_skull' },
   shovel:      { name: "Gravedigger's Shovel", desc: '+$1 for every enemy card you defeat in a won battle, up to $3. A whole squad counts as one card.', icon: 'x_shovel' },
   loupe:       { name: "Jeweler's Loupe", grade: 'lesser', desc: 'Your gems sell for the full price a merchant would ask, not half of it.', icon: 'x_loupe' },
   medal:       { name: "Veteran's Medal", desc: '1 in 5 new units you buy at a merchant arrives a tier higher.', icon: 'x_medal' },
@@ -246,11 +246,12 @@ const CARD_NAMES = Object.fromEntries((
   'Hoardheart Titan=Hoardheart|Thistle Darters=Darters|Thistle Slingers=Slingers|Thistle Snipers=Snipers|Gourd Guards=Gourds|Pumpkin Guards=Pumpkins|Ironrind Guards=Ironrinds|Elder Deathcaps=Deathcaps|' +
   'Sunpetal Healer=Sunpetal|Sunpetal Priestess=Priestess|Sunpetal Oracle=Oracle|Bramble Lashers=Lashers|Thorn Lashers=Lashers|Rosethorn Lashers=Rosethorns|Flytrap Stalker=Flytrap|Flytrap Devourer=Flytrap|Flytrap Tyrant=Flytrap|' +
   'Strangler Vine=Strangler|Choking Vine=Choking Vine|Gallows Vine=Gallows Vine|Prickle Brute=Prickle Brute|Prickle Colossus=Prickle Colossus|Wailing Mandrake=Mandrake|Shambling Mound=Mound|Rotting Mound=Mound|Mire Mound=Mound|' +
-  'Cathedral of Bones=Cathedral|Gorgebloom Matriarch=Gorgebloom|Gorgebloom the World-Eater=Gorgebloom'
+  'Old Pit Champion=Pit Champion|Breaker of Champions=Breaker|The Undefeated=Undefeated|Cathedral of Bones=Cathedral|Gorgebloom Matriarch=Gorgebloom|Gorgebloom the World-Eater=Gorgebloom'
 ).split('|').map((s) => s.split('=')));
 // ...and where a card is too narrow even for that name at the size all names have: a shorter one still (else only its last word is written)
 G.CARD_SHORT = { 'Axe-Throwers': 'Throwers', 'Cannon Walker': 'Cannon', 'Vampire Count': 'Vampire', 'Vampire Lord': 'Vampire', 'Plague Bearer': 'Plaguer', 'Tempest Mage': 'Tempest', 'Tempest Lord': 'Tempest', 'Prickle Colossus': 'Prickle', 'Prickle Brute': 'Prickle', 'Mandrake King': 'Mandrake',
   'Men-at-Arms': 'Armsmen', Hawkmasters: 'Hawks', 'Witch-Doctor': 'Doctor', 'Spirit-Talker': 'Talker', 'Spirit-Caller': 'Caller', Crossbowmen: 'Crossbows', Bloomwarden: 'Warden', Deathstalker: 'Stalker', Necromancer: 'Necro', 'Lord of the Wake': 'Wake Lord', 'Bounty Taker': 'Bounty', 'Elder Treant': 'Treant', 'Bronze Colossus': 'Colossus', 'War Colossus': 'Colossus',
+  'Pit Champion': 'Champion', 'King of Serpents': 'Basilisk', 'King of the Peaks': 'Peak King', 'Goreback King': 'Goreback', // (never the tail of a name: the 'Breaker of Champions' stood there as 'Champions'; user, 28 Dec)
   'Healing Light': 'Healing', 'Lightning Strike': 'Lightning', 'Chain Lightning': 'Chain Bolt', 'Lesser Summoning': 'Summoning', 'Call of the Abyss': 'Abyss Call', 'Hex of Weakness': 'Weakness', 'Pact of the Pit': 'Pit Pact', 'Outer Dark Gate': 'Dark Gate', 'Divine Judgment': 'Judgment' };
 G.cardName = (def, tier) => { const n = G.unitName(def, tier); return (def && def.cardName) || CARD_NAMES[n] || n; };
 
@@ -292,37 +293,38 @@ for (const k in G.UNITS) { const a = G.UNITS[k].ability; if (a) a.up = G.ABILITY
 
 // ===== TRAITS (TFT-style). Count = DISTINCT card types fielded with that trait. =====
 // vals[i] is the effect strength at level i+1 (read by battle.js).
+G.MAGE_MANA = [0.2, 0.3, 0.4]; G.WEAVE = 0.05; // (how full of mana Mages begin, by the level of their bonus; how much of its mana every other Mage gains when one of them casts, from their third level on)
 G.SOLO = [0, 0.25, 0.5]; // (what Giants do more to an enemy that stands alone, by the level of their bonus)
 G.TRAITS = {
   // (v0.9.127: each bonus measured with and without in 3,600 fights of one-species armies: Undead +64 points of margin, Goblins 46, Plants 43, Aberrations 42, Dragonkind 37, Elves 36, Angels 33, Giants 33, Beasts 32, Humans 31, Orcs 28, Constructs 27, Demons 25; brought closer together)
-  // --- species: unique effects --- (mine: n: the player's alone from that level on, so that an enemy army of one kind doesn't get it: G.foeTraits)
-  Goblins:    { name: 'Goblins', kind: 'species', thresholds: [2, 3, 5], vals: [0.15, 0.25, 0.31], mine: 3, icon: 'coin', color: '#7cc24a',
+  // --- species: unique effects --- (every level goes for enemy armies too: user, 28 Dec: "Ensure all team trait buffs work for the enemy as well"; the third was the player's alone till then)
+  Goblins:    { name: 'Goblins', kind: 'species', thresholds: [2, 3, 5], vals: [0.15, 0.25, 0.31], icon: 'coin', color: '#7cc24a',
     levels: ['Goblins +15% attack speed.', 'Goblins +25% attack speed, and frenzy when an ally falls nearby.', 'Goblins +31% attack speed, frenzy, and every Goblin that falls drops a lit bomb.'] },
-  Orcs:       { name: 'Orcs', kind: 'species', thresholds: [2, 3, 5], vals: [0.4, 0.75, 0.95], mine: 3, icon: 'drum', color: '#5e8f3a',
+  Orcs:       { name: 'Orcs', kind: 'species', thresholds: [2, 3, 5], vals: [0.4, 0.75, 0.95], icon: 'drum', color: '#5e8f3a',
     levels: ['Bloodrage: Orcs below 50% HP deal +40% damage.', 'Bloodrage: Orcs below 55% HP deal +75% damage.', 'Bloodrage: Orcs below 70% HP deal +95% damage, and every kill heals them 10% HP.'] },
   Humans:     { name: 'Humans', kind: 'species', thresholds: [2, 4, 6], vals: [5, 10, 20], icon: 'banner', color: '#d9a066',
     levels: ['Discipline: Humans +5 armor.', 'Discipline: Humans +10 armor.', 'Discipline: Humans +20 armor and regenerate 1.5% HP/s.'] },
-  Elves:      { name: 'Elves', kind: 'species', thresholds: [2, 3, 5], vals: [0.15, 0.25, 0.32], mine: 3, icon: 'clover', color: '#8fd6c8',
+  Elves:      { name: 'Elves', kind: 'species', thresholds: [2, 3, 5], vals: [0.15, 0.25, 0.32], icon: 'clover', color: '#8fd6c8',
     levels: ['Grace: Elves dodge 15% of attacks.', 'Grace: Elves dodge 25% of attacks.', 'Grace: Elves dodge 32% of attacks, and the next attack after a dodge is a critical hit (\u00d71.8).'] },
   Dragonkind: { name: 'Dragonkind', kind: 'species', thresholds: [2, 3, 5], vals: [0.04, 0.08, 0.12], // (vals: what all of them gain; the elder's share is G.ELDER, js/battle.js)
-    mine: 3, icon: 'crown', color: '#6a7bd8',
+    icon: 'crown', color: '#6a7bd8',
     about: 'Your strongest Dragonkind wears the crown of bones: it gains 25% of all the others\' attack and health.',
     levels: ['Dragonkind +4% attack and health.', 'Dragonkind +8% attack and health.', 'Dragonkind +12% attack and health.'] },
-  Giants:     { name: 'Giants', kind: 'species', thresholds: [1, 2, 4], vals: [0.22, 0.4, 0.58], mine: 3, icon: 'stone', color: '#b07a52',
+  Giants:     { name: 'Giants', kind: 'species', thresholds: [1, 2, 4], vals: [0.22, 0.4, 0.58], icon: 'stone', color: '#b07a52',
     levels: ['Colossus: Giants +22% max HP.', 'Colossus: Giants +40% max HP, cannot be stunned, and deal +25% damage to an enemy that stands alone.', 'Colossus: Giants +58% max HP, cannot be stunned, and their blows shake the ground: half the damage to every enemy around the target, or +50% to one that stands alone.'] },
-  Beasts:     { name: 'Beasts', kind: 'species', thresholds: [2, 4, 6], vals: [0.18, 0.36, 0.48], mine: 3, icon: 'paw', color: '#a08060',
+  Beasts:     { name: 'Beasts', kind: 'species', thresholds: [2, 4, 6], vals: [0.18, 0.36, 0.48], icon: 'paw', color: '#a08060',
     levels: ['Pack hunger: Beasts heal 18% of damage dealt.', 'Pack hunger: Beasts heal 36% of damage dealt.', 'Pack hunger: Beasts heal 48% of damage dealt, and every kill drives the whole pack wild: +30% attack speed for 4s.'] },
-  Plants:     { name: 'Plants', kind: 'species', thresholds: [2, 4, 6], vals: [0.3, 0.5, 0.65], mine: 3, icon: 'leaf', color: '#3fae7a',
+  Plants:     { name: 'Plants', kind: 'species', thresholds: [2, 4, 6], vals: [0.3, 0.5, 0.65], icon: 'leaf', color: '#3fae7a',
     levels: ['Overgrowth: a withered Plant litters the ground with thorns. Enemies in them are slowed by 30% and pricked for 5s.', 'Overgrowth: thicker thorns (slow 50%, twice the damage), and Plants heal 2% HP/s while standing still.', 'Overgrowth: thorns slow by 65%, prick three times as hard and also fall around a Plant at half health; Plants heal 4% HP/s while standing still (a boss 1.5%).'] },
-  Undead:     { name: 'Undead', kind: 'species', thresholds: [2, 4, 6], vals: [0.25, 0.32, 0.36], mine: 3, icon: 'skull', color: '#9ab890',
+  Undead:     { name: 'Undead', kind: 'species', thresholds: [2, 4, 6], vals: [0.25, 0.32, 0.36], icon: 'skull', color: '#9ab890',
     levels: ['Undying: each Undead rises once at 25% HP when slain.', 'Undying: Undead rise once at 32% HP and hit 5% harder.', 'Undying: Undead rise once at 36% HP and hit 10% harder, and the first 3 enemies they slay rise as skeletons on your side.'] },
-  Demons:     { name: 'Demons', kind: 'species', thresholds: [2, 3, 5], vals: [2, 3.5, 5], mine: 3, icon: 'flame', color: '#d8402a',
+  Demons:     { name: 'Demons', kind: 'species', thresholds: [2, 3, 5], vals: [2, 3.5, 5], icon: 'flame', color: '#d8402a',
     levels: ['Hellfire: Demon attacks set targets burning (2s), +10% damage to burning targets.', 'Hellfire: longer burns (3.5s) and +30% damage to burning targets.', 'Hellfire: longer burns (5s), +45% damage to burning targets, and enemies that die burning burst and set fire to those around them.'] },
   Angels:     { name: 'Angels', kind: 'species', thresholds: [1, 2, 3], vals: [0.014, 0.03, 0.05], icon: 'heart', color: '#ffe9a0',
     levels: ['Radiance: allies near an Angel regenerate 1.4% HP/s.', 'Radiance: allies near an Angel regenerate 3% HP/s.', 'Radiance: allies near an Angel regenerate 5% HP/s.'] },
-  Aberrations:{ name: 'Aberrations', kind: 'species', thresholds: [1, 2, 3], vals: [12, 25, 40], mine: 3, icon: 'question', color: '#c070ff',
+  Aberrations:{ name: 'Aberrations', kind: 'species', thresholds: [1, 2, 3], vals: [12, 25, 40], icon: 'question', color: '#c070ff',
     levels: ['Mind rot: Aberration hits drain 12 mana from the target, each of them for 3s at most until it has cast its ability.', 'Mind rot: hits drain 25 mana (3s at most, until the target casts); Aberrations +20% ability power.', 'Mind rot: hits drain 40 mana (3s at most, until the target casts); Aberrations +50% ability power; a mind drained empty is stunned for 1.5s.'] },
-  Constructs: { name: 'Constructs', kind: 'species', thresholds: [2, 4, 6], vals: [0.18, 0.35, 0.42], mine: 3, icon: 'shield', color: '#a8a8b8',
+  Constructs: { name: 'Constructs', kind: 'species', thresholds: [2, 4, 6], vals: [0.18, 0.35, 0.42], icon: 'shield', color: '#a8a8b8',
     about: 'Any unit\'s immunity (poison, fire and so on) holds until it has shrugged off 75% of the unit\'s max HP.',
     levels: ['Plated: Constructs take 18% less damage.', 'Plated: Constructs take 35% less damage and are immune to poison.', 'Plated: Constructs take 42% less damage, are immune to poison and repair 1% HP/s.'] },
   Mythic:     { name: 'Mythic', kind: 'species', thresholds: [1], vals: [0.2], icon: 'crown', color: '#ff3d5e',
@@ -339,11 +341,11 @@ G.TRAITS = {
   assassin: { name: 'Assassin', kind: 'class', thresholds: [2, 3], vals: [0.2, 0.35], icon: 'skull', color: '#b04dff',
     about: 'Every assassin slips around the enemy line to its back rank, and its first blow from behind is a backstab (×3).',
     levels: ['Assassins 20% crit chance (×1.8).', 'Assassins 35% crit chance and backstabs hit ×4.'] },
-  mage:     { name: 'Mage', kind: 'class', thresholds: [1, 2], vals: [0.25, 0.5], icon: 'scroll', color: '#3d8bff',
-    levels: ['Mages: abilities +25% power, start with 30% mana.', 'Mages: abilities +50% power, start with 50% mana.'] },
+  mage:     { name: 'Mage', kind: 'class', thresholds: [2, 3, 4], vals: [0.2, 0.25, 0.3], icon: 'scroll', color: '#3d8bff', // (user, 28 Dec: "Lets give some more love to mage, giving them a trait starting at 2 instead of 1, and it going 2 - 3 - 4": what one alone had is in the mages themselves now, js/balance.js)
+    levels: ['Mages: abilities +20% power, start with 20% mana.', 'Mages: abilities +25% power, start with 30% mana.', 'Mages: abilities +30% power, start with 40% mana. Each time a Mage casts, all other Mages gain 5% mana.'] },
   summoner: { name: 'Summoner', kind: 'class', thresholds: [2, 3], /* (from two on, not one: user, 26 Dec) */ vals: [0.3, 0.6], icon: 'scroll', color: '#8a6ad8',
     levels: ['Summons +30% HP and damage.', 'Summons +60% HP and damage; summoners start with 30% mana.'] },
-  shapeshifter: { name: 'Shapeshifter', kind: 'class', thresholds: [2, 3, 4], vals: [0.15, 0.25, 0.3], mine: 3, icon: 'paw', color: '#c09060', // (the third: user, 25 Dec)
+  shapeshifter: { name: 'Shapeshifter', kind: 'class', thresholds: [2, 3, 4], vals: [0.15, 0.25, 0.3], icon: 'paw', color: '#c09060', // (the third: user, 25 Dec)
     levels: ['Shapeshifters transform 15% earlier, heal 12% more when they do (past full health too) and hit 12% harder in their new shape (druids and Facetakers: half).', 'Shapeshifters transform 25% earlier, heal 20% more and hit 18% harder in their new shape (druids and Facetakers: half).', 'Shapeshifters transform 30% earlier, heal 25% more and hit 24% harder in their new shape (druids and Facetakers: half). Slain in its second shape, each falls back into its first one once, with 40% health.'] },
   support:  { name: 'Support', kind: 'class', thresholds: [1, 2], vals: [0.08, 0.15], icon: 'banner', color: '#7dff8a',
     levels: ['Allies near a Support +8% attack speed.', 'Allies near a Support +15% attack speed and +5 armor.'] },
@@ -383,7 +385,7 @@ G.CLASS_NAMES = { tank: 'Tank', brawler: 'Brawler', ranger: 'Ranger', marksman: 
 // active first (highest level, then count), then inactive by count.
 // (a boss and its team have all of them, the third too: user, 25 Dec. A final boss in its last form, the fight taken up again there, still has what its people gave it: the highest level)
 G.foeTraits = (cards) => { const boss = (cards || []).find((c) => c && c.boss && /^boss2?$/.test(c.uid || '')); if (!boss) return G.foeTraits0(cards); const L = G.activeTraits(cards); if (boss.uid === 'boss2' && G.UNITS[boss.id]) { const r = G.UNITS[boss.id].race, T = G.TRAITS[r], n = T ? T.thresholds.length : 0; if (n) { const t = { id: r, name: T.name, kind: T.kind, count: T.thresholds[n - 1], thresholds: T.thresholds, level: n, desc: T.levels[n - 1], next: null, icon: T.icon, color: T.color, val: T.vals[n - 1] }, i = L.findIndex((q) => q.id === r); if (i >= 0) L[i] = t; else L.unshift(t); } } return L; };
-G.foeTraits0 = (cards) => G.activeTraits(cards).map((t) => { const T = G.TRAITS[t.id], m = T.mine; return m && t.level >= m ? Object.assign({}, t, { level: m - 1, val: T.vals[m - 2], desc: T.levels[m - 2], next: null }) : t; });
+G.foeTraits0 = (cards) => G.activeTraits(cards);
 G.activeTraits = (cards) => {
   const ids = new Set((cards || []).filter((c) => c && G.UNITS[c.id] && c.kind !== 'spell').map((c) => c.id));
   const counts = {};

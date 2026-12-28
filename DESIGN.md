@@ -1393,6 +1393,26 @@ Horned Devil much stronger, Hellhound Rider weaker from Tier 2 on, the Giant Eag
 The skull gate of the bone castles is new. The Tier 3 Minotaur's axes are smaller. No more eyes in the beasts' caves. The crown of bones grows with the Dragon Hermit when he changes.
 A place just taken is greyed out under its flag on the map, a beaten boss too. Gold is counted 20% faster. Elves dodge or weave. Even letters on the stats screen's buttons, the team flag in the middle of its box.
 
+## v0.9.176
+- Mage trait now goes 2 - 3 - 4, with a new third level: every spell a Mage casts gives the other Mages mana. Single Mages are as strong as before; Wyrmfiend and Mandrake are stronger.
+- Enemy armies get every level of every team trait too, the third included.
+- Colorblind modes redone: look-alike colors are pulled apart across the whole game, every unit has an outline showing whose side it is on, and each rarity has its own gem shape. The settings show a small preview.
+- The bone castle has a new gatehouse: a huge human skull carved into the fortress wall.
+- After the final boss falls, the souls rise out of the body and drift apart in the air.
+- 23 older spell cards, Battle Hymn first, redrawn with light and shade.
+- Chosen packs and relics have the same clean white edge as cards, and relic art keeps its proportions when picked up or held.
+- Black dragon wyrmling: fuller, longer snout and smaller horns.
+- Briar Mother's death no longer flickers.
+- Only units of an ogre's size and up leave heavy, muddy tracks.
+- Nib, the tutorial goblin, now looks like the goblins in the game, two big teeth and all. The tutorial no longer gets stuck when you hold a card, shows you team traits, and explains the controls for touch or mouse, whichever you use.
+- Orc Warlock: his orbs always reach their mark, he can't be pushed or stunned out of Soul Drain, and if it is cut short he keeps the mana for the rest. A little less health and attack for it.
+- Kobold Slingers, Goblin Slingers and Skeleton Archers hit about 12% less hard at Tier 3 and last a little longer.
+- The unit and spell counters stay put when you pick a card to sell.
+- Beast dens no longer stand in the middle of the fight: every cave and hideout is built into a wall at the edge of the field, like the fortresses, so your units have room to move and kite.
+- Castles fly the very flag of the rival camps, the one from the title screen.
+- The legendary orc's cards now say Pit Champion, Breaker and Undefeated.
+- Trophy Rack: +$5 after every won battle (was $4).
+
 ## Next up / ideas
 - More spells and relics, and more map events
 - Real boss fights for each stage and the demon lord

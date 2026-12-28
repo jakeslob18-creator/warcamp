@@ -1,4 +1,5 @@
 // ===== WARCAMP — the hideouts of the legendary beasts (their tame fights), on the field's right edge like the cave den =====
+// A painter paints its hideout from the front, as told below; build() then turns the finished pixels to look at the field from its right edge, as a castle's gatehouse does, and sets them in a wall that runs up and down that edge (THE LAIR STANDS IN A WALL, below).
 // G.Lairs = { has(id), build(T, E, id) -> what G.EnemyScenery hands on (js/scenery.js), register(id, painter), kit }
 //
 // A PAINTER: G.Lairs.register('red_dragon', { spr(K), back(K), live(K), cw })            (one per beast, see the end of this file)
@@ -10,6 +11,8 @@
 //   set     -> how far the whole hideout is set back off the field, px (default 10: that much of its right side is out of sight)
 //   calm    -> how far the finished picture is quieted (quiet() below; default { flat: 0.45, sat: 0.84, land: 0.12 }). A hideout is the background of a fight: ONE idea, low (its top not over about y 85 of 272),
 //              no wall up the whole edge, a short plain border, few props, next to nothing moving. The beast before it is what the eye should go to (measured 24 Dec: about a sixth of the last 200 px).
+//   mx      -> the middle of its mouth in the sprite (default 105): there it keeps its height when it is turned. wall(K) -> the wall it stands in: G.Lairs.stone('#base', '#dark', '#light', { wall: 'ruin' | 'rock' .., moss, webs, reeds }); the legends' own: WALLS
+//   S.over  -> optional: a canvas (K.CW x K.H) of half clear threads and such, laid over the finished sprite. In live(K) every point goes through K.turn(field x, y) -> [x, y], where it has gone.
 //   cw      -> the sprite's width (default 160). K.data is yours: put there in spr what live needs (glint points...).
 // K = the kit below plus { W, H, STYLE, SNOWY, E, T, CW, X0 (= W - CW + set), YW, YX0 (= W - YW), by (the opening's sill), WX (sprite x of the plain wall's edge, W - 52), id, data, S (after spr) }.
 //
@@ -344,31 +347,54 @@
   const register = (id, p) => { REG[id] = p; }, has = (id) => !!REG[id];
   // the ground painted before a hideout (kept from one battle to the next) without what would lie on this field's water or lava
   function dry(bk, W, T) { if (!T.isWater) return bk; const w = bk.width, h = bk.height, x0 = W - w, L = []; for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) if (T.isWater(x + x0, y)) L.push(x, y); if (!L.length) return bk; const [c, g] = G.Art.canvas(w, h); g.drawImage(bk, 0, 0); for (let i = 0; i < L.length; i += 2) g.clearRect(L[i], L[i + 1], 1, 1); return c; }
+  // THE LAIR STANDS IN A WALL (user, 28 Dec: "Ensure that the bases of tame battles dont get in the way of fights. Units cannot kite if there is a large cave in the way, so move the art into something similar to the bases and fortresses").
+  // The painters below still paint a hideout seen from the front, some 130 px of it with its forecourt. It is turned to look at the field from the field's right edge, as a castle's gatehouse does: narrower the way a front is seen from the side, its
+  // near end lower on the screen than its far one; and a wall of its own kind runs up and down the edge from it (js/scenery_castle.js CastleCurtain), so there is nothing in the open and no pocket behind it to be caught in.
+  const FRONT = 84, LEAN = 0.3, WALLX = 52; // FRONT: how far it stands out from the field's right edge, px (a castle's gatehouse about as far); LEAN: px down for each px to the right
+  // the wall each stands in: its stones' colours (base, dark, light) and its kind (js/scenery_castle.js)
+  const hx = (c) => '#' + c.map((v) => Math.round(clamp(v, 0, 255)).toString(16).padStart(2, '0')).join('');
+  const stone = (r, d, l, o) => { const b = RGB(r), dk = mixc(b, RGB(d), 0.62); return Object.assign({ wall: 'ruin', pal: { stone: r, dark: hx(dk), light: hx(mixc(b, RGB(l), 0.4)), roof: hx(mixc(b, RGB(d), 0.5)), trim: d, win: '255,190,110' } }, o); };
+  const WALLS = { red_dragon: ['#7e4636', '#1a0812', '#ffd9a6'], basilisk: ['#6f6d62', '#26222a', '#e4dfc8', { moss: 1 }], black_dragon: ['#5a5f55', '#14181a', '#ccd2b4', { moss: 1, reeds: 1 }], green_dragon: ['#7d7a62', '#1c2418', '#ece4b8', { moss: 1 }], fourarm: ['#877f6d', '#241c2a', '#ece2cc'],
+    white_dragon: ['#74879f', '#1a2238', '#f4faff'], blue_dragon: ['#9a8562', '#2a2230', '#ffeec4'], phoenix: ['#94735b', '#2c1a22', '#f4e0c0'], spider_queen: ['#57536a', '#17131f', '#d0ccdc', { wall: 'rock', webs: 1 }] };
+  // where a point of the field, as it was painted, has gone: f0 the leftmost stone of it, fm the middle of its mouth; k: how much narrower
+  const turnOf = (W, f0, fm, right) => { const L0 = W - FRONT, k = Math.min(1, (W - L0 + 6) / Math.max(1, right - f0)), sk = (fx) => Math.round((fx - fm) * k * LEAN); return { L0, f0, k, sk, to: (fx, y) => [L0 + (fx - f0) * k, y + sk(fx)], from: (X) => f0 + (X - L0) / k }; };
+  // a painted surface whose left edge lay at field x a0, turned: a surface TW wide against the field's right edge. Of the columns that fall on one, the one with the darker line in it is kept row by row, so joints and outlines are not lost
+  function turned(S, a0, t, W, H, TW) { const U = surf(TW, H), { w, d, m } = S, ox = W - TW; for (let X = 0; X < TW; X++) { const fa = t.from(X + ox) - a0, x0 = Math.floor(fa + 0.5), x1 = Math.max(x0 + 1, Math.floor(fa + 1 / t.k + 0.5)), dy = t.sk(t.from(X + ox + 0.5)); if (x1 <= 0 || x0 >= w) continue;
+      for (let y = 0; y < H; y++) { const sy = y - dy; if (sy < 0 || sy >= S.h) continue; let b = -1, bl = 1e9; for (let x = Math.max(0, x0); x < Math.min(w, x1); x++) { const i = sy * w + x; if (!m[i]) continue; const j = i * 4, l = d[j] * 0.3 + d[j + 1] * 0.59 + d[j + 2] * 0.11; if (b < 0 || l < bl - 26) { b = i; bl = l; } } if (b < 0) continue; const j = b * 4, i = y * TW + X; U.d[i * 4] = d[j]; U.d[i * 4 + 1] = d[j + 1]; U.d[i * 4 + 2] = d[j + 2]; U.d[i * 4 + 3] = d[j + 3]; U.m[i] = m[b]; } }
+    if (S.sf) U.sf = turned(S.sf, a0, t, W, H, TW); return U; }
   function build(T, E, id) {
     const p = REG[id], { W, H, STYLE } = E, key = `${id}:${STYLE}:${W}x${H}`; let D = DONE.get(key);
     if (!D) { // painted once per beast, land and field size (the last few are kept)
-      const CW = p.cw || 160, set = p.set == null ? 10 : p.set, YW = 190, K = Object.assign(Object.create(kit), { W, H, STYLE, SNOWY: STYLE === 'snow' || STYLE === 'ice', E, T, id, CW, YW, YX0: W - YW, X0: W - CW + set, WX: CW - 52, by: Math.round(146 * H / 272) + 30, data: {} });
-      const calm = p.calm || {}, s = p.spr(K); let c = s; if (s.bake) { K.S = s; quiet(s, STYLE, calm); c = s.bake(); }
-      const m = s.m, e = (K.edge = new Int16Array(H + 1).fill(CW)); if (m) for (let y = 0; y < H; y++) for (let x = 0; x < CW; x++) if (m[y * CW + x] === WALL) { e[y] = x; break; } e[H] = e[H - 1]; // where bodies stop: the wall's first pixel in each row
-      let top = H, low = 0, yd = null, ye = null; if (m) for (let y = 0; y < H; y++) for (let x = 0; x < CW; x++) if (m[y * CW + x]) { top = Math.min(top, y); low = Math.max(low, y); break; }
-       if (p.yard) { const q = p.yard(K); ye = new Int16Array(H + 1).fill(YW); let far = YW; for (let y = 0; y < H; y++) for (let x = 0; x < YW; x++) if (q.m[y * YW + x]) { far = Math.min(far, x); if (q.m[y * YW + x] === WALL) { ye[y] = x; break; } } quiet(q, STYLE, calm); yd = { c: q.bake(), far }; for (let y = 0; y < H; y++) for (let x = 0; x < YW; x++) if (q.m[y * YW + x]) { low = Math.max(low, y); top = Math.min(top, y); break; } }
-      const bk = p.back ? p.back(K) : ground(K), live = p.live ? p.live(K) : null; K.T = K.E = K.S = null; D = { c, bk, live, e, CW, top: m ? top : K.by - 128, low: m ? low : K.by + 56, by: K.by, X0: K.X0, yd, ye, YX0: K.YX0 };
-      // where the living stop, at every depth: the wall, the hideout's own front, and the border of its yard with the gate shut (the beast is out; nobody else goes in)
-      const b = []; for (let y = 0; y <= H; y++) b.push(Math.min(W - 1, K.X0 + e[y])); if (ye) { let y0 = -1, y1 = -1; for (let y = 0; y <= H; y++) if (ye[y] < K.YW) { if (y0 < 0) y0 = y; y1 = y; } for (let y = y0, a = y0; y0 >= 0 && y <= y1; y++) { if (ye[y] < K.YW) { for (let q = a + 1; q < y; q++) b[q] = Math.min(b[q], K.YX0 + ye[a] + (ye[y] - ye[a]) * (q - a) / (y - a)); a = y; b[y] = Math.min(b[y], K.YX0 + ye[y]); } } }
-      D.base = b.map((v, y) => { let m = v; for (let q = Math.max(0, y - 4); q <= Math.min(H, y + 4); q++) m = Math.min(m, b[q]); return m; });
+      const CW = p.cw || 160, set = p.set == null ? 10 : p.set, YW = 190, TW = FRONT + 14, K = Object.assign(Object.create(kit), { W, H, STYLE, SNOWY: STYLE === 'snow' || STYLE === 'ice', E, T, id, CW, YW, YX0: W - YW, X0: W - CW + set, WX: CW - 52, by: Math.round(146 * H / 272) + 30, data: {} });
+      const calm = p.calm || {}, s = p.spr(K), first = (S, w) => { const e = new Int16Array(H + 1).fill(w); for (let y = 0; y < H; y++) for (let x = 0; x < w; x++) if (S.m[y * w + x] === WALL) { e[y] = x; break; } e[H] = e[H - 1]; return e; };
+      K.S = s; quiet(s, STYLE, calm); const e0 = (K.edge = first(s, CW)); let q = null, f0 = W; for (const x of e0) if (x < CW) f0 = Math.min(f0, K.X0 + x);
+      if (p.yard) { q = p.yard(K); quiet(q, STYLE, calm); for (const x of first(q, YW)) if (x < YW) f0 = Math.min(f0, K.YX0 + x); }
+      const t = turnOf(W, f0, K.X0 + (p.mx || 105), W + set), us = turned(s, K.X0, t, W, H, TW), uq = q ? turned(q, K.YX0, t, W, H, TW) : null, OX = W - TW; K.turn = t.to;
+      const narrow = (cv, a0, w) => { const [c, g] = G.Art.canvas(w, H), b0 = W - w; g.imageSmoothingEnabled = false; for (let X = 0; X < w; X++) { const fx = t.from(X + b0 + 0.5), sx = Math.floor(fx - a0); if (sx >= 0 && sx < cv.width) g.drawImage(cv, sx, 0, 1, H, X, t.sk(fx), 1, H); } return c; };
+      let bk = p.back ? p.back(K) : ground(K); bk = narrow(bk, W - bk.width, bk.width); // (its floor, its shade and the path out of it, turned with it)
+      const live = p.live ? p.live(K) : null; let top = H, low = 0; for (const S of [us, uq]) if (S) for (let y = 0; y < H; y++) for (let x = 0; x < TW; x++) if (S.m[y * TW + x]) { top = Math.min(top, y); low = Math.max(low, y); break; }
+      // the wall it stands in: behind it down to the far end of its front, before it from the near end on
+      let foot = K.by; for (const S of [us, uq]) if (S) for (let X = W - WALLX - OX; X < W - WALLX - OX + 12; X++) for (let y = H - 1; y > foot; y--) if (S.m[y * TW + X] && S.m[y * TW + X] !== LOOSE) { foot = y; break; } foot = Math.min(H + 20, foot + (uq ? 21 : 31)); // (its crest begins where the front's foot ends)
+      const cur = G.CastleCurtain ? G.CastleCurtain(Object.assign({ wall: 'ruin', ward: ['rock'], yard: 'rock', snow: K.SNOWY ? 1 : 0 }, p.wall ? p.wall(K) : stone(...(WALLS[id] || WALLS.basilisk))), W, H, K.by - 24, foot) : null;
+      const [c, g] = G.Art.canvas(W + 4 - (OX - 4), H), X1 = OX - 4; if (cur) g.drawImage(cur.far, cur.x0 - X1, 0); g.drawImage(us.bake(), OX - X1, 0); if (s.over) g.drawImage(narrow(s.over, K.X0, TW), OX - X1, 0); if (uq) g.drawImage(uq.bake(), OX - X1, 0); if (cur) g.drawImage(cur.near, cur.x0 - X1, 0);
+      // where the living stop, at every depth: the wall, and the lair's front standing out from it, sloping back to the wall on either side (its gate is shut to them: the beast is out)
+      const a = first(us, TW), b = uq ? first(uq, TW) : null, e = []; let y0 = -1, y1 = -1; for (let y = 0; y <= H; y++) { const v = Math.min(a[y], b ? b[y] : TW); e.push(OX + v); if (v < TW) { if (y0 < 0) y0 = y; y1 = y; } } for (let y = y0, l = y0; y0 >= 0 && y <= y1; y++) if (e[y] < W) { for (let r = l + 1; r < y; r++) e[r] = e[l] + (e[y] - e[l]) * (r - l) / (y - l); l = y; }
+      const base = e.map((_, y) => { let m = W - WALLX; for (let r = Math.max(0, y - 34); r <= Math.min(H, y + 34); r++) m = Math.min(m, e[r] + Math.max(0, Math.abs(r - y) - 3)); return m; });
+      K.T = K.E = K.S = null; D = { c, x: X1, bk, live, top, low, base, yard: cur && cur.yard };
       if (DONE.size > 5) DONE.delete(DONE.keys().next().value); DONE.set(key, D); }
-    const { c, bk, live, e, top, low, X0, yd, ye, YX0 } = D, far = Math.min(X0, yd ? YX0 + yd.far : W), ex = (y) => { const q = clamp(Math.round(y), 0, H); return Math.min(W - 1, X0 + e[q], ye ? YX0 + ye[q] : W); };
-    // nothing grows inside the stone, on the hoard or before it
-    const off = (o, pad, tall) => o.x + pad >= ex(o.y) || o.x + pad >= ex(o.y - 6) || (o.x > far - 6 - pad && o.y > top - 2 && o.y < low + tall);
-    T.decor = T.decor.filter((o) => !off(o, 6, 20)); T.trees = T.trees.filter((t) => !off(t, 12, 48));
-    const solids = []; for (let y = 0; y < H; y += 8) { let x0 = W; for (let q = y; q < y + 8; q += 2) x0 = Math.min(x0, ex(q)); solids.push({ x0, x1: W + 40, h: 400, side: -1, y0: y, y1: y + 8 }); }
-    const pieces = [{ y: 0, draw: (ctx) => ctx.drawImage(c, X0, 0) }]; if (live) pieces.push({ y: 1, draw: (ctx, time) => live(ctx, time) }); if (yd) pieces.push({ y: 2, draw: (ctx) => ctx.drawImage(yd.c, YX0, 0) });
-    const gr = dry(bk, W, T); return { pieces, back: (ctx) => ctx.drawImage(gr, W - gr.width, 0), solids, clear: null, wallX: W - 52, baseAt: () => (y) => D.base[clamp(Math.round(y), 0, H)] };
+    const { c, x, bk, live, top, low, base, yard } = D, at0 = (y) => base[clamp(Math.round(y), 0, H)];
+    // nothing grows inside the stone or before it
+    const off = (o, pad, tall) => o.x + pad >= at0(o.y) || o.x + pad >= at0(o.y - 6) || (o.x > W - FRONT - 6 - pad && o.y > top - 2 && o.y < low + tall);
+    T.decor = T.decor.filter((o) => !off(o, 12, 20)); T.trees = T.trees.filter((o) => !off(o, 20, 48));
+    const solids = []; for (let y = 0; y < H; y += 8) { let x0 = W; for (let q = y; q < y + 8; q += 2) x0 = Math.min(x0, at0(q)); solids.push({ x0, x1: W + 40, h: 400, side: -1, y0: y, y1: y + 8 }); }
+    const pieces = [{ y: 0, draw: (ctx) => ctx.drawImage(c, x, 0) }]; if (live) pieces.push({ y: 1, draw: (ctx, time) => live(ctx, time) });
+    const WX = W - WALLX, bw = Math.max(bk.width, W - WX + 14), [gr, g] = G.Art.canvas(bw, H), x1 = W - bw; if (yard) { g.drawImage(yard, WX + 10 - x1, 0); const q = g.createLinearGradient(WX - 12 - x1, 0, WX + 2 - x1, 0); q.addColorStop(0, 'rgba(0,0,0,0)'); q.addColorStop(1, 'rgba(0,0,0,0.24)'); g.fillStyle = q; g.fillRect(WX - 12 - x1, 0, 14, H); } g.drawImage(dry(bk, W, T), bw - bk.width, 0); // (the ground behind the wall, the wall's foot in its own shade, the lair's floor: one picture)
+    return { pieces, back: (ctx) => ctx.drawImage(gr, x1, 0), solids, clear: null, wallX: WX, baseAt: () => at0 };
   }
   // where the beast waits: out in front of its hideout, tail, wings and legs clear of the stones (lairs/reach.js: how far each reaches behind itself at tier 1 / 2 / 3)
   const REACH = { red_dragon: [43, 64, 97], black_dragon: [42, 63, 96], green_dragon: [45, 67, 102], white_dragon: [43, 65, 98], blue_dragon: [43, 65, 98], phoenix: [47, 58, 68], spider_queen: [58, 61, 64], fourarm: [39, 41, 44], basilisk: [34, 40, 48] };
   const spot = (id, tier) => (REG[id] && REACH[id] ? Math.min(446, (REG[id].front || 484) - REACH[id][(tier || 1) - 1]) : 490);
-  G.Lairs = { has, build, register, spot, kit };
+  G.Lairs = { has, build, register, spot, stone, kit };
 
   // ================================================================ THE RED DRAGON: the great hall of a castle it took
   // scorched red-brown stone: a great arch in what still stands of the hall, the stump of its tower beside it, and in the arch's shade the hoard
@@ -417,6 +443,6 @@
     },
     back(K) { const { by } = K, M = RED(); return K.ground(K, (P, x0, g) => { const dx = K.YX0 - x0; K.floor(K, g, K.court(K), (x, y) => at(M.D, 3.6 + (vn(x / 9, y / 3, 8) - 0.5) * 2.2 + (hsh(x, y, 6) < 0.06 ? 0.9 : 0)));
       g.globalAlpha = 0.16; for (const f of K.data.foot) for (let y = 0; y < 100; y++) for (let x = 0; x < K.YW; x++) if (f[y * K.YW + x] >= 0 && !(f[y * K.YW + x + 1] >= 0 && f[(y + 1) * K.YW + x] >= 0)) P.r(x + dx + 1, y + by - 38, 3, 1, '#0a0408'); }); },
-    live(K) { const { X0, by } = K; return K.many(K.pulse(X0 + 109, by - 8, 20, '255,140,60', 0.13, 0.4), K.smoke({ x: X0 + 68, y: by - 46, n: 4, rise: 34, w: 1, a: 0.24, speed: 0.07, col: '#4a4046', seed: 0.2 }), K.glints(K.data.gl.map(([x, y]) => [x + X0, y]), { every: 9, max: 2 })); },
+    live(K) { const { X0, by } = K; return K.many(K.pulse(...K.turn(X0 + 109, by - 8).map(Math.round), 16, '255,140,60', 0.13, 0.4), K.smoke({ x: K.turn(X0 + 68, 0)[0], y: K.turn(X0 + 68, by - 46)[1], n: 4, rise: 34, w: 1, a: 0.24, speed: 0.07, col: '#4a4046', seed: 0.2 }), K.glints(K.data.gl.map(([x, y]) => K.turn(x + X0, y)), { every: 9, max: 2 })); },
   });
 })();
