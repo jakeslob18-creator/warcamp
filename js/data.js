@@ -319,7 +319,7 @@ G.TRAITS = {
   Angels:     { name: 'Angels', kind: 'species', thresholds: [1, 2, 3], vals: [0.014, 0.03, 0.05], icon: 'heart', color: '#ffe9a0',
     levels: ['Radiance: allies near an Angel regenerate 1.4% HP/s.', 'Radiance: allies near an Angel regenerate 3% HP/s.', 'Radiance: allies near an Angel regenerate 5% HP/s.'] },
   Aberrations:{ name: 'Aberrations', kind: 'species', thresholds: [1, 2, 3], vals: [12, 25, 40], mine: 3, icon: 'question', color: '#c070ff',
-    levels: ['Mind rot: Aberration hits drain 12 mana from the target.', 'Mind rot: hits drain 25 mana; Aberrations +20% ability power.', 'Mind rot: hits drain 40 mana; Aberrations +50% ability power; a mind drained empty is stunned for 1.5s.'] },
+    levels: ['Mind rot: Aberration hits drain 12 mana from the target, each of them for 3s at most until it has cast its ability.', 'Mind rot: hits drain 25 mana (3s at most, until the target casts); Aberrations +20% ability power.', 'Mind rot: hits drain 40 mana (3s at most, until the target casts); Aberrations +50% ability power; a mind drained empty is stunned for 1.5s.'] },
   Constructs: { name: 'Constructs', kind: 'species', thresholds: [2, 4, 6], vals: [0.18, 0.35, 0.42], mine: 3, icon: 'shield', color: '#a8a8b8',
     about: 'Any unit\'s immunity (poison, fire and so on) holds until it has shrugged off 75% of the unit\'s max HP.',
     levels: ['Plated: Constructs take 18% less damage.', 'Plated: Constructs take 35% less damage and are immune to poison.', 'Plated: Constructs take 42% less damage, are immune to poison and repair 1% HP/s.'] },

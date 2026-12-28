@@ -476,6 +476,9 @@
   // v0.9.155 (user, 27 Dec: "so that they can use their breath attack more often / longer"): the first breath came at 12 to 17 s, and in half of the fights at Tier 3 never. 55 mana for 70; how they fly it: js/battle.js G.BREATH_RUN. The flame burns a third longer now and they are out of reach the while (duels +18 points), so it is less fierce; before: blue 1.1 / .93 / 1.1, green 1.1 / 1.18 / 1.35, black 2 / 1.55 / 1.85, red 1.35 / 1.13 / .9, white .8 / .7 / .72
   Object.assign(G.BREATH_POWER, { blue_dragon: [0.95, 0.55, 0.72], green_dragon: [0.95, 0.77, 0.85], black_dragon: [1.4, 0.9, 1], red_dragon: [0.92, 0.64, 0.5], white_dragon: [0.58, 0.4, 0.45] });
   for (const id of ['red_dragon', 'white_dragon', 'green_dragon', 'blue_dragon', 'black_dragon']) if (G.UNITS[id]) G.UNITS[id].ability.mana = 55;
+  // v0.9.173 (user, 28 Dec: "Abberations mana drain should be capped after a certain amount of time when hitting the same exact unit over and over, so that in a 1v1 the other unit gets to cast at least once. rebalance accordingly"): G.SAP, js/battle.js.
+  // What they lost by it they have in health and attack, so that they win about as often one to one as before (work/sapduel.js)
+  { const M = { gibbering_mouther: [1.08, 1.09, 1.13], beholder: [1.13, 1.07, 1.22], brood_wyrm: [1.12, 1.13, 1.16], mind_flayer: [1.12, 1.12, 1.15] }; for (const id in M) { const d = G.UNITS[id]; if (d) d.tierMul = (d.tierMul || [1, 1.6, 2.5]).map((v, i) => Math.round(v * M[id][i] * 1000) / 1000); } }
   // v0.9.142 (user, 26 Dec): the Orc Warlock flies and throws orbs now, and won far more for it (duels 63 -> 78 %, armies 52 -> 59): a little lighter, most of all at Tier 1. (v0.9.143: he no longer flies off from a single foe, and got some of it back)
   { const d = G.UNITS.warlock, m = [0.875, 0.915, 1]; if (d) d.tierMul = (d.tierMul || [1, 1.6, 2.5]).map((v, i) => Math.round(v * m[i] * 1000) / 1000); }
 })();

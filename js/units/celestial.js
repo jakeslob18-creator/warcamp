@@ -901,7 +901,7 @@
       ability: { id: 'devour_mind', mana: 60, name: 'Penny for Your Thoughts', desc: 'Tucks in and flies skull first at the enemy with the most mana, lands on its head and sips up all its mana.', up: ['T2: The skull hits so hard that the victim is stunned for 1s.', 'T3: The sip heals it for 30% of its health. If the hit kills, one more Skull Hermit crawls out.'] } },
     beholder: { name: 'Gallows Squid', tierNames: ['Gibbet Squid', 'Gallows Squid', 'Hanging Judge'], race: 'Aberrations', cls: 'mage', rarity: 'epic', count: 1, hp: 72, atk: 10, armor: 15,
       range: 115, speed: 18, aspd: 1.35, cost: 4, sprite: 'cel_beholder', ranged: true, proj: 'arcane', projColor: '#b8ff8a', hover: true, poise: 22, tierMul: [1, 1.75, 3.1], rad: [8, 10, 13], passive: 'beholder', biomes: ['caves', 'grotto'],
-      ability: { id: 'eye_rays', mana: 72, name: 'Eye Rays', desc: 'One eye fires a disintegration beam at its target that cuts through half of any armor, another a ray of frost, sleep or poison at someone else. Its great eye drains enemy mana in a cone.', up: ['T2 (Gallows Squid): the beam and 2 rays, adds Charm, stronger mana drain.', 'T3 (Hanging Judge): a deadlier beam and 3 rays, and its draining cone also slows spellcasting.'] } },
+      ability: { id: 'eye_rays', mana: 72, name: 'Eye Rays', desc: 'One eye fires a disintegration beam at its target that cuts through half of any armor, another a ray of frost, sleep or poison at someone else. Its great eye drains enemy mana in a cone, from each for 3s at most until it has cast.', up: ['T2 (Gallows Squid): the beam and 2 rays, adds Charm, stronger mana drain.', 'T3 (Hanging Judge): a deadlier beam and 3 rays, and its draining cone also slows spellcasting.'] } },
     brood_wyrm: { name: 'Brood Wyrm', race: 'Aberrations', cls: 'brawler', rarity: 'epic', count: 1, hp: 250, atk: 19, armor: 20,
       range: 20, speed: 26, aspd: 1.4, cost: 5, sprite: 'cel_broodwyrm', weapon: 'bite', tierMul: [1, 1.4, 1.82], body: 'serpent', rad: [12, 13, 15], poise: 40, resist: { acid: 1 }, passive: 'broodwyrm', biomes: ['caves', 'grotto'],
 keenAcid: true, sweep: 'swipe', softFlash: true, // (keenAcid: its acid does not slow; sweep: mobbed by small ones its head scythes across those before it)
@@ -1008,7 +1008,7 @@ keenAcid: true, sweep: 'swipe', softFlash: true, // (keenAcid: its acid does not
     api.channel(u, 0.42, (api, u, dt, el) => {
       const s = Math.min(1, el / 0.32); u.x = sx + (v.x - 6 * Math.sign(v.x - sx || 1) - sx) * s; u.y = sy + (v.y - sy) * s; // (no u.z: off the ground a channel's clock stands still, and the leap took 4 to 5 s; the arc is the picture's own, js/eight/skullhermits.js)
       if (!done && el >= 0.32) { done = true; if (!v.alive) return;
-        const before = v.alive; api.damage(u, v, C.ap(u) * 1.8, { crit: 1 }); if (v.manaMax) v.mana = 0; C.burst(api, v.x, v.y, v.spr.h * 0.7, '#7ad8ff', 8);
+        const before = v.alive; api.damage(u, v, C.ap(u) * 1.8, { crit: 1 }); if (v.manaMax) api.sapMana(u, v, v.manaMax); C.burst(api, v.x, v.y, v.spr.h * 0.7, '#7ad8ff', 8);
         if (tier >= 2) C.stun(api, v, 1); if (tier >= 3) C.heal(api, u, u.maxhp * 0.3);
         if (tier >= 3 && before && !v.alive && api.summon) { const w = api.summon(u, 'intellect_devourer', 1, v.x, v.y, {}); if (SK && w) SK.born(api.B, w); }
         api.S.play('splat'); }
@@ -1040,7 +1040,7 @@ keenAcid: true, sweep: 'swipe', softFlash: true, // (keenAcid: its acid does not
       if (u.stun > 0) return;
       const tier = u.tier || 1, drain = [4, 7, 9][tier - 1], r = [80, 95, 105][tier - 1];
       u._cone = (u._cone || 0) - dt; let sip = false;
-      for (const v of api.enemies(u)) if (v.manaMax && C.inCone(u, v, r, 0.55)) { if (v.mana > 0) sip = true; v.mana = Math.max(0, v.mana - drain * dt); if (tier >= 3) v.atkT = Math.max(v.atkT || 0, (v.atkT || 0) + dt * 0.25); }
+      for (const v of api.enemies(u)) if (v.manaMax && C.inCone(u, v, r, 0.55)) { const was = v.mana; if (api.sapMana(u, v, drain * dt) && was > 0) sip = true; if (tier >= 3) v.atkT = Math.max(v.atkT || 0, (v.atkT || 0) + dt * 0.25); }
       if (sip && G.StalkEyes) G.StalkEyes.drain(u, r); // (now and then that is seen: js/watcher.js)
       if (u._cone <= 0) { u._cone = 0.18; const a = (u.face > 0 ? 0 : Math.PI) + (Math.random() - 0.5) * 1.0, d = 20 + Math.random() * r;
         api.B.parts.length < 1400 && api.B.parts.push({ k: 'p', x: u.x + Math.cos(a) * d, y: u.y + Math.sin(a) * d * 0.6, z: C.eyeZ(u) * (1 - d / r * 0.7), vx: 0, vy: 0, vz: 0, life: 0.4, c: tier >= 3 ? '#ffb0b0' : '#e8e0ff', s: 1, g: 0, fade: 1 }); }
@@ -1088,7 +1088,7 @@ keenAcid: true, sweep: 'swipe', softFlash: true, // (keenAcid: its acid does not
     const X = spun(u), hung = [], weak = []; if (X) X.act(api.B, u, 'fan', 0.95);
     const cp = api.castPt(u); if (!X) api.castFlash(u, '#c070ff', 10); for (let i = X ? 16 : 0; i < 26 && api.B.parts.length < 1400; i++) { const a = dir + (Math.random() - 0.5) * 1.1, v = 140 + Math.random() * 60; api.B.parts.push({ k: 'p', x: cp.x, y: cp.y, z: cp.z, vx: Math.cos(a) * v, vy: Math.sin(a) * v * 0.6, vz: 0, life: r / v, c: i % 3 ? '#b070ff' : '#f0d0ff', s: 2, g: 0, fade: 1 }); }
     api.S.play('zap');
-    for (const v of api.enemies(u)) if (v === far || C.inCone(u, v, r, 0.6, dir)) { api.damage(u, v, hurt, {}); if (v.manaMax) v.mana *= 0.5; if (!v.alive) continue; if (n > 0 && v.hp < v.maxhp * SP.below && tieable(api, v)) weak.push(v); hung.push([v, d]); }
+    for (const v of api.enemies(u)) if (v === far || C.inCone(u, v, r, 0.6, dir)) { api.damage(u, v, hurt, {}); if (v.manaMax) api.sapMana(u, v, v.mana * 0.5); if (!v.alive) continue; if (n > 0 && v.hp < v.maxhp * SP.below && tieable(api, v)) weak.push(v); hung.push([v, d]); }
     const P = dearest(weak).slice(0, n); for (const [v] of hung) if (!P.includes(v)) C.stun(api, v, d); for (const v of P) tie(api, u, v, tier);
     if (X) X.fan(api.B, u, hung.filter((q) => !P.includes(q[0])), r, dir);
   };

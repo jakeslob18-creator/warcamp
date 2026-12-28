@@ -1376,6 +1376,9 @@ The intro plays before every new run. The Clear button sits right above the UNIT
 ## v0.9.172
 In the last picture of the ending the new emperor comes apart into a mass of darkness and purple souls that keeps flowing from one emperor's shape into another's. The four final bosses are equally strong now, all like Vexhara, and their cards show their real numbers. Shapeshifters' descriptions have a small plus that shows their other shape, and in a fight they show the shape they are in; they can't be swallowed whole any more: they burst out transformed. The Dragonkin has 25 / 30 / 35 % armor. Packs look the same in light graphics as in full. A treasure on the map just says Treasure.
 
+## v0.9.173
+Aberrations can drain the mana of one and the same enemy for 3 seconds at most, until it has cast its ability; they have a little more health and attack for it. The Dragonkin reaches much further with his staff, strikes what flies over him and stays on the move. The forest battlefields have the same grass border at the top as at the bottom. On the map the place you have just been to is greyed out like the others.
+
 ## Next up / ideas
 - More spells and relics, and more map events
 - Real boss fights for each stage and the demon lord

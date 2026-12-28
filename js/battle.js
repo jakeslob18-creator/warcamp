@@ -297,6 +297,10 @@ G.Battle = function (cfg) {
   const MANA = (G.MANA = G.MANA || { hit: { tank: 5, melee: 6.5, ranged: 9.5 }, time: { tank: 1.6, melee: 1.6, ranged: 1.4 }, hurt: { tank: 52, melee: 46, ranged: 26 }, kill: 6, fell: 4, pack: 0.5 /* (time: half as much for each of a pack of three or more, or every rat would have its turn) */ } /* (before: 10 a blow, 40 for all its health, 8 a kill for everyone) */);
   const manaRole = (u) => (rngd(u) ? 'ranged' : u.def.cls === 'tank' ? 'tank' : 'melee');
   const gainMana = (u, amt, src) => { if (!u.manaMax || !(amt > 0)) return; const m = Math.min(u.manaMax - u.mana, amt * (u.status && u.status.shock > 0 ? SHOCK_MANA : 1)); if (m <= 0) return; u.mana += m; if (B.manaLog) { const L = u._ml || (u._ml = { hit: 0, time: 0, hurt: 0, kill: 0, cast: 0 }); L[src] += m; } };
+  // MANA DRAINED (user, 27 Dec: "Abberations mana drain should be capped after a certain amount of time when hitting the same exact unit over and over, so that in a 1v1 the other unit gets to cast at least once"): one and the same foe is drained by one
+  // and the same unit for G.SAP.sec seconds, counted from its first drop; then its mind is closed to that one until it has cast its ability. sapMana(src, t, amt): takes amt, and says whether it could
+  G.SAP = G.SAP || { sec: 3 };
+  const sapMana = (src, t, amt) => { if (!t.manaMax) return false; if (src) { const M = t._sap || (t._sap = new Map()), t0 = M.get(src); if (t0 == null) M.set(src, B.time); else if (B.time - t0 > G.SAP.sec) return false; } t.mana = Math.max(0, t.mana - amt); return true; };
   const manaHit = (u, k = 1) => gainMana(u, MANA.hit[manaRole(u)] * k, 'hit'); // (k: a blow that took longer is worth more)
   const label = (u, s) => FX.text(u.x, u.y - u.alt - u.z - u.spr.h - 10, s, '#9ad0ff', 0.9);
   function runPassive(u, hook, a, b) {
@@ -455,7 +459,7 @@ G.Battle = function (cfg) {
     if (src && src.alive) {
       const ls = src.ls + buffSum(src, 'ls'); if (ls) healQ(src, eff * ls, src);
       if (src.burnHit && !o.fire && t.alive) applyStatus(t, 'burn', src.burnHit, 0, src);
-      if (src.manaDrain && t.manaMax && !o.again) { /* (again: the same breath still pouring over it, js/units/celestial.js: that is one hit, not ten) */ t.mana = Math.max(0, t.mana - src.manaDrain); if (src.mindBreak && t.mana <= 0 && t.hp > 0 && !t.stunImm && !(t._mindT > B.time)) { t._mindT = B.time + 5; stunU(t, 1.5); FX.text(t.x, t.y - t.alt - t.z - t.spr.h - 8, 'MIND BROKEN', '#d08aff', 1); } } // (at most once in 5 s)
+      if (src.manaDrain && t.manaMax && !o.again) { /* (again: the same breath still pouring over it, js/units/celestial.js: that is one hit, not ten) */ const got = sapMana(src, t, src.manaDrain); if (got && src.mindBreak && t.mana <= 0 && t.hp > 0 && !t.stunImm && !(t._mindT > B.time)) { t._mindT = B.time + 5; stunU(t, 1.5); FX.text(t.x, t.y - t.alt - t.z - t.spr.h - 8, 'MIND BROKEN', '#d08aff', 1); } } // (at most once in 5 s)
       if (src.sr && t !== src) G.SR.hit(B.api, src, t, eff, o);
     }
     { const f = () => runPassive(t, 'onDamaged', src, eff); if (o.dust && t.hp <= 0 && t._heads && G.Deaths) { o = Object.assign({}, o, { dz: G.Deaths.dust(B, t, src, o, t.hp + eff) }); FX.quiet(f); } else f(); } // (a hydra goes to dust with all the heads it had)
@@ -882,7 +886,7 @@ G.Battle = function (cfg) {
     u._mwT = (u._mwT || 0) + dt; if (u._mwT > 1.2) { if (A.far && d <= A.far) { u._mwT = 0; return true; } u._rush = B.time + 0.1; } return false; }
   function cast(u) { withCtx('a', u, () => atBody(u, () => castU(u))); }
   function castU(u) {
-    const ab = u.def.ability, t = u.tgt, T2 = u.tier >= 2, T3 = u.tier >= 3, AP = u.atk * u.ap; u.mana = 0; if (B.manaLog) (u._ml || (u._ml = { hit: 0, time: 0, hurt: 0, kill: 0, cast: 0 })).cast++;
+    const ab = u.def.ability, t = u.tgt, T2 = u.tier >= 2, T3 = u.tier >= 3, AP = u.atk * u.ap; u.mana = 0; u._sap = null; if (B.manaLog) (u._ml || (u._ml = { hit: 0, time: 0, hurt: 0, kill: 0, cast: 0 })).cast++;
     label(u, ab.name + (u.tier > 1 ? (T3 ? ' III' : ' II') : '')); u._castV = B.time; u._hm = null; // (a caster thrusts its staff or its hand out with it: js/eight.js poseOf)
     // one that strikes all around: the body draws back for it, and it goes off as the blow lands (a channel of a moment, on its feet)
     const look = aoeCast(u, ab.id, t); if (look) { if (t && t.alive) faceTo(u, t.x, 1); aoe(u, look, G.AOE.wind); if (look === 'spin') { u.spinFor = G.AOE.turn.spin; u.spinRate = 21; u.spinTrail = 1; }
@@ -1076,7 +1080,7 @@ G.Battle = function (cfg) {
     if (u._chT !== t) { u._chT = t; u._chase = d > reach * 0.95; }
     const away = ((t.mvx || 0) * (t.x - u.x) + (t.mvy || 0) * (t.y - u.y)) / (d || 1); // how fast the target is pulling away
     if (u._chase) { const stop = away > 3 ? Math.max(reach * 0.78, (u.rad + t.rad) * 0.85 + 2) : reach * 0.95; if (d <= Math.min(stop, reach * 0.95)) u._chase = false; }
-    else if (d > reach) u._chase = true; // (it settles at 95 % of its reach and goes after it again only past the whole of it, or it would shuffle on the spot)
+    else if (d > reach * (u.def.press && away > 3 ? u.def.press : 1)) u._chase = true; // (press: one with a long arm stays on the heels of whoever gives ground, instead of waiting till it is out of his reach) (it settles at 95 % of its reach and goes after it again only past the whole of it, or it would shuffle on the spot)
     return u._chase;
   }
   // Money units are here for the pay, and the dead don't collect. When it looks grim (badly hurt with a foe at hand, or the
@@ -2251,7 +2255,7 @@ G.ELDER = 0.25; // the Elder Wyrm's share of the other Dragonkind's attack and h
     summon, transform: (u, id, o) => doTransform(u, id, o || {}), mimic, copyable, faceWorth, finalOne: (id) => ENDS.has(id), copyOf: (v) => [FIRST[v.def.id] || v.def.id, Math.max(1, Math.min(3, v.asT || (v.card && v.card.tier) || v.tier || 1))],
     channel: (u, dur, fn) => { u.channel = { id: 'custom', t: dur, tick: 0, fn, el: 0 }; },
     buff: (u, k, v, t, src) => addBuff(u, k === 'hot' ? { k, v, t, by: CREDIT || ACTOR || undefined } : { k, v, t }, src === undefined ? abilSrc() : src), // heal-over-time remembers its healer (stats); the same ability's buff refreshes rather than stacks
-    charm, swallow, burrow, fear, hug, skyPrey, skyLeap,
+    charm, swallow, burrow, sapMana, fear, hug, skyPrey, skyLeap,
     toss: (src, v, vx, vy, vz) => { if (!v || !v.alive || v.pin) return; v.vx = vx; v.vy = vy; v.vz = vz; v.z = Math.max(v.z, 1); v.tossBy = src || null; }, // hurl a unit: it crashes into its friends where it lands
     enemies: enemiesOf, allies: alliesOf, dist, gap: reachDist, flying, // (gap: how far apart for a blow. Two large bodies are kept apart by their length, not by their rad: whoever asks 'is it in my reach?' asks this, or a whirl beside a hydra cuts nothing, user 26 Dec)
     nearest: (u, list) => (list || []).reduce((b, v) => (!b || dist(u, v) < dist(u, b) ? v : b), null),

@@ -817,8 +817,7 @@ G.Terrain = function (biomeIdx, seed, opts = {}) {
   const RIM = { ash: '#c0461a', magma: '#ff6a1a', hell: '#ff5a1a', throne: '#ff4a10', styx: '#3ac478', ice: '#bfe8ff', cobble: '#4a5060' }[STYLE];
   const backCv = wide(`fb${STYLE}:${seed}:${W}x${H}`, () => {
     const [c, gg] = A.canvas(W, H), Rr = A.rng((seed || 1) + 17), P = A.pen(gg);
-    if (STYLE === 'lush') { for (let x = -10; x < W + 10; x += 9 + Rr() * 8) P.e(x, 6 + Rr() * 14, 13 + Rr() * 9, 10 + Rr() * 6, Rr() < 0.5 ? FR[0] : FR[1]);
-      for (let x = -10; x < W + 10; x += 14) P.e(x + Rr() * 6, 2 + Rr() * 8, 6, 4, '#2a5a20'); }
+    if (STYLE === 'lush') { /* the meadow's edge: topGrass, below */ }
     else if (STYLE === 'snow') for (let x = -6; x < W + 6; x += 10 + Rr() * 8) { const h = 26 + Rr() * 16, y0 = 4 + Rr() * 8; for (let k = 0; k < 3; k++) { const w = 4 + k * 3; P.p([[x, y0 + k * 7 - 6], [x + w, y0 + k * 7 + 6], [x - w, y0 + k * 7 + 6]], k % 2 ? FR[0] : FR[1]); P.e(x, y0 + k * 7 - 3, w * 0.5, 1.2, '#cfdde8'); } P.r(x - 1, y0 + 20, 2, h - 20, FR[0]); }
     else { // jagged rock ridge / cave ceiling with stalactites, and a matching ledge at the bottom
       const ridge = (top) => { const pts = top ? [[0, 0]] : [[0, H]]; for (let x = 0; x <= W; x += 6 + Rr() * 10) pts.push([x, top ? 8 + Rr() * 18 : H - 4 - Rr() * 9]); pts.push([W, top ? 0 : H]); P.p(pts, FR[0]);
@@ -829,6 +828,10 @@ G.Terrain = function (biomeIdx, seed, opts = {}) {
     }
     return c;
   });
+  // the forest's meadow ends at the top as it does at the bottom, in a fringe of dark grass that bends with the wind (user, 28 Dec: "Use the grass borders that are on the bottom part of the map in the forest battle maps for the top portion as well,
+  // instead of the green blobs": those were dark crowns behind the trees)
+  const TOPG = 15; let topCv = null; const topGrass = (ctx, time) => { if (!topCv) topCv = wide(`ft${STYLE}:${W}`, () => { const [c, gg] = A.canvas(W, TOPG), Rr = A.rng(93), P = A.pen(gg); for (let x = 0; x < W; x += 2) { const h = 3 + Rr() * 10; P.l(x, -1, x + (Rr() - 0.5) * 4, h - 1, 1.4, Rr() < 0.5 ? '#163e12' : '#1e5018'); if (Rr() < 0.1) P.e(x, h - 1, 1.2, 1, '#2e6a22'); } return c; });
+    const w = T.windAt(time), kg = (w * 0.9 + Math.sin(time * 1.3) * 0.15 * Math.abs(w)) * 0.12; ctx.save(); ctx.transform(1, 0, kg, 1, 0, 0); ctx.drawImage(topCv, 0, 0); ctx.restore(); };
   const shadeCv = wide(`fs${STYLE}:${W}x${H}`, () => {
     const [c, gg] = A.canvas(W, H);
     let gr = gg.createLinearGradient(0, 0, 0, 62); gr.addColorStop(0, FR[2] + (CAVE ? 0.7 : 0.55) + ')'); gr.addColorStop(1, FR[2] + '0)'); gg.fillStyle = gr; gg.fillRect(0, 0, W, 62);
@@ -1244,7 +1247,7 @@ G.Terrain = function (biomeIdx, seed, opts = {}) {
       ctx.globalAlpha = 1;
     }
     drawWater(ctx, time);
-    G.Kept.layer(ctx, backCv); // far silhouettes behind the tree line
+    if (STYLE === 'lush') topGrass(ctx, time); else G.Kept.layer(ctx, backCv); // far silhouettes behind the tree line
     // props and tree lines together, back to front by base y, so a trunk never paints over a bush standing in front of it
     const items = T.decor.concat(T.trees).sort((p, q) => p.y - q.y);
     for (const o of items) {
