@@ -1349,6 +1349,10 @@ Sound on iPhones (js/sound.js). The effects and the music only asked the browser
 ## v0.9.164
 A den beast's details (js/bounty.js row): the bounty and the chance to tame stand on two small scraps of parchment, torn on every side and only as wide as their words, instead of one bar across the whole page. Where there is little room the gem's name is shortened first; the chance to tame is always shown.
 
+## v0.9.165
+HOTFIX: since v0.9.161 every damage spell of the player did nothing (js/battle.js damage(): the dread of the crown asked the spell for its unit). All 44 spells are now cast on all nine lands before each release (work/spellcheck.js). A timed effect begun by another one in the middle of a step is no longer forgotten (js/battle.js update): Blight's poison clouds appear at last.
+The map (js/ui.js MapScene): a taken place is dark and carries a small flat sign with our flag over the icon of what stood there, no pole and no wind; no flag on the boss; a den's bounty hangs on the lower rim of its node.
+
 ## Next up / ideas
 - More spells and relics, and more map events
 - Real boss fights for each stage and the demon lord

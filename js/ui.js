@@ -789,7 +789,7 @@ G.TitleScene = () => {
         G.prose(c, `Your current run${info ? ` (at ${info.where}, ${info.units} unit${info.units === 1 ? '' : 's'}, $${info.money})` : ''} will be deleted. This can't be undone.`, PX + 18, PY + 45, PW - 36, { col: '#f0e4c8', h: 54 });
         G.button(c, 'Keep my run', PX + 18, PY + PH - 50, 147, 38, '#3d6bff', () => { confirmNew = false; }, { size: 15 });
         G.button(c, 'Start new', PX + PW - 165, PY + PH - 50, 147, 38, '#c0402a', startNew, { size: 15 });
-        G.txt(c, 'v0.9.164', G.W / 2, G.H - 12, '#a098b0', 10, 'center'); return;
+        G.txt(c, 'v0.9.165', G.W / 2, G.H - 12, '#a098b0', 10, 'center'); return;
       }
       if (has) { // a run in progress: Continue is the big button; New Run sits apart below it, smaller, and asks first
         G.button(c, 'Continue', G.W / 2 - 90, 182 + oy, 180, 36, '#3d6bff', () => G.continueRun(), { size: 15 }); // (js/resume.js)
@@ -802,7 +802,7 @@ G.TitleScene = () => {
       // the three saves, bottom right: small tabs like those of the records page; over them what the chosen one holds
       { const w = 62, h = 22, y = G.H - h - 9; let x = G.W - 8 - RN.slots * (w + 4) + 4; const I = RN.saveInfo(), note = I ? (I.over ? `Fallen at ${I.where}` : `${I.where} · ${I.units} unit${I.units === 1 ? '' : 's'} · $${I.money}`) : 'Empty'; G.txt(c, note, G.W - 9, y - 9, I ? '#e8dcc0' : '#a89cb4', G.bodyPx('note', 10), 'right');
         for (let k = 1; k <= RN.slots; k++, x += w + 4) { const on = k === RN.slot; G.button(c, `Save ${k}`, x, y, w, h, on ? '#b08a2a' : '#4a3e58', () => { if (!on) RN.useSlot(k); }, { size: 11 }); if (!on && RN.hasSave(k)) { c.fillStyle = '#140c10'; c.fillRect(x + w - 8, y - 2, 6, 6); c.fillStyle = '#ffd23a'; c.fillRect(x + w - 7, y - 1, 4, 4); } } } // (a gold stud: a run waits in there)
-      G.txt(c, 'v0.9.164', G.W / 2, G.H - 12, '#a098b0', 10, 'center'); if (G.Menu.slow) G.hit(G.W / 2 - 34, G.H - 22, 68, 22, { click: () => G.Menu.slow() }); // (js/slowlog.js)
+      G.txt(c, 'v0.9.165', G.W / 2, G.H - 12, '#a098b0', 10, 'center'); if (G.Menu.slow) G.hit(G.W / 2 - 34, G.H - 22, 68, 22, { click: () => G.Menu.slow() }); // (js/slowlog.js)
     },
   };
 };
@@ -1142,7 +1142,7 @@ G.MapScene = (o = {}) => {
         const n = Math.max(2, Math.round((d - 26) / 6.5)); for (let pass = 0; pass < 2; pass++) for (let i = 0; i <= n; i++) { const q = (13 + (d - 26) * i / n) / d, px = Math.round(x1 + (x2 - x1) * q) - 1, py = Math.round(y1 + (y2 - y1) * q) - 1;
           if (!pass) { c.fillStyle = live ? 'rgba(255,236,170,0.8)' : 'rgba(255,244,218,0.62)'; c.fillRect(px - 1, py - 1, 5, 5); } else { c.fillStyle = walked ? '#a81c10' : live ? '#2a1608' : '#4a2f18'; c.fillRect(px, py, 3, 3); } }
       }
-      const labels = [], notes = []; G._mapLabels = []; G._mapNodes = [];
+      const labels = [], notes = [], flags = []; G._mapLabels = []; G._mapNodes = [];
       for (const n of nodes) {
         const [x, y] = pos(n), cur = n.id === RN.s.node, can = next.has(n.id), vis = RN.s.visited.includes(n.id);
         const r = n.type === 'boss' ? 19 : 14, pul = can ? 1 + Math.sin(t * 5) * 0.1 : 1; G._mapNodes.push({ id: n.id, x, y, r });
@@ -1151,12 +1151,12 @@ G.MapScene = (o = {}) => {
           c.fillStyle = gl; c.beginPath(); c.arc(x, y, r + 15, 0, 7); c.fill(); }
         c.fillStyle = 'rgba(0,0,0,0.35)'; c.beginPath(); c.ellipse(x + 2, y + r * 0.8, r, r * 0.4, 0, 0, 7); c.fill();
         c.fillStyle = '#140c10'; c.beginPath(); c.arc(x, y, r * pul + 2, 0, 7); c.fill();
-        c.fillStyle = cur ? '#ffd23a' : can ? '#fff4dc' : vis ? '#8a7a60' : '#d2bc90'; c.beginPath(); c.arc(x, y, r * pul, 0, 7); c.fill();
+        const own = vis && RN.s.inBattle !== n.id && (n.type !== 'boss' || RN.s.bossCleared); /* (taken: dark, our flag on it) */ c.fillStyle = cur ? '#ffd23a' : can ? '#fff4dc' : vis ? '#8a7658' : '#d2bc90'; c.beginPath(); c.arc(x, y, r * pul, 0, 7); c.fill();
         if (can) { const on = sel === n; if (on) { c.strokeStyle = '#140c10'; c.lineWidth = 6; c.beginPath(); c.arc(x, y, r * pul + 5, 0, 7); c.stroke(); } c.strokeStyle = on ? G.sg('#7dff8a') : '#ffd23a'; c.lineWidth = on ? 3.5 : 2; c.beginPath(); c.arc(x, y, r * pul + (on ? 5 : 4), 0, 7); c.stroke(); }
-        const s = n.type === 'boss' ? 26 : 18; c.globalAlpha = can || cur ? 1 : 0.65; c.drawImage(G.icons[ICON[n.type]], x - s / 2, y - s / 2, s, s); c.globalAlpha = 1;
+        const s = n.type === 'boss' ? 26 : 18; c.globalAlpha = can || cur ? 1 : own ? 0.9 : 0.65; c.drawImage(G.icons[ICON[n.type]], x - s / 2, y - s / 2 + (own ? 2 : 0), s, s); c.globalAlpha = 1; if (own && !cur) { c.fillStyle = 'rgba(16,8,14,0.45)'; c.beginPath(); c.arc(x, y, r, 0, 7); c.fill(); } if (own) flags.push([x, y, r, n]);
         const den = denCard(n); // a beast den: ring in the beast's rarity colour; hover / hold shows the card you can tame
         if (den) { c.strokeStyle = G.RAR[G.UNITS[den.id].rarity].color; c.lineWidth = 1.5; c.globalAlpha = can || cur ? 1 : 0.7; c.beginPath(); c.arc(x, y, r * pul + 1, 0, 7); c.stroke(); c.globalAlpha = 1; }
-        if (den && den.bounty) { const nw = G.Bounty.noteW(c, den.bounty), N = { x: Math.round(Math.min(G.W - nw - 4, x + r * 0.5)), y: Math.round(Math.max(33, y - r - 7)), w: nw, h: G.Bounty.NOTE_H, b: den.bounty, dim: !can, den, click: can ? (peek ? () => choose(n) : () => enter(n)) : null }; notes.push(N); } // (the price on its head, pinned to it)
+        if (den && den.bounty) { const nw = G.Bounty.noteW(c, den.bounty), N = { x: Math.round(Math.max(4, Math.min(G.W - nw - 4, x - nw / 2))), y: Math.round(y + r - 3), w: nw, h: G.Bounty.NOTE_H, b: den.bounty, dim: !can, den, click: can ? (peek ? () => choose(n) : () => enter(n)) : null }; for (const m of nodes) if (m !== n) { const [qx, qy] = pos(m); if (Math.abs(qx - x) < nw / 2 + 14 && qy > y && qy - 16 < N.y + N.h) { N.x = Math.round(Math.min(G.W - nw - 4, x + r * 0.55)); N.y = Math.round(y + r * 0.2); break; } } /* (another place right below: beside it, not across that one) */ notes.push(N); } // (the price on its head, hung on its lower rim. User, 27 Dec: "Have the bounty board sit on the bottom of the tame node")
         const ntip = den ? null : !RN.s.visited.includes(n.id) ? tipOf(n) : null; // (a treasure node's tip)
         if (can) { const click = peek ? () => choose(n) : () => enter(n); labels.push({ n, x, y, r, click, den, ntip }); G.hit(x - r - 6, y - r - 6, r * 2 + 12, r * 2 + 12, { click, info: den || ntip || undefined }); }
         else if (den || ntip) G.hit(x - r, y - r, r * 2, r * 2, { info: den || ntip });
@@ -1165,8 +1165,8 @@ G.MapScene = (o = {}) => {
           c.strokeStyle = '#ffd23a'; c.lineWidth = 2; c.beginPath(); c.arc(x, y, r * (1 + Math.sin(t * 5) * 0.1) + 4, 0, 7); c.stroke(); labels.push({ n, x, y, r, click });
           G.hit(x - r - 6, y - r - 6, r * 2 + 12, r * 2 + 12, { click }); }
       }
-      // whose land it is: our flag on every place taken, theirs over the stage's boss. Over the very last one flies one that used to be ours (js/story.js)
-      if (G.CampFlag && G.Story) for (const n of nodes) { const own = RN.s.visited.includes(n.id) && RN.s.inBattle !== n.id && (n.type !== 'boss' || RN.s.bossCleared); if (!own && n.type !== 'boss') continue; const [x, y] = pos(n), r = n.type === 'boss' ? 19 : 14, end = RN.s.stage >= G.BIOMES.length - 1; G.CampFlag(c, own || end ? 0 : 1, x + (own ? r * 0.62 : -r * 0.8), y - r * 0.45, own ? 17 : 24, AIR, t + n.col * 0.7 + n.y * 3, own, own ? G.Story.wear() : end ? 4 : 0); }
+      // whose land it is: a small flat sign with our flag on every place taken, over the icon of what stood there (user, 27 Dec: "no flag post and flag moving ... just a smaller flag icon sitting over the node icon. It can be 2d sat on like the nodes themselves"; none on the boss before he is beaten)
+      if (G.flagSign && G.Story) for (const [x, y, r] of flags) { const F = G.flagSign(Math.min(1, G.Story.wear())); /* (so small a cloth can't be torn much and still be known) */ c.drawImage(F, Math.round(x - F.width / 2), Math.round(y - r * 0.62 - F.height / 2 + 2)); }
       if (!peek && G.Guide && G.scene.isMap) { const N = {}; for (const n of nodes) { if (n.id === RN.s.node || RN.s.visited.includes(n.id)) continue; const [x, y] = pos(n), r = n.type === 'boss' ? 21 : 16, w = next.has(n.id) ? -9 : n.col; if (!N[n.type] || w < N[n.type].w) { N[n.type] = [x - r, y - r, r * 2, r * 2]; N[n.type].w = w; } } G.Guide.at('map', { nodes: N, board: [MX, MY, MW, MH] }); } // (js/guide.js)
       // labels last, on top, each where it covers no other node or label (placeTags); a tag can be tapped like its node
       for (const L of labels) { const den = L.den; L.lab = labOf(L.n); L.lc = den ? G.RAR[G.UNITS[den.id].rarity].color : '#fff'; }

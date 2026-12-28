@@ -434,7 +434,7 @@ G.Battle = function (cfg) {
         if (!(t._immT > B.time)) { t._immT = B.time + 0.5; B.texts.push({ x: t.x, y: t.y - (t.alt || 0) - (t.z || 0) - t.spr.h * 0.5 - 6, s: 'IMMUNE', c: '#7a7484', sz: 1, t: 0.9, vy: -22 }); }
         return 0; } }
     if (type === 'lightning' && t.alt < 4 && t.z < 3 && !o.noFire) T.ignite(t.x, t.y, 4, 0.45); // a lightning strike sets the grass alight
-    { const w = src || CREDIT || ACTOR; if (w && w.team !== t.team) { if (t.def.emperor) eff *= 1 - G.DREAD.less * alone(w); else if (w.def.emperor) eff *= 1 + G.DREAD.hurt * alone(t); } } // (the dread of the crown)
+    { const w = src || CREDIT || ACTOR; if (w && w.def && w.team !== t.team) { /* (w.def: a unit. The player's spells are credited to 'spells', a word: without this every one of them broke off here, v0.9.161 to v0.9.164) */ if (t.def.emperor) eff *= 1 - G.DREAD.less * alone(w); else if (w.def.emperor) eff *= 1 + G.DREAD.hurt * alone(t); } } // (the dread of the crown)
     if (t.dmgRed) eff *= 1 - t.dmgRed;
     if (t.shroud) eff = shrouded(t, eff);
     if (eff <= 0) return 0;
@@ -2172,7 +2172,7 @@ G.ELDER = 0.25; // the Elder Wyrm's share of the other Dragonkind's attack and h
   B.update = (dt) => {
     if (!B.started) { T.update(dt); FX.update(dt); B.stepRopes(dt); return; }
     B.time += dt; T.update(dt);
-    if (B.tickers && B.tickers.length) B.tickers = B.tickers.filter((k) => { try { return (k._by ? atBody(k._by, () => k(dt)) : k(dt)) !== false; } catch (e) { warnOnce('ticker', e); return false; } }); // timed spell effects
+    if (B.tickers && B.tickers.length) { const L = B.tickers; B.tickers = []; /* (what one of them begins meanwhile, a cloud where Blight's prey fell, goes on from the next step; it used to be forgotten) */ B.tickers = L.filter((k) => { try { return (k._by ? atBody(k._by, () => k(dt)) : k(dt)) !== false; } catch (e) { warnOnce('ticker', e); return false; } }).concat(B.tickers); } // timed spell effects
     if (B.soulQ) G.Souls.step(B.api); // (js/units/soulmonger.js)
     if (B.hawks) G.HawkCall.step(B.api); // (js/units/rangerhawk.js)
     if (!B.over) for (const u of B.units) if (u.manaMax && u.alive && !u.gone && !u.channel && !(u.status.frozen > 0) && !(u.status.stone > 0)) gainMana(u, MANA.time[manaRole(u)] * (u.def.count > 2 ? MANA.pack || 1 : 1) * dt, 'time'); // (slowly over time, whatever it is kept from doing)
