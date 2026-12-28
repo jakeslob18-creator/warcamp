@@ -693,12 +693,12 @@ G.Battle = function (cfg) {
     if (t._sx && o.aim && Math.abs(o.aim.x - t.x) < 70) o.aim = { x: o.aim.x - t._sx * 0.7, y: o.aim.y }; // (thrown at a big body, about its middle: atBody)
     const mz = u._stk && G.StalkEyes ? G.StalkEyes.fire(u, t) : null; if (mz) { o.eye = mz.col; o.ei = mz.i; } // (the Gallows Squid: seen to leave the very eye that fires, in its colour: js/watcher.js bolt; the shot itself goes as it would unseen)
     let sx = u.x + (u.saddle ? Math.sign(t.x - u.x) : u.face) * 4, sy = u.y, sz = u.alt + u.z + u.spr.h * (u.def.bowH || 0.6);
-    const d = Math.hypot(t.x - sx, t.y - sy), sp = o.speed || 220, fl = Math.max(0.12, d / sp) + (o.lead ? Math.max(0, o.lead - 0.1) : 0); // (lead: a drawn-out throw, its def's shotBlow)
+    const d = Math.hypot(t.x - sx, t.y - sy), sp = o.speed || 220, fl = o.ray ? G.RAY.gather : Math.max(0.12, d / sp) + (o.lead ? Math.max(0, o.lead - 0.1) : 0); // (lead: a drawn-out throw, its def's shotBlow)
     const wa = o.kind === 'weapon' && !o.aim && t.alive && G.Wounds ? G.Wounds.aim(t) : null; if (wa) { o.ox = wa.x * (t._sv.sg < 0 ? -1 : 1); o.ad = wa.d; } // (a thrown weapon goes at some part of it, a wing as well as the chest: js/wounds.js)
     const tx = o.aim ? o.aim.x : t.x + t.mvx * fl + (wa ? o.ox : 0), ty = o.aim ? o.aim.y : t.y + t.mvy * fl;
     const tz = o.aim ? 0 : wa ? Math.max(2, t.alt + t.z - wa.y) : t.alt + t.z + t.spr.h * 0.5;
     // a caster's magic leaves the head of its staff, or its hand (js/castfx.js): it gathers there while the arm comes forward, then flies, and lands at the very moment it always did
-    let hold = 0; if (!mz && u._cp && o.kind !== 'weapon' && G.Cast.is(u.def)) { const q = G.Cast.pt(u, B); if (q.drawn) { sx = q.x; sz = q.z; hold = o.lead ? Math.min(o.lead, fl - 0.08) : Math.min(o.basic ? 0.145 : 0.1, fl * 0.5); } }
+    let hold = 0; if (o.ray) { o.arc = 0; o.look = G.Cast.gather; } if (!mz && u._cp && o.kind !== 'weapon' && G.Cast.is(u.def)) { const q = G.Cast.pt(u, B); if (q.drawn) { sx = q.x; sz = q.z; hold = o.ray ? fl * 0.99 : o.lead ? Math.min(o.lead, fl - 0.08) : Math.min(o.basic ? 0.145 : 0.1, fl * 0.5); } }
     if (u.rangerK && o.dmg && !o.aoe) o.dmg *= 1 + u.rangerK * Math.min(1, d / Math.max(1, u.range));
     B.proj.push(Object.assign({ x: sx, y: sy, z: sz, sx, sy, sz, tx, ty, tz, t: 0, T: fl, arc: o.arc != null ? o.arc : d * 0.12, src: u, tgt: t, spin: 0, hold }, o));
     S.play(o.kind === 'arrow' ? 'bow' : o.kind === 'needle' ? 'thwip' : o.kind === 'spore' ? 'puff' : ['arcane', 'firebolt', 'fireball', 'bolt', 'frost', 'lightning', 'eye', 'radiant', 'acid', 'poison', 'sunray'].includes(o.kind) ? 'zap' : 'throw');
@@ -1600,6 +1600,7 @@ G.Battle = function (cfg) {
   // A sweep, a cleaving blow and an ability all go through aoe(); the painters have their poses for it (p.aoe; one that doesn't know it draws its usual blow)
 G.ELDER = 0.25; // the Elder Wyrm's share of the other Dragonkind's attack and health
   G.T3 = { bomb: 3, quakeR: 20, raise: 3, burst: 0.1, burstCap: 40 }; // (numbers of the species bonuses' third level: a Goblin's bomb = its attack x bomb; the Giants' shaken ground; the Undead's risen; the share of its health with which a burning enemy bursts)
+  G.RAY = G.RAY || { gather: 0.2, show: 0.2 }; // (def.ray, a basic attack that is a thin beam of light: how long it gathers at the staff, when it strikes, how long it is seen: js/castfx.js)
   G.WHIRL = G.WHIRL || { every: 0.2, dmg: [0.27, 0.33, 0.5], knock: 14, go: 0.4 }; // (the Berserker's whirl, 1.2s and from tier 2 on 1.6s of it: a cut every so often, x his attack; how hard it shoves; how fast he goes after them, x his speed)
   G.AOE = { wind: 0.18, // (how long an ability draws back before it lands; the sweeps have their own wind-up)
     after: { sweep: 0.26, swipe: 0.24, slam: 0.32, spin: 0.24, tail: 0.32, stomp: 0.34, burst: 0.42, wave: 0.42 }, // (how long the body takes to follow through and come home)
@@ -1900,7 +1901,7 @@ G.ELDER = 0.25; // the Elder Wyrm's share of the other Dragonkind's attack and h
       const hy = u.def.hybrid;
       if (rngd(u)) {
         u.swingKind = 'shot';
-        shoot(u, t, { kind: u.def.proj || 'arrow', dmg: u.atk * u.shotMul * (hy ? hy.shot || 1 : 1), speed: u.def.proj === 'rock' ? 170 : 230, lead: BL ? BL[0] : 0, crit: critRoll || (u.shotMul > 1 ? 1 : null), type: u.def.dmgType, basic: true, color: u.def.projColor, look: u.def.shotLook && u.def.shotLook(u),
+        shoot(u, t, { kind: u.def.proj || 'arrow', dmg: u.atk * u.shotMul * (hy ? hy.shot || 1 : 1), speed: u.def.proj === 'rock' ? 170 : 230, lead: BL ? BL[0] : 0, crit: critRoll || (u.shotMul > 1 ? 1 : null), type: u.def.dmgType, basic: true, ray: u.def.ray, color: u.def.projColor, look: u.def.shotLook && u.def.shotLook(u),
           knock: u.shotKnock || (u.shotMul > 1 ? 50 : 0), stun: u.shotStun || 0, pierceLine: !!u.shotPierce });
         u.shotMul = 1; u.shotStun = 0; u.shotKnock = 0; u.shotPierce = false;
       } else {
@@ -2189,7 +2190,7 @@ G.ELDER = 0.25; // the Elder Wyrm's share of the other Dragonkind's attack and h
       if (!p._dr && p.tgt && p.tgt.dodge && p.src && !p.aoe && !p.type && !p.fire && !p.explode && p.T - p.t < 0.11 && p.tgt.alive) p._dr = dodges(p.tgt, p.src, p.sx, p.sy, true);
       if (p.kind === 'fireball' || p.kind === 'meteor' || p.kind === 'firebolt') FX.fireBit(p.x, p.y - p.z, 0, p.kind === 'meteor' ? 3 : 1);
       else if (FX.PCOL[p.kind] && R() < 0.5) FX.mote(p.x, p.y, p.z, p.color || FX.PCOL[p.kind], 0.25);
-      if (s >= 1) { p.done = true; p.aoe && !p.src ? withCtx('c', p.credit || 'spells', () => explode(p.tx, p.ty, p.aoe, p.dmg, null, p)) : resolve(p); } }
+      if (s >= 1) { p.done = true; if (p.ray) G.Cast.ray(B, p); p.aoe && !p.src ? withCtx('c', p.credit || 'spells', () => explode(p.tx, p.ty, p.aoe, p.dmg, null, p)) : resolve(p); } }
     B.proj = B.proj.filter((p) => !p.done);
     for (const u of B.units) if (u.pin && u.alive) { u.x = u.pin[0]; u.y = u.pin[1]; if (u.def.rooted || u.def.passive === 'tentacle') { u.z = u.vx = u.vy = u.vz = 0; u.fall = null; } } // (whatever tugged at it this step, a rooted body stands where it stood)
     // plague rises

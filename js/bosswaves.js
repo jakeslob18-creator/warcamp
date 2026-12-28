@@ -156,7 +156,7 @@
     [ // 2-2 Rimeglass Grotto
       W("The Glacier's Heart", ['white_dragon', 2], [['ice_golem', 2], ['yeti', 1], ['ice_wolves', 2], ['ice_wolves', 1], ['wolves', 1]], 1, 0.91),
       W('Court of the Frost Jarl', ['frost_giant', 2], [['frost_giant', 1], ['hill_giant', 2], ['ogre', 2], ['ice_wolves', 2]], 1, 1.25),
-      W('The Long Wake', ['death_knight', 2], [['draugr', 1], ['skeletons', 2], ['skeleton_archers', 2]], 1, 1.1),
+      W('The Long Wake', ['death_knight', 2], [['draugr', 1], ['skeletons', 2], ['skeleton_archers', 2]], 1, 0.96), // (1.1 until v0.9.170: the Pallbearer reaches further now)
     ],
     [ // 2-3 Magma Veins
       W('The Molten Heart', ['lava_golem', 3], [['fire_elemental', 2], ['earth_elemental', 1], ['clay_golem', 2]], 1, 0.7),
@@ -164,7 +164,7 @@
       W('The Hound Master', ['cerberus', 3], [['hellhound', 3], ['hound_rider', 1], ['lemure', 3], ['imp', 3]], 1, 0.8), // (BALANCE-2: Molten Heart / Foundry Giants escorts up a tier and one Hound Master rider down one, after lava golem, fire giant and ogre T2/T3 were trimmed and the hound rider's T3 raised: 66/72/38% -> 50/47/50%)
     ],
     [ // 3-1 River Styx (it was 3-2 until 24 Dec: one escort a tier down in all but the Serpent, so 3-1 is as hard as it was)
-      W('The Bone Tide', ['necromancer', 2], [['death_knight', 2], ['skeletons', 3], ['zombies', 3], ['skeleton_archers', 2], ['plague_bearer', 2]], 1, 1.15), // (v0.9.161: Tier 2: at Tier 3 he raises a dragon of bones as strong as a young one, and again and again; it stayed the hardest of all however weak he was himself)
+      W('The Bone Tide', ['necromancer', 2], [['death_knight', 2], ['skeletons', 3], ['zombies', 2], ['skeleton_archers', 2], ['plague_bearer', 1]], 1, 1.05), // (v0.9.161: Tier 2: at Tier 3 he raises a dragon of bones as strong as a young one, and again and again; it stayed the hardest of all however weak he was himself. v0.9.171: zombies and plague bearer a tier down for his beam and the Pallbearer's longer reach)
       W('The Night Court', ['vampire', 3], [['death_knight', 2], ['wraith', 2], ['skeleton_minotaur', 1], ['spectre', 2], ['skeletons', 2]], 1, 0.84),
       W('The Styx Serpent', ['hydra', 3], [['skeleton_minotaur', 3], ['hydra', 3], ['spectre', 3], ['zombies', 3], ['gibbering_mouther', 2], ['plague_bearer', 1], ['skeletons', 3]]),
       W('The Drowned Wood', ['shambling_mound', 3], [['flytrap', 2], ['bramble_lashers', 3], ['strangler_vine', 2], ['mandrake', 1], ['sporecaps', 2], ['sporecaps', 2]]), // (as in 2-1; it was 0.9)

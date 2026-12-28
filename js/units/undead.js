@@ -952,8 +952,8 @@
       dmgType: 'frost', resist: { poison: 1, frost: 1 }, passive: 'u_ghostly', biomes: ['styx', 'grotto', 'tundra'],
       ability: { id: 'u_wail', mana: 60, name: 'Banshee Wail', desc: 'A soul-rending wail that damages and chills every enemy close by.',
         up: ['T2: Wider wail, more damage.', 'T3: The wail also stuns.'] } },
-    necromancer: { name: 'King of the Undead', material: 'bone', race: 'Undead', cls: 'summoner', rarity: 'legendary', count: 1, hp: 300, atk: 24, armor: 10,
-      range: 120, speed: 26, aspd: 1.4, cost: 6, sprite: 'u_necro', ranged: true, kite: true, proj: 'arcane', projColor: '#8aff6a', weapon: 'staff', foot: [2, 'boot'], resist: { poison: 1 }, passive: 'u_necro', biomes: ['styx', 'throne', 'caves'],
+    necromancer: { name: 'King of the Undead', tierNames: ['King of the Undead', 'Emperor of the Undead', 'Tyrant of the Undead'], material: 'bone', race: 'Undead', cls: 'summoner', rarity: 'legendary', count: 1, hp: 300, atk: 24, armor: 10,
+      range: 120, speed: 26, aspd: 1.4, cost: 6, sprite: 'u_necro', ranged: true, kite: true, proj: 'arcane', projColor: '#8aff6a', ray: true, weapon: 'staff', foot: [2, 'boot'], resist: { poison: 1 }, passive: 'u_necro', biomes: ['styx', 'throne', 'caves'],
       ability: { id: 'u_raise', mana: 70, name: 'Raise Dead', desc: 'Raises 4 skeletons from the earth, no better than any other skeleton.',
         up: ['T2: Raises 2 skeleton minotaurs and 3 skeletons.', 'T3: Raises a skeleton dragon (once), as strong as a young dragon, then minotaurs.'] } },
     // (v0.9.14) the plain Necromancer: an uncommon grave-acolyte who raises a skeleton or two ('necromancer' is the King of the Undead)
@@ -965,10 +965,10 @@
       range: 105, speed: 27, aspd: 1.2, cost: 5, sprite: 'u_deathknight', ranged: true, proj: 'bolt', projColor: NECRO, weapon: 'greatsword', heavy: true, rad: 9, poise: 40, foot: [3, 'boot'],
       // hybrid, like the Solar, but he'd rather use his sword (keen): a bolt or two of grave light on the way, then he walks in and strikes
       hybrid: { range: 15, on: 48, off: 90, shot: 0.78, melee: 1.42, keen: 1.9 }, passive: 'u_deathknight', resist: { poison: 1, frost: 0.5 }, biomes: ['styx', 'throne', 'tundra'],
-      ability: { id: 'u_dk_doom', mana: 60, name: 'Grave Toll', desc: 'From afar, it lifts its cracked mask and a bolt of grave light leaps out, bursts on its target and poisons everything around it. Up close, it whirls its shrouded sword all the way round: the wrappings fly out, strike every enemy near it and wind back, healing it for 40% of the damage.',
+      ability: { id: 'u_dk_doom', mana: 52, name: 'Grave Toll', desc: 'From afar, it lifts its cracked mask and a bolt of grave light leaps out, bursts on its target and poisons everything around it. Up close, it whirls its shrouded sword all the way round: the wrappings fly out, strike every enemy near it and wind back, healing it for 40% of the damage.',
         up: ['T2: A wider burst, and a wider, harder whirl that slows whatever it strikes.', 'T3: Whatever the Pallbearer slays gets up again as a skeleton warrior on its side.'] } },
     lich: { name: 'Lich', race: 'Undead', cls: 'mage', rarity: 'mythic', count: 1, hp: 930, atk: 66, armor: 30,
-      range: 150, speed: 28, aspd: 1.3, cost: 9, sprite: 'u_lich', ranged: true, kite: true, proj: 'frost', projColor: '#8ae8ff', fly: true, hover: true, poise: 90, rad: 10, onHit: { status: 'frost', dur: 2, power: 1, chance: 0.5 }, // (frost on every bolt froze everything solid)
+      range: 150, speed: 28, aspd: 1.3, cost: 9, sprite: 'u_lich', ranged: true, kite: true, proj: 'frost', projColor: '#8ae8ff', ray: true, fly: true, hover: true, poise: 90, rad: 10, onHit: { status: 'frost', dur: 2, power: 1, chance: 0.5 }, // (frost on every bolt froze everything solid)
       passive: 'u_lich', resist: { poison: 1, frost: 1 }, biomes: ['styx', 'throne', 'tundra'],
       ability: { id: 'u_lich_spell', mana: 50, name: 'Grave Sorcery', desc: 'Casts its great spells in turn: a Death Ray that blasts a single enemy for heavy damage, a Blizzard over the thickest crowd, then Raise Dead (skeletons and a minotaur). Phylactery: the first time it falls, it reforms at 35% health.',
         up: ['T2: Stronger spells.', 'T3: The Death Ray hits harder and freezes its victim longer.'] } },
@@ -1144,17 +1144,19 @@
     else if (t && t.alive) api.shoot(u, t, { kind: 'bolt', color: NECRO, size: 4, dmg: u.atk * 2.4 * (u.ap || 1), speed: 210, type: 'poison' });
   };
   // the Pallbearer: a bolt out of the crack in his mask at range; close up his sword whirled all round, its wrappings flying (G.Pall: js/eight/pallbearer.js), which heals him
+  // (how far his whirl and his burst of light reach, by tier. v0.9.171, user, 27 Dec: "Ensure pallbearer is balanced": even in duels, but weak in an army at tiers 1 and 2; 26 / 31 / 31 and 24 / 30 / 30 before; the burst x2.8 his attack, 2.2 before, mana 52, 60 before)
+  const PALL = (G.PALL = { whirl: [34, 38, 34], burst: [32, 38, 32] });
   AB.u_dk_doom = (api, u, t, tier) => {
     const tg = t && t.alive ? t : api.nearest(u, api.enemies(u)); if (!tg) return;
     const close = u.meleeMode || api.gap(u, tg) < 32 + (tg.rad || 0) + (u.rad || 0);
     if (close) {
-      const r = tier >= 2 ? 31 : 26; u.spinFor = 0.3; u.spinRate = 20; u.spinTrail = 1; u.swingKind = 'melee'; u.swing = 0.25; let tot = 0;
+      const r = PALL.whirl[tier - 1]; u.spinFor = 0.3; u.spinRate = 20; u.spinTrail = 1; u.swingKind = 'melee'; u.swing = 0.25; let tot = 0;
       for (const v of near(api, u, api.enemies(u), r)) { if (api.flying(v) && (v.alt || 0) > 12) continue;
         tot += dmg(api, u, v, u.atk * (tier >= 2 ? 2.4 : 2) * (u.ap || 1), { knock: 40 }); if (tier >= 2) st(api, v, 'frost', 2, 1, u); }
       if (tot > 0) api.heal(u, tot * 0.4);
       api.FX.ring(u.x, u.y, r, '#6aea94'); parts(api, 14, u.x, u.y - 6, '#d8f8d0', 0, 0, r * 2); if (G.Pall) G.Pall.toll(api.B, u, r); api.text(u.x, head(u) - 10, 'UNWOUND', '#a8ffb8', 1); api.S.play('swish');
     } else {
-      api.shoot(u, tg, { kind: 'bolt', color: NECRO, size: 5, dmg: u.atk * 2.2 * (u.ap || 1), speed: 190, aoe: tier >= 2 ? 30 : 24, type: 'poison', knock: 30 });
+      api.shoot(u, tg, { kind: 'bolt', color: NECRO, size: 5, dmg: u.atk * 2.8 * (u.ap || 1), speed: 190, aoe: PALL.burst[tier - 1], type: 'poison', knock: 30 });
       u.swingKind = 'shot'; u.swing = 0.25; api.text(u.x, head(u) - 10, 'GRAVE LIGHT', '#8aff6a', 1); api.S.play('zap');
     }
   };

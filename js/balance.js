@@ -86,7 +86,7 @@
     spider_queen: { hp: 281, atk: 14, tierMul: [1, 1.567, 2.35], tierHp: undefined },
     pit_fiend: { hp: 320, atk: 8.8, tierMul: [1, 1.777, 2.85], tierHp: undefined },
     wyvern_rider: { hp: 230, atk: 9.9, tierMul: [1, 1.777, 2.85], tierHp: undefined },
-    necromancer: { hp: 256, atk: 36, tierMul: [1, 1.48, 2.2], tierHp: undefined },
+    necromancer: { hp: 256, atk: 34 /* (36 until v0.9.170: his beam strikes sooner than the orb did) */, tierMul: [1, 1.48, 2.2], tierHp: undefined },
     elf_archmage: { hp: 230, atk: 18, tierMul: [1, 1.45, 2.1], tierHp: undefined },
     goblin_blimp: { hp: 280, atk: 39, armor: 15, tierMul: [1, 1.575, 2.437], tierHp: undefined },
     phoenix: { hp: 102, atk: 10.0, tierMul: [1, 1.72, 2.8], tierHp: undefined },
@@ -427,7 +427,7 @@
   // ===== v0.9.127 (user, 26 Dec: "rebalance ... look into species team buffs / nerfs ... 1v1's balanced similarly"): shares on health and attack by tier, for who stood out in 2,000 fights of MIXED armies (work/species, evalmix.py):
   // the weak ones up, the strong ones down; whoever was strong by what it does to MANY (healers, the Storm Giant, the Evil Eye, the Mindspinner) got that part of its gift cut instead, so that it stays the same one to one =====
   const REB = G.REB127 = {
-    vampire: [1.069, 1.112, 1.117], elf_shadowblade: [1.109, 1.186, 1.214], wyvern_rider: [1.193, 1.204, 1.297], chain_devil: [1.061, 1.071, 1.372], steel_construct: [1.081, 1.057, 1.11], goblin_blimp: [1.134, 1.298, 1.181], horned_devil: [1.02, 1.06, 1.08], goblin_king: [1.114, 1.092, 1.166],
+    vampire: [1.069, 1.112, 1.117], elf_shadowblade: [1.109, 1.186, 1.214], wyvern_rider: [1.193, 1.204, 1.297], chain_devil: [1.061, 1.071, 1.372], steel_construct: [1.081, 1.057, 1.11], goblin_blimp: [1.05, 1.27, 1.36], horned_devil: [1.02, 1.06, 1.08], goblin_king: [1.114, 1.092, 1.166],
     earth_elemental: [1.094, 1.033, 1.135], intellect_devourer: [0.95, 0.98, 1.02], minotaur: [1.03, 1, 1.132], hellhound: [1.02, 1.02, 1.12], clay_golem: [1.006, 0.94, 1.158], sporecaps: [1.03, 1.08, 1.11], phoenix: [0.95, 0.941, 0.987], bone_colossus: [1, 1.06, 1.038], colossus: [1, 1, 1.028],
     green_dragon: [1.146, 1.179, 1.02], black_dragon: [1.05, 1, 1], white_dragon: [1.05, 1.04, 1], red_dragon: [1.082, 1.06, 1], kobolds: [1, 1, 1.045], lemure: [1, 1, 1.08], animated_armor: [1, 1, 1.08], stone_golem: [1.001, 1.009, 1.02], air_elemental: [1.04, 1.09, 1.04], stormhoof: [1.02, 1.123, 1.113],
     shambling_mound: [1, 1.08, 1.05], lava_golem: [1.02, 1.02, 1.113], chimera: [0.967, 1.04, 1.06], death_knight: [1.051, 1.125, 1.285], drake_rider: [1, 1, 1.07], giant_scorpion: [1.082, 1.102, 1.061], owlbear: [0.955, 1.013, 1.008], giant_crocodile: [1, 1.03, 1.04], draugr: [1, 1, 1.008], brown_bear: [1.06, 1, 1],
@@ -469,7 +469,7 @@
   for (const [id, h, a] of [['cyclops', 1.03, 1.03], ['orc_warchief', 1.04, 1.04]]) if (G.UNITS[id]) { G.UNITS[id].hp = Math.round(G.UNITS[id].hp * h); G.UNITS[id].atk = Math.round(G.UNITS[id].atk * a * 10) / 10; }
   // ===== v0.9.135 (user, 26 Dec: "Summoner trait should start at 2, not 1. Ensure to rebalance summoners after this change"): one alone no longer has +30% on what it calls. What they call stays what it is
   // (goblins as goblins, skeletons as skeletons); they themselves, or how soon they call again, make up for it. By tier: [health and attack], and the mana of the ability =====
-  { const SUM = { necromancer_adept: [[1.15, 1.16, 1.2], 38], goblin_blimp: [[1.06, 1.08, 1.05]], soulmonger: [[1.12, 1.12, 1.08]], spider_queen: [[1.08, 1.05, 1.13]], necromancer: [[1.12, 1.18, 1.16], 62], goblin_king: [[1, 1, 1], 40] }; /* (38 until v0.9.153: he called every four or five seconds) */
+  { const SUM = { necromancer_adept: [[1.15, 1.16, 1.2], 38], goblin_blimp: [[1.06, 1.08, 1.05]], soulmonger: [[1.12, 1.12, 1.08]], spider_queen: [[1.08, 1.05, 1.13]], necromancer: [[1.13, 1.12, 1.16], 62], goblin_king: [[1, 1, 1], 40] }; /* (38 until v0.9.153: he called every four or five seconds) */
     for (const id in SUM) { const d = G.UNITS[id], [m, mana] = SUM[id]; if (!d) continue; d.tierMul = (d.tierMul || [1, 1.6, 2.5]).map((v, i) => Math.round(v * m[i] * 1000) / 1000); if (mana) d.ability.mana = mana; } }
   if (G.UNITS.necromancer) G.UNITS.necromancer.tierHp = [0.95, 0.9, 0.82]; // (v0.9.154, user, 27 Dec: "Lower the undead kings hp a little as balance", for the Tier 3's Skeleton Dragon, which is as strong as a young dragon now: 304 / 447 / 653 health -> 289 / 403 / 535)
   { const d = G.UNITS.fourarm; if (d) d.tierMul = (d.tierMul || G.TIER_MUL || [1, 1.6, 2.4]).map((v, i) => Math.round(v * [0.94, 0.95, 0.96][i] * 1000) / 1000); } // (v0.9.137: his leap drags flyers down now, and he won 59 % of his duels for 43 % before)

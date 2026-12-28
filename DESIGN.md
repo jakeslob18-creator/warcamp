@@ -1370,6 +1370,9 @@ The flag on the places you took is finished on its left side too, hemmed in gold
 ## v0.9.170
 The cave that beasts without a hideout of their own wait at is repainted: great boulders under a heavy slab, a black mouth with eyes in it, claw marks, gnawed bones, and each land's own touch. The Berserker's Whirlwind cuts all the way round instead of in one first blow. A right click (PC) puts a picked spell down again. The chests that rattle do so as far to the left as to the right. The camp you start from is a blue tent without a flag. Gems on a bounty's tag are drawn in its own pixels. Treasure on the map no longer explains itself.
 
+## v0.9.171
+The intro plays before every new run. The Clear button sits right above the UNITS plate. The King of the Undead and the Lich strike with a thin beam of light instead of an orb; at tier 2 he is the Emperor, at tier 3 the Tyrant of the Undead. In the ending the red eyes stay on your units as they hop and fly. Balance: the Pallbearer reaches further with his whirl and his burst of light, the Goblin War-Blimp is weaker at tier 1 and stronger as the Dread-Zeppelin; the bosses of the Long Wake and the Bone Tide are adjusted to it.
+
 ## Next up / ideas
 - More spells and relics, and more map events
 - Real boss fights for each stage and the demon lord
