@@ -164,7 +164,7 @@
       return;
     }
     // ground or low critters: where they come from, and an exit they wander toward
-    let x, y; const trees = C.T.trees ? C.T.trees.filter((t) => !t.fallen && t.x > xl && t.x < xr) : [];
+    let x, y; const trees = C.T.trees ? C.T.trees.filter((t) => !t.fallen && !t.far && t.x > xl && t.x < xr) : [];
     if (inside) { x = xl + R() * (xr - xl); y = 18 + R() * (H - 36); }
     else if (sp.fromTrees && trees.length && R() < 0.7) { const t = trees[(R() * trees.length) | 0]; x = t.x + (R() - 0.5) * 6; y = t.y + 2; }
     else { x = xl + R() * (xr - xl); y = R() < 0.5 ? 4 : H - 3; }

@@ -3,7 +3,7 @@
 // drag it to move it. Pick units from the encyclopedia; the tier buttons change the tier of the next summon.
 G.SandboxScene = () => {
   G.setMusic('battle1');
-  const st = { pick: null, tier: 1, biome: 0, fort: false, speed: 1, paused: false, phase: 'setup', seed: 1234, recent: [] };
+  const st = { pick: null, tier: 1, biome: 0, fort: false, speed: G.battleSpeed(), paused: false, phase: 'setup', seed: 1234, recent: [] };
   let FW = Math.max(640, Math.ceil(G.W)), FH = Math.max(272, G.FIELD_H), placed = [], B = null, uid = 0, drag = null, endT = 0, recentBox = null;
   const MAX = 40;
   // camera: wheel / pinch / +- buttons to zoom, drag the ground to pan (same feel as real battles)
@@ -73,7 +73,7 @@ G.SandboxScene = () => {
         if (cam.z < 1.05) { G.txt(c, 'YOUR SIDE', 70, 30, '#9ac0ff', 10); G.txt(c, 'ENEMIES', G.W - 96, 30, '#ff9a9a', 10, 'right'); }
       }
       // header
-      { const label = 'Sandbox' + (st.phase === 'fight' ? ` · ${Math.floor(B.time)}s` : ''); c.font = `700 12px ${G.FONT_H}`; const lw = c.measureText(label).width + 14;
+      { const label = 'Sandbox'; c.font = `700 12px ${G.FONT_H}`; const lw = c.measureText(label).width + 14;
         c.fillStyle = 'rgba(10,6,12,0.55)'; c.fillRect(G.W / 2 - lw / 2, 2, lw, 16); G.txt(c, label, G.W / 2, 10, '#ffd23a', 12, 'center', true, true); }
       if (st.phase === 'fight') { // every fighting unit (and its status icons) shows its live details on hover / hold, as in a real battle
         const z = cam.z;
@@ -105,11 +105,11 @@ G.SandboxScene = () => {
     if (G.Skin && G.Skin.woodBar) G.Skin.woodBar(c, 0, FH, G.W, G.H - FH); else { c.fillStyle = '#2a1e18'; c.fillRect(0, FH, G.W, G.H - FH); }
     const y0 = FH + 8;
     if (st.phase === 'fight') {
-      // speed ½× → 1× → 2× → 3× and pause / resume, as in real battles (paused: nothing moves, but details still work)
-      G.button(c, `${st.speed === 0.5 ? '½' : st.speed}× speed`, 12, y0 + 10, 96, 30, '#5a4a6a', () => { st.speed = { 0.5: 1, 1: 2, 2: 3, 3: 0.5 }[st.speed] || 1; G.Sfx.play('cardSelect'); }, { size: 12 });
-      G.button(c, st.paused ? 'Resume' : 'Pause', 116, y0 + 10, 80, 30, st.paused ? '#3d8b4a' : '#4a3e58', () => { st.paused = !st.paused; G.Sfx.play('cardSelect'); }, { size: 12, disabled: !!B.over });
-      G.button(c, 'Reset', 204, y0 + 10, 88, 30, '#c0602a', reset, { size: 13 });
-      G.txt(c, B.over ? 'Reset to change the setup and fight again' : st.paused ? 'Paused: hover or hold a unit for its details' : 'Battle in progress...', 302, y0 + 25, '#cfc6d8', 11, 'left');
+      // speed, pause / resume and the clock: the very controls of a real battle, where they are there; Reset, which only the sandbox has, on the left
+      const K = G.handK(), TCH = Math.round(G.HAND_H * K), TY = FH + 80 - TCH;
+      G.fightCtl(c, { TY, TCH, FH, speed: st.speed, paused: st.paused, B, speedTo: (v) => (st.speed = v), pause: () => (st.paused = !st.paused) });
+      G.button(c, 'Reset', 12, y0 + 20, 88, 34, '#c0602a', reset, { size: 13 });
+      G.txt(c, B.over ? 'Reset to change the setup and fight again' : st.paused ? 'Paused: hover or hold a unit for its details' : 'Battle in progress...', 112, y0 + 37, '#cfc6d8', 11, 'left');
       return;
     }
     // the selected unit (shown here; "Choose unit" picks another, right-click clears it)
@@ -140,7 +140,8 @@ G.SandboxScene = () => {
     G.button(c, '›', bx + 114, y0 + 16, 26, 20, '#4a3e58', () => { st.biome = (st.biome + 1) % G.BIOMES.length; build(); }, { size: 13 });
     G.button(c, st.fort ? 'Castle: on' : 'Castle: off', bx, y0 + 42, 68, 22, st.fort ? '#8a6a2a' : '#4a3e58', () => { st.fort = !st.fort; placed.forEach((p) => { const [px, py] = clampPos(p.x, p.y); p.x = px; p.y = py; }); build(); placed.forEach((p) => { const [px, py] = clampPos(p.x, p.y); p.x = px; p.y = py; }); build(); }, { size: 10 });
     G.button(c, 'Clear', bx + 72, y0 + 42, 68, 22, '#7a4a3a', () => { placed = []; build(); }, { size: 11, disabled: !placed.length });
-    G.button(c, 'FIGHT!', G.W - 96, y0 + 14, 88, 46, '#c0402a', fight, { size: 15, disabled: !placed.length });
+    G.speedPicks(c, G.W - 94, y0 + 13, 24, st.speed, (v) => (st.speed = v)); // (picked before the fight, as in a run: it sticks)
+    G.button(c, 'FIGHT!', G.W - 96, y0 + 42, 88, 33, '#c0402a', fight, { size: 15, disabled: !placed.length });
     G.txt(c, `${placed.filter((p) => !p.side).length} vs ${placed.filter((p) => p.side).length}`, G.W - 52, y0 + 6, '#cfc6d8', 9, 'center');
     if (drag && drag.rm) { // a unit dragged down off the field: let go here to take it out
       c.fillStyle = 'rgba(120,20,20,0.72)'; c.fillRect(0, FH, G.W, G.H - FH); c.strokeStyle = '#ff6a5a'; c.lineWidth = 2; c.setLineDash([6, 4]); c.strokeRect(4, FH + 4, G.W - 8, G.H - FH - 8); c.setLineDash([]);

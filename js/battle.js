@@ -342,6 +342,7 @@ G.Battle = function (cfg) {
   G.RESIST_FADE = G.RESIST_FADE || { from: 25, over: 90, max: 0.6 }; // tunable
   G.ABSORB = G.ABSORB || { heal: 0.6, hurt: 0.5, full: 1.1 }; // (js/battle.js damage(): heal, hurt: shares of a blow; full: how much of it, in its own healths, turns the one wholly into the other)
   function clearStatus(u) { u.status = {}; u.burn = 0; u.burnDps = 0; }
+  const joltU = (u, s) => { const st = u.status; if (st.joltT > B.time) return; st.joltT = B.time + STATUS.joltEvery; st.jolt = s + 0.05; stunU(u, s); };
   function applyStatus(u, type, dur, power, src) {
     if (!u || !u.alive || u.gone) return;
     type = normType(type);
@@ -350,6 +351,7 @@ G.Battle = function (cfg) {
     const st = u.status;
     src = src || CREDIT || ACTOR || null;
     if (power && src && src.buffs && src.team !== u.team && type !== 'lightning') power *= buff(src, 'atk'); // (what raises or lowers its attack, War Drums above all, goes for its poison, acid and fire too; a blow's own damage takes it in damage())
+    if (type === 'poison') power = (power || 1) * STATUS.poisonDps; else if (type === 'acid') power = (power || 1) * STATUS.acidDps;
     if (type === 'burn') { u.burn = Math.max(u.burn, dur); if (power) u.burnDps = Math.max(u.burnDps || 0, power); if (src) u.burnSrc = src; }
     else if (type === 'poison') { const p = st.poison || (st.poison = { t: 0, dps: 0, n: 0 }); p.t = Math.max(p.t, dur); p.dps = Math.max(p.dps, power || 1); p.n = Math.min(3, p.n + 1); p.src = src || p.src; }
     else if (type === 'frost') {
@@ -359,16 +361,16 @@ G.Battle = function (cfg) {
         // a frozen flyer can't beat its wings: it drops out of the sky and stays down until it thaws (and a moment after)
         if (u.alt > 2 && !u.swallowed && !u.held) { u.grounded = Math.max(u.grounded || 0, st.frozen + 0.8); u.z = Math.max(u.z, u.alt); u.alt = 0; u.vz = Math.min(u.vz || 0, -30); u.channel = null; } }
     } else if (type === 'lightning') { // SHOCKED: a jolt (a brief stun), then it builds mana at half rate for a while
-      stunU(u, 0.3); st.shock = Math.max(st.shock || 0, Math.max(dur, 2.5)); st.jolt = 0.35;
+      st.shock = Math.max(st.shock || 0, Math.max(dur, 2.5)); joltU(u, 0.3); // (jolted again only STATUS.joltEvery seconds later: with every hit stunning it, lightning was worth twice what any other element is)
       if (power > 0) {
         const nb = B.units.filter((v) => v.alive && !v.gone && v !== u && v.team === u.team && dist(v, u) < 55).sort((a, b) => dist(a, u) - dist(b, u))[0];
-        if (nb) { FX.bolt(u.x, u.y - u.alt - u.spr.h * 0.5, nb.x, nb.y - nb.alt - nb.spr.h * 0.5, '#9ad0ff'); damage(src && src.alive ? src : null, nb, power * 0.5, { type: 'lightning', noStatus: true }); stunU(nb, 0.2); }
+        if (nb) { FX.bolt(u.x, u.y - u.alt - u.spr.h * 0.5, nb.x, nb.y - nb.alt - nb.spr.h * 0.5, '#9ad0ff'); damage(src && src.alive ? src : null, nb, power * 0.5, { type: 'lightning', noStatus: true }); joltU(nb, 0.2); }
       }
-    } else if (type === 'acid') { const a = st.acid || (st.acid = { t: 0, dps: 0 }); a.t = Math.max(a.t, dur); a.dps = Math.max(a.dps, power || 1); a.src = src || a.src; if (!(src && src.def && src.def.keenAcid)) a.slow = Math.max(a.slow || 0, dur); } // (slow: how long it slows. The Brood Wyrm's burns and eats armor instead)
+    } else if (type === 'acid') { const a = st.acid || (st.acid = { t: 0, dps: 0 }); a.t = Math.max(a.t, dur); a.dps = Math.max(a.dps, power || 1); a.src = src || a.src; if (!(src && src.def && src.def.keenAcid)) a.eat = Math.max(a.eat || 0, STATUS.acidEat * (!src && G.finalOf && G.finalOf(u) ? G.FINAL_MELT : 1)); } // (eat: the share of its armor that is gone meanwhile; from a spell only half of that on a final boss. The Brood Wyrm's own acid eats a set amount instead: js/units/celestial.js)
   }
   // default status from a damage type (basic attacks with dmgType, typed projectiles / explosions): [duration, power as fraction of attack]
   // the elemental statuses, each one effect bundle (see STATUS below / G.statusInfo): burning = the strongest damage over time;
-  // poisoned = damage over time + its blows weakened; acid = damage over time + slowed; shocked = a jolt + slow mana; frost = slowed, freezes at 3 stacks
+  // poisoned = damage over time + slowed; acid = damage over time + armor eaten; shocked = a jolt + slow mana; frost = slowed, freezes at 3 stacks
   const DEF_ST = { burn: [2, 0.15], poison: [3, 0.25], frost: [2, 0], lightning: [3, 0.3], acid: [3, 0.2] };
   function hitStatus(src, t, type, dmg) { const ty = normType(type), d = DEF_ST[ty]; if (!d || !t || !t.alive) return; applyStatus(t, ty, d[0], (src && src.atk ? src.atk : dmg || 4) * d[1], src); }
   function onBasicHit(u, t, eff) {
@@ -387,9 +389,10 @@ G.Battle = function (cfg) {
   // ---------- damage ----------
   // trolls knit back together, but fire and acid sear the wounds: while burning or acid-burnt, all their healing is halved
   // (the same counter as the hydra's regrowing heads)
-  const STATUS = { burnFlat: 1.5, burnPct: 0.025, poisonWeak: [0, 0.2, 0.25, 0.3], acidSlow: 0.7 }; // (poisonWeak by doses)
-  G.STATUS_RULES = STATUS;
-  const poisonWeak = (u) => (u && u.status && u.status.poison ? STATUS.poisonWeak[Math.min(3, u.status.poison.n || 1)] : 0);
+  const STATUS = G.STATUS_RULES; // (js/data.js)
+  // how fast it still is with frost and poison in it (moves and attacks); the armor it has at this moment (buffs, melting spells, acid)
+  const slowed = (G.statusSlow = (u) => { const st = u.status; return (st.frost ? 0.6 : 1) * (st.poison ? 1 - STATUS.poisonSlow[Math.min(3, st.poison.n || 1)] : 1); });
+  const armNow = (G.armorNow = (u) => { const a = u.armor + buff(u, 'armor'), q = u.status && u.status.acid; return a > 0 && q && q.eat ? a * (1 - q.eat) : a; });
   // healing taken: trolls heal half while burning or melting in acid; a beast den's pack alpha heals at G.BEAST_DEN.alphaHeal
   // (its HP is already multiplied up, and %-of-max regen on top of that made a T2 troll at 1-2 all but unkillable)
   const seared = (u) => (/troll/.test(u.def.id || '') && (u.burn > 0 || (u.status && u.status.acid)) ? 0.5 : 1) * (u.card && u.card.alphaHp > 1 ? (G.BEAST_DEN && G.BEAST_DEN.alphaHeal != null ? G.BEAST_DEN.alphaHeal : 1) : 1);
@@ -424,9 +427,8 @@ G.Battle = function (cfg) {
     if (src && src.dazzled > B.time && G.Dawnlight && G.Dawnlight.miss(B, src, t, o)) return 0; // (blinded by the Dawnwyrm's light: js/units/dawnwyrm.js)
     if (B.onHit) B.onHit(t, src, o); // (js/critters.js: anything small caught in the blow; reads only)
     const type = o.type ? normType(o.type) : o.fire ? 'burn' : null;
-    const arm = G.armorPct(t.armor + buff(t, 'armor')) * (o.pierce ? 0.5 : 1); // pierce halves what the armor blocks
+    const arm = G.armorPct(armNow(t)) * (o.pierce ? 0.5 : 1); // pierce halves what the armor blocks
     let eff = amt * (src ? buff(src, 'atk') : 1) * (1 - arm / 100);
-    if (src && src.status && src.status.poison) eff *= 1 - poisonWeak(src); // poisoned: its blows land weaker
     if (src && src.bloodrage && src.hp < src.maxhp * (src.rageAt || 0.5)) eff *= 1 + src.bloodrage;
     if (src && src.team === 0 && REL.has('warhorn') && B.time < 8) eff *= 1.25;
     if (src && src.vsBurn && t.burn > 0) eff *= 1 + src.vsBurn;
@@ -831,7 +833,7 @@ G.Battle = function (cfg) {
       return;
     }
     const t = p.tgt, hitPos = t && t.alive && Math.hypot((t.rad >= G.GIRTH.rad ? nearX(t, p.tx - (p.ox || 0)) : t.x) - p.tx + (p.ox || 0), t.y - p.ty) < t.rad + 7;
-    const hit = hitPos && (p.chance == null || R() < p.chance);
+    const hit = hitPos && (p.chance == null || R() < p.chance * (t.def.bag ? 1.6 : 1)); // (chance: what is hurled by somebody without a bow; a gas-bag is hard to miss)
     const blocked = hit && canBlock(t), keep = blocked ? 1 - G.SHIELD_BLOCK : 1;
     if (hit && p.kind === 'arrow' && !blocked) S.play('arrowHit');
     if (blocked) { // the shield takes it: clang, sparks, the shot glances off; the bearer rocks back behind it
@@ -840,7 +842,7 @@ G.Battle = function (cfg) {
       if (!(B.time < (t.blockTxt || 0))) { t.blockTxt = B.time + 0.6; FX.text(t.x, t.y - fz - 14, 'block', '#c8d4ec', 0.85); } S.play('clank'); // one label per volley
     }
     if (hit) {
-      const eff = damage(p.src, t, p.dmg * keep, { poise: p.poise && p.poise * keep, knock: blocked ? 0 : p.knock, crit: p.crit, type: p.type, blocked, dr: p._dr, blow: p.basic });
+      const eff = damage(p.src, t, p.dmg * keep * (t.def.bag ? (p.chance != null ? t.def.bag.hurled : t.def.bag.shot) : 1), { /* (the War-Blimp: js/units/goblins.js) */ poise: p.poise && p.poise * keep, knock: blocked ? 0 : p.knock, crit: p.crit, type: p.type, blocked, dr: p._dr, blow: p.basic });
       if (p._dr === 1 && (p.kind === 'arrow' || p.kind === 'needle')) { const l = Math.hypot(p.tx - p.sx, p.ty - p.sy) || 1, w = 13 + R() * 9; B.decals.push({ k: 'arrow', needle: p.kind === 'needle', x: p.tx + (p.tx - p.sx) / l * w, y: p.ty + (p.ty - p.sy) / l * w + (R() - 0.5) * 4, a: Math.atan2(p.ty - p.sy, p.tx - p.sx) }); } // (it went past the Elf)
       if (p.kind === 'firebolt' && !blocked) applyStatus(t, 'burn', 1.5, 0, p.src);
       if (p.type && !p.basic && p.status !== false) hitStatus(p.src, t, p.type, p.dmg * keep);
@@ -1050,7 +1052,7 @@ G.Battle = function (cfg) {
   const WEIGH = G.HYBRID_WEIGH = { time: 6, wrath: 5, gain: 1.15, stay: 0.85, keep: 1.15 }; // (time: how far ahead it thinks, s; wrath: a cast to so many blows; gain: how much better the blade must be to go in, stay: to stay; keep: the one it is at counts for more)
   function hyWeigh(u, h) {
     const es = []; for (const v of B.units) if (v.alive && !v.gone && v.team !== u.team && !(v.invis > 0) && !v.swallowed) es.push(v); if (!es.length || u.charm) return null;
-    const W = WEIGH, SA = u.def.sweepAs, arm = (v) => 1 - G.armorPct(v.armor + buff(v, 'armor')) / 100, aspd = Math.max(0.2, u.aspd), atk = u.atk * buff(u, 'atk'), ap = u.atk * (u.ap || 1), t0 = u.tgt && u.tgt.alive && u.tgt.team !== u.team ? u.tgt : es[0], got = (v, d) => { const e = d * arm(v); return Math.min(v.hp, e) + (e >= v.hp ? v.maxhp * 0.12 : 0); };
+    const W = WEIGH, SA = u.def.sweepAs, arm = (v) => 1 - G.armorPct(armNow(v)) / 100, aspd = Math.max(0.2, u.aspd), atk = u.atk * buff(u, 'atk'), ap = u.atk * (u.ap || 1), t0 = u.tgt && u.tgt.alive && u.tgt.team !== u.team ? u.tgt : es[0], got = (v, d) => { const e = d * arm(v); return Math.min(v.hp, e) + (e >= v.hp ? v.maxhp * 0.12 : 0); };
     let big = es[0]; for (const v of es) if (v.maxhp > big.maxhp) big = v; const slay = (v) => { const e = 3.5 * ap; return e >= v.hp || v.hp - e < v.maxhp * 0.3 ? v.hp : e; };
     const rS = got(t0, atk * (h.shot || 1) * 0.92) * (t0.blocker && !t0.fighting ? 1 - (G.SHIELD_BLOCK || 0.75) * 0.7 : 1) / aspd + slay(big) / (W.wrath * aspd); // (from here: blast upon blast, and now and then the ray at the greatest)
     const spd = Math.max(1, u.speed * buff(u, 'spd')) * (flying(u) ? 1.5 : 1), out = h.range * G.SCALE + u.rad + Math.max(0, u.reachX || 0); let best = null, bs = 0;
@@ -1161,7 +1163,7 @@ G.Battle = function (cfg) {
     let dx = px - u.x, dy = py - u.y; const d = Math.hypot(dx, dy), dx0 = dx;
     if (d < 1) return;
     if (!blind && d > 3 && wary(u)) { const w = aroundFire(u, dx / d, dy / d, d, dt); if (w === 0) { faceTo(u, px); return; } if (w) { dx = w[0] * d; dy = w[1] * d; } }
-    const s = u.speed * mul * buff(u, 'spd') * (u.status.frost ? 0.6 : 1) * (u.status.acid && u.status.acid.slow > 0 ? STATUS.acidSlow : 1) * (T.isWater(u.x, u.y) && u.alt < 4 ? 0.6 : 1) * (u.alt > 6 && u.spr.fly && G.flapSurge ? G.flapSurge(u) : 1) * (u.tk && u.aloft ? 1.7 : 1) * (u._rush > B.time ? 1.5 : 1) * dt; // (_rush: its ability ready and its mark out of reach, function charged; a take-off is a leap forward as well as up); flyers surge with each downstroke
+    const s = u.speed * mul * buff(u, 'spd') * slowed(u) * (T.isWater(u.x, u.y) && u.alt < 4 ? 0.6 : 1) * (u.alt > 6 && u.spr.fly && G.flapSurge ? G.flapSurge(u) : 1) * (u.tk && u.aloft ? 1.7 : 1) * (u._rush > B.time ? 1.5 : 1) * dt; // (_rush: its ability ready and its mark out of reach, function charged; a take-off is a leap forward as well as up); flyers surge with each downstroke
     u.x += (dx / d) * Math.min(s, d); u.y += (dy / d) * Math.min(s, d); u.moving = true;
     if (Math.abs(dx0) > 2) u.face = Math.sign(dx0);
   }
@@ -1239,7 +1241,7 @@ G.Battle = function (cfg) {
       P = u._bp = { c: u.channel, dir, bank: 0, flip: false, lane: t.y, runs: 0 };
       if (dir !== u.face) { P.bank = P.bank0 = turnT * 0.6; P.flip = true; P.from = -dir; P.dir = -dir; P.v0 = 0; } // already facing the wrong way: a quick turn first
     }
-    const sp = Math.max(36, u.speed * (o.spd || 1.6)) * buff(u, 'spd') * (u.status.frost ? 0.6 : 1);
+    const sp = Math.max(36, u.speed * (o.spd || 1.6)) * buff(u, 'spd') * slowed(u);
     const ahead0 = aheadOf(u, P.dir, u.x + P.dir * mo, len + 20), lead = ahead0.find((v) => v === t) || ahead0[0];
     P.lane += ((lead || t).y - P.lane) * Math.min(1, dt * 1.5); // (on the way out, too: so it comes round already in line with whom it is after)
     if (P.bank > 0) { // banking round: it slows to a stop at the top of the turn and picks up the other way (no kink in
@@ -1341,7 +1343,7 @@ G.Battle = function (cfg) {
   const pullOut = (u, s, sp) => { s.ph = 'out'; s.t = 0; s.a1 = u.alt; s.open = false; s.T = 0.32 + 0.2 * bulkOf(u); s.v0 = sp; };
   // flies the attack; true when it moved the unit itself (false: too far off yet, or fighting on foot)
   function swoopTick(u, t, d, reach, dt) {
-    const b = bulkOf(u), sp = Math.max(u.speed * FLT.dash, FLT.dashMin) * buff(u, 'spd') * (u.status.frost ? 0.6 : 1) * (u.status.acid && u.status.acid.slow > 0 ? STATUS.acidSlow : 1); let s = u.sw;
+    const b = bulkOf(u), sp = Math.max(u.speed * FLT.dash, FLT.dashMin) * buff(u, 'spd') * slowed(u); let s = u.sw;
     const run = d - reach * 0.45, T = Math.max(0.28 + 0.14 * b, run / sp);
     if (!s) {
       if (!u.aloft || u.tk || u.alt < 9 || run > sp * 0.8) return false;
@@ -1426,10 +1428,10 @@ G.Battle = function (cfg) {
       if (u.z > 0) return t < 3; if (got && here) { v.z = 0; v.vz = v.vx = v.vy = 0; v.grounded = SKY.lie; damage(u, v, u.atk * (u.ap || 1) * SKY.dmg, { knock: 0 }); if (v.alive) stunU(v, SKY.stun); FX.dust(v.x, v.y, v.big ? 26 : 12); FX.text(v.x, v.y - v.spr.h - 6, 'DRAGGED DOWN!', '#ffd23a', 1.3); S.play('thud'); if (T.trample) T.trample(v.x, v.y, v.rad * 1.2, 0.8); if (v.big) B.shake = Math.max(B.shake || 0, 6); }
       if (end) end(got && here ? v : null); return false; }); return 2 * up; }
   // what a blow of amt would take from it
-  function blowOn(u, v, amt, crit) { const type = u.def.dmgType ? normType(u.def.dmgType) : null; return amt * soloMul(u, v, v.held ? v.held.lone : undefined) * buff(u, 'atk') * (1 - poisonWeak(u)) * (1 - G.armorPct(v.armor + buff(v, 'armor')) / 100) * (crit || 1) * (type ? 1 - resistOf(v, type) : 1) * (1 - (v.dmgRed || 0)); }
+  function blowOn(u, v, amt, crit) { const type = u.def.dmgType ? normType(u.def.dmgType) : null; return amt * soloMul(u, v, v.held ? v.held.lone : undefined) * buff(u, 'atk') * (1 - G.armorPct(armNow(v)) / 100) * (crit || 1) * (type ? 1 - resistOf(v, type) : 1) * (1 - (v.dmgRed || 0)); }
   function grabSpikes(u, v, amt, crit) { // will the slam kill it with a big overkill?
-    const arm = G.armorPct(v.armor + buff(v, 'armor')), type = u.def.dmgType ? normType(u.def.dmgType) : null;
-    const eff = amt * soloMul(u, v, v.held ? v.held.lone : undefined) * buff(u, 'atk') * (1 - poisonWeak(u)) * (1 - arm / 100) * (crit || 1) * (type ? 1 - resistOf(v, type) : 1) * (1 - (v.dmgRed || 0));
+    const arm = G.armorPct(armNow(v)), type = u.def.dmgType ? normType(u.def.dmgType) : null;
+    const eff = amt * soloMul(u, v, v.held ? v.held.lone : undefined) * buff(u, 'atk') * (1 - arm / 100) * (crit || 1) * (type ? 1 - resistOf(v, type) : 1) * (1 - (v.dmgRed || 0));
     return eff >= v.hp && eff / v.maxhp >= 0.9;
   }
   G.THROWN_STUN = G.THROWN_STUN || 0.9;
@@ -1697,7 +1699,7 @@ G.ELDER = 0.25; // the Elder Wyrm's share of the other Dragonkind's attack and h
     const p = u.pend; if (!p) return false;
     // worth it? Weigh what the sweep would take off the crowd (slower, so per second) against one full blow on the target.
     // Spreading damage that kills nothing is worse than felling them one at a time, so kills count extra
-    const arm = (v) => 1 - G.armorPct(v.armor + buff(v, 'armor')) / 100;
+    const arm = (v) => 1 - G.armorPct(armNow(v)) / 100;
     const worth = (v, d) => { const e = d * arm(v); return Math.min(v.hp, e) + (e >= v.hp ? p.dmg * 0.6 : 0); };
     let sw = 0; for (const v of vs) sw += worth(v, p.dmg * Q.dmg);
     if (sw / Q.slow < worth(t, p.dmg) * 1.15) return false;
@@ -1791,7 +1793,7 @@ G.ELDER = 0.25; // the Elder Wyrm's share of the other Dragonkind's attack and h
     // other statuses
     const st = u.status;
     if (st.poison) { const p = st.poison; p.t -= dt; damageTick(u, soak(u, 'poison', p.dps * p.n * dt, p.src), p.src); if (R() < dt * 5) FX.mote(u.x + (R() - 0.5) * u.rad * 2, u.y, u.spr.h * (0.3 + R() * 0.5), '#7aff5a'); if (p.t <= 0) st.poison = null; if (!u.alive) return; }
-    if (st.acid) { const a = st.acid; a.t -= dt; if (a.slow > 0) a.slow -= dt; damageTick(u, soak(u, 'acid', a.dps * dt, a.src), a.src); if (R() < dt * 6) FX.drip(u.x + (R() - 0.5) * u.rad * 2, u.y, u.spr.h * (0.2 + R() * 0.6), '#c8ff3a'); if (a.t <= 0) st.acid = null; if (!u.alive) return; }
+    if (st.acid) { const a = st.acid; a.t -= dt; damageTick(u, soak(u, 'acid', a.dps * dt, a.src), a.src); if (R() < dt * 6) FX.drip(u.x + (R() - 0.5) * u.rad * 2, u.y, u.spr.h * (0.2 + R() * 0.6), '#c8ff3a'); if (a.t <= 0) st.acid = null; if (!u.alive) return; }
     if (st.frost) { st.frost.t -= dt; if (R() < dt * 3) FX.mote(u.x + (R() - 0.5) * u.rad * 2, u.y, u.spr.h * R(), '#e8f8ff'); if (st.frost.t <= 0) st.frost = null; }
     if (st.frozen > 0) st.frozen -= dt; if (st.stone > 0 && G.Stone) G.Stone.tick(B.api, u, dt);
     if (st.shock > 0) st.shock -= dt;
@@ -1873,7 +1875,7 @@ G.ELDER = 0.25; // the Elder Wyrm's share of the other Dragonkind's attack and h
     if (u.def.passive && runPassive(u, 'onAct', dt) === true) { finishStep(u, ox, oy, dt); return; } // a passive can take the turn (the Lightwarden mends the wounded before it fights)
     const d = reachDist(u, t), reach = u.range + u.rad + t.rad;
     u.fighting = !rngd(u) && d <= reach * 1.08; // trading blows in melee: the shield arm is busy, no blocking
-    const aspd = Math.max(u.def.fastest || 0, u.aspd / (buff(u, 'aspd') * u.aspdMul * (u.status.frost ? 0.6 : 1))); // (fastest: never sooner than so many seconds after the last one, whatever drives it)
+    const aspd = Math.max(u.def.fastest || 0, u.aspd / (buff(u, 'aspd') * u.aspdMul * slowed(u))); // (fastest: never sooner than so many seconds after the last one, whatever drives it)
     // burrowers travel underground to far targets
     // (a hole-fighter like the wurm never crawls on the surface: it tunnels to anything out of its reach, even to a spot
     // under a distant flyer, so it can pelt it with rocks from there)

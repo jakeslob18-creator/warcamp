@@ -1,6 +1,15 @@
 // ===== WARCAMP — deploy + battle (zoom/pan, traits) + rewards, and the shops =====
 G.battleSpeed = (v) => { if (v != null) { G._bspd = v; try { localStorage.setItem('warcamp.speed', String(v)); } catch (e) {} return v; }
   if (G._bspd == null) { let k = 1; try { k = parseFloat(localStorage.getItem('warcamp.speed')) || 1; } catch (e) {} G._bspd = [0.5, 1, 2, 3].includes(k) ? k : 1; } return G._bspd; }; // the battle speed you last picked
+// the controls of a battle, the same ones at the same place in a run and in the sandbox (user, 28 Dec: "Make sandbox UI have the ability to choose battle speed before the battle, and move the in-battle controls to the same spot as normal battles have them")
+G.fightPouch = (c, x, TY, TCH, FH, w, col, rim) => { const y = TY - 2, h = Math.min(TCH + 4, FH + 81 - y); c.fillStyle = col || 'rgba(20,12,24,0.85)'; c.fillRect(x, y, w, h); c.lineWidth = 1; c.strokeStyle = rim || 'rgba(201,160,80,0.55)'; c.strokeRect(x + 0.5, y + 0.5, w - 1, h - 1); return h; };
+G.speedPicks = (c, x, y, h, speed, set) => [0.5, 1, 2, 3].forEach((v, k) => { const on = speed === v, bx = x + k * 21.5; // before the fight: ½ 1 2 3
+  G.button(c, `${v === 0.5 ? '½' : v}×`, bx, y, 20, h, on ? '#b07a1e' : '#4a3e58', () => { set(v); G.battleSpeed(v); G.Sfx.play('cardSelect'); }, { size: on ? 12 : 11 });
+  if (on) { c.strokeStyle = '#ffd23a'; c.lineWidth = 1; c.strokeRect(bx - 0.5, y - 0.5, 21, h + 2); } });
+G.fightCtl = (c, { TY, TCH, FH, speed, paused, B, speedTo, pause }) => { const CW = 92, px = G.W - 8 - CW, ph = G.fightPouch(c, px, TY, TCH, FH, CW), by = TY + 3, bh = Math.floor((ph - 26) / 2); // in it: speed, pause, the clock
+  G.button(c, `${speed === 0.5 ? '½' : speed}× speed`, px + 5, by, CW - 10, bh, '#5a4a6a', () => { const v = { 0.5: 1, 1: 2, 2: 3, 3: 0.5 }[speed] || 1; speedTo(v); G.battleSpeed(v); G.Sfx.play('cardSelect'); }, { size: 12, disabled: !!B.over });
+  G.button(c, paused ? 'Resume' : 'Pause', px + 5, by + bh + 4, CW - 10, bh, paused ? '#3d8b4a' : '#4a3e58', () => { pause(); G.Sfx.play('cardSelect'); }, { size: 12, disabled: !!B.over });
+  G.txt(c, `${Math.floor(B.time)}s`, px + CW / 2, TY - 2 + ph - 9, B.time > (G.SUDDEN_DEATH || 120) ? '#ff6a5a' : '#e0d8ea', 13, 'center'); return px; };
 G.FIELD_H = G.FIELD_H || 272; G.ZONE_X = 300; // ZONE_X is for a 640-wide field; battles scale it to their width
 
 // trait chips (left side of the battlefield): a small tile per trait with its icon, the count fielded and a pip per
@@ -342,7 +351,7 @@ G.BattleScene = (kind, col = 0, keep = null) => {
       if (q.dead) { const ks = Math.min(22, Math.round(ch * 0.28)); c.drawImage(G.icons.skull, Math.round(X + cw / 2 - ks / 2), Math.round(y + ch * 0.36 - ks / 2), ks, ks); } }); // (on the art, between the badges and the name plate)
   }
   // the dark tray the controls lie in, like the gem pouch of the shop. -> its height
-  function pouch(c, x, w, col, rim) { const y = TY - 2, h = Math.min(TCH + 4, FH + 81 - y); c.fillStyle = col || 'rgba(20,12,24,0.85)'; c.fillRect(x, y, w, h); c.lineWidth = 1; c.strokeStyle = rim || 'rgba(201,160,80,0.55)'; c.strokeRect(x + 0.5, y + 0.5, w - 1, h - 1); return h; }
+  function pouch(c, x, w, col, rim) { return G.fightPouch(c, x, TY, TCH, FH, w, col, rim); }
   function bar(c) {
     if (G.Skin && G.Skin.woodBar) { G.Skin.woodBar(c, 0, FH, G.W, G.H - FH); return; }
     const gr = c.createLinearGradient(0, FH, 0, G.H); gr.addColorStop(0, '#3a2a22'); gr.addColorStop(1, '#22160f'); c.fillStyle = gr; c.fillRect(0, FH, G.W, G.H - FH);
@@ -375,28 +384,26 @@ G.BattleScene = (kind, col = 0, keep = null) => {
       const tt = `${cu} / ${tm}`; let fs = 15; c.font = `700 ${fs}px ${G.FONT_H || G.FONT}`; while (fs > 10 && c.measureText(tt).width > inW - 58) { fs--; c.font = `700 ${fs}px ${G.FONT_H || G.FONT}`; }
       G.txt(c, tt, inX + inW, py + 11, tcol, fs, 'right', true, true);
       // the pips: one per team slot, a bevelled bar that fills blue (gold when full, red when over)
-      const pw = Math.min(11, inW / tm), bw = pw * tm, bx0 = inX + Math.round((inW - bw) / 2), by0 = py + 20;
-      c.fillStyle = '#0c0810'; c.fillRect(bx0 - 1, by0 - 1, Math.ceil(bw) + 1, 10);
-      for (let i = 0; i < tm; i++) { const x0 = Math.round(bx0 + i * pw), x1 = Math.round(bx0 + (i + 1) * pw) - 1, on = i < cu, col = on ? (blink ? '#ff5a4a' : full ? '#ffc531' : '#3d8bff') : '#352b3e';
-        c.fillStyle = col; c.fillRect(x0, by0, Math.max(1, x1 - x0), 8);
-        if (x1 - x0 >= 2) { c.fillStyle = on ? 'rgba(255,255,255,0.35)' : 'rgba(255,255,255,0.08)'; c.fillRect(x0, by0, x1 - x0, 1); c.fillStyle = 'rgba(0,0,0,0.3)'; c.fillRect(x0, by0 + 7, x1 - x0, 1); } }
+      const E = G.evenBar(c, inX, inW, tm, 11, true), by0 = py + 20; // (js/teamsize.js)
+      c.fillStyle = '#0c0810'; c.fillRect(E.x - 1, by0 - 1, E.W + 2, 10);
+      for (let i = 0; i < tm; i++) { const x0 = E.at(i), on = i < cu, col = on ? (blink ? '#ff5a4a' : full ? '#ffc531' : '#3d8bff') : '#352b3e';
+        c.fillStyle = col; c.fillRect(x0, by0, E.w, 8);
+        if (E.w >= 1.5) { c.fillStyle = on ? 'rgba(255,255,255,0.35)' : 'rgba(255,255,255,0.08)'; c.fillRect(x0, by0, E.w, 1); c.fillStyle = 'rgba(0,0,0,0.3)'; c.fillRect(x0, by0 + 7, E.w, 1); } }
       // what the unused slots will pay, on the panel's bottom row
       const pay = Math.max(0, tm - cu), sk = kind === 'tame' ? 0 : kept(), says = kind === 'tame' ? (bounty ? `Tame it or claim ${G.Bounty.says(bounty)}` : 'Only interest pays here') : pay && sk ? `Unused slots +$${pay} · spells +$${sk}` : pay ? `Unused slots pay +$${pay}` : sk ? `Every slot filled · spells +$${sk}` : 'Every slot filled';
       if (G.icons.coin) c.drawImage(G.icons.coin, inX, py + 32.5, 9, 9);
       G.txt(c, says, inX + 12, py + 37.5, kind === 'tame' ? '#b8b0c8' : pay <= 0 ? '#ffd23a' : '#7dff8a', G.fitPx(c, says, inW - 12, 9), 'left', true); }
     // battle speed, picked before the fight (it sticks for later fights, and the in-fight button starts from it)
-    [0.5, 1, 2, 3].forEach((v, k) => { const on = speed === v, bx = mx + 1 + k * 21.5, BY = TY - 2 + Math.min(TCH + 4, FH + 81 - TY + 2) - 32;
-      G.button(c, `${v === 0.5 ? '½' : v}×`, bx, BY, 20, 27, on ? '#b07a1e' : '#4a3e58', () => { speed = v; G.battleSpeed(v); G.Sfx.play('cardSelect'); }, { size: on ? 12 : 11 });
-      if (on) { c.strokeStyle = '#ffd23a'; c.lineWidth = 1; c.strokeRect(bx - 0.5, BY - 0.5, 21, 29); } });
+    G.speedPicks(c, mx + 1, TY - 2 + Math.min(TCH + 4, FH + 81 - TY + 2) - 32, 27, speed, (v) => (speed = v));
     G.button(c, 'FIGHT!', mx + 88, TY - 2 + Math.min(TCH + 4, FH + 81 - TY + 2) - 32, CW - 95, 27, '#c0402a', () => { phase = 'fight'; remember(); B.start(); if (TURN.length) G.Traitor.shout(B); }, { disabled: !placed.length, size: 15 }); // (no Auto button: place your units yourself)
     goldPlate(c, t, G.W - 8 - 96, BT - 25, 96, 22);
     // every unit back into the hand at once (user, 27 Dec: "Make a 'Clear' button on the left side of the battle UI before combat that quick clears all your units off the battlefield", "Ensure it looks nice and doesn't touch anything", "lets put
     // it right above the units UI towards the bottom, so above our inventory"): over the UNITS plate, clear of it and of the blue zone's dashed lines, whether that begins at the camp's fence (x 52) or, in a den or an ambush, at the left edge (x 8);
     // only while there is somebody to take back
     if (placed.length && !ghost) G.button(c, 'Clear', 11, BT - 21, 38, 18, '#4a3e58', () => { if (phase !== 'deploy' || ghost) return; placed = []; build(); G.Sfx.play('card'); }, { size: 12 });
-    if (kind === 'tutorial' && G.Guide) { const [z0, z1] = [toScreen((B.T.campX || 6) + 2, 26), toScreen(ZX, FH - 8)]; G.Guide.at('deploy', { team: [mx - 3, TY - 2, CW, 23], pay: [mx + 2, TY - 2 + 30, CW - 10, 14], zone: [Math.max(4, z0[0]), Math.max(26, z0[1]), z1[0] - Math.max(4, z0[0]), Math.min(BT - 6, z1[1]) - Math.max(26, z0[1])], placed: placed.length, keep: [[mx - 3, TY - 6, CW + 10, TCH + 12], [0, TY - 6, 40 + hand.length * (TCW + 6), TCH + 12]] }); }
+    if (kind === 'tutorial' && G.Guide) { const [z0, z1] = [toScreen((B.T.campX || 6) + 2, 26), toScreen(ZX, FH - 8)]; G.Guide.at('deploy', { team: [mx - 3, TY + 1.4, CW, 21], pay: [mx + 2, TY + 29.7, CW - 10, 12], zone: [Math.max(4, z0[0]), Math.max(26, z0[1]), z1[0] - Math.max(4, z0[0]), Math.min(BT - 6, z1[1]) - Math.max(26, z0[1])], placed: placed.length, keep: [[mx - 3, TY - 6, CW + 10, TCH + 12], [0, TY - 6, 40 + hand.length * (TCW + 6), TCH + 12]] }); }
     if (kind === 'tutorial') { // what to do on the left, how to look about on the right; on a screen too narrow for both beside each other the second stands above the first (user, 26 Dec: they ran into each other on a PC, whose picture is only 640 wide)
-      const A = 'Drag your card onto the blue zone', a = placed.length ? '' : A, b = cam.z === 1 ? `${G.input.ptype && G.input.ptype !== 'mouse' ? 'Pinch' : 'Scroll'} to zoom · drag the ground to pan` : '', wide = (q, z) => { c.font = `700 ${z}px ${G.FONT}`; return q ? c.measureText(q).width : 0; }, wa = wide(A, 13), wb = wide(b, 9), xb = Math.min(G.W - 10 - wb, G.W - 210 - wb / 2 + Math.max(0, 150 + wa + 24 - (G.W - 210 - wb / 2)));
+      const A = 'Drag your card onto the blue zone', a = placed.length || (G.Guide && G.Guide.now === 'drag') ? '' : A, b = cam.z === 1 ? `${G.input.ptype && G.input.ptype !== 'mouse' ? 'Pinch' : 'Scroll'} to zoom · drag the ground to pan` : '', wide = (q, z) => { c.font = `700 ${z}px ${G.FONT}`; return q ? c.measureText(q).width : 0; }, wa = wide(A, 13), wb = wide(b, 9), xb = Math.min(G.W - 10 - wb, G.W - 210 - wb / 2 + Math.max(0, 150 + wa + 24 - (G.W - 210 - wb / 2)));
       if (a) G.txt(c, a, 150, BT - 9, '#ffd23a', 13); if (b) G.txt(c, b, xb, a && 150 + wa + 14 > xb ? BT - 24 : BT - 7, '#cfc6d8', 9); }
     if (ghost) {
       const [wx] = toWorld(ghost.x, ghost.y), ok = ghost.y < BT && wx < ZX;
@@ -411,10 +418,7 @@ G.BattleScene = (kind, col = 0, keep = null) => {
     if (spellDrag && spellDrag.x != null) G.txt(c, spellDrag.y < BT ? `Release to cast ${G.SPELLS[spellDrag.sp.id].name}` : 'Drop it on the battlefield to cast (or back here to cancel)', G.W / 2, BT - 9, spellDrag.y < BT ? '#ffd23a' : '#d8c8ff', 12, 'center');
     else if (spellSel) G.txt(c, G.input.ptype && G.input.ptype !== 'mouse' ? `Touch and drag to aim ${G.SPELLS[spellSel.id].name}, let go to cast` : `Click the battlefield to cast ${G.SPELLS[spellSel.id].name}`, G.W / 2, BT - 9, '#ffd23a', 12, 'center');
     // speed: ½× → 1× → 2× → 3×, and pause / resume underneath (paused: nothing moves, but details, stats and the menu still work)
-    const px = G.W - 8 - CW, ph = pouch(c, px, CW), by = TY + 3, bh = Math.floor((ph - 26) / 2);
-    G.button(c, `${speed === 0.5 ? '½' : speed}× speed`, px + 5, by, CW - 10, bh, '#5a4a6a', () => { speed = { 0.5: 1, 1: 2, 2: 3, 3: 0.5 }[speed] || 1; G.battleSpeed(speed); G.Sfx.play('cardSelect'); }, { size: 12, disabled: !!B.over });
-    G.button(c, paused ? 'Resume' : 'Pause', px + 5, by + bh + 4, CW - 10, bh, paused ? '#3d8b4a' : '#4a3e58', () => { paused = !paused; G.Sfx.play('cardSelect'); }, { size: 12, disabled: !!B.over });
-    G.txt(c, `${Math.floor(B.time)}s`, px + CW / 2, TY - 2 + ph - 9, B.time > (G.SUDDEN_DEATH || 120) ? '#ff6a5a' : '#e0d8ea', 13, 'center');
+    G.fightCtl(c, { TY, TCH, FH, speed, paused, B, speedTo: (v) => (speed = v), pause: () => (paused = !paused) });
     if (paused && !B.over) { const py = BT - 14; c.fillStyle = 'rgba(10,6,12,0.6)'; c.fillRect(0, py - 13, G.W, 26); G.txt(c, 'PAUSED', G.W / 2, py - 2, '#ffd23a', 16, 'center', true, true); G.txt(c, 'tap Resume to continue', G.W / 2, py + 9, '#cfc6d8', 8, 'center'); }
     if (B.time > (G.SUDDEN_DEATH || 120)) G.txt(c, 'SUDDEN DEATH', G.W / 2, 56, '#ff4a4a', 14, 'center', true, true); // (under the "3 vs 4" counter)
   }
@@ -542,7 +546,7 @@ G.BattleScene = (kind, col = 0, keep = null) => {
     res.lines.slice(0, res.shown).forEach(([l, v], i) => { G.txt(c, l, x + 24, y + 58 + i * LS, '#f0e4c8', fs); G.txt(c, `+$${v}`, x + w - 24, y + 58 + i * LS, '#ffd23a', Math.max(fs, G.bodyMin(12)), 'right'); });
     const done = res.shown >= res.lines.length;
     if (done && res.lines.length) G.txt(c, `Total  +$${res.total}`, x + w - 24, y + 62 + res.lines.length * LS, '#fff', 15, 'right');
-    if (done && res.lines.length && kind === 'tutorial' && G.Guide) G.Guide.at('result', { lines: [x + 14, y + 46, w - 28, 30 + res.lines.length * LS] });
+    if (done && res.lines.length && kind === 'tutorial' && G.Guide) G.Guide.at('result', { slots: res.lines.some((l) => /^Unused team slots/.test(l[0])), lines: [x + 14, y + 46, w - 28, 30 + res.lines.length * LS] });
     if (done && G.quip && !noQuip && !(res.tame && res.t <= res.lines.length * PAY + 1.2)) quipAt(y + yQuip);
     if (done && res.tame) {
       const ty = y + yTame, rolled = res.t > res.lines.length * PAY + 1.2;
@@ -1196,7 +1200,7 @@ G.ShopScene = (opts = {}) => {
         plate(x, y, sl.price, on, () => { pick = null; buyCard(sl); }, pk);
       });
       // the table: relic + booster packs (elite: its two items and a note about them)
-      const y2 = L.y2, col = L.col, plq = y2 - (L.y1 + ch + 29) >= 12;
+      let packsAt = []; const y2 = L.y2, col = L.col, plq = y2 - (L.y1 + ch + 29) >= 12;
       if (elite) {
         if (plq) ART.plaque(c, (col(0) + col(Math.max(0, items.length - 1)) + cw) / 2, y2 - 13, 'RARE GOODS');
         items.forEach((sl, i) => {
@@ -1224,6 +1228,7 @@ G.ShopScene = (opts = {}) => {
         const nx = col(Math.min(L.n - 1, Math.max(2, items.length))), nend = np ? pcol(0) - 6 : col(L.n - 1) + cw; if (nx + 40 < nend) ART.note(c, nx + 3, y2 + 6, nend - nx - 6, ch - 9, 'Gems evolve a card. Relics last all run. The Horn: +1 team size.');
       } else {
         const n = L.n, np = sh().packs.length, packX = (i) => (np <= n - 1 ? col(n - np + i) : col(1) + i * ((col(n - 1) - col(1)) / Math.max(1, np - 1)));
+        packsAt = sh().packs.map((p, i) => (p.sold ? null : Math.round(packX(i)))).filter((v) => v != null); // (for js/guide.js)
         const signs = () => { if (plq) { ART.plaque(c, col(0) + cw / 2, y2 - 13, 'RELIC'); if (np) ART.plaque(c, (packX(0) + packX(np - 1) + cw) / 2, y2 - 13, 'BOOSTER PACKS'); } }; signs();
         { const x = col(0), rid = sh().relic, rp = sh().relicPrice || RN.relicPrice(sh().relic) || 20;
           if (rid) {
@@ -1242,7 +1247,7 @@ G.ShopScene = (opts = {}) => {
           plate(x, y2, p.price, on, () => { pick = null; buy(); }, pk);
         }); if (pick) signs(); // (over the picked thing's white edge)
       }
-      if (!elite && G.scene === me && G.Guide && G.Guide.on()) { const q = cards.findIndex((o) => !o.sold && o.card.kind === 'spell'), hk = G.handK(), hs = s.hand.concat(s.spells).map((o) => o._hx).filter((v) => v != null); G.Guide.at('shop', { cards: [rx1(0) - 4, L.y1 - 4, rx1(cards.length - 1) + cw - rx1(0) + 8, ch + 8], spell: q >= 0 ? [rx1(q), L.y1, cw, ch] : null, relic: sh().relic ? [col(0), y2, cw, ch] : null, table: [col(0), y2, col(L.n - 1) + cw - col(0), ch], hand: hs.length ? [Math.min(...hs), G.handTop() + G.handPad(), Math.max(...hs) - Math.min(...hs) + G.HAND_W * hk, G.HAND_H * hk] : null }); } // (js/guide.js)
+      if (!elite && G.scene === me && G.Guide && G.Guide.on()) { const q = cards.findIndex((o) => !o.sold && o.card.kind === 'spell'), hk = G.handK(), hs = s.hand.concat(s.spells).map((o) => o._hx).filter((v) => v != null); G.Guide.at('shop', { cards: [rx1(0) - 4, L.y1 - 4, rx1(cards.length - 1) + cw - rx1(0) + 8, ch + 8], spell: q >= 0 ? [rx1(q), L.y1, cw, ch] : null, relic: sh().relic ? [col(0), y2, cw, ch] : null, packs: packsAt.length ? [Math.min(...packsAt), y2, Math.max(...packsAt) + cw - Math.min(...packsAt), ch] : null, held: hs.length, hand: hs.length ? [Math.min(...hs), G.handTop() + G.handPad(), Math.max(...hs) - Math.min(...hs) + G.HAND_W * hk, G.HAND_H * hk] : null }); } // (js/guide.js)
       // ---- Snik's speech bubble over his head ----
       if (talking) { const dur = talk.text.length / CPS + 2.6; ART.bubble(c, L, talk.text, Math.floor(talk.age * CPS), Math.min(1, (dur - talk.age) / 0.3, talk.age / 0.08), ox - 2 * sc, oy - 58 * sc - 3); }
       G.drawHandStrip(c, t, 282 + EY);

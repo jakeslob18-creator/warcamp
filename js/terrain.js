@@ -272,7 +272,9 @@ G.Terrain = function (biomeIdx, seed, opts = {}) {
     T.trees.push({ x, y, sp, maxH, size, flip: R() < 0.5, tint: (R() * 3) | 0, seed: 1 + ((R() * 12) | 0), hp: 60, burning: 0, burnt: false, fallen: false, img: null }); };
   // a dense tree line along the top and bottom edges; top trees sit low enough that their crowns are never cropped
   const TH = { oak: 52, pine: 46, dead: 52, shroom: 40, icicle: 46 }[B.tree] || 50, xMax = FORT ? 566 + DX : W + 8;
-  for (let x = 6; x < xMax; x += 19 + R() * 15) { const y = TH + 2 + R() * 5; place(x + R() * 6, y, y - 1); }
+  // (the forest goes on behind it, back to the dark grass at the top edge: smaller the farther off, and one here and there stands back out of the line; user, 28 Dec: "make the random trees go back further so there isnt such a large gap with the trees and grass background in the forest")
+  if (STYLE === 'lush') for (const [y0, dy, st] of [[21, 7, 15], [33, 8, 17]]) for (let x = (y0 % 9) - 2; x < xMax; x += st + R() * 13) { const y = y0 + R() * dy; place(x + R() * 6, y, y - 1, 0.7 + R() * 0.5); const t = T.trees[T.trees.length - 1]; if (t && t.y === y) t.far = 1; } // (far: painted all on one strip, farStrip below)
+  for (let x = 6; x < xMax; x += 19 + R() * 15) { const y = TH + 2 + R() * 5 - (STYLE === 'lush' && R() < 0.3 ? 3 + R() * 6 : 0); place(x + R() * 6, y, y - 1); }
   for (let x = -4; x < xMax; x += 21 + R() * 17) place(x + R() * 8, H - 1 - R() * 4, 96);
   // a few young trees and saplings standing out in the field, in the quiet bands along the edges (never in the middle lane)
   { const fx1 = FORT ? 540 + DX : W - 70, nT = 3 + ((R() * 3) | 0);
@@ -759,7 +761,7 @@ G.Terrain = function (biomeIdx, seed, opts = {}) {
   // everything liftable within r of (x, y) that weighs at most maxMass (burning ones are skipped; o.claim says who is
   // already on the way to it, and js/props.js decides whether that still holds)
   T.pickables = (x, y, r, maxMass) => { const out = [];
-    for (const arr of [T.decor, T.trees]) for (const o of arr) { if (o.burning) continue; const dx = o.x - x, dy = o.y - y; if (dx * dx + dy * dy > r * r) continue;
+    for (const arr of [T.decor, T.trees]) for (const o of arr) { if (o.burning || o.far) continue; const dx = o.x - x, dy = o.y - y; if (dx * dx + dy * dy > r * r) continue;
       const L = T.liftOf(o); if (L && L.mass <= maxMass) out.push({ o, x: o.x, y: o.y, kind: L.kind, mass: L.mass }); }
     return out; };
   T.props = () => T.pickables(0, 0, 1e5, 99).map((p) => ({ x: p.x, y: p.y, size: p.mass, kind: p.kind, taken: false }));
@@ -793,7 +795,7 @@ G.Terrain = function (biomeIdx, seed, opts = {}) {
   const rusX = (o, time) => { const r = o.rus; if (!r) return 0; return Math.round(Math.sin(time * 43 + o.x * 2.3) * r * (o.sp && !STIFF.test(o.sp) ? 0.8 : 1.3)); };
   const NOCOVER = { ember: 1, shrooms: 1 }; // (an ember pile or a ring of toadstools hides nobody)
   T.cover = () => { const out = [];
-    for (const t of T.trees) { if (t.fallen || t.taken) continue; const im = treeImg(t); if (!im || !im.width) continue;
+    for (const t of T.trees) { if (t.fallen || t.taken || t.far) continue; const im = treeImg(t); if (!im || !im.width) continue;
       out.push({ o: t, x: t.x, y: t.y, w: t.burnt ? 8 : im.width * 0.62, h: t.burnt ? im.height * 0.7 : im.height, tree: true, soft: !STIFF.test(t.sp) && t.sp !== 'bonetree' }); }
     for (const o of T.decor) { if (o.taken || NOCOVER[o.kind]) continue; const im = propImg(o); // (big enough to crouch behind: a bush, a rock, a spire, a fallen log; not a skull or a fern)
       if (!im || im.width < 9 || (im.height < 11 && !(im.height >= 10 && im.width >= 18))) continue;
@@ -832,6 +834,11 @@ G.Terrain = function (biomeIdx, seed, opts = {}) {
   // instead of the green blobs": those were dark crowns behind the trees)
   const TOPG = 15; let topCv = null; const topGrass = (ctx, time) => { if (!topCv) topCv = wide(`ft${STYLE}:${W}`, () => { const [c, gg] = A.canvas(W, TOPG), Rr = A.rng(93), P = A.pen(gg); for (let x = 0; x < W; x += 2) { const h = 3 + Rr() * 10; P.l(x, -1, x + (Rr() - 0.5) * 4, h - 1, 1.4, Rr() < 0.5 ? '#163e12' : '#1e5018'); if (Rr() < 0.1) P.e(x, h - 1, 1.2, 1, '#2e6a22'); } return c; });
     const w = T.windAt(time), kg = (w * 0.9 + Math.sin(time * 1.3) * 0.15 * Math.abs(w)) * 0.12; ctx.save(); ctx.transform(1, 0, kg, 1, 0, 0); ctx.drawImage(topCv, 0, 0); ctx.restore(); };
+  // the far rows of the forest, all on one strip that leans with the wind as a whole: sixty trees for the price of one. One that burns or falls is drawn by itself like any other, and the strip is painted again without it
+  const FARH = 46, onStrip = (t) => !!t.far && !t.burning && !t.burnt && !t.fallen && !t.rus; let farCv = null, farN = -1;
+  const farStrip = (ctx, time) => { let n = 0; for (const t of T.trees) if (onStrip(t)) n++; if (!n) return; if (n !== farN) { farN = n; const P = 12; if (!farCv) farCv = A.canvas(W + P * 2, FARH)[0]; const g = farCv.getContext('2d'); g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, W + P * 2, FARH); g.imageSmoothingEnabled = false;
+      const L = T.trees.filter(onStrip).sort((p, q) => p.y - q.y); for (const t of L) { const im = treeImg(t); if (!im || !im.width) { farN = -1; continue; } /* (not painted yet: the strip is laid again) */ g.fillStyle = 'rgba(0,0,0,0.22)'; g.beginPath(); g.ellipse(t.x + 5 + P, t.y - 1, Math.max(8, (im.width || 30) * 0.34), 4.5, 0, 0, 7); g.fill(); g.save(); g.translate((t.x | 0) + P, t.y | 0); if (t.flip) g.scale(-1, 1); g.drawImage(im, -(im.width >> 1), -im.height); g.restore(); } }
+    const wv = T.windAt(time), k = (wv * (0.78 + 0.22 * Math.sin(time * 1.7)) + Math.sin(time * 1.2) * 0.5 * Math.max(0.55, Math.abs(wv))) * 0.045; ctx.save(); ctx.translate(-12, 41); ctx.transform(1, 0, -k, 1, 0, 0); ctx.drawImage(farCv, 0, -41); ctx.restore(); };
   const shadeCv = wide(`fs${STYLE}:${W}x${H}`, () => {
     const [c, gg] = A.canvas(W, H);
     let gr = gg.createLinearGradient(0, 0, 0, 62); gr.addColorStop(0, FR[2] + (CAVE ? 0.7 : 0.55) + ')'); gr.addColorStop(1, FR[2] + '0)'); gg.fillStyle = gr; gg.fillRect(0, 0, W, 62);
@@ -1249,7 +1256,8 @@ G.Terrain = function (biomeIdx, seed, opts = {}) {
     drawWater(ctx, time);
     if (STYLE === 'lush') topGrass(ctx, time); else G.Kept.layer(ctx, backCv); // far silhouettes behind the tree line
     // props and tree lines together, back to front by base y, so a trunk never paints over a bush standing in front of it
-    const items = T.decor.concat(T.trees).sort((p, q) => p.y - q.y);
+    farStrip(ctx, time);
+    const items = T.decor.concat(T.trees.some(onStrip) ? T.trees.filter((t) => !onStrip(t)) : T.trees).sort((p, q) => p.y - q.y);
     for (const o of items) {
       if (o.sp) { if (o.fallen) continue; const w = o.burnt ? 7 : Math.max(8, (treeImg(o).width || 30) * 0.34); G.Kept.oval(ctx, o.x + 5, o.y - 1, w, o.burnt ? 2.5 : 4.5, 'rgba(0,0,0,0.22)'); }
       else { propImg(o); G.Kept.oval(ctx, o.x + 2, o.y - 0.5, o.img.width * 0.42, 2, 'rgba(0,0,0,0.22)'); }
@@ -1304,7 +1312,7 @@ G.Terrain = function (biomeIdx, seed, opts = {}) {
     // from the back to the front, in the order of the ground pass. One that is painted again would lie over whatever stands in FRONT of it as well: each tree and prop
     // that reaches into it from nearer is painted again too, and so on forward (tops: how far each one's picture goes, leaning as it leans at this moment)
     const again = [], covers = (x0, x1, y0, y1) => again.some((b) => b[1] > x0 && b[0] < x1 && b[3] > y0 && b[2] < y1);
-    for (const o of T.decor.concat(T.trees).sort((p, q) => p.y - q.y)) {
+    for (const o of T.decor.concat(T.trees.filter((t) => !onStrip(t))).sort((p, q) => p.y - q.y)) {
       if (!o.sp) { if (!o.img) propImg(o); const im = o.img; if (!im || im.height < 5) continue; // (flat bits on the ground never hide anyone)
         const x0 = o.x - im.width / 2, y0 = o.y - im.height, kk = (!o.burnt && SWAYK[o.kind] ? bend(SWAYK[o.kind], o.x * 0.21) : 0) + rusK(o, time), jx = rusX(o, time), tip = kk * im.height, L = x0 + jx + Math.min(0, tip) - 1, Rt = x0 + im.width + jx + Math.max(0, tip) + 1;
         if (!zone(x0, x0 + im.width) && !behind(x0, x0 + im.width, y0, o.y, o.y) && !covers(L, Rt, y0, o.y)) continue; again.push([L, Rt, y0, o.y]);

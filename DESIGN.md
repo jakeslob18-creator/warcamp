@@ -67,7 +67,7 @@ About 107 collectible units across 13 species, each with three tiers that change
 - Mythics are unique, about as strong as a T3 legendary, and cost 9 team size.
 
 ## Status effects
-Burn (damage over time, spreads fire), Poison (stacks ×3, ignores armor), Frost (slows; 3 stacks freeze), Lightning (brief stun that chains), Acid (−15 armor). Dragons are immune to their own element, and other units use them too (imp poison, fire giant burn, and so on).
+Burn (damage over time, the fiercest of all: 1.5 + 2.5% of max health a second and more; spreads fire), Poison (up to 3 doses, ignores armor; moves and attacks 20/25/30% slower), Acid (the mildest burn, and half of the armor is gone meanwhile), Frost (40% slower; 3 stacks freeze), Lightning (a brief stun that chains, at most every 2s on the same one, and half mana for a while). Numbers: G.STATUS_RULES in js/data.js; what each is worth: work/stval.js. Dragons are immune to their own element, and other units use them too (imp poison, fire giant burn, and so on).
 
 ## Healers and druids
 Clerics, shamans, the Lifebinder and the Deva heal the most wounded allies and cleanse statuses. Fielding any druid adds +25% to tame chance; druids shapeshift into a beast at low HP and recover 50% HP. Tamed beasts join one tier higher.
@@ -1412,6 +1412,19 @@ A place just taken is greyed out under its flag on the map, a beaten boss too. G
 - Castles fly the very flag of the rival camps, the one from the title screen.
 - The legendary orc's cards now say Pit Champion, Breaker and Undefeated.
 - Trophy Rack: +$5 after every won battle (was $4).
+
+## v0.9.177
+- The cave in beast fights is new: one natural cliff down the edge of the field with a deep, dark mouth under a stone slab, real light and shadow, and its own touch in every land (ivy, icicles, glowing caps, ember cracks).
+- The Goblin War-Blimp now goes down like a blimp: holes tear open, gas streams out, it sinks nose first and the slack bag settles over the gondola. Only an overkill still blows it apart.
+- Each element now has its own job, and all five are worth about the same. Fire only burns, but burns hardest. Poison burns less and slows (moves and attacks 20 to 30% slower). Acid burns least and eats half the armor, instead of slowing. Frost slows and freezes. Lightning stuns, but the same enemy only every 2 seconds, and halves its mana.
+- Spider Queen: far too strong one on one, now fair there and in team fights. Less venom in her bite, flyers stay down for less long, and her webs burst over those beside her target.
+- Goblin War-Blimp: fewer blowouts either way. It flies twice as fast, so shooters no longer win before it arrives; weapons and rocks hurled from below tear its bag, arrows less so; badly hurt it sinks until any blade can reach it.
+- Storm Giant: he fights at the full length of his trident with new two-handed blows: a thrust with a long step in, a stab down at small foes, a thrust up at flyers and a sweep all round, with lightning gathering on the points. Tier 3 is stronger.
+- Nib: new head, teeth under the lip, better arms, a cap with a brim, smoother lines, the highlight box sits on the banner, and cards behind his box no longer react. He also shows you the booster packs. Big gamba!
+- Sandbox: pick the battle speed before the fight; speed, pause and the clock sit where they do in a run.
+- Forest: the trees reach further back, without the bare strip behind them.
+- The team size bar is cut into even parts at any size.
+- Haste has its wings on the side of the boot, sweeping back, and all spell pictures stand higher on their cards.
 
 ## Next up / ideas
 - More spells and relics, and more map events

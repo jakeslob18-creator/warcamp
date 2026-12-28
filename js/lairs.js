@@ -364,6 +364,10 @@
     if (S.sf) U.sf = turned(S.sf, a0, t, W, H, TW); return U; }
   function build(T, E, id) {
     const p = REG[id], { W, H, STYLE } = E, key = `${id}:${STYLE}:${W}x${H}`; let D = DONE.get(key);
+    if (!D && p.solid) { // (a lair that is built as a solid thing on the ground, in the castles' own perspective, wall and all: js/lairs_den.js)
+      const K = Object.assign(Object.create(kit), { W, H, STYLE, SNOWY: STYLE === 'snow' || STYLE === 'ice', E, T, id, by: Math.round(146 * H / 272) + 30, data: {} }), q = p.solid(K), { S, OX, TW } = q; quiet(S, STYLE, p.calm || {});
+      const e = []; for (let y = 0; y <= H; y++) { let x = OX - 6; while (x < W - 24 && !q.solid(x + 0.5, y)) x++; e.push(x); } const base = e.map((_, y) => { let m = W - 24; for (let r = Math.max(0, y - 34); r <= Math.min(H, y + 34); r++) m = Math.min(m, e[r] + Math.max(0, Math.abs(r - y) - 3)); return m; }), at1 = (y) => e[clamp(Math.round(y), 0, H)];
+      D = { c: S.bake(), x: OX, bk: q.floor(at1), live: q.live, top: H, low: 0, base, yard: null }; if (DONE.size > 5) DONE.delete(DONE.keys().next().value); DONE.set(key, D); }
     if (!D) { // painted once per beast, land and field size (the last few are kept)
       const CW = p.cw || 160, set = p.set == null ? 10 : p.set, YW = 190, TW = FRONT + 14, K = Object.assign(Object.create(kit), { W, H, STYLE, SNOWY: STYLE === 'snow' || STYLE === 'ice', E, T, id, CW, YW, YX0: W - YW, X0: W - CW + set, WX: CW - 52, by: Math.round(146 * H / 272) + 30, data: {} });
       const calm = p.calm || {}, s = p.spr(K), first = (S, w) => { const e = new Int16Array(H + 1).fill(w); for (let y = 0; y < H; y++) for (let x = 0; x < w; x++) if (S.m[y * w + x] === WALL) { e[y] = x; break; } e[H] = e[H - 1]; return e; };

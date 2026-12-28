@@ -72,10 +72,9 @@ G.traitFor = (key) => { const T = G.TRAITS && G.TRAITS[key]; if (!T) return null
 // a unit's stats as they stand in the fight right now: its own (tier, traits, relics) with buffs, auras and afflictions on top
 G.liveStats = (u, B) => {
   const bs = u.buffs || [], st = u.status || {}, prod = (k) => { let m = 1, s = 0; for (const b of bs) if (b.k === k) { if (b.sp) s += b.v - 1; else m *= b.v; } return m * (1 + s); }, sum = (k) => bs.reduce((m, b) => (b.k === k ? m + b.v : m), 0);
-  const SP = G.STATUS_RULES || G.STATUS || { poisonWeak: [0, 0.2, 0.25, 0.3], acidSlow: 0.7 }; // battle.js shares its own numbers as G.STATUS_RULES
-  const frost = st.frost ? 0.6 : 1, weak = st.poison && SP.poisonWeak ? SP.poisonWeak[Math.min(3, st.poison.n || 1)] || 0 : 0;
+  const slow = u.status && G.statusSlow ? G.statusSlow(u) : 1, eat = st.acid && st.acid.eat ? 1 - st.acid.eat : 1; // (js/battle.js)
   const alive = B && B.units ? B.units.filter((q) => q.alive && q.card === u.card).length : 1;
-  const L = { atk: u.atk * prod('atk') * (1 - weak), armor: Math.max(0, u.armor + sum('armor')), maxhp: u.maxhp, aspd: prod('aspd') * (u.aspdMul || 1) * frost, spd: prod('spd') * frost * (st.acid && st.acid.slow > 0 && SP.acidSlow ? SP.acidSlow : 1), alive };
+  const L = { atk: u.atk * prod('atk'), armor: Math.max(0, u.armor + sum('armor')) * eat, maxhp: u.maxhp, aspd: prod('aspd') * (u.aspdMul || 1) * slow, spd: prod('spd') * slow, alive };
   if (B && !B.started && !B.over) { // before the fight: what the coming battle adds the moment it begins (a blessing or curse from the road; the aura of the Support it stands beside)
     const nb = u.team === 0 && B.boon; if (nb) { if (nb.atkMul) L.atk *= nb.atkMul; if (nb.armorAdd) L.armor = Math.min(90, L.armor + nb.armorAdd); }
     let o = null; if (!B.dry) for (const a of B.units) if (a.supportAura && a.team === u.team && Math.hypot(a.x - u.x, a.y - u.y) < 70 && (!o || a.supportAura > o.supportAura)) o = a; if (o) { L.aspd *= 1 + o.supportAura; L.armor += o.supportArmor || 0; } }
@@ -236,13 +235,14 @@ function updateTip(dt) {
   const I = G.input; let target = null;
   const popTips = !!(G.popup && G.popup.tips); // a popup can take part in hover / hold details (the Warband's cards and relics)
   if ((G.popup && !popTips) || G.fade) G.tip.sticky = null;
-  const mouse = I.ptype === 'mouse' || !I.ptype;
+  const mouse = I.ptype === 'mouse' || !I.ptype, cov = !!G.Guide && !I.down && G.Guide.covers(I.x, I.y); // (cov: Nib's words lie over it, js/guide.js)
   if (G.tip.sticky) { target = G.tip.sticky;
-    if (mouse && !I.down && G.tip.lastHits) { // a pinned card's trait chips answer the mouse: hover one for its bonuses (a click keeps them up)
+    if (mouse && !I.down && !cov && G.tip.lastHits) { // a pinned card's trait chips answer the mouse: hover one for its bonuses (a click keeps them up)
       const lh = G.tip.lastHits.slice().reverse().find(inR);
       if (lh && lh.info && lh.info.trait) { if (!sameTip(G.tip.sub, lh.info)) { G.tip.sub = lh.info; G.tip.subPin = false; } }
       else if (!(lh && lh.keepSub) && !G.tip.subPin) G.tip.sub = null;
     } }
+  else if (cov) G.tip.sub = null;
   else if ((!G.popup || popTips) && !G.fade) {
     if (mouse && !I.down && !I.drag) {
       const lh = G.tip.lastHits && G.tip.info ? G.tip.lastHits.slice().reverse().find(inR) : null;
@@ -263,7 +263,7 @@ function updateTip(dt) {
 // PC: a right-click pins the details of what's under the pointer; right-click it again (or on nothing, or the tip itself) to close
 G.rightTip = () => {
   const popTips = !!(G.popup && G.popup.tips);
-  if ((G.popup && !popTips) || G.fade || (G.overlay && !G.overlay.tips)) return;
+  if ((G.popup && !popTips) || G.fade || (G.overlay && !G.overlay.tips) || (G.Guide && G.Guide.under(G.input.x, G.input.y))) return;
   const cur = G.tip.sticky, onTip = !!cur && (G.tip.lastHits || []).some(inR);
   { const chip = isCardTip(G.tip.info) && (G.tip.lastHits || []).find((r) => r.info && r.info.trait && inR(r)); // on one of the tags in a card's details: its bonuses stay up beside it, and the card's details with them (again: they go)
     if (chip) { const same = sameTip(G.tip.sub, chip.info) && G.tip.subPin; if (!cur) G.tip.sticky = G.tip.info; G.tip.sub = chip.info; G.tip.subPin = !same; G.Sfx.play('cardSelect'); return; } }
@@ -819,7 +819,7 @@ G.TitleScene = () => {
         G.prose(c, `Your current run${info ? ` (at ${info.where}, ${info.units} unit${info.units === 1 ? '' : 's'}, $${info.money})` : ''} will be deleted. This can't be undone.`, PX + 18, PY + 45, PW - 36, { col: '#f0e4c8', h: 54 });
         G.button(c, 'Keep my run', PX + 18, PY + PH - 50, 147, 38, '#3d6bff', () => { confirmNew = false; }, { size: 15 });
         G.button(c, 'Start new', PX + PW - 165, PY + PH - 50, 147, 38, '#c0402a', startNew, { size: 15 });
-        G.txt(c, 'v0.9.176', G.W / 2, G.H - 12, '#a098b0', 10, 'center'); return;
+        G.txt(c, 'v0.9.177', G.W / 2, G.H - 12, '#a098b0', 10, 'center'); return;
       }
       if (has) { // a run in progress: Continue is the big button; New Run sits apart below it, smaller, and asks first
         G.button(c, 'Continue', G.W / 2 - 90, 182 + oy, 180, 36, '#3d6bff', () => G.continueRun(), { size: 15 }); // (js/resume.js)
@@ -832,7 +832,7 @@ G.TitleScene = () => {
       // the three saves, bottom right: small tabs like those of the records page; over them what the chosen one holds
       { const w = 62, h = 22, y = G.H - h - 9; let x = G.W - 8 - RN.slots * (w + 4) + 4; const I = RN.saveInfo(), note = I ? (I.over ? `Fallen at ${I.where}` : `${I.where} · ${I.units} unit${I.units === 1 ? '' : 's'} · $${I.money}`) : 'Empty'; G.txt(c, note, G.W - 9, y - 9, I ? '#e8dcc0' : '#a89cb4', G.bodyPx('note', 10), 'right');
         for (let k = 1; k <= RN.slots; k++, x += w + 4) { const on = k === RN.slot; G.button(c, `Save ${k}`, x, y, w, h, on ? '#b08a2a' : '#4a3e58', () => { if (!on) RN.useSlot(k); }, { size: 11 }); if (!on && RN.hasSave(k)) { c.fillStyle = '#140c10'; c.fillRect(x + w - 8, y - 2, 6, 6); c.fillStyle = '#ffd23a'; c.fillRect(x + w - 7, y - 1, 4, 4); } } } // (a gold stud: a run waits in there)
-      G.txt(c, 'v0.9.176', G.W / 2, G.H - 12, '#a098b0', 10, 'center'); if (G.Menu.slow) G.hit(G.W / 2 - 34, G.H - 22, 68, 22, { click: () => G.Menu.slow() }); // (js/slowlog.js)
+      G.txt(c, 'v0.9.177', G.W / 2, G.H - 12, '#a098b0', 10, 'center'); if (G.Menu.slow) G.hit(G.W / 2 - 34, G.H - 22, 68, 22, { click: () => G.Menu.slow() }); // (js/slowlog.js)
     },
   };
 };
@@ -999,7 +999,7 @@ G.PackScene = (kind, cards, o = {}) => {
         G.drawPack(c, kind, -P2.pw / 2, -P2.ph / 2, P2.pw, P2.ph, t, { tear: 1, slash: 1, pop: popS / G.PACK_POP_T, stripOnly: true, jumbo: o.jumbo, elite: o.elite }); c.restore(); }
       if (flying) heads();
       const lipS = P.cy + packDY + Math.round(-P.ph / 2) + lipC[12][1], B0 = bw / cw; // (lipS: the front lip's lowest point; B0: how much larger a card is in the pack than in the row)
-      for (let i = n - 1; i >= 0; i--) { const cd = cards[i]; // (from the back: the one that leaves first stood in front of the others)
+      let at0 = null; for (let i = n - 1; i >= 0; i--) { const cd = cards[i]; // (at0: where the first one lies this very moment; from the back: the one that leaves first stood in front of the others)
         const ts = T0(i), t0 = ts + RISE * 0.94, ur = Math.min(1, (pt - ts) / RISE), u = Math.max(0, (pt - t0) / FLY); if (ur <= 0) continue;
         const e = G.ease(u), tx = x0 + i * (cw + gap) + cw / 2, settle = sm(u);
         const ty = RY + ch / 2 - lift[i] + Math.sin(t * 2 + i) * 1.5 * settle * (1 - lift[i] / LIFT); // (the chosen one is held still, clear of its Take)
@@ -1023,11 +1023,11 @@ G.PackScene = (kind, cards, o = {}) => {
         if (front && settled) {
           if (!isR && !done && sel !== i && RN.evolves(cd)) G.txt(c, 'EVOLVES!', fx + cw / 2, y + ch + G.frameBelow(cw) + 9, '#7dff8a', 11, 'center', true, true); // (once taken, the card is in the hand: don't flash a false 'evolves'; the chosen card's line below says it)
         }
-        if (front && !done) G.hit(fx, y, cw, ch, { info: isR ? { relic: cd.id } : cd, click: () => { sel = sel === i ? -1 : i; G.handSel = null; G.Sfx.play('cardSelect'); } }); // (tap the chosen card again to put it down; one choice up at a time: the pick or a hand card to sell)
+        if (i === 0) at0 = [fx, y]; if (front && !done) G.hit(fx, y, cw, ch, { info: isR ? { relic: cd.id } : cd, click: () => { sel = sel === i ? -1 : i; G.handSel = null; G.Sfx.play('cardSelect'); } }); // (tap the chosen card again to put it down; one choice up at a time: the pick or a hand card to sell)
       }
       drawMotes();
       if (G.handSel && G.handSel !== lastHS) sel = -1; lastHS = G.handSel; // picking a hand card to sell puts the pack's pick down
-      if (o.free && G.Guide && pt > GONE && !done) G.Guide.at('pack', { cards: [x0, RY, n * cw + (n - 1) * gap, ch], card: [x0, RY, cw, ch], flag: [x0 + cw * 0.72, RY + ch * 0.04, cw * 0.24, ch * 0.17], keep: [[x0, RY, n * cw + (n - 1) * gap, ch]] });
+      if (o.free && G.Guide && pt > GONE && !done) G.Guide.at('pack', { cards: [x0, RY, n * cw + (n - 1) * gap, ch], card: [x0, RY, cw, ch], flag: cards[0].kind === 'spell' ? null : G.cardBanner(cards[0], x0, RY, cw, ch), live: at0 ? { card: [at0[0], at0[1], cw, ch], flag: cards[0].kind === 'spell' ? null : G.cardBanner(cards[0], at0[0], at0[1], cw, ch) } : null, keep: [[x0, RY, n * cw + (n - 1) * gap, ch]] });
       const clear = pt > GONE, y0 = takeY(5.8) + TAKE + 2, h = endY - y0, yc = foot ? y0 + h * 0.36 : y0 - 7, w = G.W - 40, touch = G.input.ptype && G.input.ptype !== 'mouse'; // (the lines and buttons under the row wait until the pack has dropped away)
       if (sel >= 0 && !done) { // what the chosen card does, and under it what the encyclopedia says of it
         const cd = cards[sel], def = cdef(cd), ev = isR ? null : G.evolveTarget(cd), tcx = x0 + sel * (cw + gap) + cw / 2, tbw = Math.min(cw + 10, 108);

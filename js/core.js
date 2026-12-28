@@ -162,6 +162,7 @@ G.initInput = (cv) => {
     // otherwise a right-click pins (or closes) the details of what's under the pointer, and does nothing else (ui.js G.rightTip)
     if ((e.button === 2 || (e.button === 0 && e.ctrlKey)) && (e.pointerType || 'mouse') === 'mouse') { pos(e); I.ptype = 'mouse'; I.down = true; I.consumed = true; I.pressHit = null; if (!G.overlay && !G.popup && !G.fade && G.scene && G.scene.rclick && G.scene.rclick()) return; /* (the scene has something in hand that a right click puts down) */ if (G.rightTip) G.rightTip(); return; }
     // a pinned (press-and-hold) detail card closes on the next tap, and that tap does nothing else
+    if (G.tip && G.tip.sticky && G.Guide) { pos(e); if (G.Guide.press(I.x, I.y)) { I.down = true; I.consumed = true; I.pressHit = null; return; } }
     if (G.tip && G.tip.sticky) { pos(e); const chipHit = (G.tip.lastHits || []).find((r) => r.info && r.info.trait && I.x >= r.x && I.x <= r.x + r.w && I.y >= r.y && I.y <= r.y + r.h);
       I.down = true; I.consumed = true; I.pressHit = null;
       if (G.tipFlip && (G.tip.lastHits || []).some((r) => r.flip && I.x >= r.x && I.x <= r.x + r.w && I.y >= r.y && I.y <= r.y + r.h)) { G.tipFlip(); return; } // (a shapeshifter's plus: its other shape)
@@ -219,7 +220,7 @@ G.initInput = (cv) => {
   window.addEventListener('keydown', (e) => { if (e.key === 'f' || e.key === 'F') { G.toggleFullscreen(); return; } if (e.key === 'Escape' && G.Menu) { G.Menu.escape(); return; } if (G.overlay) return; if (G.scene && G.scene.key) G.scene.key(e.key); });
 };
 G.hit = (x, y, w, h, o) => G.input.hits.push(Object.assign({ x, y, w, h }, o));
-G.over = (x, y, w, h) => { const I = G.input; return I.x >= x && I.x <= x + w && I.y >= y && I.y <= y + h; };
+G.over = (x, y, w, h) => { const I = G.input; if (G.Guide && G.Guide.covers(I.x, I.y)) return false; /* (behind Nib's words: js/guide.js) */ return I.x >= x && I.x <= x + w && I.y >= y && I.y <= y + h; };
 
 // ---------- drawing helpers ----------
 // size is in logical px (canvas is 640x360). Pass head=true for the Cinzel heading face.

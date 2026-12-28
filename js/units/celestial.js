@@ -904,7 +904,7 @@
       ability: { id: 'eye_rays', mana: 72, name: 'Eye Rays', desc: 'One eye fires a disintegration beam at its target that cuts through half of any armor, another a ray of frost, sleep or poison at someone else. Its great eye drains enemy mana in a cone, from each for 3s at most until it has cast.', up: ['T2 (Gallows Squid): the beam and 2 rays, adds Charm, stronger mana drain.', 'T3 (Hanging Judge): a deadlier beam and 3 rays, and its draining cone also slows spellcasting.'] } },
     brood_wyrm: { name: 'Brood Wyrm', race: 'Aberrations', cls: 'brawler', rarity: 'epic', count: 1, hp: 250, atk: 19, armor: 20,
       range: 20, speed: 26, aspd: 1.4, cost: 5, sprite: 'cel_broodwyrm', weapon: 'bite', tierMul: [1, 1.4, 1.82], body: 'serpent', rad: [12, 13, 15], poise: 40, resist: { acid: 1 }, passive: 'broodwyrm', biomes: ['caves', 'grotto'],
-keenAcid: true, sweep: 'swipe', softFlash: true, // (keenAcid: its acid does not slow; sweep: mobbed by small ones its head scythes across those before it)
+keenAcid: true, sweep: 'swipe', softFlash: true, // (keenAcid: its acid eats a set amount of armor, WA.melt, not a share of it; sweep: mobbed by small ones its head scythes across those before it)
       ability: { id: 'wyrm_acid', mana: 55, name: 'Acid Spew', desc: 'Spews a cone of acid that burns for 4s and eats away 10 armor for 5s.', up: ['T2: A longer, wider cone. Eats away 15 armor.', 'T3: Eats away 20 armor, and leaves pools of acid for 5s that burn and eat the armor of anyone standing in them.'] } },
     mind_flayer: { name: 'Mindspinner', tierNames: ['Mindspinner', 'Stringmaster', 'Grand Stringmaster'], race: 'Aberrations', cls: 'mage', rarity: 'epic', count: 1, hp: 82, atk: 12, armor: 10,
       range: 95, speed: 26, aspd: 1.4, cost: 4, sprite: 'cel_mindflayer', ranged: true, kite: true, proj: 'arcane', projColor: '#c070ff', passive: 'mindflayer', biomes: ['caves'],
@@ -960,7 +960,7 @@ keenAcid: true, sweep: 'swipe', softFlash: true, // (keenAcid: its acid does not
     for (const v of api.enemies(u)) if (api.gap(u, v) < r + v.rad && !api.flying(v)) { C.stun(api, v, d); if (tier >= 3) C.status(api, v, 'poison', 4, C.ap(u) * 0.3, u); }
   };
   // --- Brood Wyrm: Acid Spew. A swelling of acid climbs its throat, it rears, throws its head forward and pours it out over the ground before it, from one side to the other (painted in
-  // js/eight/broodwyrm.js, p.aoe 'spew'; the acid itself: G.BroodWyrm.spew there). Whoever it runs over is burnt, and it eats their armor. It never slows them (def.keenAcid: js/battle.js applyStatus) ---
+  // js/eight/broodwyrm.js, p.aoe 'spew'; the acid itself: G.BroodWyrm.spew there). Whoever it runs over is burnt, and it eats their armor. (A set amount, instead of the share any other acid takes: def.keenAcid, js/battle.js applyStatus) ---
   // T: seconds from the first swelling to the end; it pours between the shares a and b of that; sweep: how far to either side its head turns, wide: half the width of the gush itself (radians); far: how far it runs, by tier;
   // run, roll: seconds from the maw to the ground, and out to its end; yk: how much a step up or down the field counts (as js/motion.js turns it); per: of its attack, every `tick` seconds in the acid while it pours;
   // burn: [seconds, of its attack a second]; melt: armor eaten, for `hold` seconds; pool: what Tier 3 leaves lying [seconds, of its attack every half second to whoever stands in it, however many of them]
@@ -1143,7 +1143,7 @@ keenAcid: true, sweep: 'swipe', softFlash: true, // (keenAcid: its acid does not
     // the turn: mend the most wounded ally if anyone needs it (true: handled); otherwise fight on as a ranged unit (false)
     onAct(api, u, dt) {
       const v = lwPatient(api, u); if (!v) return false;
-      const aspd = u.aspd / (u.buffs.reduce((m, b) => (b.k === 'aspd' ? m * b.v : m), 1) * (u.aspdMul || 1) * (u.status.frost ? 0.6 : 1));
+      const aspd = u.aspd / (u.buffs.reduce((m, b) => (b.k === 'aspd' ? m * b.v : m), 1) * (u.aspdMul || 1) * G.statusSlow(u));
       u.atkT -= dt;
       const reach = u.range + v.rad, d = api.dist(u, v), back = u.team ? 1 : -1;
       if (d > reach * 0.85) api.moveTo(u, v.x + back * 24, v.y + (u.y < v.y ? -6 : 6), 1, dt); // fly in behind the patient

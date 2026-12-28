@@ -35,17 +35,23 @@
       if (o.big && G.pixFig && px > 0) G.pixFig(c, str, mx, my, { fig: [px, 0], room: W * 0.92, a }); else G.pixNum(c, str, mx, my, '#ffffff', fs, 'center', true); }
     c.restore();
   };
+  G.bannerBox = (cx, top, w) => { const small = w < 15.5 || (w >= 21 && w < 30), rows = small ? SMALL : FULL, k = w < 10.5 ? w / (small ? 12 : 18) : Math.max(1, Math.round(w / (small ? 12 : 18))), W = (rows[0].length + 2) * k; return [Math.round(cx - W / 2), Math.round(top - k), W, (rows.length + 2) * k]; }; // (what it covers, as drawTeamBanner draws it, its dark line included)
   // where to hang one about w wide so that it is right in the middle of a box from y down, h tall (it is drawn in whole pixels, so it is seldom just as tall as asked for. User, 28 Dec: "so that it isnt slightly higher than the middle in its UI box")
   G.bannerTop = (w, y, h) => { const small = w < 15.5 || (w >= 21 && w < 30), base = small ? 12 : 18, k = w < 10.5 ? w / base : Math.max(1, Math.round(w / base)); return y + (h - ((small ? SMALL : FULL).length + 2) * k) / 2 + k; };
+  // A bar in n parts from x on, at most w wide: every part is as wide as the next, to the screen's pixel, and so is every gap; what doesn't divide is left off (user, 28 Dec: "Make team size bar have even proportions when it's cut into x/x parts. The
+  // more team size, the more uneven it seems to get"). most: how wide a part and its gap may be; mid: in the middle of w. -> { x, W: where it begins, how wide it is, at(i): where part i begins, w: how wide a part is }
+  G.evenBar = (c, x, w, n, most = 1e9, mid) => { const m = c.getTransform(), a = Math.abs(m.b) < 1e-4 && m.a > 0 ? m.a : 1, TW = Math.floor(w * a + 0.01), q = Math.min(most * a, TW / n), gap = q >= 3 * a ? Math.max(1, Math.round(a)) : q >= 5 ? Math.max(1, Math.round(a * 0.6)) : q >= 3 ? 1 : 0;
+    const pt = Math.max(1, Math.min(Math.floor((TW + gap) / n), Math.round(most * a))), W = pt * n - gap, X0 = Math.round(x * a + (mid ? (TW - W) / 2 : 0) + m.e) - m.e; return { x: X0 / a, W: W / a, w: (pt - gap) / a, at: (i) => (X0 + i * pt) / a }; };
   // the plate of the shop, the map and the warband: the standard with your team size, and a bar that shows how much of it
   // your units would take (blue: room left, gold: they fill it, more than fits: you choose who fights)
   G.drawTeamPlate = (c, x, y, w, h, o) => {
     const max = o.max, need = o.need, over = need > max, full = need === max; G.panel(c, x, y, w, h, '#16182c', '#0c0a14', '#c9a050');
     const bw = (h - 13) / H, bx = x + 9 + bw / 2; G.drawTeamBanner(c, bx, G.bannerTop(bw, y, h), bw, max, { col: 'blue', big: true, sway: Math.sin((G.time || 0) * 1.8) });
     const tx = x + 9 + bw + 9, tw = x + w - 9 - tx, fs = Math.max(8.5, Math.min(12, h * 0.3)); G.txt(c, 'TEAM SIZE', tx, y + h * (need == null ? 0.5 : 0.36), '#cfe0ff', fs, 'left', true, true);
-    if (need == null) return; const by = Math.round(y + h * 0.56), bh = Math.max(5, Math.round(h * 0.17)), n = Math.min(max, 40), pw = tw / n;
-    c.fillStyle = '#08060c'; c.fillRect(tx - 1, by - 1, tw + 2, bh + 2);
-    for (let i = 0; i < n; i++) { const a = Math.round(tx + i * pw), b = Math.round(tx + (i + 1) * pw) - (pw >= 3 ? 1 : 0), on = i < need; c.fillStyle = on ? (over || full ? '#ffc531' : '#3d8bff') : '#2c2840'; c.fillRect(a, by, Math.max(1, b - a), bh); if (bh > 3) { c.fillStyle = on ? 'rgba(255,255,255,0.35)' : 'rgba(255,255,255,0.07)'; c.fillRect(a, by, Math.max(1, b - a), 1); } }
+    if (need == null) return; const by = Math.round(y + h * 0.56), bh = Math.max(5, Math.round(h * 0.17)), n = Math.min(max, 40);
+    const E = G.evenBar(c, tx, tw, n);
+    c.fillStyle = '#08060c'; c.fillRect(E.x - 1, by - 1, E.W + 2, bh + 2);
+    for (let i = 0; i < n; i++) { const on = i < need; c.fillStyle = on ? (over || full ? '#ffc531' : '#3d8bff') : '#2c2840'; c.fillRect(E.at(i), by, E.w, bh); if (bh > 3) { c.fillStyle = on ? 'rgba(255,255,255,0.35)' : 'rgba(255,255,255,0.07)'; c.fillRect(E.at(i), by, E.w, 1); } }
   };
   // what the plate means, on hover or hold (shown with the banner itself)
   G.TEAM_TIP = { k: 'team_size', pol: 0, name: 'Team size', col: '#9ac0ff', get desc() { const n = G.teamNeed(); return `How much you can field in one battle. The banner on a unit card shows how much of it that card takes. It grows with every stage, and what you leave unused pays gold after a win.${n ? ` All your units together would take ${n}.` : ''}`; },

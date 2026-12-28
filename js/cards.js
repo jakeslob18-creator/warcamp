@@ -754,16 +754,18 @@ G.tierStar = (c, x, y, r, rarity) => { const R2 = r * 0.46, col = G.CBC ? (G.RAR
     vg.addColorStop(0, 'rgba(0,0,0,0)'); vg.addColorStop(1, 'rgba(0,0,0,0.45)'); c.fillStyle = vg; c.fillRect(ax, ay, aw, ah);
   }
 
-  function drawSpellArt(c, card, def, ax, ay, aw, ah, t, aw0 = aw) {
+  // foot: where its window ends (the name's plate). The picture stands whole over it, however it bobs (user, 28 Dec: "move all spell art up a frame or two so its not clipped by the bottom as much or at all")
+  function drawSpellArt(c, card, def, ax, ay, aw, ah, t, aw0 = aw, foot = ay + ah) {
     const col = def.bg || SPELL_BG[card.id] || '#5a3a8a';
-    const gr = c.createRadialGradient(ax + aw / 2, ay + ah * 0.4, 2, ax + aw / 2, ay + ah * 0.45, aw * 0.9);
+    const s = Math.max(aw0 >= 43 ? 2 : 1 /* (as large in the hand) */, Math.floor((aw0 * 0.66) / 16)), bob = Math.max(1, s * 0.4), mid = Math.max(ay + 8 * s + bob + 0.5, Math.min(ay + ah * 0.4, foot - 8 * s - bob - Math.max(1, s * 0.5)));
+    const gr = c.createRadialGradient(ax + aw / 2, mid, 2, ax + aw / 2, mid + ah * 0.05, aw * 0.9);
     gr.addColorStop(0, sh(col, 0.25)); gr.addColorStop(0.5, sh(col, -0.45)); gr.addColorStop(1, '#120a16');
     c.fillStyle = gr; c.fillRect(ax, ay, aw, ah);
     for (let i = 0; i < 10; i++) { const a = t * 0.8 + i * 0.63, r = aw * (0.22 + (i % 3) * 0.08);
-      c.fillStyle = i % 2 ? 'rgba(255,255,255,0.55)' : sh(col, 0.5); c.fillRect(Math.round(ax + aw / 2 + Math.cos(a) * r), Math.round(ay + ah * 0.4 + Math.sin(a) * r * 0.8), aw > 80 ? 2 : 1, aw > 80 ? 2 : 1); }
+      c.fillStyle = i % 2 ? 'rgba(255,255,255,0.55)' : sh(col, 0.5); c.fillRect(Math.round(ax + aw / 2 + Math.cos(a) * r), Math.round(mid + Math.sin(a) * r * 0.8), aw > 80 ? 2 : 1, aw > 80 ? 2 : 1); }
     const ic = G.icons && G.icons[G.SPELL_ICON[card.id]];
-    if (ic) { const s = Math.max(aw0 >= 43 ? 2 : 1 /* (as large in the hand) */, Math.floor((aw0 * 0.66) / 16)); c.imageSmoothingEnabled = false;
-      c.drawImage(ic, Math.round(ax + aw / 2 - 8 * s), Math.round(ay + ah * 0.4 - 8 * s + Math.sin(t * 2) * Math.max(1, s * 0.4)), 16 * s, 16 * s); }
+    if (ic) { c.imageSmoothingEnabled = false;
+      c.drawImage(ic, Math.round(ax + aw / 2 - 8 * s), Math.round(mid - 8 * s + Math.sin(t * 2) * bob), 16 * s, 16 * s); }
   }
 
   // a card's layout: the frame's band, the art window, the name and stats panel (which decides where the plate sits)
@@ -809,6 +811,9 @@ G.tierStar = (c, x, y, r, rarity) => { const R2 = r * 0.46, col = G.CBC ? (G.RAR
     FACES.delete(key); FACES.set(key, F); // (the ones longest out of sight make room)
     const lim = FACE_MB * 262144 * G.Mem.k; if (facePx > lim) for (const [k, V] of FACES) { if (facePx <= lim * 0.9 || k === key) break; FACES.delete(k); for (const v of V) for (const l of v.L) { facePx -= l.cv.width * l.cv.height; if (spare.length < 40) spare.push(l); } }
     return true; }
+  const bannerAt = (ax, ay, aw, w, NUM, S) => { const bw = Math.min(24, Math.max(9, NUM * 1.55, (w - 60) * 0.545)), dd = Math.max(0, S.rn * 0.6); return [ax + aw - bw / 2 - 0.9 - dd * 0.35, ay + 2 + dd * 0.6, bw]; };
+  // where the team size banner of a unit card drawn at x, y lies: [x, y, w, h] (js/guide.js points at it)
+  G.cardBanner = (card, x, y, w, h) => { w = Math.round(w); h = Math.round(h); const def = G.cardDef(card), L = layoutOf(card, def, w, h, card.tier || 1), S = buildFrame(def.rarity, w, h, 'unit', L.plates ? { plates: L.plates } : {}).S, r = G.bannerBox(...bannerAt(L.ax, L.ay, L.aw, w, L.NUM, S)); return [Math.round(x) + r[0], Math.round(y) + r[1], r[2], r[3]]; };
   G.drawCard = (c, card, x, y, w, h, o = {}) => {
     const def = G.cardDef(card), rar = G.RAR[def.rarity], spell = card.kind === 'spell', t = o.time || 0, tier = card.tier || 1;
     w = Math.round(w); h = Math.round(h);
@@ -819,7 +824,7 @@ G.tierStar = (c, x, y, r, rarity) => { const R2 = r * 0.46, col = G.CBC ? (G.RAR
     c.save(); c.beginPath(); c.rect(ax, ay, aw, ah); c.clip();
     const aw0 = w - Math.max(3, Math.round(w * 0.06)) * 2; // the art keeps the size it had before the frames grew thicker
     // the still parts of a face are kept as pictures (face(), below): the art, and what is written over it; between them goes the light that sweeps over the finest cards
-    const art = (c) => { if (spell) drawSpellArt(c, card, def, ax, ay, aw, ah, t, aw0); else drawArt(c, card, def, ax, ay, aw, ah, t, big, aw0, o.soft); };
+    const art = (c) => { if (spell) drawSpellArt(c, card, def, ax, ay, aw, ah, t, aw0, mini ? ay + ah : plates ? py0 : ny); else drawArt(c, card, def, ax, ay, aw, ah, t, big, aw0, o.soft); };
     const sweep = () => { if (rar.idx >= 4) { const gx = ax - aw + ((t * 0.6) % 2) * aw * 1.6, yb = plates ? py0 : ay + ah; c.fillStyle = 'rgba(255,255,255,0.18)'; c.beginPath(); c.moveTo(gx, yb); c.lineTo(gx + aw * 0.25, yb); c.lineTo(gx + aw * 0.75, ay); c.lineTo(gx + aw * 0.5, ay); c.fill(); } };
     const over = (c) => {
     if (plates) { // the recessed panel under the plate: dark, with the art showing dimly through it
@@ -857,7 +862,7 @@ G.tierStar = (c, x, y, r, rarity) => { const R2 = r * 0.46, col = G.CBC ? (G.RAR
       if (def.rarity !== 'mythic' && tier < 3) pips(Math.max(6, Math.round(w * 0.09)));
       else starMark(); // at its top tier every unit earns the star of its gemstone; a mythic has no tiers and always wears its red one
       // how much of the team it takes: a small war banner hung in the art window's top right corner (js/teamsize.js), clear of its notch
-      { const bw = Math.min(24, Math.max(9, NUM * 1.55, (w - 60) * 0.545)), dd = Math.max(0, S.rn * 0.6); G.drawTeamBanner(c, ax + aw - bw / 2 - 0.9 - dd * 0.35, ay + 2 + dd * 0.6, bw, G.costAt(def, tier)); }
+      { const [bx, by, bw] = bannerAt(ax, ay, aw, w, NUM, S); G.drawTeamBanner(c, bx, by, bw, G.costAt(def, tier)); }
       if (st.count > 1 && (o.count != null ? o.count > 0 : !o.noCount)) G.txt(c, '×' + (o.count != null ? o.count : st.count), ax + 3, ay + Math.max(6, Math.round(w * 0.1)) + 3 + NUM / 2 + 1, o.count != null ? '#7dff8a' : '#fff', NUM, 'left', true); // (o.count: how many still stand, in a fight)
     }
     if (o.label) { // a note laid on the card (EVOLVES, why it can't be taken): a dark tab at the foot of the art, fitted inside the opening

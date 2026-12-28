@@ -1660,7 +1660,7 @@
       desc: 'Takes wing and spits a storm of lightning: bolts stun and arc to nearby enemies.',
       up: ['T2 Young: more bolts and a longer storm.', 'T3 Adult: every bolt forks to another foe, and storm fields keep striking.'] },
     black: { n: 'Black', cls: 'assassin', hp: 470, atk: 33, armor: 48, el: 'acid', biomes: ['hell', 'styx'], ab: 'Acid Breath',
-      desc: 'Takes wing and sprays caustic acid that melts armour (-15) and eats away at flesh.',
+      desc: 'Takes wing and sprays caustic acid that eats half of its victims\' armor and burns their flesh.',
       up: ['T2 Young: a wider spray and stronger acid.', 'T3 Adult: leaves pools of acid that keep dissolving anyone in them.'] },
   };
   const U = {

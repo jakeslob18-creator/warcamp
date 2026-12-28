@@ -880,7 +880,7 @@
       ability: { id: 'hum_firepot', mana: 50, name: 'Oil Pot', desc: 'Hurls a pot of lamp oil that bursts into flames.', up: ['T2: Bigger splash, harder hit.', 'T3: The pot splits into three fireballs.'] } },
     hedge_witch: { name: 'Hedge Witch', tierNames: ['Hedge Witch', 'Bog Witch', 'Coven Mother'], race: 'Humans', cls: 'mage', rarity: 'uncommon', count: 1, hp: 22, atk: 5, armor: 0,
       range: 100, speed: 26, aspd: 1.3, cost: 2, sprite: 'witch', ranged: true, kite: true, proj: 'poison', projColor: '#9aff6a', foot: [2, 'boot'], biomes: ['forest', 'grotto'],
-      ability: { id: 'hum_hex', mana: 50, name: 'Hex', desc: 'Curses the target with a withering poison: it takes damage over time and its attacks are 30% weaker for 4s.', up: ['T2: The hex leaps to 2 more enemies.', 'T3: Hexes 4 enemies and the curse also chills them.'] } },
+      ability: { id: 'hum_hex', mana: 50, name: 'Hex', desc: 'Curses the target with a withering poison: it takes damage over time and moves and attacks 30% slower for 4s.', up: ['T2: The hex leaps to 2 more enemies.', 'T3: Hexes 4 enemies and the curse also chills them.'] } },
     human_druid: { name: 'Human Druid', tierNames: ['Hedge Druid', 'Circle Druid', 'Archdruid'], race: 'Humans', cls: 'shapeshifter', rarity: 'uncommon', count: 1, hp: 30, atk: 5, armor: 5,
       range: 95, speed: 27, aspd: 1.3, cost: 2, sprite: 'hdruid', ranged: true, kite: true, proj: 'bolt', projColor: '#9adf5a', druid: true, foot: [2, 'bare'], biomes: ['forest'],
       transform: { at: 0.35, into: 'druid_bear', heal: 0.5 },
@@ -943,7 +943,7 @@
     const first = t && t.alive ? t : api.nearest(u, api.enemies(u)); if (!first) return;
     const list = [first].concat(byNear(api, first, api.enemies(u).filter((v) => v !== first && api.dist(first, v) < 70)).slice(0, T >= 3 ? 3 : T >= 2 ? 2 : 0));
     list.forEach((v, i) => {
-      for (let k = 0; k < 3; k++) api.status(v, 'poison', 4, u.atk * u.ap * 0.5 / 3, u); // a full dose of the unified POISON: damage over time + its blows 30% weaker (no separate weakness debuff)
+      for (let k = 0; k < 3; k++) api.status(v, 'poison', 4, u.atk * u.ap * 0.5 / 3, u); // a full dose of the unified POISON: damage over time, and 30% slower
       if (T >= 3) api.status(v, 'frost', 2, 0, u);
       if (i && api.FX.bolt) api.FX.bolt(list[i - 1].x, chest(list[i - 1]), v.x, chest(v), '#9aff6a');
       api.FX.sparkle(v.x, chest(v), '#9aff6a', 6); api.FX.smoke(v.x, v.y - 4); api.text(v.x, chest(v) - 10, 'HEXED', '#9aff6a', 0.8);

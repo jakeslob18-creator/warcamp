@@ -224,8 +224,8 @@
       range: 110, speed: 30, aspd: 1.25, cost: 6, tierMul: [0.68, 1.75, 3.6], sprite: 'beast_spiderqueen', ranged: true, proj: 'web', weapon: 'bite', rad: 17, big: true, poise: 90, body: 'spider', foot: [6, 'claw'],
       // hybrid: webs from afar, the venomous bite once a foe on the ground gets close (ground: flyers overhead don't make her switch;
       // her webs drag them down to her instead). v0.9.15 round robin vs every legendary: T1 48% · T3 57% (8 seeds), T2 58% (4 seeds)
-      hybrid: { range: 20, on: 48, off: 80, shot: 0.75, melee: 1.3, ground: true }, passive: 'spider_queen', tameable: true, resist: { poison: 1 }, biomes: ['caves', 'forest', 'styx'],
-      ability: { id: 'brood_burst', mana: 70, name: 'Brood Burst', desc: 'Bursts an egg sac, unleashing 2 spiderlings that skitter for the enemy\'s backline. From afar she spits webs that slow foes and drag flyers out of the sky; up close she bites with venom. She lays a new spiderling every few seconds (up to 2 at once).',
+      hybrid: { range: 20, on: 48, off: 80, shot: 0.95, melee: 1.1, ground: true }, passive: 'spider_queen', tameable: true, resist: { poison: 1 }, biomes: ['caves', 'forest', 'styx'],
+      ability: { id: 'brood_burst', mana: 70, name: 'Brood Burst', desc: 'Bursts an egg sac, unleashing 2 spiderlings that skitter for the enemy\'s backline. From afar she spits webs that burst over a foe and those beside it, slow them and drag flyers out of the sky; up close she bites with venom. She lays a new spiderling every few seconds (up to 2 at once).',
         up: ['T2: 4 venomous spiderlings, and her brood grows to 4.', 'T3: 5 spiderlings, venom-soaked webs, and a web net that roots the thickest knot of enemies for 2.5s.'] } },
     spiderling: { name: 'Spiderling', race: 'Beasts', cls: 'brawler', rarity: 'common', hidden: true, count: 1, hp: 16, atk: 3.6, armor: 0, range: 9, speed: 54, aspd: 0.75, cost: 1, tierMul: [1, 1.8, 3.2],
       sprite: 'beast_spiderling', weapon: 'bite', rad: 4, body: 'spider', foot: [1, 'claw'], passive: 'spiderling', resist: { poison: 1 }, onHit: { status: 'poison', dur: 2, power: 0.6, chance: 0.3 },
@@ -234,7 +234,8 @@
   for (const k in U) G.UNITS[k] = Object.assign(U[k], { id: k });
 
   // ================================================================ BEHAVIOUR
-  const SQ = { every: [7, 5.5, 4.8], cap: [2, 4, 5], burst: [2, 4, 5], first: 2.5, webSlow: 0.55, webDur: 2.4, netR: 36, netDur: 2.5, venom: 0.32, webVenom: 0.15, ground: [1.8, 2.2, 2.6] };
+  const SQ = { every: [7, 5.5, 4.8], cap: [2, 4, 5], burst: [2, 4, 5], first: 2.5, webSlow: 0.55, webDur: 2.4, burstR: 30, burstN: [2, 3, 3], burstD: 0.6, netR: 48, netDur: 2.5, venom: 0.18, webVenom: 0.15, ground: [1.5, 1.8, 2.1] };
+  // (user, 28 Dec: "Look into spider queen legendary balance, team fight and 1v1": 74-81% of her duels, 45-57% in teams. Less venom in her bite, flyers down for less long; and her webs burst: burstN others within burstR are caught in it as well, for burstD of the damage)
   G.SPIDER_QUEEN = SQ; // (tunable)
   const AP = (u) => u.atk * (u.ap || 1);
   const brood = (api, u) => api.units.filter((v) => v.alive && !v.gone && v.owner === u && v.def.id === 'spiderling');
@@ -309,6 +310,8 @@
       if (u.meleeMode) { api.status(t, 'poison', 4, AP(u) * SQ.venom, u); return; } // the venomous bite
       api.buff(t, 'spd', SQ.webSlow, SQ.webDur, 'sq_web'); webOn(api, t, SQ.webDur, false); // a web shot: slowed, wrapped in silk
       const T = Math.min(3, u.tier || 1), B = api.B;
+      { const L = api.enemies(u).filter((v) => v !== t && v.alive && !v.gone && !(v.invis > 0) && api.dist(v, t) < SQ.burstR + v.rad).sort((a, b) => api.dist(a, t) - api.dist(b, t)).slice(0, SQ.burstN[T - 1]); // the web bursts over those beside it
+        for (const v of L) { api.damage(u, v, u.atk * u.def.hybrid.shot * SQ.burstD, { knock: 0 }); if (!v.alive) continue; api.buff(v, 'spd', SQ.webSlow, SQ.webDur, 'sq_web'); webOn(api, v, SQ.webDur, false); } }
       if (T >= 3) api.status(t, 'poison', 3, AP(u) * SQ.webVenom, u); // venom-soaked silk
       if (api.flying(t) && !t.held && !t.swallowed && !(t._sqDownCD > B.time)) { // silk fouls the wings: dragged down out of the sky for a moment
         const g = SQ.ground[T - 1]; t._sqDownCD = B.time + g + 4; t.grounded = Math.max(t.grounded || 0, g); t.z = Math.max(t.z || 0, t.alt); t.alt = 0; t.vz = Math.min(t.vz || 0, -30); t.channel = null;

@@ -1573,8 +1573,8 @@
         up: ['T2: 8 bolts that set their targets alight.', 'T3: Twin repeaters: 10 bolts, and the rotor wash throws nearby enemies back.'] } },
     // --- legendary ---
     goblin_blimp: { name: 'Goblin War-Blimp', tierNames: ['Goblin War-Blimp', 'Goblin Sky-Barge', 'Goblin Dread-Zeppelin'], race: 'Goblins', cls: 'summoner', rarity: 'legendary', count: 1, hp: 480, atk: 26, armor: 30,
-      range: 34, speed: 16, aspd: 2.1, cost: 6, sprite: 'goblin_blimp', tierMul: [1, 1.75, 2.95], ranged: true, proj: 'pot', bowH: 0.1, weapon: 'fists', fly: true, hover: true, poise: 160, rad: 17, big: true, body: 'construct', material: 'metal', passive: 'gob_blimp',
-      ability: { id: 'gob_paradrop', mana: 60, name: 'Para-Drop', desc: 'A slow, tough airship that drifts over the enemy dropping bombs that burst on everyone below. Para-Drop: tips 3 goblins over the rail onto the enemy line.',
+      range: 40, speed: 34, aspd: 2.1, cost: 6, sprite: 'goblin_blimp', tierMul: [1, 1.75, 2.95], ranged: true, proj: 'pot', bowH: 0.1, weapon: 'fists', fly: true, hover: true, poise: 160, rad: 17, big: true, body: 'construct', material: 'metal', passive: 'gob_blimp', bag: { shot: 0.75, hurled: 2.2 },
+      ability: { id: 'gob_paradrop', mana: 60, name: 'Para-Drop', desc: 'A slow, tough airship that drifts over the enemy dropping bombs that burst on everyone below. Shots only punch holes in its bag (25% less damage), but what is hurled at it from below tears it open (2.2x), and badly hurt it sinks until any blade can reach it. Para-Drop: tips 3 goblins over the rail onto the enemy line.',
         up: ['T2: 4 goblins drop, one of them a bomber, and the bombs burst wider.', 'T3: 6 goblins (two bombers) and a cluster of fire bombs.'] } },
     goblin_king: { name: 'Goblin King', race: 'Goblins', cls: 'summoner', rarity: 'legendary', count: 1, hp: 330, atk: 24, armor: 25,
       range: 14, speed: 24, aspd: 1.3, cost: 6, sprite: 'goblin_king', weapon: 'staff', passive: 'gob_court', rad: 12, big: true, foot: [5, 'bare'],
@@ -1629,7 +1629,10 @@
     if (T >= 3) for (const v of es) if (api.gap(u, v) < 48 + v.rad && !api.flying(v)) fling(api, u, v, 0.6);
     api.S.play('bow'); };
   // ---- Goblin War-Blimp: its bombs burst on whoever is below, and Para-Drop tips goblins over the rail ----
-  PS.gob_blimp = { onHit(api, u, t) { if (!t) return; const T = u.tier || 1; api.explode(t.x, t.y, T >= 2 ? 26 : 20, AP(u) * 0.55, u, { ignite: T >= 3 ? 0.6 : 0, knock: 40 }); } };
+  // (user, 28 Dec: "Look into goblin blimp volatility of overwhelming wins or losses": out of every blade's reach to the end it won 81% against melee, and 21% against shooters: it crept along so slowly that they had won before it was over them. Now it is twice as fast; from half its health on it loses gas
+  // and hangs lower and lower, in the end within reach of any blade; bag: a shot only makes a hole in it, but an axe, a spear or a rock hurled up at it by those below seldom misses and tears it open: the shares of the damage it takes from either)
+  PS.gob_blimp = { onTick(api, u, dt) { const q = u.hp / u.maxhp, k = Math.max(0, Math.min(1, (q - 0.12) / 0.43)); u.flyAlt = 8.5 + 15.5 * k; if (q < 0.6 && !u.gone && (u._gas = (u._gas || 0) - dt) <= 0) { u._gas = 0.35 + q * 0.6; const f = u._gasI = ((u._gasI || 0) + 1) % 4; api.FX.idly(() => api.FX.steam(u.x + [12, -16, 24, -4][f] * u.face, u.y - u.alt - 46)); } },
+    onHit(api, u, t) { if (!t) return; const T = u.tier || 1; api.explode(t.x, t.y, T >= 2 ? 26 : 20, AP(u) * 0.55, u, { ignite: T >= 3 ? 0.6 : 0, knock: 40 }); } };
   AB.gob_paradrop = (api, u, t, T) => {
     const ids = T >= 3 ? ['goblin_minion', 'goblin_bombers', 'goblin_minion', 'goblin_minion', 'goblin_bombers', 'goblin_minion'] : T >= 2 ? ['goblin_minion', 'goblin_bombers', 'goblin_minion', 'goblin_minion'] : ['goblin_minion', 'goblin_minion', 'goblin_minion'];
     ids.forEach((id, i) => { const m = api.summon(u, id, T, u.x + (i - (ids.length - 1) / 2) * 11 + u.face * 6, u.y + (api.R() - 0.5) * 14); if (m) { m.z = Math.min(26, (u.alt || 20) + 4); m.vz = 8; } });

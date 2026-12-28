@@ -1604,7 +1604,7 @@
   AB.dretch_stench = (api, u, t, tier) => {
     const r = tier >= 2 ? 33 : 30, pw = AP(u) * 0.4, x = u.x, y = u.y;
     api.S.play('whoosh'); stinkPuffs(api, x, y, r, tier >= 2 ? 26 : 18);
-    const gas = (dur, sick, f = 1) => { for (const v of api.enemies(u)) if (!api.flying(v) && Math.hypot(v.x - x, v.y - y) < r + v.rad && !(f < 1 && v.status && v.status.poison && v.status.poison.t > 0)) { stat(api, v, 'poison', dur, pw * f, u); } }; // (poison itself saps its victims' damage)
+    const gas = (dur, sick, f = 1) => { for (const v of api.enemies(u)) if (!api.flying(v) && Math.hypot(v.x - x, v.y - y) < r + v.rad && !(f < 1 && v.status && v.status.poison && v.status.poison.t > 0)) { stat(api, v, 'poison', dur, pw * f, u); } }; // (poison itself slows its victims)
     gas(tier >= 2 ? 5 : 4, false);
     if (tier >= 3) { // the cloud settles and lingers
       const t0 = api.B.time; let pulse = 0;

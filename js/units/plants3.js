@@ -454,8 +454,8 @@
   AB.pl_feeding = (api, u) => { const g = u.gb; if (!g) return; g.act = 'roar'; g.el = 0; g.hit = false; g.v = null; u._look = null; };
   PAS.pl_gorge = {
     onStart(api, u) { root(u); u.stalk = 0; u.invis = 0; api.FX.dust(u.x, u.y, 16); },
-    onTick(api, u, dt) { if (!u.pin) root(u); const g = u.gb; u.x = u.pin[0]; u.y = u.pin[1]; u.vx = u.vy = u.vz = 0; u.z = 0; u.swing = 0; if (u.flash > 0.05) u.flash = 0.05; const cold = u.status.frozen > 0; g.ck += dt * (cold ? 0 : u.stun > 0 ? 0.35 : u.status.frost ? 0.6 : 1); if (g.gulp > 0) g.gulp -= dt; if ((u.stun > 0 || cold) && g.act) { if (!g.hit) u.atkT = Math.min(u.atkT, 0.4); g.act = null; u._look = null; } },
-    onAct(api, u, dt) { const g = u.gb, slow = u.status.frost ? 0.6 : 1, haste = u.buffs.reduce((a, b) => (b.k === 'aspd' ? a * b.v : a), 1) * (u.aspdMul || 1) * slow; let v = u.tgt;
+    onTick(api, u, dt) { if (!u.pin) root(u); const g = u.gb; u.x = u.pin[0]; u.y = u.pin[1]; u.vx = u.vy = u.vz = 0; u.z = 0; u.swing = 0; if (u.flash > 0.05) u.flash = 0.05; const cold = u.status.frozen > 0; g.ck += dt * (cold ? 0 : u.stun > 0 ? 0.35 : G.statusSlow(u)); if (g.gulp > 0) g.gulp -= dt; if ((u.stun > 0 || cold) && g.act) { if (!g.hit) u.atkT = Math.min(u.atkT, 0.4); g.act = null; u._look = null; } },
+    onAct(api, u, dt) { const g = u.gb, slow = G.statusSlow(u), haste = u.buffs.reduce((a, b) => (b.k === 'aspd' ? a * b.v : a), 1) * (u.aspdMul || 1) * slow; let v = u.tgt;
       u.atkT -= dt * haste; if (g.act) { const w = g.v; if (w && w.alive && !w.gone && !w.swallowed) { g.at.x = w.x; g.at.y = w.y; } if (w) { u._look = g.at; api.faceTo(u, g.at.x); } g.el += dt * Math.min(1.5, Math.max(0.6, haste)); const A2 = GA[g.act]; if (!g.hit && g.el >= A2.at) { g.hit = true; landed(api, u, g); } if (g.el >= A2.dur) g.act = null; return true; }
       u._look = null; if (v) api.faceTo(u, v.x); if (u.atkT > 0 || !v) return true;
       const foes = api.enemies(u).filter((w) => !w.gone && !(w.invis > 0)), R = reachOf(u), near = byNear(api, u, ground(api, foes).filter((w) => !w.held && api.gap(u, w) < R + w.rad)), n = ++g.n, far = foes.filter((w) => !near.includes(w)); let act, wait = 1;

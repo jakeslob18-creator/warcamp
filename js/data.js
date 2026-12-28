@@ -200,6 +200,10 @@ G.shieldBlocks = (def, tier) => G.hasShield(def, tier) && def.rarity !== 'common
 // counts for less and less, so the block creeps toward the cap without ever reaching it (stacking a 40-armor spell on a
 // 60-armor dragon gives 73%, not immunity). One curve for every hit, preview and stat readout
 G.ARMOR = { knee: 50, cap: 90, soft: 60 }; // soft: how slowly the curve bends toward the cap past the knee
+// (user, 28 Dec: "Acid status effect should reduce armor, not slow" / "Poison slows and does damage, while fire does nothing but damage, but its damage is higher than poisons and acid ... don't increase fire's damage, but adjust poisons and acids to be less dps over time, due to them having armor cut and slow")
+// poisonSlow: how much slower it moves and attacks, by doses · acidEat: how much of its armor is gone while the acid is on it · poisonDps, acidDps: what is left of the power they are given · joltEvery: lightning stuns the same one only so often
+// What each is worth (work/stval.js: two units of five put it on whom they hit, extra fights won, +-3): fire 15, frost 16, lightning 16, poison 12, acid 11 (lightning was at 24 when every hit stunned, acid at 6 with 30% of the armor)
+G.STATUS_RULES = { burnFlat: 1.5, burnPct: 0.025, poisonSlow: [0, 0.2, 0.25, 0.3], acidEat: 0.5, poisonDps: 0.7, acidDps: 0.85, joltEvery: 2 };
 G.armorPct = (a) => { const A = G.ARMOR; a = Math.max(0, a || 0); return a <= A.knee ? a : A.knee + (A.cap - A.knee) * (1 - Math.exp(-(a - A.knee) / A.soft)); };
 G.armorLabel = (a) => { a = Math.round(a); return a <= G.ARMOR.knee ? a + '%' : `${a} (${Math.round(G.armorPct(a))}%)`; }; // "35%", or "100 (73%)" past the knee
 // what a card takes of your team size: its unit's cost; a legendary takes two more with every tier up (6 / 8 / 10),
