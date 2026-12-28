@@ -38,11 +38,23 @@
     G.txt(c, '$' + b.gold, x + 4, y + NH / 2 - 0.5, INK, 10, 'left', false); if (b.gem) G.drawGem(c, b.gem, x + w - 13, y + 1.5, 11, 0);
     c.fillStyle = '#1c1216'; c.fillRect(x + (w >> 1) - 1, y - 2, 3, 3); c.fillStyle = '#c8ccd4'; c.fillRect(x + (w >> 1) - 1, y - 2, 2, 1); c.restore(); }
 
-  // ---- in the beast's details, before you go there: a strip of parchment that says what it pays, and what taming it takes ----
-  function row(c, x, y, w, b, z, id) { const h = 20, t = `Bounty ${'$' + b.gold}`, g = b.gem ? G.gemInfo(b.gem) : null; c.fillStyle = EDGE; c.fillRect(x - 1, y, w + 2, h); c.fillStyle = PAPER; c.fillRect(x, y + 1, w, h - 2); c.fillStyle = PAPER2; c.fillRect(x, y + h - 3, w, 2);
-    c.font = `700 ${z}px ${G.FONT}`; let q = x + 6; G.txt(c, t, q, y + h / 2, INK, z, 'left', false); q += c.measureText(t).width + 5;
-    if (g) { G.drawGem(c, b.gem, q, y + 3, 14, 0); q += 17; c.font = `700 ${z}px ${G.FONT}`; const s = `${g.name} gem`; if (q + c.measureText(s).width < x + w - 2) { G.txt(c, s, q, y + h / 2, INK, z, 'left', false); q += c.measureText(s).width; } }
-    if (id) { const dr = chance(id) < 1 && RN.s.hand.some((q) => G.UNITS[q.id] && G.UNITS[q.id].druid), s = dr ? '100% with a druid' : `${Math.round(chance(id) * 100)}% to tame`; c.font = `700 ${z}px ${G.FONT}`; if (q + 10 + c.measureText(s).width < x + w - 6) G.txt(c, s, x + w - 6, y + h / 2, '#2f6a2c', z, 'right', false); } }
+  // ---- in the beast's details, before you go there: what it pays, and what taming it takes, each on a scrap of parchment torn off just around the words ----
+  // A scrap w x h (words and all), torn by hand on every side: each edge wanders in and out, the fibres show pale where it tore, browned a little within. Painted once for each width
+  function scrap(w, h, seed) { const k = 's' + w + 'x' + h + '|' + seed; if (paper.has(k)) return paper.get(k); if (paper.size > 60) paper.clear(); const W = w + 6, H = h + 4, [cv, g] = G.Art.canvas(W, H), R = G.Art.rng(977 + seed * 131 + w * 7);
+    const walk = (n, m, p) => { let v = R() * m; const a = []; for (let i = 0; i < n; i++) { if (R() < p) v += R() < 0.5 ? -1 : 1; if (R() < 0.05) v += R() < 0.5 ? -1.6 : 1.6; v = Math.max(0, Math.min(m, v)); a.push(Math.round(v)); } return a; };
+    const T = walk(W, 2, 0.34), B = walk(W, 2, 0.34), L = walk(H, 3, 0.5), Q = walk(H, 3, 0.5), on = (x, y) => x >= 0 && y >= 0 && x < W && y < H && y >= T[x] && y < H - 1 - B[x] && x >= L[y] && x < W - 1 - Q[y], px = (x, y, col) => { g.fillStyle = col; g.fillRect(x, y, 1, 1); };
+    for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) if (on(x - 1, y - 1) && !on(x, y)) px(x, y, 'rgba(0,0,0,0.5)'); // (it lies on the page)
+    for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) { if (!on(x, y)) continue; let d = 3; for (let r = 1; r < 3 && d === 3; r++) if (!on(x - r, y) || !on(x + r, y) || !on(x, y - r) || !on(x, y + r)) d = r;
+      const low = !on(x, y + 1) || !on(x + 1, y); px(x, y, d === 1 ? (low ? '#b8935a' : '#fbf2d4') : d === 2 ? (R() < 0.6 ? '#dfc48c' : '#e6cf9a') : PAPER); }
+    for (let i = 0; i < w * h / 22; i++) { const x = 3 + Math.floor(R() * w), y = 3 + Math.floor(R() * (h - 3)), n = 1 + Math.floor(R() * 3); if (!on(x - 2, y) || !on(x + n + 1, y) || !on(x, y - 2) || !on(x, y + 2)) continue; g.fillStyle = R() < 0.55 ? 'rgba(150,104,48,0.2)' : 'rgba(255,248,220,0.45)'; g.fillRect(x, y, n, 1); }
+    paper.set(k, cv); return cv; }
+  function row(c, x, y, w, b, z, id) { const h = 20, f = `700 ${z}px ${G.FONT}`, wide = (s) => { c.font = f; return Math.ceil(c.measureText(s).width); }, P = 9, gap = 9, t = `Bounty $${b.gold}`, g = b.gem ? G.gemInfo(b.gem) : null;
+    const dr = id && chance(id) < 1 && RN.s.hand.some((q) => G.UNITS[q.id] && G.UNITS[q.id].druid), pc = id ? Math.round(chance(id) * 100) : 0;
+    // (narrow pages: first the gem's name goes, then the longer words; the chance itself always stands there)
+    const tame = id ? [dr ? '100% with a druid' : `${pc}% to tame`, `${dr ? 100 : pc}% tame`] : [''], gem = g ? [`${g.name} gem`, 'gem', ''] : [''], w1 = (s) => P * 2 + wide(t) + (g ? 5 + 14 + (s ? 3 + wide(s) : 0) : 0), w2 = (s) => (s ? P * 2 + wide(s) : -gap); let S = null;
+    for (const m of tame) for (const n of gem) if (!S && w1(n) + gap + w2(m) <= w) S = [n, m]; if (!S) S = [gem[gem.length - 1], tame[tame.length - 1]];
+    const put = (X, ww, seed) => c.drawImage(scrap(ww, h, seed), X - 3, y - 1); x = Math.round(x) + 1; y = Math.round(y); const a = w1(S[0]); put(x, a, b.gold); let q = x + P; G.txt(c, t, q, y + h / 2, INK, z, 'left', false); q += wide(t) + 5; if (g) { G.drawGem(c, b.gem, q, y + 3, 14, 0); if (S[0]) G.txt(c, S[0], q + 17, y + h / 2, INK, z, 'left', false); }
+    if (S[1]) { const X = x + a + gap; put(X, w2(S[1]), b.gold + 40); G.txt(c, S[1], X + P, y + h / 2, '#2f6a2c', z, 'left', false); } }
 
   // ---- the poster: WANTED, the beast drawn in brown ink, the reward; PAID stamped across it once it is claimed ----
   const ART = new Map(), LOOK = { beast_croc: { z: 2.1, x: 8, y: 1 }, beast_scorpion: { z: 1.9, x: 9, y: 0 }, beast_spiderqueen: { z: [2.2, 2, 1.9], x: 1, y: 3, way: 'se' }, beast_spider: { z: 2.4, x: 0, y: 0, way: 's' }, fourarm: { z: 1.85, x: -2, y: -3 }, troll: { z: 2.6, x: 3, y: 0 } }; // (whose card shows more than the face, or less of it)

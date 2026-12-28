@@ -1346,6 +1346,9 @@ A guide for the first run (js/guide.js): Nib, a little goblin under a propeller 
 ## v0.9.163
 Sound on iPhones (js/sound.js). The effects and the music only asked the browser for sound as a finger came down, which an iPhone doesn't count (only a finger that is lifted), they fell silent with the ring switch, and nothing woke them after a call or another app ("interrupted"), or when the context said it ran and its clock stood still. Now one keeper wakes both at every touch that counts, tells the phone that the game is there to play (navigator.audioSession, or a silent <audio> before iOS 16.4) as long as the music is on, and gives them new contexts when the old ones won't wake; the music goes on from the bar it was in. With the music off the player's own music is left alone, and the ring switch counts for the effects; the settings say so, and say when a device holds the sound back. What had to be started anew is noted on the page behind the version number. Also: Nib's frame no longer cuts the line under the team size.
 
+## v0.9.164
+A den beast's details (js/bounty.js row): the bounty and the chance to tame stand on two small scraps of parchment, torn on every side and only as wide as their words, instead of one bar across the whole page. Where there is little room the gem's name is shortened first; the chance to tame is always shown.
+
 ## Next up / ideas
 - More spells and relics, and more map events
 - Real boss fights for each stage and the demon lord
