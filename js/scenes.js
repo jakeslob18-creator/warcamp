@@ -391,7 +391,7 @@ G.BattleScene = (kind, col = 0, keep = null) => {
     // every unit back into the hand at once (user, 27 Dec: "Make a 'Clear' button on the left side of the battle UI before combat that quick clears all your units off the battlefield", "Ensure it looks nice and doesn't touch anything", "lets put
     // it right above the units UI towards the bottom, so above our inventory"): over the UNITS plate, clear of it and of the blue zone's dashed lines, whether that begins at the camp's fence (x 52) or, in a den or an ambush, at the left edge (x 8);
     // only while there is somebody to take back
-    if (placed.length && !ghost) G.button(c, 'Clear', 11, BT - 31, 38, 18, '#4a3e58', () => { if (phase !== 'deploy' || ghost) return; placed = []; build(); G.Sfx.play('card'); }, { size: 12 });
+    if (placed.length && !ghost) G.button(c, 'Clear', 11, BT - 26, 38, 18, '#4a3e58', () => { if (phase !== 'deploy' || ghost) return; placed = []; build(); G.Sfx.play('card'); }, { size: 12 });
     if (kind === 'tutorial' && G.Guide) { const [z0, z1] = [toScreen((B.T.campX || 6) + 2, 26), toScreen(ZX, FH - 8)]; G.Guide.at('deploy', { team: [mx - 3, TY - 2, CW, 23], pay: [mx + 2, TY - 2 + 30, CW - 10, 14], zone: [Math.max(4, z0[0]), Math.max(26, z0[1]), z1[0] - Math.max(4, z0[0]), Math.min(BT - 6, z1[1]) - Math.max(26, z0[1])], placed: placed.length, keep: [[mx - 3, TY - 6, CW + 10, TCH + 12], [0, TY - 6, 40 + hand.length * (TCW + 6), TCH + 12]] }); }
     if (kind === 'tutorial') { // what to do on the left, how to look about on the right; on a screen too narrow for both beside each other the second stands above the first (user, 26 Dec: they ran into each other on a PC, whose picture is only 640 wide)
       const A = 'Drag your card onto the blue zone', a = placed.length ? '' : A, b = cam.z === 1 ? 'Scroll or pinch to zoom · drag the ground to pan' : '', wide = (q, z) => { c.font = `700 ${z}px ${G.FONT}`; return q ? c.measureText(q).width : 0; }, wa = wide(A, 13), wb = wide(b, 9), xb = Math.min(G.W - 10 - wb, G.W - 210 - wb / 2 + Math.max(0, 150 + wa + 24 - (G.W - 210 - wb / 2)));
@@ -806,7 +806,7 @@ G.ShopArt = (() => {
   // the lantern under the roof's front corner, beside the first card: an onion of bent iron bars round the glass, its flame flickering
   // (returns where its light is, for glows())
   function lantern(c, t, L, P) {
-    const k = Math.sin(t * 17) > 0 ? 1 : 0, room = L.col(0) - (L.RX + 3), x = Math.round(L.RX + 3 + Math.max(7, Math.min(room / 2, 15)) + Math.sin(t * 1.7) * 0.8), y = L.AWB + 4;
+    const k = Math.sin(t * 17) > 0 ? 1 : 0, room = Math.min(L.col(0), L.x1) - (L.RX + 3), x = Math.round(L.RX + 3 + Math.max(7, Math.min(room / 2, 15)) + Math.sin(t * 1.7) * 0.8), y = L.AWB + 4;
     put(c, kept(['lamp', P === PAL.e, k].join(), () => { const { Pix, dith } = G.Pix, A = rampsOf(P), IR = A.iron, p = new Pix(21, 34), cx = 10;
       p.rect(cx, 0, 1, 4, IR[1]); p.rect(cx - 1, 3, 3, 1, IR[2]); p.set(cx - 1, 4, IR[2]); p.set(cx + 1, 4, IR[1]);
       p.vol([[cx - 2, 5], [cx + 3, 5], [cx + 7, 9], [cx + 8, 11], [cx - 7, 11], [cx - 6, 9]], IR, 'h'); p.rect(cx - 7, 10, 15, 1, IR[3]); p.rect(cx - 7, 11, 15, 1, IR[0]);
@@ -1077,16 +1077,17 @@ G.ShopScene = (opts = {}) => {
   // the stall's layout: sidebar (left), the stock area, Snik's end (MW wide, right). Two rows of one card size: cards on the
   // shelf (y1), relic / packs / items on the table (y2, standing on its top at TS); each slot has a 24px tag / Buy box below
   const layout = () => {
-    const DH = Math.round(G.HAND_H * G.handK()) - G.HAND_H, EY = Math.max(0, G.H - 360), RX = 152, n = 4;
+    const DH = Math.round(G.HAND_H * G.handK()) - G.HAND_H, EY = Math.max(0, G.H - 360), RX = 152, n = 4, n1 = elite ? n : Math.max(n, (shop.slots || []).filter((o) => o.card).length); // (n1: how many cards stand on the shelf: 5 with Snik's Spare Plank)
     const MW = Math.max(112, Math.min(220, Math.round(G.W * 0.2))), MX = G.W - 6 - MW, IX0 = RX + 6, IX1 = MX - 6;
     const AWB = 26 + Math.round(EY * 0.04), y1 = AWB + 8, bottom = 276 + EY - DH; // bottom: top of the hand strip
-    const ch = Math.max(56, Math.min(Math.round(80 * (1 + EY / 270)), Math.floor((bottom - y1 - 70) / 2), Math.floor((IX1 - IX0 - 48) / n / 0.73))), cw = Math.round(ch * 0.73);
+    const ch = Math.max(56, Math.min(Math.round(80 * (1 + EY / 270)), Math.floor((bottom - y1 - 70) / 2), Math.floor((IX1 - IX0 - 48) / n / 0.73), n1 > n ? Math.floor((IX1 - RX - 25 - (n1 - 1) * 8) / n1 / 0.73) : 999)), cw = Math.round(ch * 0.73);
     let gap = Math.min(34, Math.max(10, (IX1 - IX0 - 12 - n * cw) / (n - 1))), x0 = IX0 + (IX1 - IX0 - (n * cw + (n - 1) * gap)) / 2;
     if (x0 < RX + 23) { gap = 10; x0 = Math.min(RX + 23, IX1 - 2 - (n * cw + (n - 1) * gap)); } // (a tight stall: the row moves over so the lantern hangs free beside the first card)
+    let gap1 = gap, x1 = x0; if (n1 > n) { const room = IX1 - RX - 25; gap1 = Math.min(30, (room - n1 * cw) / (n1 - 1)); x1 = RX + 23 + (room - n1 * cw - (n1 - 1) * gap1) / 2; } // (five on the shelf stand a little closer, over the whole of it)
     // the lower row: a tag's height (26) and the lift under the upper one, and its own tags always 3 px and more over the brass plates (UNITS, SPELLS) of the box below, whose tops are at bottom - 4.5 (user, 26 Dec: "Ensure that the
     // price tags dont ever touch the spell x/x UI in the shop. On pc it seems to be touching"): where there is little to spare (a PC's 16:9) it is the row that moves up
     const free = Math.max(0, bottom - y1 - 70 - 2 * ch), y2 = y1 + ch + Math.min(40 + Math.round(free / 2), 36 + free);
-    return { DH, EY, RX, MW, MX, IX0, IX1, AWB, y1, y2, TS: y2 + ch, ch, cw, n, gap, x0, col: (i) => Math.round(x0 + i * (cw + gap)) };
+    return { DH, EY, RX, MW, MX, IX0, IX1, AWB, y1, y2, TS: y2 + ch, ch, cw, n, n1, gap, gap1, x0, x1, col: (i) => Math.round(x0 + i * (cw + gap)) };
   };
   const onSell = (card) => { if (G.scene !== me || peek) return; say('sell', { name: nameOf(card) }); }; // from the hand strip's Sell (ui.js)
   if (G.ShopBack) G.ShopBack.prep(layout(), s.stage, elite); // (painted in slices while the last scene fades)
@@ -1127,7 +1128,7 @@ G.ShopScene = (opts = {}) => {
       { const bx = ox + 11 * sc - 2; ART.till(c, bx, oy + sc, G.W - 9 - bx, s.snikTill || 0, elite); } // his strongbox
       G.hit(ox - 12 * sc, oy - 46 * sc, 24 * sc, 44 * sc, { click: () => { if (!talk || talk.cat !== 'poke') say('poke'); } });
       // shelf card x (elite's 3 cards sit centred)
-      const nC = sh().slots.filter((o) => o.card).length, rx1 = (i) => Math.round(L.x0 + ((L.n - nC) * (cw + L.gap)) / 2 + i * (cw + L.gap));
+      const nC = sh().slots.filter((o) => o.card).length, rx1 = (i) => (L.n1 > L.n ? Math.round(L.x1 + i * (cw + L.gap1)) : Math.round(L.x0 + ((L.n - nC) * (cw + L.gap)) / 2 + i * (cw + L.gap)));
       const light = ART.lantern(c, t, L, P); ART.awning(c, t, L, P); ART.sign(c, t, L, P); ART.glows(c, t, [light], P);
       // ---- sidebar ----
       G.panel(c, 6, 6, 140, 272 + EY - DH, '#2a1e30', '#140c10', elite ? '#ffc531' : null);
@@ -1160,7 +1161,7 @@ G.ShopScene = (opts = {}) => {
       // ---- the stock: one card size; a paper price tag under each slot, the green Buy once it is picked ----
       const small = cw < 74, plateY = (yy) => yy + ch + 4, lift2 = Math.max(3, Math.min(8, Math.round((L.y2 - L.y1 - ch - 26 - 4) / 1.9))); // (lift2: how far a thing of the lower row rises, pointed at and picked: never over the tags above it)
       const plate = (x, yy, price, on, buyFn, pickFn) => {
-        if (on) { const bw = cw + Math.max(0, Math.min(26, L.gap - 6)), bx = Math.round(x + cw / 2 - bw / 2), by = plateY(yy) - (yy === L.y2 ? 5 : 3); /* (wider than the card, into the gaps beside it, so its words can be large; close under the lifted thing, clear of the box of your cards below) */ G.button(c, `Buy $${price}`, bx, by, bw, 25, '#3d8b4a', buyFn, { disabled: s.money < price, size: small ? 16 : 18 }); if (s.money < price) G.hit(bx, by, bw, 25, { click: () => deny('Not enough gold', 'broke') }); }
+        if (on) { const bw = cw + Math.max(0, Math.min(26, (yy === L.y2 ? L.gap : L.gap1) - 6)), bx = Math.round(x + cw / 2 - bw / 2), by = plateY(yy) - (yy === L.y2 ? 5 : 3); /* (wider than the card, into the gaps beside it, so its words can be large; close under the lifted thing, clear of the box of your cards below) */ G.button(c, `Buy $${price}`, bx, by, bw, 25, '#3d8b4a', buyFn, { disabled: s.money < price, size: small ? 16 : 18 }); if (s.money < price) G.hit(bx, by, bw, 25, { click: () => deny('Not enough gold', 'broke') }); }
         else { ART.priceTag(c, x, plateY(yy), cw, price, s.money >= price, yy + ch); G.hit(x, plateY(yy), cw, 24, { click: pickFn }); }
       };
       // a label laid over an item tile's top: inside its frame's opening, narrowed (and its type shrunk) to fit, never over the border

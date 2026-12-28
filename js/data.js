@@ -147,6 +147,7 @@ G.RELICS = {
   shovel:      { name: "Gravedigger's Shovel", desc: '+$1 for every enemy card you defeat in a won battle, up to $3. A whole squad counts as one card.', icon: 'x_shovel' },
   loupe:       { name: "Jeweler's Loupe", grade: 'lesser', desc: 'Your gems sell for the full price a merchant would ask, not half of it.', icon: 'x_loupe' },
   medal:       { name: "Veteran's Medal", desc: '1 in 5 new units you buy at a merchant arrives a tier higher.', icon: 'x_medal' },
+  plank:       { name: "Snik's Spare Plank", desc: 'The top shelf of every merchant holds 5 cards instead of 4, and rerolls bring 5.', icon: 'x_plank' },
   bigpacks:    { name: 'Overstuffed Packs', desc: 'Packs show one extra card.', icon: 'pack' },
   charter:     { name: 'Guild Charter', grade: 'lesser', desc: 'Elite merchants sell 4 cards instead of 3.', icon: 'charter' },
   treasuremap: { name: 'Treasure Map', grade: 'lesser', desc: 'Treasure caches give +$6 gold, and +$4 gold alongside gems, scrolls and recruits.', icon: 'tmap' },

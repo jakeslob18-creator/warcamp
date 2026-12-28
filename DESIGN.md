@@ -1379,6 +1379,9 @@ In the last picture of the ending the new emperor comes apart into a mass of dar
 ## v0.9.173
 Aberrations can drain the mana of one and the same enemy for 3 seconds at most, until it has cast its ability; they have a little more health and attack for it. The Dragonkin reaches much further with his staff, strikes what flies over him and stays on the move. The forest battlefields have the same grass border at the top as at the bottom. On the map the place you have just been to is greyed out like the others.
 
+## v0.9.174
+A new relic, Snik's Spare Plank ($20): merchants put 5 cards on their top shelf instead of 4, and rerolls bring 5. The Kobold Slingers have more health and hold their own one to one at every tier. The Dragonkin is full size from the moment he transforms. The Clear button sits closer to your units.
+
 ## Next up / ideas
 - More spells and relics, and more map events
 - Real boss fights for each stage and the demon lord

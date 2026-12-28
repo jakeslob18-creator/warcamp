@@ -291,7 +291,8 @@ G.Run = (() => {
         for (let i = 0; i < 2; i++) { let it = RN.randomItem(), g = 0; while (g++ < 12 && sh.slots.some((o) => o.item && o.item.type === it.item.type && (it.item.type !== 'relic' || o.item.id === it.item.id))) it = RN.randomItem(); sh.slots.push(it); }
         return;
       }
-      for (let i = 0; i < 4; i++) { const c = RN.randomCard(RN.rollKind(), null); sh.slots.push({ card: c, price: RN.price(G.cardPrice(c)) }); } },
+      for (let i = 0, n = RN.shelf(); i < n; i++) sh.slots.push(RN.shelfCard()); },
+    shelf: () => (RN.has('plank') ? 5 : 4), shelfCard() { const c = RN.randomCard(RN.rollKind(), null); return { card: c, price: RN.price(G.cardPrice(c)) }; }, // (the top shelf of an ordinary merchant. Snik's Spare Plank: user, 28 Dec: "Add a relic that adds another shop slot to the reroll top shelf, so you can see and reroll 5 cards")
     discount: () => (RN.has('quartermaster') ? 0.75 : RN.has('token') ? 0.9 : 1),
     price: (p) => { const k = RN.discount(); return k < 1 ? Math.max(1, Math.floor(p * k + 1e-6)) : p; } /* (rounded down: 10% off a $3 or $5 card has to be worth something) */,
     buyItem(it) { const s = RN.s; if (it.type === 'gem') s.gems.push(it.rarity); else if (it.type === 'relic') { s.relics.push(it.id); RN.gotRelic(it.id); } else if (it.type === 'muster') s.bonusTeam = (s.bonusTeam || 0) + 1; },
@@ -299,7 +300,7 @@ G.Run = (() => {
     // at once: the Quartermaster's 25% (the Discount Token's 10%) comes off
     // every price still on the table (cards, packs, the relic slot), not only after the next restock
     gotRelic(id) { const from = (G.RELICS[id] || {}).from; if (from && RN.s) RN.s.relics = RN.s.relics.filter((r) => r !== from);
-      const sh = RN.s && RN.s.shop, k1 = RN.s ? RN.discount() : 1; if (!sh) return; const k0 = sh.disc || (sh.qmApplied ? 0.75 : 1); if (k1 >= k0) return; sh.disc = k1;
+      const sh = RN.s && RN.s.shop, k1 = RN.s ? RN.discount() : 1; if (!sh) return; if (id === 'plank' && !sh.special && sh.slots) while (sh.slots.length < RN.shelf()) sh.slots.push(RN.shelfCard()); /* (it is nailed on at once: one more card stands there) */ const k0 = sh.disc || (sh.qmApplied ? 0.75 : 1); if (k1 >= k0) return; sh.disc = k1;
       const d = (p) => (p > 0 && isFinite(p) ? Math.max(1, k0 === 1 ? Math.floor(p * k1 + 1e-6) : Math.round(p * k1 / k0)) : p);
       for (const o of sh.slots || []) if (o && o.price != null) o.price = d(o.price); for (const p of sh.packs || []) if (p && p.price != null) p.price = d(p.price); if (sh.relicPrice) sh.relicPrice = d(sh.relicPrice); },
     itemInfo(it) {

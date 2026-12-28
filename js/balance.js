@@ -190,7 +190,7 @@
     skeleton_archers: { tierMul: [1, 1.459, 2.088] },
     orc_axethrowers: { tierMul: [1, 1.459, 2.088] },
     animated_armor: { tierMul: [1, 2.092, 2.993] },
-    kobold_slingers: { tierMul: [1, 1.446, 2.34] },
+    kobold_slingers: { tierMul: [1, 1.446, 2.17], tierHp: [1.4, 1.11, 1.2] /* (v0.9.174, user, 28 Dec: "look into kobold slinger balance at all tiers": in armies they were in line, one to one the frailest shooters of all: 5 / 7 / 12 health, now 7 / 8 / 13) */ },
     human_cleric: { tierMul: [1.315, 1.975, 2.908] },
     hawk_riders: { tierMul: [0.599, 0.973, 1.548] },
     ogre: { tierMul: [0.769, 1.28, 2.088] },

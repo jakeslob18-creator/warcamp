@@ -252,6 +252,7 @@ G.FLAVOR.i = {
   whetstone: 'Sharp words help. Sharp swords help more.',
   bandolier: 'Room for one more tiny disaster.',
   trophies: 'Every skull tells a story. Mostly the same one.',
+  plank: 'He nailed it on himself. Do not lean on it.',
   bigpacks: 'The wrapper says "family size".',
   warhorn: 'The first eight seconds are the loudest.',
   ironskin: 'Smells like bark and bad decisions.',
