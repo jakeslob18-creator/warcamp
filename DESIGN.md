@@ -1448,6 +1448,10 @@ A place just taken is greyed out under its flag on the map, a beaten boss too. G
 - Goblin King: the cord on his staff no longer hangs in the air after he throws it, and the staff flies with its ram's skull on.
 - Shorter texts for the Goblin King's Royal Summons and for Raise Dead.
 
+## v0.9.183
+- The charm on the Goblin King's staff hangs on its cord as it should: with every swing, throw or turn the cord was drawn out to ten times its length for a moment, like a second stick. The Plague Bearer's censer and the Wraith's lantern had a touch of the same.
+- Storm Giant: he no longer changes from one trident blow into another halfway through when he starts to walk.
+
 ## Next up / ideas
 - More spells and relics, and more map events
 - Real boss fights for each stage and the demon lord

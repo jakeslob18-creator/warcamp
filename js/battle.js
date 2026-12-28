@@ -2190,10 +2190,11 @@ G.ELDER = 0.25; // the Elder Wyrm's share of the other Dragonkind's attack and h
       if (a.s.lash) u._lash = true; if (a.s.lash || a.s.kind === 'whip') { whipStep(r, u, ax, ay, ang, vf, ground, dt); ropeParts(r, u, a.s, dt, ground); continue; }
       const act = u.swing > 0 || !!(u.channel && u.channel.t > 0), k = 1 - Math.exp(-dt * (act ? 14 : 8)); // the hand carries the whip's weight: it eases rather than snaps
       if (r.bx != null) { r.hx += X - r.bx; r.hy += Y - r.by; } r.bx = X; r.by = Y; { const vw = L8 && u._e8n ? u._e8n + (u._e8s < 0 ? '-' : '+') + (vf < 0 ? '-' : '+') : null; if (vw && r.vw && r.vw !== vw) { const dx = ax - r.hx, dy = ay - r.hy; for (let j = 0; j <= r.n; j++) { r.x[j] += dx; r.px[j] += dx; r.y[j] += dy; r.py[j] += dy; } r.hx = ax; r.hy = ay; r.ax += dx; r.ay += dy; } if (vw) r.vw = vw; } /* (turned to another side: the hand is elsewhere at once, and what hangs from it with it) */ // (it goes along with the body: what lags is the arm, or a walker's chain trails its fist by half a body and lies across his belly)
-      if (Math.abs(ax - r.hx) + Math.abs(ay - r.hy) > 80) { r.hx = ax; r.hy = ay; }
+      { // (user, 28 Dec: "Look for the rope of the goblin kings staff bugging after he throws it": the pictures of a blow set the hand somewhere else at a stroke, and the cord was drawn out to ten times its length after it: what is further than it can hang behind, it goes along)
+        const dx = ax - r.hx, dy = ay - r.hy, d = Math.hypot(dx, dy), m = Math.max(2, as.len * 0.35); if (d > m) { const q = 1 - m / d, mx = dx * q, my = dy * q; for (let j = 0; j <= r.n; j++) { r.x[j] += mx; r.px[j] += mx; r.y[j] += my; r.py[j] += my; } r.hx += mx; r.hy += my; r.ax += mx; r.ay += my; } }
       r.hx += (ax - r.hx) * k; r.hy += (ay - r.hy) * k; r.hc += (Math.cos(ang) - r.hc) * k; r.hs += (Math.sin(ang) - r.hs) * k; r.act = act;
       const fl = i === 0 ? flungOf(u) : 0; if (fl && dt > 0) { flungLine(r, u, fl, ax, ay, ground); r.x[0] = r.px[0] = r.hx = ax; r.y[0] = r.py[0] = r.hy = ay; for (let j = 1; j <= r.n; j++) { r.px[j] = r.x[j]; r.py[j] = r.y[j]; r.x[j] += (r.tx[j] - r.x[j]) * 0.5; r.y[j] += (r.ty[j] - r.y[j]) * 0.5; } ropeParts(r, u, a.s, dt, ground); continue; } // (the censer in its hand; what hangs at its belt hangs on)
-      simRope(r, r.hx, r.hy, Math.atan2(r.hs, r.hc), ground, dt, act); ropeParts(r, u, a.s, dt, ground);
+      const gy = L8 ? Math.max(ground, r.hy + 1.5) : ground; /* (struck down toward you, the hand is nearer than his feet) */ simRope(r, r.hx, r.hy, Math.atan2(r.hs, r.hc), gy, dt, act); ropeParts(r, u, a.s, dt, gy);
     }
   }
   // free ropes: { s, a(fr) -> [x, y] start pin, b(fr) -> [x, y] end target (or null), pull (0..1, 1 = pinned), life, ang,

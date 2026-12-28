@@ -1438,7 +1438,7 @@ G.drawBattle = (ctx, B, time, opts = {}) => {
     const DG = u._dg && !P ? G.sidestep(u, B) : null; // (an Elf stepping out of the way)
     const hp = u._hop && G.SkullHermits ? G.SkullHermits.at(u, B) : null; /* (a Skull Hermit on somebody's head: js/eight/skullhermits.js) */ const OF = u._frO && G.Farrier ? G.Farrier.off(u, B.time) : null, /* (just let go: from the tongs to where it is) */ y = (Math.round((u.y - u.alt - u.z + bob - (hp ? hp.up : 0) + (DG ? DG[1] : P ? P.ay : 0) + dn) * PX.d + PX.f) - PX.f) / PX.d + limp + (OF ? OF[1] : 0) + (lg ? lg[1] : P ? P.by : 0), x = (Math.round((u.x + (hp ? hp.x : 0) + (DG ? DG[0] : P ? P.ax : 0)) * PX.a + PX.e) - PX.e) / PX.a + fl + (OF ? OF[0] : 0) + (lg ? lg[0] : P ? P.bx : 0); u._vx = x - fl; u._vy = y - limp; // (it moves by the screen's own pixels, so it travels evenly; its feet are drawn in enough steps to stay where they stand: js/gait.js)
     const fr = f._id && G.Eight && !G.Eight.have(f) ? (u.spr.walk && u.spr.walk[0]) || f : f; // (still being painted: what hangs from it is asked of a picture that is there)
-    if ((u._bf || u._lash) && fr.ropes && G.Eight && G.Motion) { const h8 = G.Motion.headOf(u, B)[2]; if (h8 != null) G.Eight.of(u, f, h8, time, B); } // (his whip hangs from the hand of the picture about to be drawn, not of the last one)
+    if (fr.ropes && G.Eight && G.Motion && !P && (u._bf || u._lash || (u._ropes && u._ropes[0] && u._ropes[0].s.len < 16))) { const h8 = G.Motion.headOf(u, B)[2]; if (h8 != null) G.Eight.of(u, f, h8, time, B); } // (his whip hangs from the hand of the picture about to be drawn, not of the last one)
     const L8 = fr.ropes && G.Eight ? G.Eight.ropesOf(u) : null, RL = fr.ropes && u._ropes && !(u._ropeHide > B.time) ? L8 || (G.ropeGone(u) ? null : fr.ropes) : null, ra = u.invis > 0 ? 0.25 : u.soulOf ? 0.6 : 1;
     // a rope is drawn shifted so its first point sits exactly on the hand of the frame being drawn
     const M = G.Motion ? G.Motion.pose(u, time, B) : null; // motion layer: gait bob, lean, wind-ups, turns (js/motion.js)
@@ -1453,7 +1453,8 @@ G.drawBattle = (ctx, B, time, opts = {}) => {
     const rope = (back) => { for (let i = 0; i < RL.length; i++) { const a = RL[i], r = u._ropes[i]; if (!a || !r || r.hid > B.time || (!!a.s.back && !(r.lash && r.lash.t > 0.09) && !r.coil) !== back) continue; // a lashing whip comes round in front of the body
       const [hx, hy] = L8 ? [a.x, a.y] : M ? G.Motion.xf(u, a.x - fr.ax, a.y - fr.ay, time, B) : [a.x - fr.ax, a.y - fr.ay], tp = Math.max(2, r.n * 0.35);
       if (P && r.iced !== P.at) { r.iced = P.at; const ox = x + vf * hx - r.x[0], oy = y + hy - r.y[0]; for (let j = 0; j < tp && j <= r.n; j++) { r.x[j] += ox * (1 - j / tp); r.y[j] += oy * (1 - j / tp); } } // (stiff with ice or of stone it hangs from the hand all in one piece, just as it was seen)
-      G.drawRope(c, r, x + vf * hx - r.x[0], y + hy - r.y[0], ra, P ? 0 : tp, 0, r._cutT === B.time ? r._cut : r.n); } };
+      const ox = x + vf * hx - r.x[0], oy = y + hy - r.y[0], all = P || (!r.s.lash && r.s.kind !== 'whip' && Math.hypot(ox, oy) > Math.max(2.5, r.s.len * 0.4)); // (all: the hand is so far off already that the whole of it goes along: js/battle.js unitRopes)
+      G.drawRope(c, r, ox, oy, ra, all ? 0 : tp, 0, r._cutT === B.time ? r._cut : r.n); } };
     if (RL) rope(true);
     const spinW = u.aoe === 'spin' ? Math.PI / 2 : 0, spinV = u.aoe === 'spin' && u._mo && u._mo.face ? u._mo.face : vf; // (the weapon is held out to its side while its feet turn, one way round)
     if (spinA != null) spinFx(c, u, fr, x, y, spinV, spinA + spinW, time, false); // the far half of the sweep and the swirl, behind the body
