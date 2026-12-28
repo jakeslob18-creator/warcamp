@@ -1438,6 +1438,9 @@ A place just taken is greyed out under its flag on the map, a beaten boss too. G
 - The Rotten Bridge: the ferryman never asks more than $15.
 - The Cursed Shrine: whoever takes the relic starts the next battle at 75% health (was 80%).
 
+## v0.9.181
+- Fourfist: Tier 3 (Quarry King) has 3% more health and attack, so it holds up as well as his first two tiers. Those were fine as they are.
+
 ## Next up / ideas
 - More spells and relics, and more map events
 - Real boss fights for each stage and the demon lord
