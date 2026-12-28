@@ -1459,6 +1459,9 @@ A place just taken is greyed out under its flag on the map, a beaten boss too. G
 ## v0.9.185
 - The Sell button hovers a little higher, clear over the card and its crest.
 
+## v0.9.186
+- The line in the opening story about the emperor's eyes now reads: Under their rule, the land has become corrupted.
+
 ## Next up / ideas
 - More spells and relics, and more map events
 - Real boss fights for each stage and the demon lord
