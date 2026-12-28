@@ -1456,6 +1456,9 @@ A place just taken is greyed out under its flag on the map, a beaten boss too. G
 - You can hold 2 spells now instead of 3, and 3 instead of 4 with the Bandolier. A run that already holds more keeps them.
 - Haste: the winged boot on the card is there in full, toe and all, and stands in the middle of its picture.
 
+## v0.9.185
+- The Sell button hovers a little higher, clear over the card and its crest.
+
 ## Next up / ideas
 - More spells and relics, and more map events
 - Real boss fights for each stage and the demon lord

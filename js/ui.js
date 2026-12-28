@@ -674,7 +674,7 @@ G.drawHandStrip = (c, t, y, opts = {}) => {
   // THE SELL BUTTON of a picked card stands on the rail right over it, as wide as it always was, from 2 px over the box down to the card's head: nothing outside the box is ever under it, neither a Take nor a price nor Next Round (user, 28 Dec: "I have still
   // seen some sell scenes ... where the take button is overlapped"; 24 Dec: "Keep the 'sell' button above the units"). The plates stay where they are, it may lie over one. (SB: [x, y, how wide with what is said beside it])
   const sel = G.handSel && all.includes(G.handSel) && !opts.onCard ? G.handSel : null, gm = G.gemSel && s.gems[G.gemSel.gi] === G.gemSel.rar && !opts.onCard && !opts.noGems ? G.gemSel : (G.gemSel = null), WHY = 'Your only unit that fits the team'; let SB = null;
-  if (sel) { const no = !RN.canLose(sel); let more = 0; if (no) { c.font = `700 9px ${G.FONT}`; more = Math.ceil(c.measureText(WHY).width) + 14; } SB = [Math.max(4, Math.min(R0 - 80 + 4, px[all.indexOf(sel)] + cw / 2 - 40)), TOP - 2, 80 + more, more]; if (SB[0] + SB[2] > G.W - 4) SB[0] = G.W - 4 - SB[2]; }
+  if (sel) { const no = !RN.canLose(sel); let more = 0; if (no) { c.font = `700 9px ${G.FONT}`; more = Math.ceil(c.measureText(WHY).width) + 14; } SB = [Math.max(4, Math.min(R0 - 80 + 4, px[all.indexOf(sel)] + cw / 2 - 40)), y - 26, 80 + more, more]; /* (clear over the card and its crest, whatever lies under it: user, 28 Dec: "The sell button on cards can hover a little higher. Its ok if they overlap things") */ if (SB[0] + SB[2] > G.W - 4) SB[0] = G.W - 4 - SB[2]; }
   else if (gm) SB = [Math.round(G.W / 2 - 176), TOP - 2, 352, 0];
   { // a brass plate on the box's top rail over each section: how many of its slots are taken (amber one short of full, red when full)
     let PE = 21; const plate = (txt, n, max, x, right) => { if (SB && !sel) { /* (Sell lies over a plate that is in its way, and none of them moves for it: user, 28 Dec: "Don't move the units or spells x/x UI when a card is selected to be sold. That is fine with how it would be overlapped before") */ c.font = `700 7.5px ${G.FONT_H || G.FONT}`; const w = Math.ceil(c.measureText(txt).width) + 13, x0 = right === 'mid' ? Math.min(R0 - w, x - w / 2) : x; if (x0 < SB[0] + SB[2] + 3 && x0 + w > SB[0] - 3) { const l = SB[0] - 5 - w, rr = SB[0] + SB[2] + 5; x = l >= PE && (rr + w > G.W - 21 || x0 - l < rr - x0) ? l : rr; right = false; } PE = Math.max(x, x0) + w + 5; } G.brassPlate(c, txt, x, TOP + 0.5, right, R0); }; // (on the rail, within it: clear of whatever stands over the box, and of the cards' crests below)
@@ -819,7 +819,7 @@ G.TitleScene = () => {
         G.prose(c, `Your current run${info ? ` (at ${info.where}, ${info.units} unit${info.units === 1 ? '' : 's'}, $${info.money})` : ''} will be deleted. This can't be undone.`, PX + 18, PY + 45, PW - 36, { col: '#f0e4c8', h: 54 });
         G.button(c, 'Keep my run', PX + 18, PY + PH - 50, 147, 38, '#3d6bff', () => { confirmNew = false; }, { size: 15 });
         G.button(c, 'Start new', PX + PW - 165, PY + PH - 50, 147, 38, '#c0402a', startNew, { size: 15 });
-        G.txt(c, 'v0.9.184', G.W / 2, G.H - 12, '#a098b0', 10, 'center'); return;
+        G.txt(c, 'v0.9.185', G.W / 2, G.H - 12, '#a098b0', 10, 'center'); return;
       }
       if (has) { // a run in progress: Continue is the big button; New Run sits apart below it, smaller, and asks first
         G.button(c, 'Continue', G.W / 2 - 90, 182 + oy, 180, 36, '#3d6bff', () => G.continueRun(), { size: 15 }); // (js/resume.js)
@@ -832,7 +832,7 @@ G.TitleScene = () => {
       // the three saves, bottom right: small tabs like those of the records page; over them what the chosen one holds
       { const w = 62, h = 22, y = G.H - h - 9; let x = G.W - 8 - RN.slots * (w + 4) + 4; const I = RN.saveInfo(), note = I ? (I.over ? `Fallen at ${I.where}` : `${I.where} · ${I.units} unit${I.units === 1 ? '' : 's'} · $${I.money}`) : 'Empty'; G.txt(c, note, G.W - 9, y - 9, I ? '#e8dcc0' : '#a89cb4', G.bodyPx('note', 10), 'right');
         for (let k = 1; k <= RN.slots; k++, x += w + 4) { const on = k === RN.slot; G.button(c, `Save ${k}`, x, y, w, h, on ? '#b08a2a' : '#4a3e58', () => { if (!on) RN.useSlot(k); }, { size: 11 }); if (!on && RN.hasSave(k)) { c.fillStyle = '#140c10'; c.fillRect(x + w - 8, y - 2, 6, 6); c.fillStyle = '#ffd23a'; c.fillRect(x + w - 7, y - 1, 4, 4); } } } // (a gold stud: a run waits in there)
-      G.txt(c, 'v0.9.184', G.W / 2, G.H - 12, '#a098b0', 10, 'center'); if (G.Menu.slow) G.hit(G.W / 2 - 34, G.H - 22, 68, 22, { click: () => G.Menu.slow() }); // (js/slowlog.js)
+      G.txt(c, 'v0.9.185', G.W / 2, G.H - 12, '#a098b0', 10, 'center'); if (G.Menu.slow) G.hit(G.W / 2 - 34, G.H - 22, 68, 22, { click: () => G.Menu.slow() }); // (js/slowlog.js)
     },
   };
 };
