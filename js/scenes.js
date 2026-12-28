@@ -1174,7 +1174,7 @@ G.ShopScene = (opts = {}) => {
       // edge when chosen (js/ui.js G.liftFx)
       const lay = (key, x, on, paint) => G.liftFx(c, key, x, y2, cw, ch, { sel: on, liftPx: lift2 }, null, (c2, X, Y) => { if (on) { c.strokeStyle = '#fff'; c.lineWidth = 6; c.lineJoin = 'round'; c.strokeRect(X + 1, Y + 1, cw - 2, ch - 2); } paint(c2, X, Y); });
       const packUp = (p, x, on, o) => G.liftFx(c, p, x, y2, cw, ch, { sel: on, liftPx: lift2 }, G.packPath(cw, ch), (c2, X, Y) => { G.drawPack(c, p.kind, X, Y, cw, ch, t, Object.assign({ sel: on }, o));
-        if (o.jumbo) { c.save(); c.translate(X + cw / 2, Y + Math.max(3, Math.round(ch * 0.045))); c.fillStyle = '#140c10'; c.fillRect(-21, -6, 42, 12); c.fillStyle = o.elite ? '#c070ff' : '#ffc531'; c.fillRect(-20, -5, 40, 10); G.txt(c, 'JUMBO', 0, 0.5, o.elite ? '#2a0a3a' : '#3a1a00', 8, 'center', false, true); c.restore(); } });
+        if (o.jumbo) { const band = (g) => { g.fillStyle = '#140c10'; g.fillRect(-21, -6, 42, 12); g.fillStyle = o.elite ? '#c070ff' : '#ffc531'; g.fillRect(-20, -5, 40, 10); G.txt(g, 'JUMBO', 0, 0.5, o.elite ? '#2a0a3a' : '#3a1a00', 8, 'center', false, true); }; c.save(); c.translate(X + cw / 2, Y + Math.max(3, Math.round(ch * 0.045))); band(c); if (G.LOW && G.fine) { const p = new Path2D(); p.rect(-21, -6, 42, 12); G.fine(c, p, [-21, -6, 42, 12], band); } c.restore(); } });
       // the shelf: the cards (elite: its 3-4 elite cards, centred)
       const cards = sh().slots.filter((o) => o.card), items = sh().slots.filter((o) => o.item);
       cards.forEach((sl, i) => {

@@ -142,12 +142,6 @@
     goblin_moneylender: { hp: 72, atk: 11.5, tierMul: [1, 1.6, 2.7] },
     coin_baron: { hp: 240, atk: 20, tierMul: [1, 1.6, 2.7] },
     coinheart_golem: { hp: 450, atk: 31, armor: 35, tierMul: [1, 1.6, 2.7] },
-    // the final bosses' first forms (v0.9.33, for teams of 22 instead of 30: they were 1500 / 58, Vexhara 1900 / 62)
-    // (v0.9.60: the final bosses are measured against Vexhara, chain_queen: of strong late armies about 67% win her first phase and 45% beat her for good)
-    miasmar: { hp: 1560, atk: 48 },
-    vharzul: { hp: 1200, atk: 48 },
-    chain_queen: { hp: 1350, atk: 46 },
-    chain_queen2: { hp: 760, atk: 39 }, // (v0.9.33, teams of 22 instead of 30: was 1230 / 60)
   };
   for (const id in XT) { const d = G.UNITS[id]; if (d) Object.assign(d, XT[id]); }
   // ===== /cross-tier =====
@@ -404,15 +398,13 @@
   if (G.UNITS.planetar) Object.assign(G.UNITS.planetar, { hp: 325, atk: 21, armor: 30 });
   // ===== v0.9.81: every money unit takes one more of the team (user, 23 Dec); what an enemy army pays for one stays =====
   for (const id in G.UNITS) { const d = G.UNITS[id]; if (d.econ && !d.enemyOnly) { d.armyCost = d.armyCost || d.cost; d.cost += 1; } }
-  // ===== v0.9.81: the final bosses hit a quarter harder, in both forms (everything they do goes by their attack; user, 23 Dec) =====
-  G.FINAL_DMG = 1.25; for (const id of ['miasmar', 'miasmar_unmasked', 'vharzul', 'vharzul_reforged', 'chain_queen', 'chain_queen2', 'omvara', 'omvara_unbound']) if (G.UNITS[id]) G.UNITS[id].atk = Math.round(G.UNITS[id].atk * G.FINAL_DMG * 10) / 10;
-  // (the final bosses' second form: v0.9.107, user: about 15% more health; v0.9.109, user: every one of them beaten in about 45 of 100 tries; v0.9.114: set anew to that, now that their court gives them the highest bonuses. [health, attack])
-  // v0.9.161 (user, 27 Dec: who should beat the final boss and who should not, see alone() in js/battle.js): the emperor himself lighter, for those who bring a team; whoever stands alone fares worse than before (G.DREAD). Measured by
-  // work/comp: teams of one species at its highest bonus with 2-3 Tier 3 epics or a Tier 2 legendary (random otherwise) beat him 18 % of the time before; teams without any bonus 0-15 %
-  G.DREAD = { less: 0.45, hurt: 0.45 }; const LIGHT = { miasmar: [0.8, 0.8], vharzul: [0.8, 0.8], chain_queen: [0.8, 0.8], omvara: [0.8, 0.8], miasmar_unmasked: [0.74, 0.52], vharzul_reforged: [0.82, 0.55], chain_queen2: [0.73, 0.48], omvara_unbound: [0.76, 0.54] }; // [health, attack]
-  for (const id in LIGHT) if (G.UNITS[id]) { const d = G.UNITS[id]; d.emperor = true; d.hp = Math.round(d.hp * LIGHT[id][0]); d.atk = Math.round(d.atk * LIGHT[id][1] * 100) / 100; }
-  G.FINAL2 = { miasmar_unmasked: [2.62, 0.342], vharzul_reforged: [1.84, 0.552], chain_queen2: [1.93, 0.86], omvara_unbound: [2.2, 1.51],
-    miasmar: [0.871, 0.849], vharzul: [1.054, 1.04], chain_queen: [1.003, 0.99], omvara: [1.118, 1.092] }; /* (v0.9.150: the first forms +3.5 % health, +3 % attack: with the new mana the same teams beat them 77 % of the time instead of 70) */ /* (v0.9.136, user 26 Dec: "Lets buff the final bosses once again. I want a 25% win rate in testing rather than 35": by the same teams as before, which beat them 30 / 36 / 39 / 41 % of the time; most of it went into the second forms.) (v0.9.128, user 26 Dec: "Why are final boss's 2nd forms looking like they have so much less hp?": they had 23 / 39 / 51 / 60 % of the first form's; now about three quarters each; the first forms, whose people's bonuses grew in v0.9.127, a little lighter again. Then: "I would like the 2nd forms of each boss to be stronger. If it moves to a 35% win rate, that is ok. Real comps are stronger due to spell usage": aim 35 % without spells) */ for (const id in G.FINAL2) if (G.UNITS[id]) { G.UNITS[id].hp = Math.round(G.UNITS[id].hp * G.FINAL2[id][0]); G.UNITS[id].atk *= G.FINAL2[id][1]; }
+  // ===== THE FINAL BOSSES, both forms: [health, attack] as they stand on the field. v0.9.172 (user, 27 Dec: "make their base stats what your 'balance' changes are, so they dont have a 'xxx -> xxx' in their stats (unless its due to a team
+  // comp difference)"): until then these were seven factors one on top of the other (here, a boss's x1.25 / x1.15 in js/battle.js, TUNE.hp2 / atk2 in each one's own file), and the card said the one and the field the other. Now nothing is
+  // added to them (js/battle.js makeUnit: def.emperor). "Balance the final bosses to be about as strong as vexhara currently is": measured with work/comp (the same teams against all four), see BALANCE_NOTES.md.
+  // G.DREAD: whoever fights for no team fares worse against the wearer of the crown (js/battle.js alone()) =====
+  G.DREAD = { less: 0.45, hurt: 0.45 };
+  G.EMPERORS = { miasmar: [1590, 54], miasmar_unmasked: [1120, 6.7], vharzul: [1430, 64], vharzul_reforged: [1020, 14.3], chain_queen: [1354, 52.3], chain_queen2: [1339, 23.1], omvara: [1790, 104], omvara_unbound: [1490, 126] };
+  for (const id in G.EMPERORS) { const d = G.UNITS[id]; if (d) { d.emperor = true; [d.hp, d.atk] = G.EMPERORS[id]; d.tierMul = [1, 1, 1]; } }
   // ===== v0.9.91: Tier 3 skeletons, warriors and archers, no longer stand out among the Tier 3 commons (user, 24 Dec: traits/commons.js, the same teams with one card swapped: 64 and 70% won,
   // 77 and 81% with another Undead beside them; the commons' average 57) =====
   G.UNITS.skeletons.tierMul = [1, 1.55, 2.1]; G.UNITS.skeleton_archers.tierMul = [1, 1.459, 1.75];

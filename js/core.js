@@ -163,6 +163,7 @@ G.initInput = (cv) => {
     // a pinned (press-and-hold) detail card closes on the next tap, and that tap does nothing else
     if (G.tip && G.tip.sticky) { pos(e); const chipHit = (G.tip.lastHits || []).find((r) => r.info && r.info.trait && I.x >= r.x && I.x <= r.x + r.w && I.y >= r.y && I.y <= r.y + r.h);
       I.down = true; I.consumed = true; I.pressHit = null;
+      if (G.tipFlip && (G.tip.lastHits || []).some((r) => r.flip && I.x >= r.x && I.x <= r.x + r.w && I.y >= r.y && I.y <= r.y + r.h)) { G.tipFlip(); return; } // (a shapeshifter's plus: its other shape)
       // a tap on one of its trait chips shows (or hides) that trait's bonuses beside it and keeps the card's details up
       if (chipHit) { const same = G.tip.sub && G.tip.sub.trait && (G.tip.sub.trait.id || G.tip.sub.trait.name) === (chipHit.info.trait.id || chipHit.info.trait.name);
         if ((e.pointerType || 'mouse') === 'mouse') { if (same && G.tip.subPin) G.tip.subPin = false; else { G.tip.sub = chipHit.info; G.tip.subPin = true; } } // (mouse: hovering shows it; a click keeps it up)

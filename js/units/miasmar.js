@@ -21,8 +21,8 @@
   // his flies lie thick over each of them as it gets up, in the middle of those it fell among (user, 27 Dec, a film: one scream of a Mandrake King's, the Thorn Mother's roots and her bells had the whole flock dead again within a
   // second): 85% of every blow is lost in them for 2.5 s, and none takes more than a tenth of its health, then they thin out
   const SHROUD = (G.SHROUD = { k: 0.85, cap: 0.1, full: 2.5, over: 1.5 });
-  // balance (work/miasmar/bal.js): budget: his court; hp2 / atk2: his second form's share of its card
-  const TUNE = { budget: 0.4, hp2: 0.47, atk2: 0.45 };
+  // balance (work/miasmar/bal.js): budget: his court
+  const TUNE = { budget: 0.4 }; // (his numbers: G.EMPERORS, js/balance.js)
 
   // ======================================================================================
   // UNIT DATA (hidden from shops and packs: only ever fought as the final boss)
@@ -181,7 +181,7 @@
     const f = B.finalFall || (() => { const d = B.units.find((u) => u.def && u.def.id === 'miasmar'); return d ? { x: d.x, y: d.y, face: d.face } : { x: (B.T && B.T.W ? B.T.W : 640) - 90, y: (B.T && B.T.H ? B.T.H : 272) / 2, face: -1 }; })();
     const u = B.api.summon(null, 'miasmar_unmasked', 1, f.x, f.y, { team: 1 }); if (!u) return null;
     u.summoned = false; u.card.boss = true; u.card.uid = 'boss2';
-    u.maxhp *= TUNE.hp2; u.hp = u.maxhp; u.atk *= TUNE.atk2; u.face = f.face || -1; u.mana = u.manaMax * 0.5;
+    u.face = f.face || -1; u.mana = u.manaMax * 0.5;
     B.finalFall = null; B.finalPhase = 2; B.over = false; B.winner = -1; B.endT = 0;
     B.sdShift = B.time; // the overtime clock starts over for his last stand
     const api = B.api; api.FX.ring(u.x, u.y, 96, ICHOR); api.FX.ring(u.x, u.y, 64, BRUISE); motes(api, u.x, u.y, 4, 60, ICHOR, 120); motes(api, u.x, u.y, 40, 30, FLY, 120);
@@ -229,7 +229,7 @@
   }
   // phase 2 after a reload: the fight restarts in his last form, with the same dead beside him (js/battle.js: card.plague)
   function army2() {
-    const s = (G.Run && G.Run.s) || {}, a = [{ card: { id: 'miasmar_unmasked', kind: 'unit', tier: 1, boss: true, uid: 'boss2', alphaHp: TUNE.hp2 / 1.25, alphaAtk: TUNE.atk2 / 1.15 }, x: G.BOSS_X, y: 146 }], L = (s.plagueDead || []).filter((d) => G.UNITS[d.id]);
+    const s = (G.Run && G.Run.s) || {}, a = [{ card: { id: 'miasmar_unmasked', kind: 'unit', tier: 1, boss: true, uid: 'boss2' }, x: G.BOSS_X, y: 146 }], L = (s.plagueDead || []).filter((d) => G.UNITS[d.id]);
     L.forEach((d, i) => { const far = G.UNITS[d.id].ranged, m = Math.min(5, L.length); a.push({ card: { id: d.id, kind: 'unit', tier: d.tier, n: d.n, uid: 'z' + i, plague: FLOCK }, x: (far ? 500 : 400) + Math.floor(i / m) * 26, y: 50 + (((i % m) + 0.5) / m) * 190 }); });
     if (L.length < 2 && G.UNITS.lemure) a.push({ card: { id: 'lemure', kind: 'unit', tier: 3, uid: 'e2' }, x: 430, y: 146 });
     return a;

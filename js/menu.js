@@ -346,6 +346,7 @@
       }
       const tx = 172, tw = G.W - tx - 24;
       G.unitInfo(c, cd, tw, { big: true, evolve: null, chipHits: true, fit: G.H - 50 - 42 }).draw(tx, 50);
+      { const m = !it.spell && G.shapeMate && G.shapeMate(it.id), k = m && ['units', 'summons'].some((tab) => L[tab].some((q) => q.id === m)); if (k) { const bx = tx + 11, by = G.H - 24; G.shapeButton(c, bx, by, 10); G.txt(c, G.unitName(G.UNITS[m], st.tier || 1), bx + 16, by + 0.5, '#c8b8e0', 10, 'left'); G.hit(bx - 16, by - 16, 32, 32, { click: () => { o.select(m); G.Sfx.play('cardSelect'); } }); } } // (a shapeshifter: over to its other shape's page)
       // browse
       G.button(c, '‹', G.W - 76, G.H - 36, 30, 24, '#4a3e58', () => o.step(-1), { size: 16 });
       G.txt(c, `${st.sel + 1} / ${items.length}`, G.W - 84, G.H - 24, '#a098b0', 10, 'right');

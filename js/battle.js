@@ -120,7 +120,7 @@ G.Battle = function (cfg) {
     const shrink = G.artScale ? G.artScale(def.sprite, tier) : 1; rad *= shrink; // the biggest are drawn a notch smaller (G.ART_SHRINK): so is their footprint
     const tut = cfg.tutorial && team === 1;
     const hover = def.hover != null ? !!def.hover : def.sprite === 'archmage';
-    const hp = tut ? 3 : st.hp * (card.boss ? 1.25 : 1) * (card.alphaHp || 1) * (card.wk || 1), atk = tut ? 0.5 : st.atk * (team === 0 ? cfg.atkMul || 1 : 1) * (card.boss ? 1.15 : 1) * (card.alphaAtk || 1) * (card.wk || 1); // alphaHp/Atk: a beast den's pack leader; wk: a boss wave's fine tuning (js/bosswaves.js)
+    const hp = tut ? 3 : st.hp * (card.boss && !def.emperor ? 1.25 : 1) * (card.alphaHp || 1) * (card.wk || 1), atk = tut ? 0.5 : st.atk * (team === 0 ? cfg.atkMul || 1 : 1) * (card.boss && !def.emperor ? 1.15 : 1) * (card.alphaAtk || 1) * (card.wk || 1); // (a final boss: its card says what it has, G.EMPERORS) alphaHp/Atk: a beast den's pack leader; wk: a boss wave's fine tuning (js/bosswaves.js)
     const armorAdd = team !== 0 ? 0 : REL.has('ironskin') ? 12 : REL.has('barkchips') ? 6 : 0;
     const fs0 = def.foot || FOOT[def.sprite] || [Math.max(2, Math.min(9, Math.round(rad / 3))), big ? 'claw' : 'boot'];
     // prints grow with the body: the set sizes fit the tier-1 sprite, so scale by how much taller this tier's sprite is
@@ -657,6 +657,14 @@ G.Battle = function (cfg) {
     FX.blood(t.x, t.y, 6, 12, 0, t); FX.text(t.x, t.y - 14, 'GULP!', '#ff8a8a', 1.3); S.play('splat');
     return true;
   }
+  // NOBODY EATS A SHAPESHIFTER WHOLE (user, 27 Dec: "Also ensure that shapeshifters cannot be 1 shot swallowed by units that 'swallow small' units, as they should come out transformed instead of be eaten whole"): whoever still has another shape in it
+  // takes it inside, a moment after the gulp, and is out again. A Facetaker comes out with the face of whoever ate it; one already in its second shape falls back into the first, if four Shapeshifters give it that (fallBack)
+  const INSIDE = 0.6, shapeLeft = (v) => !!v && !v.soulOf && v.def.cls === 'shapeshifter' && (v.def.transform && !v.transformed || v.def.id === 'facetaker' && !v.copy || v.shiftBack && v.shape0 && v.def.id !== v.shape0.id && !(v.copy && v.copy.duel)) || !!(v && v.copy && !v.copy.duel && v.shiftBack && v.shape0);
+  function burstOut(v, by) { const K = Math.max(1, Math.min(3, v.card.tier || 1)) - 1; v.gone = null; v.swallowed = null; by.belly = Math.max(0, (by.belly || 1) - 1); v._tmFree = B.time + 4;
+    if (v.def.transform && !v.transformed) doTransform(v, v.def.transform.into, { heal: (v.def.transform.heal != null ? v.def.transform.heal : 1) + (v.shiftHeal || 0) });
+    else if (v.def.id === 'facetaker' && !v.copy) { if (copyable(by)) { mimic(v, by, G.FACE.share[K], { mend: G.FACE.mend[K], back: K + 1 >= G.FACE.back }); FX.smoke(v.x, v.y - 8); } } else fallBack(v);
+    const a = by.face || (v.team ? -1 : 1); v.x = by.x + a * (by.rad + v.rad * 0.8 + 4); v.y = by.y + 2; v.z = Math.max(v.z, 12); v.vz = 60; v.vx = a * 80; v.vy = 0; clampU(v); v.stun = Math.max(v.stun || 0, 0.35); v.tgt = null; by.flinch = 0.2; by.stun = Math.max(by.stun || 0, by.stunImm ? 0 : 0.35);
+    FX.blood(v.x, v.y, 14, 12, a, by); FX.text(by.x, by.y - (by.spr.h || 40) - 14, 'BURSTS OUT!', '#ffd060', 1.2); S.play('splat'); B.shake = Math.max(B.shake || 0, 4); }
   function burrow(u, x, y) {
     if (!u || !u.alive || u.gone) return;
     u.gone = 'burrow'; u.burrowTo = { x, y, big: u.big, spr: u.spr, def: u.def, rad: u.rad }; clampU(u.burrowTo); u.burrowT = 0; u.channel = null; u.pend = null; u.alt = 0; // (clamped like the unit itself, or a big burrower could never reach a spot near the top edge)
@@ -1711,7 +1719,7 @@ G.ELDER = 0.25; // the Elder Wyrm's share of the other Dragonkind's attack and h
     if (u.swallowed) {
       const by = u.swallowed.by; u.x = by.x; u.y = by.y;
       if (!by.alive) { u.gone = null; u.swallowed = null; u.stun = 1; u.z = 1; u.vz = 90; u.vx = (R() - 0.5) * 80; FX.blood(u.x, u.y, 8, 10, 0, u); FX.text(u.x, u.y - 14, 'spat out!', '#ffd0a0', 1); return; }
-      const sw = u.swallowed; sw.t += dt; if (sw.tick) { sw.tick(u, by, dt, damageTick); return; } /* (its own way of digesting: the flytrap, js/units/plants2.js) */ damageTick(u, u.maxhp * 0.22 * dt, by); return;
+      const sw = u.swallowed; sw.t += dt; if (sw.turn == null) sw.turn = shapeLeft(u); if (sw.turn) { if (sw.t >= INSIDE) burstOut(u, by); return; } if (sw.tick) { sw.tick(u, by, dt, damageTick); return; } /* (its own way of digesting: the flytrap, js/units/plants2.js) */ damageTick(u, u.maxhp * 0.22 * dt, by); return;
     }
     if (u.held && !heldTick(u, dt)) return; // dangling from a grabber's hand
     if (u.life != null) { u.life -= dt; if (u.life <= 0) { u.alive = false; FX.dust(u.x, u.y, 10); FX.smoke(u.x, u.y - 6); return; } }
@@ -1807,7 +1815,7 @@ G.ELDER = 0.25; // the Elder Wyrm's share of the other Dragonkind's attack and h
      if (u.pend.t <= 0) { const p = u.pend; u.pend = null; if (p.aoe && !p.sweep) aoeLand(u, p.aoe); if (p.club && G.Props) G.Props.clubHit(B.api, u); if (p.land) p.land(p); /* (what its own move does: G.Blows) */ else if (p.sweep) { if (sweepHit(u, p)) { finishStep(u, ox, oy, dt); return; } } else if (p.tgt.alive && reachDist(u, p.tgt) < u.range + u.rad + p.tgt.rad + 8) {
       if (!p.back && p._dr !== 1 && !u.def.holeFight && canGrab(u, p.tgt) && R() < (G.GRAB_DEBUG ? 1 : tears(u, p.tgt) ? G.TEAR.by : u.def.grabP || (G.GRAB_CHANCE != null ? G.GRAB_CHANCE : 0.12))) { if (!reachFor(u, p.tgt, p)) startGrab(u, p.tgt, p); finishStep(u, ox, oy, dt); return; } // (the wurm has its own catch: it swallows)
       // the wurm catches a small victim it can kill outright and swallows it whole (no corpse); anything else it just bites
-      const gulp = u.def.holeFight && G.WurmFx && G.WurmFx.drawGulp && !p.back && !p.tgt.big && !flying(p.tgt) && !p.tgt.held && (p.tgt.wrad || p.tgt.rad) <= Math.max(8, (u.wrad || u.rad) * 0.55);
+      const gulp = u.def.holeFight && G.WurmFx && G.WurmFx.drawGulp && !p.back && !p.tgt.big && !flying(p.tgt) && !p.tgt.held && (p.tgt.wrad || p.tgt.rad) <= Math.max(8, (u.wrad || u.rad) * 0.55) && !shapeLeft(p.tgt);
       const gpf = gulp ? G.unitFrame(p.tgt, B.time) : null, gtx = p.tgt.x, gty = p.tgt.y, gtf = p.tgt.face;
       const eff = damage(u, p.tgt, p.dmg, { crit: p.crit, knock: p.knock, type: u.def.dmgType, vanish: gulp, back: p.back, saved: p.saved, dr: p._dr, blow: 1 });
       if (gulp && !p.tgt.alive) { u.gulp = { t: 0, pf: gpf, dx: (gtx - u.x) * u.face, dy: gty - u.y, pface: (gtf || 1) * u.face, said: false };

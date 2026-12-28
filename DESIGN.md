@@ -1373,6 +1373,9 @@ The cave that beasts without a hideout of their own wait at is repainted: great 
 ## v0.9.171
 The intro plays before every new run. The Clear button sits right above the UNITS plate. The King of the Undead and the Lich strike with a thin beam of light instead of an orb; at tier 2 he is the Emperor, at tier 3 the Tyrant of the Undead. In the ending the red eyes stay on your units as they hop and fly. Balance: the Pallbearer reaches further with his whirl and his burst of light, the Goblin War-Blimp is weaker at tier 1 and stronger as the Dread-Zeppelin; the bosses of the Long Wake and the Bone Tide are adjusted to it.
 
+## v0.9.172
+In the last picture of the ending the new emperor comes apart into a mass of darkness and purple souls that keeps flowing from one emperor's shape into another's. The four final bosses are equally strong now, all like Vexhara, and their cards show their real numbers. Shapeshifters' descriptions have a small plus that shows their other shape, and in a fight they show the shape they are in; they can't be swallowed whole any more: they burst out transformed. The Dragonkin has 25 / 30 / 35 % armor. Packs look the same in light graphics as in full. A treasure on the map just says Treasure.
+
 ## Next up / ideas
 - More spells and relics, and more map events
 - Real boss fights for each stage and the demon lord

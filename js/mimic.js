@@ -141,7 +141,7 @@
     // world 1 and 9 in 10 after it, as before the team size came down)
     // v0.9.130 (user, 26 Dec: "Ensure mimics cannot have more hp than final bosses, as late game ones were stupid tanky. Mimics being easier later is fine"): the dens it was measured by grow far past what one body should have
     // (2,700 to 4,100 health in world 3, a final boss has 1,450 to 1,800). From world 2 on its health goes by the weakest final boss's: at 3-3 a little less than the least of their second forms; a trove's three share 1.3 times that
-    CAP: [1, 1, 1, 0.44, 0.5, 0.55, 0.59, 0.64, 0.68], cap: (st) => G.Mimic.CAP[Math.min(8, st)] * Math.min(...(G.FINAL_BOSSES || []).map((f) => G.UNITS[f.unit || f.id]).filter(Boolean).map((d) => G.tierStats(d, 1).hp * 1.25), 1800),
+    CAP: [1, 1, 1, 0.411, 0.467, 0.514, 0.551, 0.598, 0.635], cap: (st) => G.Mimic.CAP[Math.min(8, st)] * Math.min(...(G.FINAL_BOSSES || []).map((f) => G.UNITS[f.unit || f.id]).filter(Boolean).map((d) => G.tierStats(d, 1).hp), 1800),
     LONE_H: [0.74, 0.58, 0.68, 0.95], LONE_A: [0.88, 0.68, 0.78, 0.92] /* (world 1's a touch weaker since 25 Dec, the user's wish: it was harder than a trove's three) */, SWARM_H: [0.65, 0.55, 0.55, 0.78], SWARM_A: [0.55, 0.52, 0.52, 0.65], BITE: 0.92,
     // the den's strength, with mimics in place of beasts: each card is scaled to a beast the den could have rolled
     denArmy() {

@@ -15,7 +15,7 @@
   const AB = (G.ABILITIES = G.ABILITIES || {}), PS = (G.PASSIVES = G.PASSIVES || {});
   const EMBER = '#ffb040', MAGMA = '#f0701a', MAGMA_D = '#a8300a', WHITE = '#fff6d8', ASH = '#3a2c28';
   // balance (the js/finalboss.js tests: about 83% of strong late armies beat phase 1 and 50% beat him for good)
-  const TUNE = { budget: 0.36, hp2: 0.52, atk2: 0.55 }; // (v0.9.33, teams of 22 instead of 30: was 0.9 / 0.9) v0.9.17 (BALANCE-LEAD): phase 2 eased after the legendary/mythic health cuts (was 1.1 / 1.05)
+  const TUNE = { budget: 0.36 }; // (his numbers: G.EMPERORS, js/balance.js)
   G.ART_SHRINK = G.ART_SHRINK || {};
   G.ART_SHRINK.vharzul = G.ART_SHRINK.vharzul || [0.77, 0.77, 0.77];
   G.ART_SHRINK.vharzul2 = G.ART_SHRINK.vharzul2 || [0.77, 0.77, 0.77];
@@ -344,7 +344,7 @@
     const u = B.api.summon(null, 'vharzul_reforged', 1, f.x, f.y, { team: 1 });
     if (!u) return null;
     u.summoned = false; u.card.boss = true; u.card.uid = 'boss2';
-    u.maxhp *= TUNE.hp2; u.hp = u.maxhp; u.atk *= TUNE.atk2; u.face = f.face || -1; u.mana = u.manaMax * 0.5;
+    u.face = f.face || -1; u.mana = u.manaMax * 0.5;
     B.finalFall = null; B.finalPhase = 2;
     B.over = false; B.winner = -1; B.endT = 0;
     B.sdShift = B.time; // the overtime clock starts over for his last stand
@@ -372,7 +372,7 @@
   const HOST = ['hellhound', 'hellhound', 'hellhound', 'hound_rider', 'hound_rider', 'gorehowler', 'gorehowler', 'horned_devil', 'horned_devil', 'imp', 'imp', 'cerberus', 'stormhoof', 'lemure', 'quasit']; // (the small ones: five different demons, himself counted in, for the Demons' highest bonus)
   function army(stage) { return FB.demonArmy(stage, { pool: HOST, budget: TUNE.budget, boss: 'vharzul' }); }
   function army2() {
-    const a = [{ card: { id: 'vharzul_reforged', kind: 'unit', tier: 1, boss: true, uid: 'boss2', alphaHp: TUNE.hp2 / 1.25, alphaAtk: TUNE.atk2 / 1.15 }, x: G.BOSS_X, y: 146 }]; // (as strong as when he rises in the fight: revive())
+    const a = [{ card: { id: 'vharzul_reforged', kind: 'unit', tier: 1, boss: true, uid: 'boss2' }, x: G.BOSS_X, y: 146 }]; // (as strong as when he rises in the fight: revive())
     if (G.UNITS.hound_rider) a.push({ card: { id: 'hound_rider', kind: 'unit', tier: 2, uid: 'e0' }, x: 470, y: 96 }, { card: { id: 'hound_rider', kind: 'unit', tier: 2, uid: 'e1' }, x: 470, y: 196 });
     if (G.UNITS.hellhound) a.push({ card: { id: 'hellhound', kind: 'unit', tier: 3, uid: 'e2' }, x: 430, y: 146 });
     return a;

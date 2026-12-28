@@ -420,7 +420,7 @@
     const u = B.api.summon(null, ID2, 1, f.x, f.y, { team: 1 });
     if (!u) return null;
     u.summoned = false; u.card.boss = true; u.card.uid = 'boss2';
-    u.maxhp *= 1.25; u.hp = u.maxhp; u.atk *= 1.15; u.face = f.face || -1; u.mana = u.manaMax * 0.5;
+    u.face = f.face || -1; u.mana = u.manaMax * 0.5;
     B.finalFall = null; B.finalPhase = 2; B.cqPhase = 2;
     B.over = false; B.winner = -1; B.endT = 0;
     B.sdShift = B.time; // the overtime clock starts over for her last stand
