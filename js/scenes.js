@@ -377,18 +377,14 @@ G.BattleScene = (kind, col = 0, keep = null) => {
     // flashes red when a unit doesn't fit
     const mx = G.W - 8 - CW + 3, tm = RN.teamMax(), cu = cost(), full = cu >= tm, fa = G.time - teamFlash, blink = fa < 0.8 && (fa < 0.3 || ((fa * 6) | 0) % 2 === 0);
     const tcol = blink || cu > tm ? '#ff5a4a' : full ? '#ffd23a' : '#ffffff';
-    // one brass-rimmed panel holds everything: TEAM and the used / max count, the slot pips, and what unused slots pay
+    // one brass-rimmed panel holds everything: TEAM and the used / max count, its bar, and what unused slots pay
     { const px = mx - 3, py = TY - 2, pw0 = CW, inX = px + 7, inW = pw0 - 14; pouch(c, px, pw0, blink ? 'rgba(90,16,22,0.9)' : full ? 'rgba(52,40,12,0.9)' : null, blink ? 'rgba(255,90,74,0.95)' : full ? 'rgba(255,210,58,0.85)' : null);
       G.drawTeamBanner(c, inX + 6.5, py + 3.5, 11.5, null, { col: blink || cu > tm ? 'red' : full ? 'gold' : 'blue', sway: Math.sin(t * 1.8) });
       G.txt(c, 'TEAM', inX + 18, py + 11, '#b8d0ff', 11, 'left', true, true);
       const tt = `${cu} / ${tm}`; let fs = 15; c.font = `700 ${fs}px ${G.FONT_H || G.FONT}`; while (fs > 10 && c.measureText(tt).width > inW - 58) { fs--; c.font = `700 ${fs}px ${G.FONT_H || G.FONT}`; }
       G.txt(c, tt, inX + inW, py + 11, tcol, fs, 'right', true, true);
-      // the pips: one per team slot, a bevelled bar that fills blue (gold when full, red when over)
-      const E = G.evenBar(c, inX, inW, tm, 11, true), by0 = py + 20; // (js/teamsize.js)
-      c.fillStyle = '#0c0810'; c.fillRect(E.x - 1, by0 - 1, E.W + 2, 10);
-      for (let i = 0; i < tm; i++) { const x0 = E.at(i), on = i < cu, col = on ? (blink ? '#ff5a4a' : full ? '#ffc531' : '#3d8bff') : '#352b3e';
-        c.fillStyle = col; c.fillRect(x0, by0, E.w, 8);
-        if (E.w >= 1.5) { c.fillStyle = on ? 'rgba(255,255,255,0.35)' : 'rgba(255,255,255,0.08)'; c.fillRect(x0, by0, E.w, 1); c.fillStyle = 'rgba(0,0,0,0.3)'; c.fillRect(x0, by0 + 7, E.w, 1); } }
+      // the bar under it: fills blue (gold when full, red when over), one smooth piece (js/teamsize.js)
+      G.teamBar(c, inX, py + 20, inW, 8, cu, tm, blink ? '#ff5a4a' : full ? '#ffc531' : '#3d8bff', '#352b3e', true);
       // what the unused slots will pay, on the panel's bottom row
       const pay = Math.max(0, tm - cu), sk = kind === 'tame' ? 0 : kept(), says = kind === 'tame' ? (bounty ? `Tame it or claim ${G.Bounty.says(bounty)}` : 'Only interest pays here') : pay && sk ? `Unused slots +$${pay} · spells +$${sk}` : pay ? `Unused slots pay +$${pay}` : sk ? `Every slot filled · spells +$${sk}` : 'Every slot filled';
       if (G.icons.coin) c.drawImage(G.icons.coin, inX, py + 32.5, 9, 9);

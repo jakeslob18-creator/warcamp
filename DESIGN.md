@@ -1462,6 +1462,9 @@ A place just taken is greyed out under its flag on the map, a beaten boss too. G
 ## v0.9.186
 - The line in the opening story about the emperor's eyes now reads: Under their rule, the land has become corrupted.
 
+## v0.9.187
+- The team size bar is one smooth bar now, without any lines in it: in the shop, on the map, in the warband and before a battle.
+
 ## Next up / ideas
 - More spells and relics, and more map events
 - Real boss fights for each stage and the demon lord
