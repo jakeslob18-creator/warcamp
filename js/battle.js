@@ -358,8 +358,7 @@ G.Battle = function (cfg) {
       // (just thawed: frost still slows, but can't build back up to a freeze for G.FROST_THAW s, so one frost attacker can't keep a lone target frozen in a loop)
       const f = st.frost || (st.frost = { t: 0, stacks: [] }); f.t = Math.max(f.t, dur); f.stacks = f.stacks.filter((x) => B.time - x < 3); if (!(st.thawT > B.time)) f.stacks.push(B.time);
       if (f.stacks.length >= 3 && !(st.frozen > 0)) { f.stacks = []; st.frozen = u.stunImm ? 0.6 : 1.5; u.stun = Math.max(u.stun, st.frozen); st.thawT = B.time + st.frozen + G.FROST_THAW; FX.text(u.x, u.y - u.z - u.spr.h - 12, 'FROZEN', '#9ae4ff', 1.1); S.play('clank');
-        // a frozen flyer can't beat its wings: it drops out of the sky and stays down until it thaws (and a moment after)
-        if (u.alt > 2 && !u.swallowed && !u.held) { u.grounded = Math.max(u.grounded || 0, st.frozen + 0.8); u.z = Math.max(u.z, u.alt); u.alt = 0; u.vz = Math.min(u.vz || 0, -30); u.channel = null; } }
+        downStill(u, st.frozen, -30); }
     } else if (type === 'lightning') { // SHOCKED: a jolt (a brief stun), then it builds mana at half rate for a while
       st.shock = Math.max(st.shock || 0, Math.max(dur, 2.5)); joltU(u, 0.3); // (jolted again only STATUS.joltEvery seconds later: with every hit stunning it, lightning was worth twice what any other element is)
       if (power > 0) {
@@ -1296,6 +1295,9 @@ G.Battle = function (cfg) {
     else if (t && u.def.fly) return [CRUISE(u), 1.7]; // (up after something that flies)
     return null;
   }
+  // frozen solid or turned to stone for d seconds (js/units/basilisk.js, js/spells_storm.js), nobody beats a wing (or a rotor, or floats): it drops out of the sky, faster the heavier (v), and stays down until that is over and a moment after. Frozen
+  // again while it is still down, it stays as long again. (user, 28 Dec: "Flying units that are petrified/frozen solid become grounded") Whoever is in somebody's hands or belly stays there
+  function downStill(u, d, v) { if (u.swallowed || u.held) return; const up = u.alt > 0.5; if (up || u.grounded > 0 || (u.z > 2 && (u.def.fly || u.hover))) u.grounded = Math.max(u.grounded || 0, d + 0.8); if (!up) return; u.z = Math.max(u.z || 0, u.alt); u.alt = 0; u.aloft = false; u.sw = u.tk = null; u.vz = Math.min(u.vz || 0, v); u.channel = null; }
   // ---------- on the wing: birds, dragons, angels, winged demons (not ghosts, mages or machines) ----------
   // Taking off is a jump: it gathers itself, wings flung up (u.tk, first part: nothing else happens), then leaps up and forward on
   // one great downstroke and beats its way up to cruising height. Landing it flares, legs out, and gives at the knees.
@@ -1763,10 +1765,10 @@ G.ELDER = 0.25; // the Elder Wyrm's share of the other Dragonkind's attack and h
       if (d <= sp + 1 || (u.burrowT += dt) > 9) { u.x = bt.x; u.y = bt.y; if (u._trail) u._trail.add(u.x, u.y); erupt(u); } else { u.x += (dx / d) * sp; u.y += (dy / d) * sp; u.face = Math.sign(dx) || u.face; if (R() < dt * (u.def.holeFight ? 22 : 12)) FX.dust(u.x, u.y, 2); if (u._tm) { const q = u._tm; if (!q.tx || Math.hypot(u.x - q.tx[0], u.y - q.tx[1]) > 7) { q.tx = [u.x, u.y]; T.trample(u.x, u.y + 1, Math.max(3, u.rad * 0.3), 0.5); } } /* (the Thorn Mother's ridge leaves one even furrow) */ else if (R() < dt * 4) T.trample(u.x, u.y, Math.max(3, u.rad * 0.5), 0.5); if (u._trail) u._trail.add(u.x, u.y); }
       finishStep(u, ox, oy, dt); return;
     }
-    if (u.gulp) { const g = u.gulp; g.t += dt; u.swing = 0; // clamped, lifted, swallowed: the gulp plays out before it does anything else
+    if (u.gulp) { const g = u.gulp; if (!(u.status.frozen > 0)) g.t += dt; u.swing = 0; // clamped, lifted, swallowed: the gulp plays out before it does anything else
       if (!g.said && g.t >= G.WurmFx.GULP.swallow) { g.said = true; FX.text(u.x + u.face * 10, u.y - (u.spr.h || 60) - 6, 'GULP!', '#ff8a8a', 1.3); S.play('splat'); }
       if (g.t >= G.WurmFx.GULP.end) u.gulp = null; }
-    u.moving = false; u.flash = Math.max(0, u.flash - dt); if (!(u.status.frozen > 0)) u.swing = Math.max(0, u.swing - dt); /* (frozen in the middle of a blow, it stays there) */ if (u.aoe) aoeTick(u, dt); if (u.flinch > 0) u.flinch -= dt; if (u.riseT > 0) u.riseT -= dt;
+    u.moving = false; u.flash = Math.max(0, u.flash - dt); if (!(u.status.frozen > 0)) u.swing = Math.max(0, u.swing - dt); /* (frozen in the middle of a blow, it stays there) */ if (u.aoe) aoeTick(u, dt); if (u.flinch > 0) u.flinch -= dt; if (u.riseT > 0 && !(u.status.frozen > 0)) u.riseT -= dt;
     u.fighting = false; if (u.blockT > 0) u.blockT = Math.max(0, u.blockT - dt); if (u.blockK > 0) u.blockK = Math.max(0, u.blockK - dt / 0.16);
     { const hl = G.hurtLvl(u); if (hl >= 2 ? R() < dt * (hl >= 3 ? 3 : 1.3) : hl === 1 && G.matOf(u.def) !== 'flesh' && R() < dt * 0.45) hurtFx(u); } // (a first leaf, spark or flake already at light damage; flesh stays clean till badly hurt)
     u.buffs = u.buffs.filter((b) => (b.t -= dt) > 0);
@@ -2184,7 +2186,7 @@ G.ELDER = 0.25; // the Elder Wyrm's share of the other Dragonkind's attack and h
   function freeWhirl(fr, r, u, ax, ay, dt) { const hd = G.Eight && u._e8 ? G.Eight.ropesOf(u) : null; if (hd) { const fc = G.Motion.faceOf(u), sx = ax, sy = ay; let bd = 34; for (const h of hd) { if (!h) continue; const X = u.x + fc * h.x, Y = u.y + h.y + (fr.z || 0), d = Math.abs(X - sx) + Math.abs(Y - sy); if (d < bd) { bd = d; ax = X; ay = Y; } } } /* (from the painted hand, where one is near) */ const n = r.n, A = fr.whirl(), f = u.face < 0 ? -1 : 1, x0 = (ax - u.x) * f, r0 = Math.hypot(x0, Math.sin(A) * 20); if (!r.gx) { r.gx = [new Float32Array(n + 1), new Float32Array(n + 1)]; r.gy = [new Float32Array(n + 1), new Float32Array(n + 1)]; } const first = fr.age <= dt * 1.5; if (!first) { r.gx[1].set(r.gx[0]); r.gy[1].set(r.gy[0]); r.gx[0].set(r.x); r.gy[0].set(r.y); } const lift = ay - (u.y + Math.sin(A) * 6.8), k = first ? 1 : 0.5; r.x[0] = ax; r.y[0] = ay;
     for (let i = 1; i <= n; i++) { const e = i / n, a = A - 0.95 * Math.pow(e, 1.2), ro = r0 + (fr.R - r0) * Math.pow(e, 0.92), X = u.x + f * Math.cos(a) * ro, Y = u.y + Math.sin(a) * ro * (0.34 + 0.21 * e) + lift * (1 - e) + Math.sin(e * 6.5 - fr.age * 15) * 1.8 * e; r.x[i] += (X - r.x[i]) * k; r.y[i] += (Y - r.y[i]) * k; } r.blur = first ? 0 : 1; }
   function stepFreeRopes(dt) {
-    for (const fr of B.ropes) {
+    for (const fr of B.ropes) { if (fr.whirl && fr.u && fr.u.alive && G.still(fr.u)) continue; // (it hangs in the air as it was)
       fr.t -= dt; fr.age += dt; const r = fr.r; if (fr.fall != null) { fallRope(fr, r, dt); continue; } const [ax, ay] = fr.a(fr);
       if (fr.shrink) r.seg = Math.max(0.4, r.seg * (1 - fr.shrink * dt));
       const gnd = typeof fr.ground === 'function' ? fr.ground(fr) : fr.ground == null ? 1e9 : fr.ground;
@@ -2203,7 +2205,11 @@ G.ELDER = 0.25; // the Elder Wyrm's share of the other Dragonkind's attack and h
       for (let q = 0; q < 6; q++) for (let j = 1; j <= n; j++) { const i = q & 1 ? n + 1 - j : j, dx = x[i] - x[i - 1], dy = y[i] - y[i - 1], d = Math.hypot(dx, dy); if (d <= s) continue; const c = (d - s) / d * 0.5; x[i] -= dx * c; y[i] -= dy * c; x[i - 1] += dx * c; y[i - 1] += dy * c; const ax = (vx[i] + vx[i - 1]) / 2, ay = (vy[i] + vy[i - 1]) / 2; vx[i] += (ax - vx[i]) * 0.5; vx[i - 1] += (ax - vx[i - 1]) * 0.5; vy[i] += (ay - vy[i]) * 0.5; vy[i - 1] += (ay - vy[i - 1]) * 0.5; } // (what pulls apart takes along its neighbour)
       const c0 = n >> 1; for (const o of [1, -1]) for (let i = c0 + o; i >= 0 && i <= n; i += o) { const dx = x[i] - x[i - o], dy = y[i] - y[i - o], d = Math.hypot(dx, dy); if (d > s) { x[i] = x[i - o] + dx * s / d; y[i] = y[i - o] + dy * s / d; } } }
     if (fr.age > 0.45 && r.s.dry) r.s = r.s.dry; }
-  B.stepRopes = (dt) => { for (const u of B.units) if (!u.alive && u._ropes && u._lash) dropRopes(u); for (const u of B.units) if (u.alive && !u.gone) { if (G.Motion) G.Motion.step(u, dt, B); if (!(u.status.frozen > 0)) unitRopes(u, dt); } if (B.ropes.length) stepFreeRopes(dt); };
+  // frozen solid or of stone (js/fx.js G.still): the moments its pictures go by wait for it, so it goes on just where it was; and what hangs from it hangs as it hung, down with it if it falls
+  const STAMPS = ['_castV', '_castT', '_castD', '_castO', '_castM', '_castH', '_ckT', '_whT'];
+  function holdStill(u, dt) { for (const k of STAMPS) if (u[k] != null) u[k] += dt; if (u._dg) u._dg.t0 += dt; if (u._gore && u._gore.hit != null) u._gore.hit += dt; if (u._pall) u._pall.t += dt; if (u._lg) u._lg.t = B.time; if (G.Motion) G.Motion.hold(u, dt);
+    const y = u.y - u.alt - u.z; if (u._ropes && u._rpY != null) { const dx = u.x - u._rpX, dy = y - u._rpY; if (dx || dy) for (const r of u._ropes) if (r) { for (let i = 0; i <= r.n; i++) { r.x[i] += dx; r.px[i] += dx; r.y[i] += dy; r.py[i] += dy; } r.hx += dx; r.hy += dy; if (r.bx != null) { r.bx += dx; r.by += dy; } } } u._rpX = u.x; u._rpY = y; }
+  B.stepRopes = (dt) => { for (const u of B.units) if (!u.alive && u._ropes && u._lash) dropRopes(u); for (const u of B.units) if (u.alive && !u.gone) { if (u.status.frozen > 0 && !u._cw) { holdStill(u, dt); continue; } u._rpY = null; if (G.Motion) G.Motion.step(u, dt, B); if (!(u.status.frozen > 0)) unitRopes(u, dt); } if (B.ropes.length) stepFreeRopes(dt); };
 
   // ---------- main update ----------
   B.update = (dt) => {
@@ -2268,7 +2274,7 @@ G.ELDER = 0.25; // the Elder Wyrm's share of the other Dragonkind's attack and h
     manaHit: (u, k) => manaHit(u, k), // (a blow of its own, for those who pick their own moves)
     damage: (src, t, amt, o) => damage(src, t, amt, o || {}), kill: (u, src, o) => { if (u && u.alive) kill(u, src && src.alive ? src : null, u.maxhp * 0.1, o || {}); }, // (kill: its time is up: js/units/undefeated.js)
     heal: (u, amt) => heal(u, amt), mend, mendOver, mendRoom, // (mend(healer, who, share): capped by G.HEAL_MAX)
-    status: applyStatus,
+    status: applyStatus, downStill, // (downStill(u, seconds, how fast): frozen solid or of stone, it falls out of the sky)
     shoot: (u, t, o) => shoot(u, t, Object.assign({ kind: 'bolt', dmg: u ? u.atk : 5 }, o || {})),
     explode: (x, y, r, dmg, src, o) => explode(x, y, r, dmg, src, o || {}),
     release: (t) => { if (t && t.alive) kill(t, null, 0, { vanish: 1 }); }, // (it is gone, and leaves nothing)

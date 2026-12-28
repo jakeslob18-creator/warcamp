@@ -20,7 +20,7 @@
     let d = sec || K.sec[Math.max(0, Math.min(2, tier - 1))]; if (large(v)) d *= K.big; if (lone) d *= K.lone[Math.max(0, Math.min(2, tier - 1))]; if (v.card && v.card.boss) d = Math.min(d, K.boss * (lone ? 1.4 : 1));
     st.stone = d; st.stone0 = d; st.stoneAt = B.time; st.stoneBy = { u: by, tier, dmg: by ? by.atk * (by.ap || 1) : 10 }; st.frozen = Math.max(st.frozen || 0, d); v.stun = Math.max(v.stun || 0, d); v._stT = B.time + d + K.again;
     v.channel = null; v.pend = null; v.throwA = null; v.moving = false; // (whatever it was about to do)
-    if ((v.alt || 0) > 2) { v.grounded = Math.max(v.grounded || 0, d + 0.8); v.z = Math.max(v.z || 0, v.alt); v.alt = 0; v.vz = -60; } // (nothing of stone flies: it comes down like one, and hard)
+    api.downStill(v, d, -60); // (nothing of stone flies: it comes down like one, and hard)
     api.FX.dust(v.x, v.y, large(v) ? 12 : 5); { const id = (v.card && v.card.uid) || v.def.id; if (!(B._stTx && B._stTx[0] === id && B.time - B._stTx[1] < 0.5)) { B._stTx = [id, B.time]; api.text(v.x, top(v) - 12, 'STONE', '#e4ddc6', 1.1); } } /* (once for a squad) */ api.S.play('petrify', { pitch: large(v) ? -4 : 1 }); return true; };
   // the crust comes off, whether its time is up or something has cleansed it
   S.off = (api, v) => { const st = v.status; st.stone = 1e-6; api.FX.blood(v.x, v.y, (v.alt || 0) + (v.z || 0) + v.spr.h * 0.45, large(v) ? 16 : 7, 0, v); st.stone = 0; st.stoneBy = null; api.FX.dust(v.x, v.y, 4); api.S.play('snap', { pitch: -5, vol: 0.5 }); };

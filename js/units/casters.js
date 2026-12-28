@@ -168,6 +168,6 @@
       const thr = api.enemies(u).find((v) => v.alive && !v.gone && !v.def.ranged && api.gap(u, v) < 24 + u.rad + v.rad && (v.tgt === u || api.gap(u, v) < 16 + u.rad + v.rad));
       if (thr) blink(api, u, thr);
     },
-    onDamaged: (api, u, src) => { if (!(u.blinkCD > 0) && u.alive && u.hp < u.maxhp * 0.45 && !(u.invis > 0) && !u.held) blink(api, u, src && src.alive ? src : null); },
+    onDamaged: (api, u, src) => { if (!(u.blinkCD > 0) && u.alive && u.hp < u.maxhp * 0.45 && !(u.invis > 0) && !u.held && !G.still(u)) blink(api, u, src && src.alive ? src : null); },
   };
 })();

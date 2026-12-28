@@ -258,7 +258,7 @@
     const B = api.B; v._sqWeb = Math.max(v._sqWeb || 0, B.time + dur); if (v._sqWebFx) { v._sqWebFx.heavy = v._sqWebFx.heavy || heavy; return; }
     const seed = Math.abs((v.x * 13 + v.y * 7) | 0), rnd = (i, k) => { const q = Math.sin(seed * 0.37 + i * 12.9898 + k * 78.233) * 43758.5453; return q - Math.floor(q); }, fx = { heavy, get y() { return v.y + 0.05; },
       done: (bt) => !v.alive || v.gone || bt > v._sqWeb,
-      draw: (ctx, bt) => { const left = v._sqWeb - bt, al = Math.max(0, Math.min(1, left / 0.4)) * 0.85, O = outline(v), ek = v.elderK || 1, sg = v._e8 ? Math.sign(v._e8s || 1) || 1 : v.face < 0 ? -1 : 1, x0 = v.x, y0 = v.y - (v.alt || 0) - (v.z || 0) + (v._bdy || 0);
+      draw: (ctx, bt) => { const left = v._sqWeb - bt, al = Math.max(0, Math.min(1, left / 0.4)) * 0.85, O = outline(v), ek = v.elderK || 1, sg = v._e8 ? Math.sign(v._e8s || 1) || 1 : v.face < 0 ? -1 : 1, x0 = v.x, y0 = v.y - (v.alt || 0) - (v.z || 0) + (v._bdy || 0) + (v._pic ? v._pic.dn : 0);
         const h = (O ? O.length * 4 : v.spr.h * 0.9) * ek, at = (f) => { const q = O ? O[Math.max(0, Math.min(O.length - 1, Math.floor(f * O.length)))] : [-v.rad * 1.3, v.rad * 1.3]; return sg > 0 ? [q[0] * ek, q[1] * ek] : [-q[1] * ek, -q[0] * ek]; }, X = (f, side) => x0 + at(f)[side], Y = (f) => y0 - h * f, big = h > 44;
         ctx.save(); ctx.lineCap = 'round';
         if (fx.heavy) { ctx.fillStyle = '#f4f0e8'; ctx.globalAlpha = al * 0.3; ctx.beginPath(); const N = 12, top = 0.8; for (let i = 0; i <= N; i++) { const f = 0.04 + top * i / N; i ? ctx.lineTo(X(f, 0), Y(f)) : ctx.moveTo(X(f, 0), Y(f)); } for (let i = N; i >= 0; i--) { const f = 0.04 + top * i / N; ctx.lineTo(X(f, 1), Y(f)); } ctx.closePath(); ctx.fill(); } // wrapped up: a pale cocoon in its own shape

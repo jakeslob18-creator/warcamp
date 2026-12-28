@@ -1871,7 +1871,7 @@
       const seared = u.burn > 0 || !!(u.status && u.status.acid);
       for (let i = u._regrow.length - 1; i >= 0; i--) {
         if (seared) { HV.sear(u); u._regrow.splice(i, 1); api.text(u.x, headY(u) - 10, 'CAUTERIZED', '#ffb04a', 1); continue; } // a seared stump never regrows
-        if ((u._regrow[i] -= dt) > 0) continue;
+        if (G.still(u) || (u._regrow[i] -= dt) > 0) continue; // (none grows out of ice or stone)
         u._regrow.splice(i, 1);
         if (growHead(api, u, 2, 'TWO GROW BACK')) api.heal(u, u.maxhp * 0.05);
       }

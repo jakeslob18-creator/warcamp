@@ -469,7 +469,7 @@ G.wingPhase = (u, time) => (u._wp != null ? u._wp : time * G.WING_RATE + (u._wph
 // flight follows the wings: a surge on the downstroke, an ease on the upstroke (averages to 1)
 G.flapSurge = (u) => (u._wp == null ? 1 : 1 + 0.32 * (1 - (u._fl ? u._fl.g : 0)) * Math.cos(Math.PI * (u._wp - 1.3)));
 // the slow drift up and down of things that just float (ghosts, mages, machines): winged ones are carried by their beat instead (js/motion.js)
-G.hoverBob = (u, time) => (u.hover && !(u.spr && G.Wings.has(u.spr)) ? Math.sin(time * 3 + u.anim) * 2 : 0);
+G.hoverBob = (u, time) => (u.hover && !(u.spr && G.Wings.has(u.spr)) ? Math.sin(G.clockOf(u, time) * 3 + u.anim) * 2 : 0);
 // where the wings stand right now: +1 raised, -1 down (js/motion.js flight; a plain beat outside a battle)
 G.wingW = (u, time) => (u._fl && u._wp != null ? u._fl.w : Math.sin(Math.PI * G.wingPhase(u, time)));
 // a drawn body bent along its length: columns away from the middle (mx, half length hl; px from the anchor) lifted by up to
@@ -687,6 +687,7 @@ G.throwFrame = (u, at) => {
 G.pullFrame = (u) => { const A = u.pullA, S = u.spr; if (!A || !S) return null; if (S.throw) return S.throw[A.done ? 0 : 1]; return A.done ? S.atk[0] : u.unarmed && G.hasUnarmed(S) && G.Art.unarmedAtk && G.Art.unarmedAtk(S) ? G.Art.unarmedAtk(S)[1] : S.atk[1]; };
 // it darts in till its hand is on the hilt, and is back where it stood with the weapon (for the eye only: large bodies keep their distance). -> [px across, px up or down] or null
 G.lungeOf = (u, B) => { const A = u.pullA, now = B.time; let g = u._lg; if (!g && (!A || A.done)) return null;
+  if (g && G.still(u)) return [Math.round(g.x * g.k), Math.round(g.y * g.k)];
   if (A && !A.done) { if (!A.L) { const v = A.v, H = u.spr.h || 20, fr = G.pullFrame(u), th = u._mo && u._mo.th != null ? u._mo.th : u.face < 0 ? Math.PI : 0, hd = fr && (!fr._id || G.Eight.have(fr)) && fr.hand ? G.handPt(fr) : [H * 0.45, -H * 0.45], q = v && G.Wounds.hilt(v, A.w), R = !v && A.q.inB && A.q.inB.u._rag, r = R && G.Ragdoll.whereIs(R, A.q.inB.s), X = r ? r[0] : v ? v.x + (q ? (v._sv.sg < 0 ? -1 : 1) * q[0] : 0) : A.to.x, Y = r ? R.y - r[1] : v ? v.y - v.alt - v.z + (q ? q[1] : -(v.spr.h || 20) * 0.45) : A.to.y;
       const dx = X - u.x - Math.cos(th) * hd[0], dy = Y - u.y - Math.sin(th) * hd[0] * 0.5 - hd[1], m = Math.max(12, Math.min(40, H * 0.95)), n = 6 * Math.max(1, H / 24); A.L = [dx * (A.to.x - u.x) > 0 ? Math.max(-m, Math.min(m, dx)) : 0, Math.max(-H * 0.9, Math.min(n, dy))]; } // (high up in a big one: it jumps for it)
     const e = Math.min(1, A.t / (A.T1 * 0.34)); g = u._lg = { x: A.L[0], y: A.L[1], k: e * e * (3 - 2 * e), t: now }; }
@@ -860,9 +861,17 @@ G.drawScars = (c, u, V, L) => { const look = G.scarLook(u); if (look[0] === 'spi
 // the ones on the far side of the body (front 0: before it is drawn) or the ones on the side toward you (1: after). V: { a, sg: the way it is drawn (headSeen), eight: a view js/eight.js painted, K: its trunk, c, ax, ay: the picture, roll: < 0 upside down }
 G.drawStuck = (c, u, V, front) => { const bl = front ? G.stuckBlood(u.def) : null;
   for (const w of V.list || u.stuckW) { const p = G.stuckAt(w, V.K, V.a, V.sg, V.eight); if (V.roll < 0) p.f = -p.f; if ((p.f > -0.12 ? 1 : 0) !== front) continue; if (V.c) G.stuckOnto(p, V.c, V.ax, V.ay); if (w.out) { p.x += p.ux * w.out; p.y += p.uy * w.out; } G.putStuck(c, w, p, G.stuckLen(w, u.spr && u.spr.h), bl); } };
-// a unit's own clock: it stands still while the unit is frozen solid and goes on from there when it thaws (its loops, wings and live pictures go by it)
-G.clockOf = (u, time) => { if (u.status && u.status.frozen > 0) { if (u._frz == null) u._frz = time - (u._frO || 0); return u._frz; } if (u._frz != null) { u._frO = time - u._frz; u._frz = null; } return u._frO ? time - u._frO : time; };
-G.unitFrame = (u, time) => {
+// STILL (user, 28 Dec: "Flying units that are petrified/frozen solid become grounded and any petrified/frozen solid unit have no movement animations"): frozen solid, or of stone, which always goes with it (js/units/basilisk.js).
+// It keeps the very look it had when it was drawn last, whatever it was doing: drawUnit (below) puts that down in u._pic (one for each unit, written over with every drawing), and as long as it is still everybody who asks gets just that: f its frame
+// (G.unitFrame), E its picture and the side it is seen from (js/eight.js of), M its pose (js/motion.js pose); ax, ay, bx, by, lean, fl, hit: what else shoved or tilted it; t: its own clock, which stands and goes on from there; spr: the pictures it is from (in another
+// body it is looked at anew, once). z, low: how high it was caught, and how far its picture is lowered till it lies on the ground. How it falls: js/battle.js downStill. (_cw: a hydra's coils come loose first)
+G.still = (u) => !!(u.status && u.status.frozen > 0) && !u._cw;
+G.stillPic = (u) => { const P = u._pic; return P && P.spr === u.spr && G.still(u) ? P : null; };
+G.clockOf = (u, time) => (u._pic && G.still(u) ? u._pic.t : u._frT ? time - u._frT : time);
+// how far down it goes for the picture it was caught in to lie on the ground: its belly comes to rest there, and wings that hang lower lie spread out on it, toward you (whoever does not fly stands on its feet as ever)
+const lowOf = (u, P) => { const M = P.M, k = u.elderK || 1, o = P.ay + P.by + M.dy * k; if (!P.air) return -o; const F = P.E ? P.E.f : P.f, b = G.bboxOf(F.c), W = F.c.width, s = Math.sin(M.rot + P.lean) * M.sx, c = Math.cos(M.rot + P.lean) * M.sy; const near = Math.max(4, (u.rad || 8) * 0.5); let m = -1e9, a = -1e9;
+  for (let x = b.x0; x <= b.x1; x++) for (let y = b.y1; y >= b.y0; y--) if (b.D[(y * W + x) * 4 + 3] > 40) { const q = (x - F.ax) * s + (y + 1 - F.ay) * c; if (q > a) a = q; if (q > m && Math.abs(x - F.ax) <= near) m = q; break; } return Math.round((u.rad || 8) * 0.3 - o - Math.max(m, a - (u.spr.h || 20) * 0.3) * k); };
+G.unitFrame = (u, time) => { const P0 = G.stillPic(u); if (P0) return P0.f;
   time = G.clockOf(u, time);
   if (u.throwA && !(u.alt > 6)) { const tf = G.throwFrame(u); if (tf) return tf; } // winding up / letting fly (battle.js throwAct)
   if (u.pullA && u.alive) return G.pullFrame(u);
@@ -1163,7 +1172,7 @@ G.drawBattle = (ctx, B, time, opts = {}) => {
     if (u.gone) continue;
     if (u.def.holeFight && G.WurmFx) { G.WurmFx.hole(ctx, u.x, u.y, 'back', T.dirtCol ? T.dirtCol() : [110, 80, 55]); } // its burrow (the near lip is drawn over it, below)
     const fly = u.alt + u.z;
-    let hx = 0, hk = 1; if (u.def.hop && G.Motion) { const M = G.Motion.pose(u, time, B); hx = M.dx * G.Motion.faceOf(u); hk = 1 - Math.min(0.4, Math.max(0, -M.dy) / 28); } // a hopper: under the box as drawn, smaller while it's up
+    let hx = 0, hk = 1; if (u.def.hop && G.Motion) { const M = G.Motion.pose(u, time, B); hx = M.dx * G.Motion.faceOf(u); if (!G.still(u)) hk = 1 - Math.min(0.4, Math.max(0, -M.dy) / 28); } // a hopper: under the box as drawn, smaller while it's up
     if (u.pullA || u._lg) { const g = G.lungeOf(u, B); if (g) hx += g[0]; } let hy = 0; if (u._dg) { const g = G.sidestep(u, B); if (g) { hx += g[0]; hy = g[1]; if (!G.LOW && g[4] < 0.42) { const q = g[4] / 0.42, d = u._dg, col = ['#a8d890', '#dceca8', '#c0ecd4']; for (let i = 0; i < 3; i++) { const s = i - 1; ctx.globalAlpha = 0.75 * (1 - q) * (i === 1 ? 1 : 0.8); ctx.fillStyle = col[i]; ctx.fillRect(Math.round(u.x + s * 4 - d.ax * 5 * q + Math.sin(q * 5 + i * 2) * 2), Math.round(u.y - fly - 3 - i * 3 - 5 * Math.sin(q * 2.6) + s), 2, 1); } ctx.globalAlpha = 1; } } } // (a few leaves stirred up where it stood)
     const sunk = u._tm && u._tm.sk > 0 ? Math.min(1, u._tm.sk * 1.6) : 0; if (sunk >= 1) continue; if (sunk) hk *= 1 - sunk; // (going into the ground: her shadow and the ring go with her)
     if (!u.def.holeFight) G.Kept.oval(ctx, u.x + hx, u.y + hy, u.rad * (fly > 4 ? 0.8 : 1) * hk, u.rad * 0.4 * hk, '#000', 0.28 * (0.5 + 0.5 * hk)); // (a burrow is its own shadow)
@@ -1417,21 +1426,24 @@ G.drawBattle = (ctx, B, time, opts = {}) => {
     if (u.held && u.held.jaws && inJaws(u) && u.held.by.spr) return; // (drawn between the jaws that hold it)
     if (u.held && !u.held.jaws && G.Props && G.Props.preyIn(u)) return; // (drawn in the hand that holds it: js/props.js prey)
     if (u._frrBy && G.Farrier && G.Farrier.holds(u)) return; // (drawn in the Hellfarrier's tongs: js/eight/hellfarrier.js)
-    const f = G.unitFrame(u, time), lvl = G.hurtLvl(u), mat = G.matOf(u.def);
-    const bob = G.hoverBob(u, time) - (u.charm && u.charm.own && G.SpinFx ? G.SpinFx.bob(u, B.time) : 0), grounded = u.alt < 4 && u.z < 2 && !u.aloft;
+    const PC = u._pic || (u._pic = { spr: null, f: null, E: null, M: { dx: 0, dy: 0, rot: 0, sx: 1, sy: 1, br: 0, mirY: 0, rollS: null, hc: 0 }, ax: 0, ay: 0, bx: 0, by: 0, lean: 0, fl: 0, hit: 0, t: 0, air: 0, on: 0, at: 0, z: 0, low: null, up: 0, dn: 0 }), P = G.stillPic(u); // (P: it is still, and this is how it looks: G.still)
+    if (G.still(u)) { if (!PC.on) { PC.on = 1; PC.at = B.time; PC.z = u.alt + u.z; PC.low = null; } } else if (PC.on) { PC.on = 0; u._frT = time - PC.t; PC.up = PC.low && PC.air !== 1 ? B.time : 0; }
+    const tm = G.clockOf(u, time), f = G.unitFrame(u, time), lvl = G.hurtLvl(u), mat = G.matOf(u.def); let dn = 0; // (dn: how far its picture has come down by now: with the fall, or from the middle of a hop in a moment)
+    if (P) { f._lk = G.frameNo; if (P.E) P.E.f._lk = G.frameNo; /* (still looked at: js/eight.js settle) */ if (P.low == null) P.low = P.z > 2 || P.ay + P.by + P.M.dy < -4 ? lowOf(u, P) : 0; if (P.low) dn = P.low * (P.z > 2 ? 1 - Math.min(1, (u.alt + u.z) / P.z) : Math.min(1, ((B.time - P.at) / 0.14) ** 2)); } else if (PC.up) { const q = (B.time - PC.up) / 0.4; if (q < 1) dn = PC.low * (1 - q * q * (3 - 2 * q)); else PC.up = 0; } PC.dn = dn; // (and a machine or a ghost rises off the ground again; one with wings gets up on its feet)
+    const bob = P ? 0 : G.hoverBob(u, time) - (u.charm && u.charm.own && G.SpinFx ? G.SpinFx.bob(u, B.time) : 0), grounded = u.alt < 4 && u.z < 2 && !u.aloft;
     const walkV = u.walkVis != null ? u.walkVis : u.moving; // brief pauses hold the stride (no stand/walk flicker)
-    const limp = lvl >= 2 && walkV && grounded && mat !== 'spirit' ? (u.spr._gait ? ((((u.anim + 3) % 4) + 4) % 4 < 2 ? 1 : 0) : (u.anim | 0) % 2 ? 1 : 0) : 0; // (it gives on one leg)
-    const fl = u.flinch > 0 && !u.def.rooted ? Math.round(2 * Math.min(1, u.flinch / 0.1)) * (u.flinchDir || -u.face) : 0;
-    const lg = u.pullA || u._lg ? G.lungeOf(u, B) : null; // (in to the hilt of its weapon, and out again)
-    const DG = u._dg ? G.sidestep(u, B) : null; // (an Elf stepping out of the way)
-    const hp = u._hop && G.SkullHermits ? G.SkullHermits.at(u, B) : null; /* (a Skull Hermit on somebody's head: js/eight/skullhermits.js) */ const OF = u._frO && G.Farrier ? G.Farrier.off(u, B.time) : null, /* (just let go: from the tongs to where it is) */ y = (Math.round((u.y - u.alt - u.z + bob - (hp ? hp.up : 0) + (DG ? DG[1] : 0)) * PX.d + PX.f) - PX.f) / PX.d + limp + (OF ? OF[1] : 0) + (lg ? lg[1] : 0), x = (Math.round((u.x + (hp ? hp.x : 0) + (DG ? DG[0] : 0)) * PX.a + PX.e) - PX.e) / PX.a + fl + (OF ? OF[0] : 0) + (lg ? lg[0] : 0); u._vx = x - fl; u._vy = y - limp; // (it moves by the screen's own pixels, so it travels evenly; its feet are drawn in enough steps to stay where they stand: js/gait.js)
+    const limp = !P && lvl >= 2 && walkV && grounded && mat !== 'spirit' ? (u.spr._gait ? ((((u.anim + 3) % 4) + 4) % 4 < 2 ? 1 : 0) : (u.anim | 0) % 2 ? 1 : 0) : 0; // (it gives on one leg)
+    const fl = P ? P.fl : u.flinch > 0 && !u.def.rooted ? Math.round(2 * Math.min(1, u.flinch / 0.1)) * (u.flinchDir || -u.face) : 0;
+    const lg = (u.pullA || u._lg) && !P ? G.lungeOf(u, B) : null; // (in to the hilt of its weapon, and out again)
+    const DG = u._dg && !P ? G.sidestep(u, B) : null; // (an Elf stepping out of the way)
+    const hp = u._hop && G.SkullHermits ? G.SkullHermits.at(u, B) : null; /* (a Skull Hermit on somebody's head: js/eight/skullhermits.js) */ const OF = u._frO && G.Farrier ? G.Farrier.off(u, B.time) : null, /* (just let go: from the tongs to where it is) */ y = (Math.round((u.y - u.alt - u.z + bob - (hp ? hp.up : 0) + (DG ? DG[1] : P ? P.ay : 0) + dn) * PX.d + PX.f) - PX.f) / PX.d + limp + (OF ? OF[1] : 0) + (lg ? lg[1] : P ? P.by : 0), x = (Math.round((u.x + (hp ? hp.x : 0) + (DG ? DG[0] : P ? P.ax : 0)) * PX.a + PX.e) - PX.e) / PX.a + fl + (OF ? OF[0] : 0) + (lg ? lg[0] : P ? P.bx : 0); u._vx = x - fl; u._vy = y - limp; // (it moves by the screen's own pixels, so it travels evenly; its feet are drawn in enough steps to stay where they stand: js/gait.js)
     const fr = f._id && G.Eight && !G.Eight.have(f) ? (u.spr.walk && u.spr.walk[0]) || f : f; // (still being painted: what hangs from it is asked of a picture that is there)
     if ((u._bf || u._lash) && fr.ropes && G.Eight && G.Motion) { const h8 = G.Motion.headOf(u, B)[2]; if (h8 != null) G.Eight.of(u, f, h8, time, B); } // (his whip hangs from the hand of the picture about to be drawn, not of the last one)
     const L8 = fr.ropes && G.Eight ? G.Eight.ropesOf(u) : null, RL = fr.ropes && u._ropes && !(u._ropeHide > B.time) ? L8 || fr.ropes : null, ra = u.invis > 0 ? 0.25 : u.soulOf ? 0.6 : 1;
     // a rope is drawn shifted so its first point sits exactly on the hand of the frame being drawn
     const M = G.Motion ? G.Motion.pose(u, time, B) : null; // motion layer: gait bob, lean, wind-ups, turns (js/motion.js)
-    const vf = G.Motion ? G.Motion.faceOf(u) : u.face, spinA = G.Motion ? G.Motion.spinOf(u) : null; // the facing as drawn (eases through turns), spin angle
-    const whipP = G.Motion && G.Motion.whipOf ? G.Motion.whipOf(u) : null; // a tail whip in progress (0..1)
+    const vf = G.Motion ? G.Motion.faceOf(u) : u.face, spinA = G.Motion && !P ? G.Motion.spinOf(u) : null; // the facing as drawn (eases through turns), spin angle
+    const whipP = G.Motion && G.Motion.whipOf && !P ? G.Motion.whipOf(u) : null; // a tail whip in progress (0..1)
     if (u.drawHook && u.drawHook(c, u, f, x, y, vf, time) === true) return; // a unit drawing itself for a moment (the phoenix as ash: units/celestial.js)
     if (fr.stacks && u.alive && B.time >= (u._smT || 0) && !(u.status && u.status.frozen > 0)) { // steam-walker smokestacks: puffs that rise, swell and roll with the wind, like the leaves
       u._smT = B.time + (u.moving ? 0.12 : 0.2); const sc = Math.max(1, fr.c.width / 60);
@@ -1439,8 +1451,9 @@ G.drawBattle = (ctx, B, time, opts = {}) => {
         const blk = f.sputter && Math.random() < 0.09; // a rickety engine (the goblin gyrocopter) now and then coughs a fat black puff
         B.parts.push({ k: 'p', x: x + vf * hx + (Math.random() - 0.5), y: u.y, z: u.y - (y + hy), vx: 0, vy: 0, vz: (blk ? 7 : 11) + Math.random() * 6, life: 1.4 + Math.random() * 0.5, c: blk ? (Math.random() < 0.5 ? '#2a2a30' : '#3c3c44') : Math.random() < 0.5 ? '#9a9aa2' : '#b4b4bc', s: (blk ? 2.4 : 1.6) * sc, g: 0, fade: 1, grow: 3.2, max: (blk ? 7 : 5.5) * sc, wind: 16 }); } }
     const rope = (back) => { for (let i = 0; i < RL.length; i++) { const a = RL[i], r = u._ropes[i]; if (!a || !r || r.hid > B.time || (!!a.s.back && !(r.lash && r.lash.t > 0.09) && !r.coil) !== back) continue; // a lashing whip comes round in front of the body
-      const [hx, hy] = L8 ? [a.x, a.y] : M ? G.Motion.xf(u, a.x - fr.ax, a.y - fr.ay, time, B) : [a.x - fr.ax, a.y - fr.ay];
-      G.drawRope(c, r, x + vf * hx - r.x[0], y + hy - r.y[0], ra, Math.max(2, r.n * 0.35), 0, r._cutT === B.time ? r._cut : r.n); } };
+      const [hx, hy] = L8 ? [a.x, a.y] : M ? G.Motion.xf(u, a.x - fr.ax, a.y - fr.ay, time, B) : [a.x - fr.ax, a.y - fr.ay], tp = Math.max(2, r.n * 0.35);
+      if (P && r.iced !== P.at) { r.iced = P.at; const ox = x + vf * hx - r.x[0], oy = y + hy - r.y[0]; for (let j = 0; j < tp && j <= r.n; j++) { r.x[j] += ox * (1 - j / tp); r.y[j] += oy * (1 - j / tp); } } // (stiff with ice or of stone it hangs from the hand all in one piece, just as it was seen)
+      G.drawRope(c, r, x + vf * hx - r.x[0], y + hy - r.y[0], ra, P ? 0 : tp, 0, r._cutT === B.time ? r._cut : r.n); } };
     if (RL) rope(true);
     const spinW = u.aoe === 'spin' ? Math.PI / 2 : 0, spinV = u.aoe === 'spin' && u._mo && u._mo.face ? u._mo.face : vf; // (the weapon is held out to its side while its feet turn, one way round)
     if (spinA != null) spinFx(c, u, fr, x, y, spinV, spinA + spinW, time, false); // the far half of the sweep and the swirl, behind the body
@@ -1455,14 +1468,15 @@ G.drawBattle = (ctx, B, time, opts = {}) => {
     if (M && (M.dx || M.dy)) { if (E1) c.translate(Math.round(M.dx * E.V.c), Math.round(M.dy + M.dx * E.V.s * 0.5)); else c.translate(M.dx, M.dy); }
     // its lean and stretch: the body is posed in whole pixels (G.pixPose, in put() below); what it holds or has stuck in it goes along on the canvas
     let pR = 0, pX = 1, pY = 1, jx = 0; const T0 = c.getTransform(); if (M) { pR = M.rot * (E1 ? E.V.c : 1); pX = M.sx; pY = M.sy; }
-    if (DG) pR += DG[2] * ((E ? E.sx : vf) < 0 ? -1 : 1) * (E1 ? Math.abs(E.V.c) : 1); // (leaning away from it)
-    if (lvl >= 2 && walkV && grounded && !u.big) pR += lvl >= 3 ? 0.07 : 0.04; // hunched forward when badly hurt
-    if (u.flinch > 0 && !u.big) { const k = Math.min(1, u.flinch / 0.1); pX *= 1 - 0.05 * k; pY *= 1 + 0.04 * k; }
+    const p0 = pR; if (P) pR += P.lean; if (DG) pR += DG[2] * ((E ? E.sx : vf) < 0 ? -1 : 1) * (E1 ? Math.abs(E.V.c) : 1); // (leaning away from it)
+    if (lvl >= 2 && walkV && grounded && !u.big && !P) pR += lvl >= 3 ? 0.07 : 0.04; // hunched forward when badly hurt
+    if (!P) { PC.spr = u.spr; PC.f = f; PC.E = E; PC.t = tm; PC.ax = DG ? DG[0] : 0; PC.ay = bob + (DG ? DG[1] : 0); PC.bx = lg ? lg[0] : 0; PC.by = limp + (lg ? lg[1] : 0); PC.lean = pR - p0; PC.fl = fl; PC.hit = u.flinch > 0 && !u.big ? Math.min(1, u.flinch / 0.1) : 0; PC.air = !u.def.fly && !u.hover ? 0 : !G.Wings.has(u.spr) ? 2 : u.alt > 6 || u.z > 6 || u.aloft ? 1 : 0; /* (1: on the wing, 2: a machine or a ghost) */ if (M) { const q = PC.M; q.dx = M.dx; q.dy = M.dy; q.rot = M.rot; q.sx = M.sx; q.sy = M.sy; q.br = M.br || 0; q.mirY = M.mirY; q.rollS = M.rollS; q.hc = M.hc; } } // (how it looks at this moment, in case it is frozen in the next: G.still)
+    if (PC.hit) { const k = PC.hit; pX *= 1 - 0.05 * k; pY *= 1 + 0.04 * k; }
     if (pR) c.rotate(pR); if (pX !== 1 || pY !== 1) c.scale(pX, pY); const whole = Math.abs(pR) < 0.7 && pX > 0.7 && pX < 1.4 && pY > 0.7 && pY < 1.4 && !(M && M.rollS != null);
-    if (u.invis > 0) c.globalAlpha = u.def.creeps ? 0.62 + Math.sin(time * 5) * 0.08 : 0.25 + Math.sin(time * 20) * 0.08; // (creeps: it hides by lying flat, it isn't see-through: the strangler vine)
-    else if (u.soulOf && G.Souls) c.globalAlpha = G.Souls.alpha(u, time, B); // (js/units/soulmonger.js)
-    else if (mat === 'spirit' && lvl >= 1) c.globalAlpha = u.def.calmSpirit ? [1, 1, 0.92, 0.82 + 0.08 * Math.sin(time * 3)][lvl] /* (so large a one only thins a little: js/units/moonstag.js) */ : lvl === 1 ? 0.86 : lvl === 2 ? 0.5 + 0.42 * Math.abs(Math.sin(time * 9 + u.anim)) : (0.28 + 0.55 * Math.abs(Math.sin(time * 17 + u.anim))) * (((time * 5 + u.anim) % 1) < 0.1 ? 0.35 : 1); // a spirit thins and flickers as it weakens
-    if (mat === 'metal' && lvl >= 3 && ((time * 4 + u.anim) % 1) < 0.08) c.translate((jx = ((time * 50) | 0) % 2 ? 1 : -1), 0); // a failing machine judders
+    if (u.invis > 0) c.globalAlpha = u.def.creeps ? 0.62 + Math.sin(tm * 5) * 0.08 : 0.25 + Math.sin(tm * 20) * 0.08; // (creeps: it hides by lying flat, it isn't see-through: the strangler vine)
+    else if (u.soulOf && G.Souls) c.globalAlpha = G.Souls.alpha(u, tm, B); // (js/units/soulmonger.js)
+    else if (mat === 'spirit' && lvl >= 1) c.globalAlpha = u.def.calmSpirit ? [1, 1, 0.92, 0.82 + 0.08 * Math.sin(tm * 3)][lvl] /* (so large a one only thins a little: js/units/moonstag.js) */ : lvl === 1 ? 0.86 : lvl === 2 ? 0.5 + 0.42 * Math.abs(Math.sin(tm * 9 + u.anim)) : (0.28 + 0.55 * Math.abs(Math.sin(tm * 17 + u.anim))) * (((tm * 5 + u.anim) % 1) < 0.1 ? 0.35 : 1); // a spirit thins and flickers as it weakens
+    if (mat === 'metal' && lvl >= 3 && !P && ((time * 4 + u.anim) % 1) < 0.08) c.translate((jx = ((time * 50) | 0) % 2 ? 1 : -1), 0); // a failing machine judders
     // wounds are baked into a copy of the frame (blood, slashes, cracks, chips) and deepen at 70% / 45% / 20% HP
     const b8 = E1 ? E1.f : f, bf1 = ((E ? E.sx : vf) < 0 && b8.mir) || b8, /* (mir: a rooted thing's picture for drawing mirrored, the ground it stands on turned over beforehand, so its roots stay as they are: js/units/plants3.js) */ LV = bf1.stk && G.StalkEyes ? G.StalkEyes.live(u, bf1, (E ? E.sx : vf) < 0 ? -1 : 1, time, B, lvl) : null, bf0 = LV || bf1; // (LV: the Gallows Squid's arms, each alive on its own: js/watcher.js)
     const body0 = lvl && !LV ? G.woundOf(bf0.c, mat, lvl, G.bloodOf(u.def)) : bf0.c;
@@ -1479,7 +1493,7 @@ G.drawBattle = (ctx, B, time, opts = {}) => {
     if (u.lit && u.alive) { const [col, al] = u.lit, a0 = c.globalAlpha, v = whole ? G.pixPose(bf0.c, -X0, -Y0, pR, pX, pY, M ? M.br : 0, col) : null, t1 = c.getTransform(); c.globalAlpha = a0 * al; for (const [dx, dy] of [[-1, 0], [1, 0], [0, -1], [0, 1]]) { if (v) { c.setTransform(T0); c.translate(dx, dy); G.putPose(c, v, jx - v.ax, -v.ay); } else c.drawImage(G.tintOf(bf0.c, col), X0 + dx, Y0 + dy); } c.setTransform(t1); c.globalAlpha = a0; } // (lit: a rim of light round it)
     if (DG && DG[3] > 0 && whole && !G.LOW && !LV) { const sg = (E ? E.sx : vf) < 0 ? -1 : 1, a0 = c.globalAlpha, t1 = c.getTransform(), v = G.pixPose(bf0.c, -X0, -Y0, pR, pX, pY, M ? M.br : 0, '#dcf6e6'); for (const [k, al] of [[1, 0.2], [0.5, 0.3]]) { c.setTransform(T0); c.translate(Math.round(-DG[0] * k * sg), Math.round(-DG[1] * k)); c.globalAlpha = a0 * al * DG[3]; G.putPose(c, v, jx - v.ax, -v.ay); } c.setTransform(t1); c.globalAlpha = a0; } // (a breath of itself where it stood a moment ago)
     if (G.CBC && u.alive) put(body, null, G.CBC.hal[u.team ? 1 : 0]); // (colorblind modes: with a line round it, whose it is: js/colorsafe.js)
-    else put(body); if (u.scars && u.alive) { const L = G.Wounds.scars(c, u, pic, G.scarLook(u), whole ? { T0, cs: Math.cos(pR), sn: Math.sin(pR), kx: pX, ky: pY, jx } : null); if (L) { const V = stuckView(u, f, E, E1, LV ? LV.bare : bf0); G.drawScars(c, u, V, L); } } if (u.elder && u.alive) G.elderCrown(c, u, bf1, X0, Y0, time);
+    else put(body); if (u.scars && u.alive) { const L = G.Wounds.scars(c, u, pic, G.scarLook(u), whole ? { T0, cs: Math.cos(pR), sn: Math.sin(pR), kx: pX, ky: pY, jx } : null); if (L) { const V = stuckView(u, f, E, E1, LV ? LV.bare : bf0); G.drawScars(c, u, V, L); } } if (u.elder && u.alive) G.elderCrown(c, u, bf1, X0, Y0, tm);
     if (u.gulp && G.WurmFx) G.WurmFx.drawGulp(c, u, f, 'front'); // the gulp sliding down its throat
     if (u.grab && u.grab.jaws && inJaws(u.grab.v)) { if (E1 && E1.f.face) drawPrey(c, u, E1.f, () => put(body), time); else if (f.face) { lean(); drawPrey(c, u, f, () => put(body), time); c.restore(); } }
     if ((u.throwA || u._tipBall) && !HD) { const q = G.heldRock(c, u, b8); if (q && HO) { const w = HO.pt(q[0], q[1]); u._hC = [HO.sg * (w[0] + HO.ox), w[1] + HO.oy]; u._hAt = B.time; } } // a rock in the fist / jaws while winding up
@@ -1495,7 +1509,7 @@ G.drawBattle = (ctx, B, time, opts = {}) => {
     if (st.poison && !sto) tint('#6aff4a', 0.2 + 0.05 * st.poison.n);
     if (st.acid && !sto) tint('#d8ff3a', 0.25);
     if (st.jolt > 0 && (time * 30 | 0) % 2) tint('#ffffff', 0.5); // the jolt flickers; the longer SHOCKED shows as its icon
-    if (u.charm) { if (u.charm.own) tint('#c88aff', 0.2 + Math.sin(time * 6) * 0.07); else tint('#ff7aff', 0.25 + Math.sin(time * 6) * 0.1); } // (own: on the Mindspinner's strings)
+    if (u.charm) { if (u.charm.own) tint('#c88aff', 0.2 + Math.sin(tm * 6) * 0.07); else tint('#ff7aff', 0.25 + Math.sin(tm * 6) * 0.1); } // (own: on the Mindspinner's strings)
     if (u.flash > 0) { c.globalAlpha = Math.min(u.def.rooted || u.def.softFlash ? 0.35 : 1, u.flash * 8); /* (a house-high plant doesn't blink white at every scratch) */ if (LV) put(G.StalkEyes.tint(LV, '#ffffff')); else put(bf0.c, '#ffffff'); }
     if (PY || CW) c.globalAlpha = u.invis > 0 ? 0.25 : 1; /* (not as faint as the white of a blow it has just taken) */ if (PY) PY(c, 1, PV); if (CW) CW(c, PV); // (CW: whom it has in its coils, and what of them is in front of him)
     if (HD) { c.globalAlpha = u.invis > 0 ? 0.25 : 1; HD(c, 1, PV); } // and what is in front of it, with its fingers over it
@@ -1511,7 +1525,7 @@ G.drawBattle = (ctx, B, time, opts = {}) => {
       const P = G.Cast.of(bf1); if (P) { const sg = (E ? E.sx : vf) < 0 ? -1 : 1, V = E1 ? E1.V : { c: 1, s: 0 }, ox = M ? (E1 ? Math.round(M.dx * V.c) : M.dx) : 0, oy = M ? (E1 ? Math.round(M.dy + M.dx * V.s * 0.5) : M.dy) : 0, cs = Math.cos(pR), sn = Math.sin(pR), a = P[0] * pX, b = P[1] * pY;
         u._cp = { t: B.time, x: x + sg * eK * (ox + a * cs - b * sn) - u.x, z: u.y - (y + sinkPx + eK * (oy + a * sn + b * cs)) - (u.alt || 0) - (u.z || 0) }; } }
     if (bf1.rake || u._rk) { const sg = (E ? E.sx : vf) < 0 ? -1 : 1, ox = M ? (E1 ? Math.round(M.dx * E.V.c) : M.dx) : 0, oy = M ? (E1 ? Math.round(M.dy + M.dx * E.V.s * 0.5) : M.dy) : 0, cs = Math.cos(pR), sn = Math.sin(pR); // the strokes of its claws: from where they really are, leaned and stretched with the body
-      G.drawRake(c, u, B, x, y + sinkPx, u.swing > 0 && u.alive ? bf1.rake : null, (E1 ? E1.V.n : 'side') + sg, ([lx, ly]) => { const a = lx * pX, b = ly * pY; return [sg * eK * (ox + a * cs - b * sn), eK * (oy + a * sn + b * cs)]; }, () => { const src = f._src, w = E1 ? src && G.Eight.frame(src.key, src.tier, E1.V.n, Object.assign({}, G.Eight.poseOf(u, f, time), { k: 3 }), time) : u.spr.atkV && u.spr.atkV[u.atkVar] && u.spr.atkV[u.atkVar][0]; return w && w.rake; }); }
+      G.drawRake(c, u, B, x, y + sinkPx, u.swing > 0 && u.alive && !P ? bf1.rake : null, (E1 ? E1.V.n : 'side') + sg, ([lx, ly]) => { const a = lx * pX, b = ly * pY; return [sg * eK * (ox + a * cs - b * sn), eK * (oy + a * sn + b * cs)]; }, () => { const src = f._src, w = E1 ? src && G.Eight.frame(src.key, src.tier, E1.V.n, Object.assign({}, G.Eight.poseOf(u, f, time), { k: 3 }), time) : u.spr.atkV && u.spr.atkV[u.atkVar] && u.spr.atkV[u.atkVar][0]; return w && w.rake; }); }
     if (spinA != null) spinFx(c, u, fr, x, y, spinV, spinA + spinW, time, true); // the near half of the sweep, in front of the body
     if (u._pall && G.Pall) G.Pall.ring(c, u, x, y, time, true);
     if (whipP != null) whipFx(c, u, fr, x, y, (u._mo && u._mo.face) || vf, whipP, true); // the tail's lash: the near part, in front of the body

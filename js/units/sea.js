@@ -628,7 +628,7 @@
   G.KRAKEN_SHOT = { wait: 1, reach: 84, range: 360, take: 0.14, aim: 0.55, every: 4.2, dmg: 0.9, chance: 0.65 };
   // a tentacle stays rooted where it rose over the rail, swaying and coiling while it waits
   G.PASSIVES.tentacle = {
-    onTick: (api, u, dt) => { u.anim = (u.anim || 0) + dt * 2.4; u._mvHold = 0.2; u.vx = 0; u.vy = 0; },
+    onTick: (api, u, dt) => { if (!G.still(u)) u.anim = (u.anim || 0) + dt * 2.4; u._mvHold = 0.2; u.vx = 0; u.vy = 0; },
     onAct: (api, u, dt) => { const B = api.B, T = B.T, K = G.KRAKEN_SHOT, S = u._shot; if (!T || !T.racks || !u.rail) return false; u._shotCd = Math.max(0, (u._shotCd == null ? api.R() * 1.6 : u._shotCd) - dt);
       const foes = api.enemies(u).filter((v) => v.alive && !v.gone && !v.held && !v.swallowed && !(v.invis > 0));
       if (!S) { if (u.throwA || u.pend || u.channel || foes.some((v) => api.gap(u, v) < u.range + u.rad + v.rad + 6 && api.reachUp(u, v))) { u._far = 0; return false; }

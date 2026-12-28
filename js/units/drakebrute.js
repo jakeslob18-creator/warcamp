@@ -45,7 +45,7 @@
   const paces = (u) => { const k = 'drakebrute_run', T = u.tier, r = G.Art.sprite(k, T); if (!ready[T] && G.Eight && G.Eight.ahead && G.Gait) { ready[T] = 1; const N = G.Gait.N8(r), L = Array.from({ length: N }, (_, w) => ({ walk: w * 4 / N })); for (const d of ['n', 's', 'ne', 'se', 'e']) G.Eight.ahead({ spr: r, _e8n: d }, L); } return r; };
   PS.drakebrute = {
     onStart(api, u) { u._spr0 = u.spr; u._at = [u.x, u.y]; },
-    onTick(api, u, dt) {
+    onTick(api, u, dt) { if (G.still(u)) return; // (in the very step it was taking: js/fx.js G.still)
       const t = u.tgt, d = t && t.alive ? api.dist(u, t) - u.range - u.rad - t.rad : 0, free = !u.channel && !u.pend && !(u.swing > 0) && !(u.z > 0) && !(u.stun > 0) && !u.held && !(u.status && u.status.frozen > 0);
       const P = u._at || (u._at = [u.x, u.y]), gone = Math.hypot(u.x - P[0], u.y - P[1]); P[0] = u.x; P[1] = u.y; if (dt > 0) u._go = (u._go || 0) * 0.8 + (gone / dt > 9 ? 0.2 : 0); // (is it really getting anywhere? u.moving is not yet known here)
       const run = u._go > 0.4 && free && t && t.alive && d > (u._run ? NEAR : FAR); if (!!run !== !!u._run && u.spr) { if (run) { const r = paces(u); if (r && u.spr !== r) { u._spr0 = u.spr; u.spr = r; } } else if (u._spr0) u.spr = u._spr0; u._run = !!run; }

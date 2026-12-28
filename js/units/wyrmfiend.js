@@ -78,7 +78,7 @@
   PS.wyrmfiend = {
     onStart(api, u) { u._wfE = 0; wear(u); u.flyAlt = 19; }, // (tall as it is, it keeps a little lower than the rest)
     onTick(api, u, dt) {
-      if (u._wfT > 0 && (u._wfT -= dt) <= 0) { u._wfT = 0; u._wfE = ((u._wfE || 0) + 1) % 4; wear(u); const C = EL[now(u)].c, o = orb(u); if (api.B.parts) for (let i = 0; i < 10; i++) { const a = i * 0.63; api.B.parts.push({ k: 'p', x: u.x + Math.cos(a) * u.rad * 0.9, y: u.y + Math.sin(a) * 3, z: Math.max(2, o.z - 14 + (i % 5) * 6), vx: Math.cos(a) * 10, vy: 0, vz: 14 + (i % 3) * 8, life: 0.4 + (i % 3) * 0.14, c: C[i % 3], s: 1, g: 0, fade: 1 }); } }
+      if (u._wfT > 0 && !G.still(u) && (u._wfT -= dt) <= 0) { u._wfT = 0; u._wfE = ((u._wfE || 0) + 1) % 4; wear(u); const C = EL[now(u)].c, o = orb(u); if (api.B.parts) for (let i = 0; i < 10; i++) { const a = i * 0.63; api.B.parts.push({ k: 'p', x: u.x + Math.cos(a) * u.rad * 0.9, y: u.y + Math.sin(a) * 3, z: Math.max(2, o.z - 14 + (i % 5) * 6), vx: Math.cos(a) * 10, vy: 0, vz: 14 + (i % 3) * 8, life: 0.4 + (i % 3) * 0.14, c: C[i % 3], s: 1, g: 0, fade: 1 }); } }
       // a dart it has just begun to throw: it leaves the hand when the arm is out, in the colours of the day
       for (const p of api.B.proj) if (p.src === u && p.basic && !p._wf) { p._wf = 1; const els = mix(u); p.type = EL[els[0]].type; p.look = dartLook(els); p.arc = 0; p.t = -0.11; p._wfN = (u._wfN = (u._wfN || 0) + 1); p._o = 1; }
       for (const p of api.B.proj) if (p._o && p.src === u && p.t < 0) { const o = orb(u); p.sx = o.x; p.sz = o.z; p.x = o.x; p.y = p.sy; p.z = o.z; } },

@@ -21,7 +21,7 @@
   // frozen solid at once, as three chills do it (js/battle.js applyStatus): what cold can't touch stays free, what can't be stunned is out of it soon, a leader no longer than by any chill
   const freeze = (api, u, s) => { const r = api.resist(u, 'frost'); if (!u.alive || r >= 1) return false; const B = api.B, st = u.status; let d = u.stunImm ? 0.6 : s * (1 - r * 0.5); if (u.card && u.card.boss) d = Math.min(d, 1.5); if (st.frozen >= d) return true;
     const f = st.frost || (st.frost = { t: 0, stacks: [] }); f.stacks = []; f.t = Math.max(f.t, d + 0.8); st.frozen = d; u.stun = Math.max(u.stun || 0, d); st.thawT = B.time + d + (G.FROST_THAW || 2); api.text(u.x, u.y - (u.z || 0) - u.spr.h - 12, 'FROZEN', '#9ae4ff', 1.1);
-    if (u.alt > 2 && !u.swallowed && !u.held) { u.grounded = Math.max(u.grounded || 0, d + 0.8); u.z = Math.max(u.z, u.alt); u.alt = 0; u.vz = Math.min(u.vz || 0, -30); u.channel = null; } return true; };
+    api.downStill(u, d, -30); return true; };
   const slow = (u, k, v, t, src) => { const o = u.buffs.find((b) => b.src === src && b.k === k); if (o) { o.t = Math.max(o.t, t); o.v = Math.min(o.v, v); } else u.buffs.push({ k, v, t, src }); }; // (standing on it longer doesn't add up)
   const WALL = 11, RIDGE = 17; // half the thickness of the wall, half the breadth of the ridge
 

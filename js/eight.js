@@ -148,10 +148,8 @@
     { const L = LV[src0(f)]; if (L && L.pose) return L.pose(u, p, time, B) || p; } // (live: { pose }: a fighter who picks his own moments out of these: the Balor, js/eight/demons.js)
     return p;
   }
-  // frozen solid it keeps the very picture it froze in (a flyer changes it once, when it hits the ground)
-  function of(u, f, th, time, B) {
-    const ice = !!(u.status && u.status.frozen > 0), k = ice && f && f._src ? f._src.key + (u.alt > 6 || u.z > 6 ? 'a' : 'g') : ''; if (!ice || u._cw) { u._ice = null; return of1(u, f, th, time, B); } /* (_cw: the hydra's coils come loose first, js/units/hydracoil.js) */
-    if (u._ice && u._ice.k === k) return u._ice.r; const r = of1(u, f, th, time, B); if (r && r.f !== f) u._ice = { k, r }; return r; }
+  // frozen solid or of stone it keeps the very picture it was seen in last, in its fall and on the ground too (js/fx.js G.still)
+  function of(u, f, th, time, B) { const P = G.stillPic(u); return P ? P.E : of1(u, f, th, time, B); }
   function of1(u, f, th, time, B) {
     if (!f || !f._src || !REG[f._src.key]) return null; const [n, sx] = WAYS[f._src.pose && f._src.pose.wr && u._cw ? (u._way = u._cw.M.way) : wayOf(u, th)], V = views[n];
     const L = LV[f._src.key], sd = n === 'e', ls = L && L.side, held = G.Hold && (u.lift || u.club || u.throwA || u.grab || u.rch || G.Hold.loose(u)) && !NOH[f._src.key] || (f._src.pose && f._src.pose.wr), p = !sd || ls || SIDE[f._src.key] || held ? poseOf(u, f, time, B) : null; if (p && p.aoe === 'spin' && sx * ((u._mo && u._mo.face) || 1) < 0) p.mir = 1; /* (it turns one way round: where the picture is mirrored its weapon is held out on the other side) */ if (u.tailWhip > 0 && p && !p.live && p.k == null && !p.hold) tailPose(u, p, sx, f._src.key); if (sd && !ls && !(p && (p.fly || p.hold || p.wr))) { u._e8 = null; return { f, sx, V }; } let e = frame(f._src.key, f._src.tier, n, p, sd && !(u._e8 && (hand || u._e8n === n)) ? 0 : time || 1); /* (from the side its very first picture is made at once: the side sprite's own wings never show for a moment in between) */ if (e === undefined && p.go) e = look(f._src.key + '|' + f._src.tier + n + pk(Object.assign({}, p, { go: 0, walk: undefined })));

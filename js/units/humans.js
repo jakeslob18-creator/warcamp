@@ -1055,7 +1055,7 @@
   };
   // ===== passives =====
   PAS.hum_howdah = { // crew in the howdah: 1 / 2 / 3 archers shoot the nearest enemy (they can hit flyers)
-    onTick(api, u, dt) {
+    onTick(api, u, dt) { if (G.still(u)) return; // (frozen solid or of stone, and its crew with it)
       u.howT = (u.howT == null ? 1.2 : u.howT) - dt; if (u.howT > 0) return; u.howT = 1.8;
       const foes = byNear(api, u, api.enemies(u).filter((v) => api.dist(u, v) < 150)); if (!foes.length) return;
       for (let i = 0; i < Math.min(3, u.tier || 1); i++) api.shoot(u, foes[i % foes.length], { kind: 'arrow', dmg: u.atk * 0.2, speed: 230 });

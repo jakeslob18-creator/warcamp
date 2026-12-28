@@ -281,6 +281,8 @@
     const vmax = (Math.PI / P.turnT) * (free ? 1.7 : 1.25), want = clamp(d * 11, -vmax, vmax); m.om += (want - m.om) * (1 - Math.exp(-dt * 26)); // (quick to answer, no wobble)
     const step = m.om * dt; m.th = wrap(Math.abs(step) >= Math.abs(d) && step * d > 0 ? m.th + d : m.th + step);
   }
+  // frozen solid or of stone nothing of this goes on (js/battle.js holdStill): it only keeps up with where it is. One that fell gets up from its knees afterwards; a spin or a roll it was in the middle of runs out meanwhile
+  function hold(u, dt) { if (!u.spr || !u.spr.walk) return; const m = state(u), F = u._fl; m.px = u.x; m.py = u.y; m.pa = u.alt + u.z; m.air = false; m.land = 0; if (F) { F.down = false; F.up = 0; if (u.grounded > 0 && m.P.flap) F.sq = 1; } if (u.rollFor > 0) u.rollFor -= dt; if (u.spinFor > 0) u.spinFor -= dt; }
   // the heading drawn right now, as [facing, 0, heading]: a spin, a tail whip and a breather's wheel-round turn the same body
   const HD = [1, 0, null]; // ([2]: the heading itself, for js/eight.js)
   function headOf(u, B) {
@@ -301,10 +303,10 @@
   // ---------- pose: a pure read of the state ----------
   const O = { dx: 0, dy: 0, rot: 0, sx: 1, sy: 1, q: 0, mir: 0, mirY: 0, mirS: 0, rollS: null, hc: 0 }; // mir: how strongly a mirrored twin shows (a body seen front-on mid-turn); mirY/rollS/hc: a death roll
   function pose(u, time, B) {
-    const m = u._mo; if (!m || !u.spr || m.spr !== u.spr) return Z;
+    const m = u._mo; if (!m || !u.spr || m.spr !== u.spr) return Z; const PC = G.stillPic(u); if (PC) return PC.M; // (frozen solid or of stone: it holds its pose, js/fx.js G.still)
     const P = m.P, st = u.status || {}, bt = (B && B.time) || time || 0;
     O.dx = 0; O.dy = 0; O.rot = 0; O.sx = 1; O.sy = 1; O.mirY = 0; O.rollS = null; O.br = 0;
-    if (st.frozen > 0 || u.def.rooted) return O; // frozen solid: no motion at all (nor for what is rooted to the ground: its pictures move by themselves)
+    if (st.frozen > 0 || u.def.rooted) return O; // frozen before it was ever seen: no motion at all (nor for what is rooted to the ground: its pictures move by themselves)
     const alt = u.alt + u.z, flying = (u.alt > 6 || u.z > 6 || u.aloft) && u.spr.fly, a = u.anim || 0;
     const mv = m.mv, idle = 1 - Math.max(mv, u.swing > 0 ? 1 : 0, m.ant);
     if (flying && P.flap && u._fl) { // hung from its wings: thrown up and on by each downstroke, sinking between; its nose follows its path
@@ -438,5 +440,5 @@
   const TW = [0.26, 0.62]; // tail whip phases: coil until 26%, the lash until 62%, then the turn back (the hydra's)
   const TW1 = [0.15, 0.5], twOf = (u) => (u.spr && u.spr.live ? TW : TW1); // (the others': the tail is round in front, half the turn done, just as it lands: js/battle.js, 0.25 s of 0.52)
   const whipOf = (u) => { const m = u._mo; return m && m.twOn && m.tw0 > 0 && m.spr === u.spr ? clamp(1 - Math.max(0, u.tailWhip) / m.tw0, 0, 1) : null; };
-  G.Motion = { step: (u, dt, B) => { step(u, dt, B); if (u._mo) u._mo.B = B; }, pose, xf, hand, animStep, faceOf, spinOf, whipOf, TW, headOf, styleOf: (u) => state(u).P.style };
+  G.Motion = { step: (u, dt, B) => { step(u, dt, B); if (u._mo) u._mo.B = B; }, hold, pose, xf, hand, animStep, faceOf, spinOf, whipOf, TW, headOf, styleOf: (u) => state(u).P.style };
 })();

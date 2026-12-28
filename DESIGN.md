@@ -1426,6 +1426,10 @@ A place just taken is greyed out under its flag on the map, a beaten boss too. G
 - The team size bar is cut into even parts at any size.
 - Haste has its wings on the side of the boot, sweeping back, and all spell pictures stand higher on their cards.
 
+## v0.9.178
+- Whatever is frozen solid or turned to stone stands completely still: no breathing, no wing beats, no steps, no swaying, no spinning propellers. It holds the pose it was caught in and goes on from there.
+- Flying units that are frozen solid or turned to stone fall out of the sky and stay on the ground until it is over, all of them: dragons, angels, floating ghosts, the blimp and the gyrocopter too.
+
 ## Next up / ideas
 - More spells and relics, and more map events
 - Real boss fights for each stage and the demon lord

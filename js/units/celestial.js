@@ -1283,7 +1283,7 @@ keenAcid: true, sweep: 'swipe', softFlash: true, // (keenAcid: its acid eats a s
         if (was < ASH.rise && k >= ASH.rise) phxFlare(api, u, A); // the flare: back in a blaze
         if (k >= ASH.end) { u._ash = null; u.drawHook = null; u.hover = true; }
       }
-      u._em = (u._em || 0) - dt; if (!A && u._em <= 0) { u._em = 0.07; api.FX.fireBit(u.x - u.face * 6 + (Math.random() - 0.5) * 8, u.y, (u.alt || 0) + u.spr.h * (0.2 + Math.random() * 0.5), 1); }
+      u._em = (u._em || 0) - dt; if (!A && u._em <= 0 && !G.still(u)) { u._em = 0.07; api.FX.fireBit(u.x - u.face * 6 + (Math.random() - 0.5) * 8, u.y, (u.alt || 0) + u.spr.h * (0.2 + Math.random() * 0.5), 1); }
       if (u._reborn > 0) { u._reborn -= dt; if (u._reborn <= 0) { u.dmgRed = u._dr0 || 0; u._dr0 = null; } } // the near-invulnerable 1.4s of the rebirth
     },
     onAct(api, u) { if (u._ash) return true; }, // ash doesn't fly or fight

@@ -269,7 +269,7 @@
     onTick(api, u, dt) {
       if (G.BalorFight) G.BalorFight.tick(api, u, dt); // (right blade, left blade, both: js/eight/demons.js)
       u._auraT = (u._auraT || 0) - dt;
-      if (api.R() < dt * 10) api.FX.fireBit(u.x + (api.R() - 0.5) * u.rad * 2.2, u.y - (u.alt || 0) - api.R() * u.spr.h * 0.9, 0, 2);
+      if (!G.still(u) && api.R() < dt * 10) api.FX.fireBit(u.x + (api.R() - 0.5) * u.rad * 2.2, u.y - (u.alt || 0) - api.R() * u.spr.h * 0.9, 0, 2);
       if (!u.channel) u.hover = !!(u.tgt && u.tgt.alive && api.flying(u.tgt));
       if (u._auraT > 0) return; u._auraT = 1;
       for (const v of api.enemies(u)) if (api.gap(u, v) < 38 + v.rad) { api.damage(u, v, u.atk * 0.12, { type: 'fire', fire: true }); if (v.alive) stat(api, v, 'burn', 1.5, 2, u); }
@@ -1170,7 +1170,7 @@
     onStart(api, u) { u._pfT = 0; },
     onTick(api, u, dt) {
       if (G.PitFight) G.PitFight.tick(api, u, dt); // (mace, claw and fire by turns: js/eight/demons.js)
-      if (api.R() < dt * 6) api.FX.fireBit(u.x + (api.R() - 0.5) * u.rad * 2, u.y - (u.alt || 0) - api.R() * u.spr.h * 0.8, 0, 1);
+      if (!G.still(u) && api.R() < dt * 6) api.FX.fireBit(u.x + (api.R() - 0.5) * u.rad * 2, u.y - (u.alt || 0) - api.R() * u.spr.h * 0.8, 0, 1);
       u._pfT -= dt; if (u._pfT > 0 || (u.tier || 1) < 3) return; u._pfT = 1;
       for (const v of api.enemies(u)) if (api.gap(u, v) < 46 + v.rad && !v.stunImm) { v.buffs.push({ k: 'atk', v: 0.85, t: 1.1 }); if (api.R() < 0.15) api.text(v.x, headY(v) - 6, 'afraid', '#c070ff', 0.6); }
     },
