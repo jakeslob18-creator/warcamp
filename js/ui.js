@@ -124,7 +124,7 @@ G.unitInfo = (c, card, w, o = {}) => {
   else { chips.push([def.race, (G.RACES && G.RACES[def.race]) || '#d8cce0', 'rgba(20,12,20,0.85)', def.race]); if (cls) chips.push([cls, '#b8d0ff', 'rgba(14,20,40,0.85)', def.cls]); chips.push([`Team Size ${G.costAt(def, card.tier || 1)}`, '#9ac0ff', 'rgba(14,20,40,0.85)']); }
   if (card.bounty) add(S(24), (x, yy) => G.Bounty.row(c, x, yy + 1, w, card.bounty, UZ, card.id)); // (a den's beast on the map: the price on its head, js/bounty.js)
   if (card.live && card.live.elder) chips.push(['Elder Wyrm', '#ffd23a', 'rgba(60,40,0,0.85)', 'Dragonkind']);
-  if (card.enemy) chips.push([card.turncoat ? 'Traitor' : card.boss ? 'Enemy leader' : 'Enemy', '#ff8a8a', 'rgba(50,10,10,0.85)']);
+  if (card.enemy) chips.push([card.turncoat ? 'Traitor' : card.boss || card.lead ? 'Enemy leader' : 'Enemy', '#ff8a8a', 'rgba(50,10,10,0.85)']);
   { // chips flow onto a second row when they don't fit (nothing is dropped)
     c.font = `700 ${S(9)}px ${G.FONT}`; const rows = [[]]; let rw = 0;
     const tot = () => chips.reduce((a2, ch) => a2 + Math.ceil(c.measureText(ch[0]).width) + 14, 0), tc = chips.find((ch) => /^Team Size /.test(ch[0]));
@@ -302,7 +302,7 @@ function tipLines(c, info, w) {
     T(`ATK ${Math.round(a.atk)}→${Math.round(b.atk)}  ARMOR ${a.armor}→${b.armor}  HP ${a.hp}→${b.hp}  ×${a.count}→${b.count}`, '#7dff8a', 10); { const k0 = G.costAt(d2, t0), k1 = G.costAt(d2, t0 + 1); if (k1 !== k0) T(`Team size ${k0} → ${k1}`, '#9ac0ff', 10); }
     const up = d2.ability && d2.ability.up && d2.ability.up[t0 - 1]; if (up) W(up, '#c8f0ff', 9);
   } else if (def.rarity === 'mythic') T('Mythic: unique, cannot evolve', '#ff7a8a', 9);
-  if (card.enemy) T(card.turncoat ? 'Traitor' : card.boss ? 'Enemy leader' : 'Enemy', '#ff8a8a', 10);
+  if (card.enemy) T(card.turncoat ? 'Traitor' : card.boss || card.lead ? 'Enemy leader' : 'Enemy', '#ff8a8a', 10);
   return { ops, h: y };
 }
 function drawTip(c, t) {
@@ -789,7 +789,7 @@ G.TitleScene = () => {
         G.prose(c, `Your current run${info ? ` (at ${info.where}, ${info.units} unit${info.units === 1 ? '' : 's'}, $${info.money})` : ''} will be deleted. This can't be undone.`, PX + 18, PY + 45, PW - 36, { col: '#f0e4c8', h: 54 });
         G.button(c, 'Keep my run', PX + 18, PY + PH - 50, 147, 38, '#3d6bff', () => { confirmNew = false; }, { size: 15 });
         G.button(c, 'Start new', PX + PW - 165, PY + PH - 50, 147, 38, '#c0402a', startNew, { size: 15 });
-        G.txt(c, 'v0.9.165', G.W / 2, G.H - 12, '#a098b0', 10, 'center'); return;
+        G.txt(c, 'v0.9.166', G.W / 2, G.H - 12, '#a098b0', 10, 'center'); return;
       }
       if (has) { // a run in progress: Continue is the big button; New Run sits apart below it, smaller, and asks first
         G.button(c, 'Continue', G.W / 2 - 90, 182 + oy, 180, 36, '#3d6bff', () => G.continueRun(), { size: 15 }); // (js/resume.js)
@@ -802,7 +802,7 @@ G.TitleScene = () => {
       // the three saves, bottom right: small tabs like those of the records page; over them what the chosen one holds
       { const w = 62, h = 22, y = G.H - h - 9; let x = G.W - 8 - RN.slots * (w + 4) + 4; const I = RN.saveInfo(), note = I ? (I.over ? `Fallen at ${I.where}` : `${I.where} · ${I.units} unit${I.units === 1 ? '' : 's'} · $${I.money}`) : 'Empty'; G.txt(c, note, G.W - 9, y - 9, I ? '#e8dcc0' : '#a89cb4', G.bodyPx('note', 10), 'right');
         for (let k = 1; k <= RN.slots; k++, x += w + 4) { const on = k === RN.slot; G.button(c, `Save ${k}`, x, y, w, h, on ? '#b08a2a' : '#4a3e58', () => { if (!on) RN.useSlot(k); }, { size: 11 }); if (!on && RN.hasSave(k)) { c.fillStyle = '#140c10'; c.fillRect(x + w - 8, y - 2, 6, 6); c.fillStyle = '#ffd23a'; c.fillRect(x + w - 7, y - 1, 4, 4); } } } // (a gold stud: a run waits in there)
-      G.txt(c, 'v0.9.165', G.W / 2, G.H - 12, '#a098b0', 10, 'center'); if (G.Menu.slow) G.hit(G.W / 2 - 34, G.H - 22, 68, 22, { click: () => G.Menu.slow() }); // (js/slowlog.js)
+      G.txt(c, 'v0.9.166', G.W / 2, G.H - 12, '#a098b0', 10, 'center'); if (G.Menu.slow) G.hit(G.W / 2 - 34, G.H - 22, 68, 22, { click: () => G.Menu.slow() }); // (js/slowlog.js)
     },
   };
 };
@@ -1048,6 +1048,15 @@ G.MapScene = (o = {}) => {
   // that covers no node and no other tag and stays on screen, clear of the header plaques and the footer; failing that a
   // smaller tag, then a shorter name ('Beast', 'Shop', 'Fort'...), and only as a last resort the least-bad spot
   const SHORT = { 'Wild Beast': 'Beast', Merchant: 'Shop', Fortress: 'Fort', Mystery: '?', 'Treasure Trove': 'Trove', 'Treasure Chest': 'Chest' };
+  // where a den's bounty hangs (user, 27 Dec: "placed wherever it isnt overlapping another node, similarly to the node names already. it can be similarly attached, but movable"): always on the rim of its own node, at the bottom if there
+  // is room, else a little to one side, further round, or on top; clear of the other nodes, of the notes there already and of the board's edges
+  const RIM = [[0, 1], [0.62, 0.86], [-0.62, 0.86], [1, 0.4], [-1, 0.4], [1, -0.3], [-1, -0.3], [0.62, -0.86], [-0.62, -0.86], [0, -1]];
+  const hang = (N, n, taken) => { const [x, y] = pos(n), r = 14, on = (R, d, q) => { const dx = Math.max(R.x, Math.min(d[0], R.x + R.w)) - d[0], dy = Math.max(R.y, Math.min(d[1], R.y + R.h)) - d[1]; return Math.max(0, q - Math.hypot(dx, dy)); }; let best = null;
+    RIM.forEach(([u, v], i) => { const R = { x: Math.round(x + u * (r + N.w * 0.36) - N.w / 2), y: Math.round(y + v * (r + N.h * 0.32) - N.h / 2), w: N.w, h: N.h }; let k = i * 0.6;
+      for (const m of nodes) if (m !== n) { const o = on(R, pos(m), (m.type === 'boss' ? 19 : 14) + (next.has(m.id) ? 7 : 4)); if (o) k += 20 + o * 10; }
+      for (const o of taken) { const ox = Math.min(R.x + R.w, o.x + o.w) - Math.max(R.x, o.x) + 2, oy = Math.min(R.y + R.h, o.y + o.h) - Math.max(R.y, o.y) + 2; if (ox > 0 && oy > 0) k += 20 + ox * oy; }
+      k += 40 * (Math.max(0, 3 - R.x) + Math.max(0, R.x + R.w - G.W + 3) + Math.max(0, 33 - R.y) + Math.max(0, R.y + R.h - (G.H - FOOT - 2))); if (!best || k < best.k) best = { k, x: R.x, y: R.y }; });
+    N.x = best.x; N.y = best.y; };
   const placeTags = (c, list, taken = []) => { // (taken: what else lies there, the bounties' notes)
     const discs = nodes.map((m) => { const [mx, my] = pos(m), r = m.type === 'boss' ? 19 : 14; return { x: mx, y: my, r: next.has(m.id) || m.id === RN.s.node ? r * 1.1 + 7 : r + 4, icon: (m.type === 'boss' ? 26 : 18) / 2 + 1 }; });
     const top = 31, bot = G.H - FOOT - 2, placed = taken.slice(), out = [];
@@ -1156,7 +1165,7 @@ G.MapScene = (o = {}) => {
         const s = n.type === 'boss' ? 26 : 18; c.globalAlpha = can || cur ? 1 : own ? 0.9 : 0.65; c.drawImage(G.icons[ICON[n.type]], x - s / 2, y - s / 2 + (own ? 2 : 0), s, s); c.globalAlpha = 1; if (own && !cur) { c.fillStyle = 'rgba(16,8,14,0.45)'; c.beginPath(); c.arc(x, y, r, 0, 7); c.fill(); } if (own) flags.push([x, y, r, n]);
         const den = denCard(n); // a beast den: ring in the beast's rarity colour; hover / hold shows the card you can tame
         if (den) { c.strokeStyle = G.RAR[G.UNITS[den.id].rarity].color; c.lineWidth = 1.5; c.globalAlpha = can || cur ? 1 : 0.7; c.beginPath(); c.arc(x, y, r * pul + 1, 0, 7); c.stroke(); c.globalAlpha = 1; }
-        if (den && den.bounty) { const nw = G.Bounty.noteW(c, den.bounty), N = { x: Math.round(Math.max(4, Math.min(G.W - nw - 4, x - nw / 2))), y: Math.round(y + r - 3), w: nw, h: G.Bounty.NOTE_H, b: den.bounty, dim: !can, den, click: can ? (peek ? () => choose(n) : () => enter(n)) : null }; for (const m of nodes) if (m !== n) { const [qx, qy] = pos(m); if (Math.abs(qx - x) < nw / 2 + 14 && qy > y && qy - 16 < N.y + N.h) { N.x = Math.round(Math.min(G.W - nw - 4, x + r * 0.55)); N.y = Math.round(y + r * 0.2); break; } } /* (another place right below: beside it, not across that one) */ notes.push(N); } // (the price on its head, hung on its lower rim. User, 27 Dec: "Have the bounty board sit on the bottom of the tame node")
+        if (den && den.bounty) { const nw = G.Bounty.noteW(c, den.bounty), N = { x: Math.round(Math.max(4, Math.min(G.W - nw - 4, x - nw / 2))), y: Math.round(y + r - 3), w: nw, h: G.Bounty.NOTE_H, b: den.bounty, dim: !can, den, click: can ? (peek ? () => choose(n) : () => enter(n)) : null }; hang(N, n, notes); notes.push(N); } // (the price on its head, hung on its lower rim. User, 27 Dec: "Have the bounty board sit on the bottom of the tame node")
         const ntip = den ? null : !RN.s.visited.includes(n.id) ? tipOf(n) : null; // (a treasure node's tip)
         if (can) { const click = peek ? () => choose(n) : () => enter(n); labels.push({ n, x, y, r, click, den, ntip }); G.hit(x - r - 6, y - r - 6, r * 2 + 12, r * 2 + 12, { click, info: den || ntip || undefined }); }
         else if (den || ntip) G.hit(x - r, y - r, r * 2, r * 2, { info: den || ntip });

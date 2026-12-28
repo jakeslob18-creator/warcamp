@@ -34,7 +34,7 @@
   const FINAL_LOOK = { miasmar: 'bonekeep', vharzul: 'obsidian', chain_queen: 'chainpit', omvara: 'brood' };
   G.sceneFor = (kind, enemies, st) => {
     if (kind === 'battle' || kind === 'tutorial') {
-      const w = {}; for (const e of enemies || []) { const d = e.card && G.UNITS[e.card.id]; if (!d) continue; w[d.race] = (w[d.race] || 0) + (d.armyCost || d.cost || 1) * (e.card.boss ? 1.5 : 1); }
+      const w = {}; for (const e of enemies || []) { const d = e.card && G.UNITS[e.card.id]; if (!d) continue; w[d.race] = (w[d.race] || 0) + (d.armyCost || d.cost || 1) * (e.card.boss || e.card.lead ? 1.5 : 1); }
       let best = null; for (const r in w) if (!best || w[r] > w[best]) best = r;
       return { kind: 'camp', look: RACE_CAMP[best] || 'raider' };
     }

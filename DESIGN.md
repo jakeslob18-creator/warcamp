@@ -1353,6 +1353,11 @@ A den beast's details (js/bounty.js row): the bounty and the chance to tame stan
 HOTFIX: since v0.9.161 every damage spell of the player did nothing (js/battle.js damage(): the dread of the crown asked the spell for its unit). All 44 spells are now cast on all nine lands before each release (work/spellcheck.js). A timed effect begun by another one in the middle of a step is no longer forgotten (js/battle.js update): Blight's poison clouds appear at last.
 The map (js/ui.js MapScene): a taken place is dark and carries a small flat sign with our flag over the icon of what stood there, no pole and no wind; no flag on the boss; a den's bounty hangs on the lower rim of its node.
 
+## v0.9.166
+Enemies have the stats of their cards (js/run.js, js/battle.js): the leaders of battles, fortresses and ambushes no longer get 25% more health and 15% more attack, a den's beast no more than its card says; what an enemy has beyond that comes from the traits its side has together, and armies lean to kin (G.FOE_COMP). Only bosses have numbers of their own, and of a stage's boss wave only the boss himself.
+Every hard fight measured with the same teams (work/comp/jobs4.js): stage bosses get harder one by one up to the final boss, the waves of one stage are as hard as one another; fortresses and beast dens are as hard as each other, a little less than the stage's boss. A beast that is stronger than the boss of its stage (a legendary one in the first five stages) waits alone.
+A den's bounty hangs on the rim of its node wherever it covers no other node, no other bounty and not the board's edge (js/ui.js hang).
+
 ## Next up / ideas
 - More spells and relics, and more map events
 - Real boss fights for each stage and the demon lord

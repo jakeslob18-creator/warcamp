@@ -22,7 +22,7 @@ for (const id of ['giant_rats', 'wild_boars', 'dire_wolves', 'worgs', 'hobbits',
 G.BOSS_X = 505;
 // the shooters part around the boss (or leader) standing among them: half in the rows above it, half below
 G.partAround = (army) => {
-  const b = army.find((a) => a.card.boss); if (!b) return army;
+  const b = army.find((a) => a.card.boss || a.card.lead); if (!b) return army;
   const L = army.filter((a) => a !== b && G.UNITS[a.card.id] && G.UNITS[a.card.id].ranged && a.x > 450).sort((p, q) => p.y - q.y); if (!L.length) return army;
   const big = G.UNITS[b.card.id] && G.UNITS[b.card.id].big, up = b.y - (big ? 56 : 40), dn = b.y + (big ? 34 : 32), n = L.length === 1 ? (L[0].y < b.y && !big ? 1 : 0) : Math.floor(L.length / 2);
   L.forEach((a, i) => { const [y0, y1, k, m] = i < n ? [Math.min(54, up), up, i, n] : [dn, 232, i - n, L.length - n];
@@ -80,7 +80,7 @@ G.ELITE_PACK_PRICE = { unit: 20, spell: 17 }; // (a plain jumbo is $8; an epic c
 G.tameables = () => { const l = Object.values(G.UNITS).filter((d) => d.tameable && !d.hidden && d.rarity !== 'mythic'); return l.length ? l : ['dire_wolves', 'forest_troll', 'cyclops'].map((k) => G.UNITS[k]).filter(Boolean); };
 // the enemy curve by difficulty d (stage + column / 7): army budget = base + per·d (+1 at a fortress); each enemy is tier 2
 // with chance t2·d and tier 3 with chance t3·(d − t3from); the army's leader is tier 1 + floor(d / leaderStep)
-G.ENEMY_CURVE = { base: 1.8, per: 1.46, t2: 0.22, t3: 0.17, t3from: 4.5, leaderStep: 3.6, rar: 0.6, fight: [1.15, 1.3, 1.3, 1.3, 1.3, 1.3, 1.3, 1.3, 1.1] }; // fight: a normal battle's budget, by stage (v0.9.48: they were won too easily; fortresses and bosses as they were). // rar: how fast rarer enemies come in (1 + floor(rar x d): rares from the middle of 1-2, epics from 2-1). v0.9.33: rar 0.9 -> 0.6, t2 0.35 -> 0.22, leaderStep 3 -> 3.6, tier 3 only from the end of 2-2 (t3from 3 -> 4.5, t3 0.13 -> 0.17, about as many as before by 3-3): a tier-2 epic in a regular 1-3 fight was what broke armies of tiered-up commons
+G.ENEMY_CURVE = { base: 1.8, per: 1.46, t2: 0.22, t3: 0.17, t3from: 4.5, leaderStep: 3.6, rar: 0.6, fight: [1.15, 1.3, 1.3, 1.3, 1.3, 1.3, 1.3, 1.3, 1.1], fort: [1, 1.05, 1.12, 1.05, 1.08, 0.94, 1.16, 1.06, 0.72] }; // fort: a fortress' budget, by stage (as hard as a beast's den there, a little less than the stage's boss) // fight: a normal battle's budget, by stage (v0.9.48: they were won too easily; fortresses and bosses as they were). // rar: how fast rarer enemies come in (1 + floor(rar x d): rares from the middle of 1-2, epics from 2-1). v0.9.33: rar 0.9 -> 0.6, t2 0.35 -> 0.22, leaderStep 3 -> 3.6, tier 3 only from the end of 2-2 (t3from 3 -> 4.5, t3 0.13 -> 0.17, about as many as before by 3-3): a tier-2 epic in a regular 1-3 fight was what broke armies of tiered-up commons
 // // v0.9.26: was base 1.5, per 2.1; your team grows by 2 a stage instead of 3, and the enemy's budget keeps the same share of it. v0.9.16 (rarer epics and up for the player): was per 2.4, t3 0.3, leaderStep 2. v0.9.17: t3 0.15 -> 0.13 (legendaries and mythics carry less health now, so late teams are a little lighter)
 // what a unit counts for in an enemy army's budget: its cost, or its armyCost (money units take little of YOUR team, but fight like units of their old cost)
 G.armyCost = (u) => u.armyCost || u.cost;
@@ -97,6 +97,11 @@ G.tameRarity = (st) => G.TAME_RARITY[Math.min(G.TAME_RARITY.length - 1, Math.flo
 // (stages: a mimic's fight takes its measure from these; a beast's den uses fights, below) den fights per stage (1-1 ... 3-3): [the alpha's tier (it also gets the boss bonus), how many lesser beasts (one rarity
 // down) guard it, their tier] (see G.BEAST_DEN below). Tuned so a typical warband for the
 // stage wins a bit over half the time (beasts/sim.js)
+// WHAT AN ENEMY IS WORTH (user, 27 Dec: "The enemy units shouldn't have randomly higher stats ... they should be receiving these stat bonuses or combat bonuses due to their TEAM comp, not just because"):
+// in battles, fortresses, ambushes and beast dens everybody has the stats of his card, and what he has beyond them comes from the traits his side has together (G.activeTraits, as on ours). Until v0.9.165
+// a leader had +25% health and +15% attack, a den's beast up to three times its health. Only bosses (js/bosswaves.js, js/finalboss.js), mimics and what comes out of the sea have numbers of their own.
+// FOE_COMP(stage): how often an army takes one who shares a species or a class with those it has
+G.FOE_COMP = (st) => Math.min(0.75, 0.3 + 0.06 * st);
 // v0.9.12: [beast tier, escorts, escort tier, pack leader health ×, attack ×]. The rare / epic / legendary beast is tier 1 at
 // X-1 and tier 2 from X-2 (the card you tame matches it); dens stay hard through a tougher pack leader and more escorts
 G.BEAST_DEN = { alphaHeal: 0.4, // v0.9.16: retuned for the new rarity odds (each alpha ~55-70% for the stage's typical warband)
@@ -107,9 +112,9 @@ G.BEAST_DEN = { alphaHeal: 0.4, // v0.9.16: retuned for the new rarity odds (eac
   // factors: the beast just as its card is, without even the pack leader's bonus. A legendary den is about as hard as the stage's
   // boss (3-3: as 3-2's, well under the final boss); where the bare beast is already that hard (1-1, 1-2) it waits alone
   fights: {
-    rare: [[1, 1.2, 1.1], [2, 2, 1.35], [4, 2, 1.35], [3, 2, 1.4], [4, 2.2, 1.5], [5, 2.5, 1.55], [4, 1.8, 1.45], [5, 2.3, 1.55], [5, 2.5, 1.6]],
-    epic: [[0, 0], [1, 0], [2, 1.5, 1.2], [1, 0], [3, 1.2, 1.15], [4, 1.8, 1.4], [2, 0], [3, 1.6, 1.4], [3, 1.8, 1.45]],
-    legendary: [[0, 0.52, 0.62], [0, 0.72, 0.8], [1, 0], [0, 0], [1, 0.6, 0.7], [2, 0.6, 0.68], [2, 0.88, 0.9], [2, 1.05, 1], [2, 0.54, 0.6]] /* v0.9.161 (user, 27 Dec: his friend's lost run; work/comp): teams of the middle of the stage beat them 30 80 100 95 78 70 82 75 40 % of the time before */ /* (3-1, 3-2: a Tier 2 beast at the head of Tier 3 escorts, as hard as the stage's boss) */ },
+    rare: [[1, 0], [3, 0, 0, 1], [3, 0, 0, 2], [4, 0, 0, 1], [4, 0, 0, 2], [4, 0, 0, 3], [4, 0, 0, 3], [4, 0, 0, 3], [4, 0, 0, 3]],
+    epic: [[0, 0], [0, 0], [2, 0], [2, 0], [3, 0], [5, 0], [3, 0], [4, 0], [4, 0]],
+    legendary: [[0, 0], [0, 0], [0, 0], [0, 0], [0, 0], [1, 0], [2, 0], [2, 0], [0, 0]] /* v0.9.161 (user, 27 Dec: his friend's lost run; work/comp): teams of the middle of the stage beat them 30 80 100 95 78 70 82 75 40 % of the time before */ /* (3-1, 3-2: a Tier 2 beast at the head of Tier 3 escorts, as hard as the stage's boss) */ },
   // the very first dens (1-1), by map column: a young warband has won only a fight or two. [the beast's health ×, attack ×, escorts fewer]
   young: { 2: [0.72, 0.85, 1], 3: [0.88, 0.94, 0] },
   alpha: { hill_giant: 0.7, forest_troll: 0.72, minotaur: 0.9, cyclops: 0.76, giant_ape: 0.85, cerberus: 0.9, giant_scorpion: 1.2, owlbear: 1.15, yeti: 1.2, spider_queen: 1.15 } };
@@ -385,20 +390,20 @@ G.Run = (() => {
       return node && node.beast && G.UNITS[node.beast] ? node.beast : null;
     },
     beastDen(col) {
-      const st = RN.s.stage, id = RN.denBeast() || RN.pickBeast(st), tier = G.tameTier(st, id), pack = G.tameTier(st) /* its escorts: always the world's tier */, r1 = G.UNITS[id].rarity, F = G.BEAST_DEN.fights, S = F[r1] || F.rare, [n0, hpK, atkK] = S[Math.min(S.length - 1, st)], bare = !hpK, Y = (st === 0 && G.BEAST_DEN.young[col]) || [1, 1, 0], n = Math.max(0, n0 - Y[2]);
-      const a0 = (G.BEAST_DEN.alpha && G.BEAST_DEN.alpha[id]) || 1, af = !bare ? a0 : r1 === 'epic' ? Math.min(1, a0) : 1 /* bare: as its card is; an epic that hits above its card is only ever made softer */, aHp = bare ? 1 / 1.25 : hpK, aAtk = bare ? 1 / 1.15 : atkK; // (bare: takes the leader's bonus of js/battle.js away again)
+      const st = RN.s.stage, id = RN.denBeast() || RN.pickBeast(st), tier = G.tameTier(st, id), pack = G.tameTier(st) /* its escorts: always the world's tier */, r1 = G.UNITS[id].rarity, F = G.BEAST_DEN.fights, S = F[r1] || F.rare, [n0, hpK, atkK, mates] = S[Math.min(S.length - 1, st)], bare = !hpK, Y = (st === 0 && G.BEAST_DEN.young[col]) || [1, 1, 0], m0 = mates || 0, n = Math.max(0, n0 - Y[2]) + m0; /* (mates: that many beasts of its own rarity among them) */
+      const a0 = (G.BEAST_DEN.alpha && G.BEAST_DEN.alpha[id]) || 1, af = bare ? Math.min(1, a0) : a0 /* bare: as its card is; one that hits above its card is only ever made softer */, aHp = bare ? 1 / 1.25 : hpK, aAtk = bare ? 1 / 1.15 : atkK; // (bare: takes the leader's bonus of js/battle.js away again)
       // per-beast evener: health × af, attack × √af (the hill giant hits far harder than its stats say; the yeti far softer)
       const army = [{ card: { id, kind: 'unit', tier, boss: true, tame: tier, uid: 'w0', alphaHp: aHp * af * Y[0], alphaAtk: aAtk * Math.sqrt(af) * Y[1] }, x: 490, y: 146, wild: true }], lair = r1 === 'legendary' && G.Lairs && G.Lairs.has(id); if (lair) army[0].x = G.Lairs.spot(id, tier); // (before its hideout, not in it)
       const lo = Math.max(0, G.RAR[r1].idx - 1), race = G.UNITS[id].race;
       const bk = G.BIOME_KEYS[st] || 'forest', pool = G.tameables().filter((d) => G.RAR[d.rarity].idx === lo && d.id !== id && !(G.coldIn && G.coldIn(bk, d.id))); if (pool.length < 2 && G.themeHome) pool.push(...Object.values(G.UNITS).filter((d) => /^(Beasts|Demons|Dragonkind)$/.test(d.race) && G.RAR[d.rarity].idx === lo && !d.ranged && !d.econ && !d.hidden && d.id !== id && !pool.includes(d) && G.themeHome(bk, d))); /* (few beasts live down there: hellhounds and their like run with it) */ const kin = pool.filter((d) => d.race === race);
-      for (let i = 0; i < n; i++) { const e = pick(kin.length && rnd() < 0.6 ? kin : pool.length ? pool : [G.UNITS.dire_wolves]);
+      const had = new Set(), fresh = (l) => { const f = l.filter((d) => !had.has(d.id)); return f.length ? f : l; }; for (let i = 0; i < n; i++) { const peers = i < m0 ? G.tameables().filter((d) => d.rarity === r1 && d.id !== id && !(G.coldIn && G.coldIn(bk, d.id))) : [], e = pick(fresh(peers.length ? peers : kin.length && rnd() < 0.6 ? kin : pool.length ? pool : [G.UNITS.dire_wolves])); had.add(e.id); /* (as many kinds as there are: a pack's strength is its trait) */
         army.push(lair ? { card: { id: e.id, kind: 'unit', tier: pack, uid: 'w' + (i + 1) }, x: Math.max(355, Math.min(404, army[0].x - 14) - (i >> 1) * 26 - rnd() * 10), y: Math.max(58, Math.min(226, 146 + (i % 2 ? -1 : 1) * (70 + (i >> 1) * 22) + (rnd() - 0.5) * 8)) } /* on both sides of it */ : { card: { id: e.id, kind: 'unit', tier: pack, uid: 'w' + (i + 1) }, x: 420 + rnd() * 16, y: 146 + (i - (n - 1) / 2) * Math.min(62, 200 / Math.max(1, n)) + (rnd() - 0.5) * 10 }); }
       return army;
     },
 
     // ---- enemy armies: an army in front, a bigger "boss" creature behind ----
     // the army that waits at this stop: rolled once and kept in the save, so that closing the game in the middle of a fight brings back the very same enemies (user, 25 Dec). (The final boss keeps his own books: js/finalboss.js)
-    armyFor(kind, col) { const s = RN.s, key = [kind, col || 0, s.stage, s.node, s.visited.length, s.stats.wins].join('@'), last = s.stage >= G.BIOMES.length - 1 && kind === 'boss'; if (!last && s.foes && s.foes.key === key) { try { const a = JSON.parse(s.foes.army); if (a.length && a.every((e) => e.card && G.UNITS[e.card.id])) return a; } catch (e) { /* rolled anew */ } }
+    armyFor(kind, col) { const s = RN.s, key = [kind, col || 0, s.stage, s.node, s.visited.length, s.stats.wins].join('@'), last = s.stage >= G.BIOMES.length - 1 && kind === 'boss'; if (!last && s.foes && s.foes.key === key) { try { const a = JSON.parse(s.foes.army); if (a.length && a.every((e) => e.card && G.UNITS[e.card.id])) { for (const e of a) if (e.card.boss && /^(b|amb\d+)$/.test(e.card.uid || '')) { delete e.card.boss; e.card.lead = true; } /* (rolled before v0.9.166: a leader had 25% more health and 15% more attack) */ return a; } } catch (e) { /* rolled anew */ } }
       const a = RN.enemyArmy(kind, col); s.foes = null; if (!last && Array.isArray(a)) { let plain = true; const j = JSON.stringify(a, (k, v) => { if (typeof v === 'function' || (v && v.getContext)) plain = false; return v; }); if (plain) s.foes = { key, army: j }; } return a; },
     enemyArmy(kind, col, full) {
       const st = RN.s.stage, d = st + (col || 0) / 7;
@@ -413,7 +418,7 @@ G.Run = (() => {
       if (kind === 'boss' && G.BOSS_WAVES && G.BOSS_WAVES[st] && RN.bossWave) return G.bossWaveArmy(RN.bossWave(st));
       // fortress: only slightly bigger army; its leader is one rarity step higher
       const maxRar = Math.min(5, 1 + Math.floor(d * (G.ENEMY_CURVE.rar || 0.9)));
-      const EC = G.ENEMY_CURVE; let budget = (EC.base + d * EC.per + (kind === 'elite' ? (st ? 1 : 0.5) : 0)) * (d < 0.2 ? 0.7 : 1); // (the very first fight: a single cheap squad)
+      const EC = G.ENEMY_CURVE; let budget = (EC.base + d * EC.per + (kind === 'elite' ? (st ? 1 : 0.5) : 0)) * (d < 0.2 ? 0.7 : 1) * (kind === 'elite' ? (EC.fort || [])[st] || 1 : 1); // (the very first fight: a single cheap squad)
       // themed to the land (js/bosswaves.js): most picks from the biome's own creatures, a few strays from elsewhere, and
       // never one the land forbids (no angels in hell, no demons in the first world...)
       const bk = G.BIOME_KEYS[st] || 'forest', themed = !!(G.BIOME_THEME && G.BIOME_THEME[bk]);
@@ -426,7 +431,8 @@ G.Run = (() => {
       while (budget > 0.5 && guard++ < 40) {
         const hf = homePool.filter((u) => G.armyCost(u) <= budget + 0.5), sf = strays.filter((u) => G.armyCost(u) <= budget + 0.5);
         const opts = hf.length && (!sf.length || rnd() >= G.THEME_OFF) ? hf : sf.length ? sf : hf;
-        if (!opts.length) break; const u = pick(opts); budget -= G.armyCost(u);
+        if (!opts.length) break; const kin = army.length && rnd() < G.FOE_COMP(st) ? opts.filter((q) => army.some((a) => a.card.id !== q.id && (G.UNITS[a.card.id].race === q.race || (q.cls && G.UNITS[a.card.id].cls === q.cls))) && !army.some((a) => a.card.id === q.id)) : []; /* (one who shares a species or a class with somebody already there: what they gain, they gain from the trait) */
+        const u = pick(kin.length ? kin : opts); budget -= G.armyCost(u);
         const tier = Math.min(3, 1 + (rnd() < d * EC.t2 ? 1 : 0) + (rnd() < (d - EC.t3from) * EC.t3 ? 1 : 0));
         army.push({ card: { id: u.id, kind: 'unit', tier, uid: 'e' + army.length } });
       }
@@ -443,7 +449,7 @@ G.Run = (() => {
         const lr = Math.min(kind === 'elite' ? 4 : 3, maxRar + (kind === 'elite' ? 1 : 0)), lo = Math.min(kind === 'elite' ? 3 : 2, lr - 1);
         const bp0 = Object.values(G.UNITS).filter((u) => !u.hidden && !u.econ && u.rarity !== 'mythic' && G.RAR[u.rarity].idx <= lr && G.RAR[u.rarity].idx >= lo && G.armyCost(u) >= 2 && !(themed && G.themeDenied(bk, u)));
         const bh = themed ? bp0.filter((u) => G.themeHome(bk, u)) : [], bp = bh.length && rnd() >= G.THEME_OFF / 2 ? bh : bp0; // the leader: one of the land's own, nearly always
-        if (bp.length) { const L = pick(bp); army.push({ card: { id: L.id, kind: 'unit', tier: Math.min(st === 7 && L.rarity === 'legendary' ? 2 : 3, 1 + Math.floor(d / EC.leaderStep)) /* (at 3-2 a legendary leader is Tier 2, like the beasts of its dens: Avernus' dragons and pit fiends) */, boss: true, uid: 'b' }, x: kind === 'elite' ? 520 : 530, y: 120 + rnd() * 50 }); }
+        if (bp.length) { const bk2 = rnd() < G.FOE_COMP(st) + 0.2 ? bp.filter((q) => army.some((a) => a.card.id !== q.id && (G.UNITS[a.card.id].race === q.race || (q.cls && G.UNITS[a.card.id].cls === q.cls)))) : [], L = pick(bk2.length ? bk2 : bp); /* (he leads his own kind, mostly) */ army.push({ card: { id: L.id, kind: 'unit', tier: Math.min(st === 7 && L.rarity === 'legendary' ? 2 : 3, 1 + Math.floor(d / EC.leaderStep)) /* (at 3-2 a legendary leader is Tier 2, like the beasts of its dens: Avernus' dragons and pit fiends) */, lead: true, uid: 'b' }, x: kind === 'elite' ? 520 : 530, y: 120 + rnd() * 50 }); }
       }
       return G.partAround(army);
     },

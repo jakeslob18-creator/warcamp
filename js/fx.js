@@ -1110,7 +1110,7 @@ function barFrame(ctx, u, x, y, w, h, boss) { // a one-pixel band round the bar 
 // which skull a boss-flagged enemy wears, by the battle it is in: the full skull only on a world's boss level (and the final
 // boss); a smaller miniboss skull for a fortress's commander and a beast den's alpha; none for any other leader
 G.skullFor = (kind) => kind === 'boss' ? 'boss' : kind === 'elite' || kind === 'tame' ? 'mini' : 'none';
-const skullOf = (u) => !u.card.boss || u.team === 0 ? null : u.card.skull ? (u.card.skull === 'none' ? null : u.card.skull) : 'boss'; // (unmarked: a final boss's second form, the sandbox)
+const skullOf = (u) => !(u.card.boss || u.card.lead) || u.team === 0 ? null : u.card.skull ? (u.card.skull === 'none' ? null : u.card.skull) : 'boss'; // (unmarked: a final boss's second form, the sandbox)
 const PX = { a: 1, d: 1, e: 0, f: 0 }; // how the field lies on the screen while a battle is drawn: scale and offset
 // One thing on the field that can't be drawn must not take the others with it, nor the screen's own things that are drawn after the field: what fails is left out, the canvas is brought back to
 // where it was (each part of the picture is drawn in a state of its own, known by a mark that nothing else sets), and it is noted down (G.fault, js/slowlog.js).  sure: one part; sureAll: each of a list by itself
