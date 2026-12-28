@@ -1471,6 +1471,10 @@ A place just taken is greyed out under its flag on the map, a beaten boss too. G
 - Castles: no more dark lines from the gate's towers down through the walls.
 - Packs: the light round the cards stays calm. It comes up softly as a card lands and hardly changes after that, the light that sweeps over the finest cards has soft edges, and a tap that skips ahead no longer makes the pack and its light vanish at a stroke.
 
+## v0.9.189
+- The old goblin with the coin has a proper arm now: after the flip it stays in one piece, shoulder, elbow, sleeve and hand, and he rakes your coins in with smooth strokes.
+- The skulls beside bosses and minibosses are clean: no dark lines through them at any zoom, and a dark edge that follows the skull instead of a black box.
+
 ## Next up / ideas
 - More spells and relics, and more map events
 - Real boss fights for each stage and the demon lord

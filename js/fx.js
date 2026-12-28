@@ -1095,8 +1095,11 @@ G.statusInfo = (u, k, pol) => {
 // health-bar frames. Ours are bezelled metal by tier (copper · silver · gold) with little end studs, and a crest on top
 // from silver up; a mythic's is red. Enemies keep a plain dark rim; a world boss's bar has a skull at its left end, a miniboss's a smaller one
 const BAR_METAL = { 1: ['#f0b47a', '#b87333', '#5a3012'], 2: ['#f8fbff', '#a9b4c4', '#4a5262'], 3: ['#fff3a8', '#dcaa2c', '#6a4a0a'], m: ['#ffb0bc', '#d42a42', '#560818'] };
-const SKULL_PX = ['.wwwww.', 'wwwwwww', 'wkkwkkw', 'wkkwkkw', 'wwwkwww', '.wwwww.', '.w.w.w.'];
-const MINI_PX = ['.www.', 'wkwkw', 'wwwww', '.wkw.', '.w.w.'];
+// (the skulls beside a boss's and a miniboss's bar: one little picture each, its dark edge following the bone. User, 28 Dec: "Make the skull icons next to bosses and minibosses not have dark lines cutting the pixels apart, and ensure it's not a black box
+// around the skull, but a more fitting border shape": they were painted square by square over a black box, which showed through between them at every zoom but whole ones). l: lit bone, w: bone, s: its shaded side, k: hollow, r: the red in a boss's eyes
+const SKULLS = { boss: ['.llwww.', 'llwwwws', 'lkkwkks', 'wkrwrks', 'wwwkwws', '.wwwws.', '.w.w.s.'], mini: ['.lww.', 'lkwks', 'wwwws', '.wks.', '.w.s.'] }, SKULL_COL = { boss: { l: '#fffaf0', w: '#ece4d4', s: '#b8aa9a', k: '#2a0a10', r: '#ff3a4a' }, mini: { l: '#ece4d2', w: '#d4cab6', s: '#a0937f', k: '#2a0a10' } }, SKULL_CV = {};
+const skullPic = (kind) => { if (SKULL_CV[kind]) return SKULL_CV[kind]; const R = SKULLS[kind], C = SKULL_COL[kind], w = R[0].length, h = R.length, cv = document.createElement('canvas'); cv.width = w + 2; cv.height = h + 2; const g = cv.getContext('2d'), on = (a, b) => R[b] && R[b][a] && R[b][a] !== '.';
+  for (let b = -1; b <= h; b++) for (let a = -1; a <= w; a++) { const c = on(a, b) ? C[R[b][a]] : on(a - 1, b) || on(a + 1, b) || on(a, b - 1) || on(a, b + 1) ? '#12080c' : null; if (c) { g.fillStyle = c; g.fillRect(a + 1, b + 1, 1, 1); } } return (SKULL_CV[kind] = cv); };
 function barFrame(ctx, u, x, y, w, h, boss) { // a one-pixel band round the bar (it used to be two: outline plus metal)
   const K = '#0a0608';
   if (u.team !== 0 || u.summoned) { ctx.fillStyle = K; ctx.fillRect(x - 1, y - 1, w + 2, h + 2); }
@@ -1111,13 +1114,7 @@ function barFrame(ctx, u, x, y, w, h, boss) { // a one-pixel band round the bar 
       ctx.fillStyle = md; ctx.fillRect(cx - 1, y - 2, 3, 1); ctx.fillRect(cx, y - 3, 1, 1); ctx.fillStyle = lt; ctx.fillRect(cx - 1, y - 2, 1, 1);
       if (tier >= 3 || myth) { ctx.fillStyle = myth ? '#fff0f2' : (G.RAR[u.def.rarity] || G.RAR.common).color; ctx.fillRect(cx, y - 2, 1, 1); } } // (its gemstone's colour, like the star on its card)
   }
-  if (boss === 'boss') { const sx = x - 12, sy = Math.round(y + h / 2) - 4; // the boss's skull at the bar's left end
-    ctx.fillStyle = K; ctx.fillRect(sx - 1, sy - 1, 9, 9);
-    SKULL_PX.forEach((row, ry) => { for (let rx = 0; rx < 7; rx++) { const ch = row[rx]; if (ch === '.') continue; ctx.fillStyle = ch === 'k' ? '#2a0a10' : '#ece4d4'; ctx.fillRect(sx + rx, sy + ry, 1, 1); } });
-    ctx.fillStyle = '#ff3a4a'; ctx.fillRect(sx + 1, sy + 3, 1, 1); ctx.fillRect(sx + 4, sy + 3, 1, 1); } // red-lit eyes
-  else if (boss === 'mini') { const sx = x - 8, sy = Math.round(y + h / 2) - 2; // a miniboss (fortress commander, den alpha): a smaller, plainer skull
-    ctx.fillStyle = K; ctx.fillRect(sx - 1, sy - 1, 7, 7);
-    MINI_PX.forEach((row, ry) => { for (let rx = 0; rx < 5; rx++) { const ch = row[rx]; if (ch === '.') continue; ctx.fillStyle = ch === 'k' ? '#2a0a10' : '#d4cab6'; ctx.fillRect(sx + rx, sy + ry, 1, 1); } }); }
+  if (boss === 'boss' || boss === 'mini') { const cv = skullPic(boss), sm = ctx.imageSmoothingEnabled; ctx.imageSmoothingEnabled = false; ctx.drawImage(cv, x - cv.width, Math.round(y + h / 2 - cv.height / 2)); ctx.imageSmoothingEnabled = sm; } // (at the bar's left end, up against its rim; a miniboss, a fortress's commander or a den's alpha: a smaller, plainer one)
 }
 // which skull a boss-flagged enemy wears, by the battle it is in: the full skull only on a world's boss level (and the final
 // boss); a smaller miniboss skull for a fortress's commander and a beast den's alpha; none for any other leader
