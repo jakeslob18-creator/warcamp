@@ -17,7 +17,7 @@ A 2D pixel-art roguelike card auto-battler. Its roots are Balatro (cards, shops,
 - Rarity sets shop odds, pack odds and power: Common 45%, Uncommon 25%, Rare 14.5%, Epic 9%, Legendary 6%, Mythic 0.5%.
 - Duplicates merge: 2 copies = Tier 2 and 3 copies = Tier 3. Swarms gain bodies (3 → 5 → 7) and every unit gains stats.
 - Mythics are unique and can never evolve.
-- Hand limits are 10 unit cards and 3 spells (+1 with the Bandolier relic).
+- Hand limits are 10 unit cards and 2 spells (+1 with the Bandolier relic).
 - Balance tweaks live in one place, `js/balance.js`, tuned from round-robin battle sims within each rarity.
 - Team size: each card costs team size by strength (a common = 1, the dragon = 6). The cap starts at 6 and gains +3 per stage.
 
@@ -1451,6 +1451,10 @@ A place just taken is greyed out under its flag on the map, a beaten boss too. G
 ## v0.9.183
 - The charm on the Goblin King's staff hangs on its cord as it should: with every swing, throw or turn the cord was drawn out to ten times its length for a moment, like a second stick. The Plague Bearer's censer and the Wraith's lantern had a touch of the same.
 - Storm Giant: he no longer changes from one trident blow into another halfway through when he starts to walk.
+
+## v0.9.184
+- You can hold 2 spells now instead of 3, and 3 instead of 4 with the Bandolier. A run that already holds more keeps them.
+- Haste: the winged boot on the card is there in full, toe and all, and stands in the middle of its picture.
 
 ## Next up / ideas
 - More spells and relics, and more map events

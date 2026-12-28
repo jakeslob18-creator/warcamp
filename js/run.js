@@ -175,7 +175,7 @@ G.Run = (() => {
     luck: (p, good = true) => !RN.s || !RN.s.relics.includes('dice') ? p : good ? Math.max(p, Math.min(0.95, p * 1.25)) : p * 0.75,
     teamMax: () => G.teamSizeForStage(RN.s.stage) + (RN.has('banner') ? 2 : RN.has('pennant') ? 1 : 0) + (RN.s.bonusTeam || 0),
     unitMax: () => 10, // the unit hand's slots (the count plate over the hand shows them)
-    spellMax: () => 3 + (RN.has('bandolier') ? 1 : 0),
+    spellMax: () => 2 + (RN.has('bandolier') ? 1 : 0), // (user, 28 Dec: 2 instead of 3, and 3 instead of 4 with the relic; a run that holds more already keeps them)
     biome: () => RN.s.stage,
 
     // ---- collection: duplicates merge into higher tiers ----
