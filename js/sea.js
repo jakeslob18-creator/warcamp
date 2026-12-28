@@ -1090,14 +1090,15 @@ const p = Q.wet > 0.5 ? vn(x / 44, y / 7, s0 + 811) + ed * 0.05 : 0; if (p > 0.8
   const worldOf = (st) => Math.floor(st / 3) + 1;
 
   const SEA = G.Sea = Object.assign(G.Sea || {}, {
+    PAY: 0.75, // what a crossing's plunder is multiplied with (not what is fished: catches below)
     // the music of each part of it (js/music.js): the crossing's own, a calm one for the fishing, and each who comes aboard has theirs. User, 28 Dec: "Combat like pirates and others obv change from the travel scene prior as well"
     tune: (k) => ({ pirates: 'raid', merfolk: 'deep', turtle: 'turtle', sirens: 'lure', fishing: 'fishing', awe: 'awe', mist: 'mist' })[k] || (soulCrossing() ? 'styx' : 'voyage'),
     CHANCE: 0.4, WORLD_CHANCE: 1, TURTLE: 0.1, TUNE, FAR: 0.72, // FAR: how big the pirates look across on their own deck
     EVENTS: [['pirates', 36], ['merfolk', 28], ['fishing', 36]],
     kinds: {
-      pirates: { title: 'Pirate Raid!', won: 'Pirates repelled', reward: 8, lost: 'Overrun by pirates', lostSub: 'They plunder your coffers and sail off; the ship is still yours.' },
-      merfolk: { title: 'Merfolk & the Kraken', won: 'Kraken driven off', reward: 8, lost: 'Driven from the rail', lostSub: 'The kraken batters the hull until it tires; gold goes overboard.' },
-      turtle: { title: 'Dragon Turtle!', won: 'Dragon Turtle slain', reward: 8, lost: 'The turtle slips away', get lostSub() { const s = RN().s, may = s && s.hand && s.hand.some((cd) => cd.kind !== 'spell' && RN().canTake(cd)); return may ? 'It drags one of yours into the water with it. You keep your catch.' : 'It drags itself back over the side and dives. You keep your catch.'; } },
+      pirates: { title: 'Pirate Raid!', won: 'Pirates repelled', reward: 6, lost: 'Overrun by pirates', lostSub: 'They plunder your coffers and sail off; the ship is still yours.' },
+      merfolk: { title: 'Merfolk & the Kraken', won: 'Kraken driven off', reward: 6, lost: 'Driven from the rail', lostSub: 'The kraken batters the hull until it tires; gold goes overboard.' },
+      turtle: { title: 'Dragon Turtle!', won: 'Dragon Turtle slain', reward: 6, lost: 'The turtle slips away', get lostSub() { const s = RN().s, may = s && s.hand && s.hand.some((cd) => cd.kind !== 'spell' && RN().canTake(cd)); return may ? 'It drags one of yours into the water with it. You keep your catch.' : 'It drags itself back over the side and dives. You keep your catch.'; } },
     },
     army(kind) {
       const st = RN().s.stage, rnd = RN().rnd, crewT = st <= 1 ? 1 : st <= 4 ? 2 : 3, out = [];
@@ -1255,6 +1256,7 @@ const p = Q.wet > 0.5 ? vn(x / 44, y / 7, s0 + 811) + ed * 0.05 : 0; if (p > 0.8
       } else {
         L.gold = kind === 'pirates' ? 21 + 4 * st + ((rnd() * 9) | 0) : kind === 'merfolk' ? 18 + 4 * st + ((rnd() * 9) | 0) : 24 + 5 * st + ((rnd() * 10) | 0); // (v0.9.90: about a fifth less than before)
         if (RN().has('treasuremap')) L.gold += 8;
+        L.gold = Math.round(L.gold * SEA.PAY); // (user, 28 Dec: "Reduce gold from non-fishing related travel events by about 25%"; the 8 for winning is 6 now, the sirens': js/sirens.js)
         L.relic = RN().pickRelic();
         if (!L.relic || kind === 'turtle') L.gem = G.rollGem('hoard', rnd, kind === 'turtle');
         let g = 0; while (L.cards.length < 3 && g++ < 40) { const cd = Object.assign(RN().foundUnit(rnd, { mode: 'special' }), { recruit: 1 }); if (!L.cards.some((o) => o.id === cd.id)) L.cards.push(cd); }

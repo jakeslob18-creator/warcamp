@@ -417,7 +417,7 @@
   // ---- the cursed shrine (risky): a relic, but your army starts the next battle hurt ----
   const shrine = choiceEvent({ key: 'shrine', title: 'The Cursed Shrine', col: '#c890ff', sky: '#0e0a1a', top: '#120a1c', bot: '#06040a',
     init: () => ({ relic: pick(unowned()) }),
-    text: (x) => `A black altar hums in the ruins. On it rests the ${G.RELICS[x.relic].name}: ${G.RELICS[x.relic].desc} The air tastes of ash... whoever takes it carries a curse into the next battle (your units start it at 80% health).`,
+    text: (x) => `A black altar hums in the ruins. On it rests the ${G.RELICS[x.relic].name}: ${G.RELICS[x.relic].desc} The air tastes of ash... whoever takes it carries a curse into the next battle (your units start it at 75% health).`,
     show: (c, L, y, t, x) => relicIcon(c, x.relic, L.px, Math.min(y + 4, L.ay + L.ah * S - 74), 30),
     art: (g, t, x, res) => { if (G.ArtA) return G.ArtA.shrine.art(g, t, x, res); sky(g, AW, 64, ['#0e0a1a', '#160f26', '#1e1430', '#281a3a'], 40); stars(g, AW, 40, t, 10); ground(g, AW, 64, 44, '#1e1a22', '#2a2630');
       for (const [px0, hh] of [[14, 26], [28, 14], [74, 22], [88, 30]]) { rect(g, px0, 44 - hh, 6, hh, '#4a4656'); rect(g, px0, 44 - hh, 2, hh, '#5e5a6c'); rect(g, px0 - 1, 44 - hh, 8, 2, '#5e5a6c'); }
@@ -429,8 +429,8 @@
       ell(g, 64, 50, 2, 2, '#d8d0c0'); px(g, 63, 50, '#1a1014'); px(g, 65, 50, '#1a1014');
     },
     light: (c, L, t, x, res) => { if (G.ArtA) return G.ArtA.shrine.light(c, L, t, x, res); glow(c, L.ax + 50 * S, L.ay + (44 + L.oy) * S, 70 + Math.sin(t * 3) * 8, 'rgba(176,112,255,A)', 0.28); const fy = L.ay + (54 + L.oy) * S, gr = c.createLinearGradient(0, fy - 30, 0, fy + 30); gr.addColorStop(0, 'rgba(120,90,170,0)'); gr.addColorStop(0.5, `rgba(120,90,170,${0.18 + Math.sin(t) * 0.05})`); gr.addColorStop(1, 'rgba(120,90,170,0)'); c.fillStyle = gr; c.fillRect(L.ax, fy - 30, AW * S, 60); },
-    options: (x) => [{ label: 'Take the relic', col: '#7a3a9a', act: () => { RN.s.relics.push(x.relic); RN.gotRelic(x.relic); RN.s.nextBattle = { hpFrac: 0.8, why: 'Cursed: 80% health' }; G.Sfx.play('relic');
-      return { head: 'It is yours...', msg: `You take the ${G.RELICS[x.relic].name}. A chill runs through your army: they start the next battle at 80% health.`, relic: x.relic }; } },
+    options: (x) => [{ label: 'Take the relic', col: '#7a3a9a', act: () => { RN.s.relics.push(x.relic); RN.gotRelic(x.relic); RN.s.nextBattle = { hpFrac: 0.75, why: 'Cursed: 75% health' }; G.Sfx.play('relic');
+      return { head: 'It is yours...', msg: `You take the ${G.RELICS[x.relic].name}. A chill runs through your army: they start the next battle at 75% health.`, relic: x.relic }; } },
       { label: 'Leave it', col: '#7a4a3a', act: () => ({ head: 'Wise, perhaps', msg: 'You leave the shrine and its relic to the dark.' }) }] });
 
   // ---- a deserter (good): a free soldier, a better one in every world, who may be a traitor (js/traitor.js) ----
@@ -455,7 +455,7 @@
   // ---- the rotten bridge (bad): pay the ferryman or lose a soldier ----
   const HOLDS = 0.6, pct = (p) => `${Math.round(p * 100)}%`;
   const bridge = choiceEvent({ key: 'bridge', title: 'The Rotten Bridge', col: '#ff9a8a', sky: '#7a9ab8', top: '#141a22', bot: '#08080c', who: 'The ferryman',
-    init: () => ({ cost: Math.max(6, Math.ceil(RN.s.money / 2)) }),
+    init: () => ({ cost: Math.min(15, Math.max(6, Math.ceil(RN.s.money / 2))) }) /* (half of what you carry, from $6 to $15: user, 28 Dec "Bridgefall event should cost a max of $15 to cross") */,
     text: (x) => `The only bridge over the gorge is rotting through. "I'll row you across... for $${x.cost}," calls the ferryman below. Or you could risk the bridge (${pct(RN.luck(HOLDS))} it holds${RN.has('dice') ? ' with your Loaded Dice' : ''}; if it gives, your weakest unit falls). You have $${RN.s.money}.`,
     light: (c, L, t) => G.EventArtB && G.EventArtB.bridgeLight(c, L, t),
     art: (g, t, x, res) => { if (G.EventArtB) return G.EventArtB.bridge(g, t, x, res); sky(g, AW, 64, ['#7a9ab8', '#90acc4', '#a8c0d0', '#c0d0d8'], 30); pines(g, AW, 26, '#5a7a6a', 61, 10);
