@@ -1578,7 +1578,7 @@
         up: ['T2: 4 goblins drop, one of them a bomber, and the bombs burst wider.', 'T3: 6 goblins (two bombers) and a cluster of fire bombs.'] } },
     goblin_king: { name: 'Goblin King', race: 'Goblins', cls: 'summoner', rarity: 'legendary', count: 1, hp: 330, atk: 24, armor: 25,
       range: 14, speed: 24, aspd: 1.3, cost: 6, sprite: 'goblin_king', weapon: 'staff', passive: 'gob_court', rad: 12, big: true, foot: [5, 'bare'],
-      ability: { id: 'gob_royal', mana: 42, name: 'Royal Summons', desc: 'Calls 3 goblins, no better than any other goblin, in gear that matches the King\'s tier. At his call every goblin on your side fights for the King for 6s: +50% attack speed, +60% damage; all others strike 30% faster. Two guards start at his side.',
+      ability: { id: 'gob_royal', mana: 42, name: 'Royal Summons', desc: 'Calls 3 goblins. At his call every goblin on your side fights for the King for 6s: +50% attack speed, +60% damage; all others strike 30% faster. Two guards start at his side.',
         up: ['T2: Calls 4 goblins and a royal archer; goblins +60% attack speed, +75% damage, all others 40% faster.', 'T3: Musters a battle line: 4 goblins and a Hobgoblin captain in front, a royal archer behind.'] } },
     // --- mythic ---
     goblin_mech: { name: 'Goblin Siege Mech', tierNames: ['Goblin Siege Mech', 'Goblin War Colossus', 'Goblin Doom-Mech'], race: 'Goblins', cls: 'tank', rarity: 'mythic', count: 1, hp: 1280, atk: 74, armor: 50,

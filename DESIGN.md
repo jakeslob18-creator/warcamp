@@ -1441,6 +1441,13 @@ A place just taken is greyed out under its flag on the map, a beaten boss too. G
 ## v0.9.181
 - Fourfist: Tier 3 (Quarry King) has 3% more health and attack, so it holds up as well as his first two tiers. Those were fine as they are.
 
+## v0.9.182
+- A creature that grabs somebody further off now really walks up to him, step by step, and only then puts out its hand (or its jaws): no more gliding with its feet still. That goes for every creature that grabs: giants, trolls, ogres, Ents, Fourfist, the Siege Mech, owlbears, dragons and the rest. Fourfist, the Storm Giant and the Ent hit a touch harder, so the walk doesn't cost them any strength.
+- The Colossus moves like the weight he is: five different hammer blows instead of one, a Titan Slam he gathers for, stretches into and brings down on one knee, a heavy tread, a guard before the battle and a death of his own.
+- A Phoenix whose wings are torn off burns up between the fists and rises again, as long as it has a rebirth left.
+- Goblin King: the cord on his staff no longer hangs in the air after he throws it, and the staff flies with its ram's skull on.
+- Shorter texts for the Goblin King's Royal Summons and for Raise Dead.
+
 ## Next up / ideas
 - More spells and relics, and more map events
 - Real boss fights for each stage and the demon lord

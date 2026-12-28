@@ -995,13 +995,15 @@
   };
   ABI.hum_titanslam = (api, u, t, T) => {
     const x = u.x + u.face * 20, y = u.y, r = T >= 2 ? 48 : 40;
-    const slam = (r, mul, stun) => {
-      for (const v of api.enemies(u)) if (!api.flying(v) && Math.hypot(v.x - x, v.y - y) < r + v.rad) { api.damage(u, v, u.atk * u.ap * mul, { knock: 90 }); if (v.alive && stun) api.stun(v, stun); }
-      api.B.shake = Math.max(api.B.shake || 0, 9); api.FX.dust(x, y, 26); api.FX.ring(x, y, r, '#d8c8a8'); api.S.play('thud');
-      if (api.T) { api.T.crater && api.T.crater(x, y, r * 0.35); api.T.knockTreesNear && api.T.knockTreesNear(x, y, r * 0.8); }
+    const slam = (r, mul, stun, mul2) => { // (mul2: it is the second one)
+      const [hx, hy] = G.hammerAt ? G.hammerAt(u) : [x, y], B = api.B; // (where the head of his hammer strikes, the way he is turned: there the ground bursts, and whoever stands under it is hit wherever that is; js/eight/brutes.js)
+      for (const v of api.enemies(u)) if (!api.flying(v) && (Math.hypot(v.x - x, v.y - y) < r + v.rad || Math.hypot(v.x - hx, v.y - hy) < 16 + v.rad)) { api.damage(u, v, u.atk * u.ap * mul, { knock: 90 }); if (v.alive && stun) api.stun(v, stun); }
+      B.shake = Math.max(B.shake || 0, 9); api.FX.dust(hx, hy, 26); api.FX.idly(() => { api.FX.landing({ x: hx, y: hy, rad: mul2 ? 22 : 15 }); api.FX.clods(hx, hy, 14, api.T && api.T.dirtCol ? api.T.dirtCol() : null); }); api.FX.ring(x, y, r, mul2 ? '#ffe27c' : '#d8c8a8'); if (mul2) B.rings.push({ x: hx, y: hy, r: 2, R: r * 0.6, t: 0.6, c: '#9cf6ff' }); api.S.play('thud');
+      (B.sweepFx || (B.sweepFx = [])).push({ k: 'slam', x: u.x, y: u.y, face: u.face, gx: hx, gy: hy, r: r * 1.5, h: 20, t0: B.time, dur: 1.1, big: true });
+      if (api.T) { api.T.crater && api.T.crater(hx, hy, r * 0.35); api.T.knockTreesNear && api.T.knockTreesNear(x, y, r * 0.8); }
     };
     slam(r, T >= 2 ? 2 : 1.7, T >= 2 ? 1.3 : 0.9); // (his hammer lands with it: js/battle.js G.AOE.cast)
-    if (T >= 3) { api.buff(u, 'armor', 25, 5); let done = false; let up = false; api.channel(u, 0.65, (api, u, dt, el) => { if (!up && el >= 0.35) { up = true; api.aoe(u, 'slam', 0.55 - el); } /* (up goes the hammer again, and down) */ if (!done && el >= 0.55) { done = true; slam(66, 1, 0.6); } }); }
+    if (T >= 3) { api.buff(u, 'armor', 25, 5); let done = false; let up = false; api.channel(u, 0.9, (api, u, dt, el) => { if (!up && el >= 0.3) { up = true; api.aoe(u, 'doom2', 0.8 - el); } /* (up goes the hammer again, and down) */ if (!done && el >= 0.8) { done = true; slam(66, 1, 0.6, 1); } }); }
   };
   ABI.elf_verdantguard = (api, u, t, T) => {
     api.buff(u, 'armor', T >= 3 ? 40 : T >= 2 ? 35 : 25, 4); api.mendOver(u, u, 0.03, 4); api.FX.ring(u.x, u.y, 12, '#5a9a3a'); api.FX.sparkle(u.x, chest(u), '#9adf5a', 5); api.S.play('clank');
