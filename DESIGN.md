@@ -1430,6 +1430,9 @@ A place just taken is greyed out under its flag on the map, a beaten boss too. G
 - Whatever is frozen solid or turned to stone stands completely still: no breathing, no wing beats, no steps, no swaying, no spinning propellers. It holds the pose it was caught in and goes on from there.
 - Flying units that are frozen solid or turned to stone fall out of the sky and stay on the ground until it is over, all of them: dragons, angels, floating ghosts, the blimp and the gyrocopter too.
 
+## v0.9.179
+- Flyers frozen or turned to stone with their wings down now lie on the ground with the wing spread beside them, instead of standing propped on a wing tip.
+
 ## Next up / ideas
 - More spells and relics, and more map events
 - Real boss fights for each stage and the demon lord
