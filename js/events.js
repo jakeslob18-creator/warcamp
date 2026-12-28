@@ -486,7 +486,7 @@
   // ---- the plague village (bad): lose a soldier (for a gem) or lose gold ----
   const plague = choiceEvent({ key: 'plague', title: 'The Plague Village', col: '#b8e07a', sky: '#5a4a3a', top: '#141810', bot: '#060806',
     init: () => ({ toll: Math.min(RN.s.money, 12) }),
-    text: (x) => `Coughing and smoke drift from a stricken village. The sick beg for help. Tending them will cost you your weakest soldier to the fever (the grateful villagers give a gemstone one rarity higher); going around through the marsh costs $${x.toll} in lost supplies.`,
+    text: (x) => `Coughing and smoke drift from a stricken village. The sick beg for help. Tending them will cost you your weakest soldier to the fever (the grateful villagers give a gemstone one rarity higher); going around through the marsh costs $${x.toll} in lost supplies. You have $${RN.s.money}.`,
     art: (g, t, x, res) => { if (G.EventArtB) return G.EventArtB.plague(g, t, x, res); sky(g, AW, 64, ['#3a3428', '#4a4232', '#5a5038', '#6a5e40'], 34); ground(g, AW, 64, 40, '#3a3a24', '#4a4a2e');
       for (const [hx, hw, k] of [[6, 20, 0], [36, 24, 1], [68, 18, 2]]) { // timber-framed cottages under sagging thatch, doors daubed with the red cross of the sick
         rect(g, hx, 30, hw, 12, '#8a7a5e'); rect(g, hx, 30, 2, 12, '#9e8e70'); rect(g, hx + hw - 2, 30, 2, 12, '#6a5c44');
@@ -507,7 +507,7 @@
   // ---- the drunk dwarf (risky): arm-wrestle with your strongest unit, $10 bet ----
   const dwarf = choiceEvent({ key: 'dwarf', title: 'The Drunk Dwarf', col: '#ffb070', sky: '#2a1a12', top: '#1a100a', bot: '#080404', who: 'Borin Ironbelly',
     init: () => { const l = units(); let best = null, ba = -1; for (const cd of l) { const a = G.tierStats(G.UNITS[cd.id], cd.tier || 1).atk; if (a > ba) { ba = a; best = cd; } } return { champ: best, chance: Math.max(0.3, Math.min(0.7, 0.3 + (best ? ba : 0) / 150)) }; },
-    text: (x) => `"HAH! Arm-wrestle me, warlord! Put up yer strongest. Ten gold says I win!" ${x.champ ? `Your champion: ${nameOf(x.champ)} (${pct(RN.luck(x.chance))} to win${RN.has('dice') ? ' with your Loaded Dice' : ''}).` : `You have no champion: you'll have to wrestle him yourself (${pct(RN.luck(x.chance))}${RN.has('dice') ? ' with your Loaded Dice' : ''}).`} Win and he pays $25.`,
+    text: (x) => `"HAH! Arm-wrestle me, warlord! Put up yer strongest. Ten gold says I win!" ${x.champ ? `Your champion: ${nameOf(x.champ)} (${pct(RN.luck(x.chance))} to win${RN.has('dice') ? ' with your Loaded Dice' : ''}).` : `You have no champion: you'll have to wrestle him yourself (${pct(RN.luck(x.chance))}${RN.has('dice') ? ' with your Loaded Dice' : ''}).`} Win and he pays $25. You have $${RN.s.money}.`,
     art: (g, t, x, res) => { if (G.EventArtB) return G.EventArtB.dwarf(g, t, x, res); rect(g, 0, -16, AW, 80, '#3a2416'); for (let xx = 0; xx < AW; xx += 10) { rect(g, xx, -16, 1, 80, '#2a1a10'); rect(g, xx + 1, -16, 1, 80, '#46301e'); } rect(g, 0, 40, AW, 24, '#4a3020');
       // the tavern wall: a shelf of bottles, a battered round shield, a hanging lantern
       rect(g, 74, 4, 24, 2, '#5a3a22'); rect(g, 74, 6, 24, 1, '#2a1a10'); for (let i = 0; i < 5; i++) { const bx2 = 76 + i * 4, bh = 4 + (i % 3); rect(g, bx2, 4 - bh, 3, bh, ['#3a6a3a', '#7a3a2a', '#3a4a7a', '#8a6a2a', '#5a3a6a'][i]); px(g, bx2, 4 - bh, '#d8e8d0'); rect(g, bx2 + 1, 2 - bh, 1, 2, '#6a4a2a'); }

@@ -1364,6 +1364,9 @@ The intro now shows this run's final boss as a dark silhouette with glowing red 
 ## v0.9.168
 The final boss in the intro now looks at you with his own eyes: the very pixels they are painted with in battle, turned to embers, so they are as slanted and as many as his (the Mother of Dragons looks with all three heads). A Clear button beside the menu button takes all your units back into your hand before a fight.
 
+## v0.9.169
+The flag on the places you took is finished on its left side too, hemmed in gold and outlined, lies in a soft wave and sits a little further to the right. The Drunk Dwarf and the Plague Village tell you how much gold you have, like the other events that ask for some.
+
 ## Next up / ideas
 - More spells and relics, and more map events
 - Real boss fights for each stage and the demon lord
