@@ -538,13 +538,13 @@
         return h.t < 1; });
     };
     const list = far.length ? far : t ? [t] : []; if (!list.length) return;
-    u.swing = 0.3; pullOne(list[0], 0); if (tier >= 3 && list[1]) pullOne(list[1], 0.6);
+    u.swing = 0.3; if (G.Moves) G.Moves.act(u, 'hu_castline', 0.72, { hit: 0.05 }); pullOne(list[0], 0); if (tier >= 3 && list[1]) pullOne(list[1], 0.6);
   };
 
   // the captain signals his ship: a salvo of cannonballs from the pirate hull alongside, and a rallying cry
   G.ABILITIES.broadside = (api, u, t, tier) => {
     const B = api.B, T = B.T, foes = api.enemies(u).filter((v) => !v.gone), n = tier >= 3 ? 5 : tier >= 2 ? 4 : 3; if (!foes.length) return;
-    api.label(u, 'BROADSIDE!'); u.swing = 0.35;
+    api.label(u, 'BROADSIDE!'); u.swing = 0.35; if (G.Moves) G.Moves.act(u, 'hu_broadside', 0.75, { hit: 0.16 });
     for (const v of api.allies(u)) if (api.dist(u, v) < 90) api.buff(v, 'atk', 1.25, 4);
     for (let i = 0; i < n; i++) { const v = foes[(Math.random() * foes.length) | 0], ax = v.x + (Math.random() - 0.5) * 24, ay = v.y + (Math.random() - 0.5) * 14;
       const sx = T.gunX ? T.gunX(ax, i) : ax - 20, sy = T.gunY != null ? T.gunY : 8;
@@ -558,7 +558,7 @@
   // tidal surge: a curling wave rolls across the deck from the caller
   G.ABILITIES.tide_wave = (api, u, t, tier) => {
     const B = api.B; if (!t) return; const dir = Math.sign(t.x - u.x) || u.face, wid = tier >= 2 ? 34 : 26, len = 150, y0 = t.y;
-    const w = { x: u.x + dir * 8, y: y0, t: 0, hit: new Set() }, END = len / 140 + 0.3; u.swing = 0.35; /* (END: it has run out by then; its clock runs on till then, or it would stand on the deck for good. User, 25 Dec) */ api.label(u, 'Tidal Surge'); api.castTo(u, u.x + dir * 30, y0 - 4, '#9ad8ff', { r: 10, w: 4 }); // (called up with the staff)
+    const w = { x: u.x + dir * 8, y: y0, t: 0, hit: new Set() }, END = len / 140 + 0.3; u.swing = 0.35; /* (END: it has run out by then; its clock runs on till then, or it would stand on the deck for good. User, 25 Dec) */ api.label(u, 'Tidal Surge'); if (G.Moves) G.Moves.act(u, 'hu_tide', 0.7, { hit: 0.1 }); api.castTo(u, u.x + dir * 30, y0 - 4, '#9ad8ff', { r: 10, w: 4 }); // (called up with the staff)
     fxList(B).push({ y: () => w.y + wid / 2, life: () => w.t < END && !(B.over && (w.o = (w.o || 0) + 1 / 60) > 0.6), draw: (c, time) => { const a = Math.max(0, Math.min(1, (END - w.t) * 3, w.o ? (0.6 - w.o) * 3 : 1));
       c.globalAlpha = 0.85 * a; for (let i = -wid / 2; i <= wid / 2; i += 2) { const x = w.x + Math.sin(i * 0.4 + time * 9) * 2, hgt = 7 + Math.sin(i * 0.7 + time * 6) * 2;
         c.fillStyle = '#2a7ac8'; c.fillRect(Math.round(x - dir * 6), Math.round(w.y + i - hgt), 7, hgt); c.fillStyle = '#5ac8ff'; c.fillRect(Math.round(x - dir * 3), Math.round(w.y + i - hgt), 4, hgt - 2); c.fillStyle = '#e8ffff'; c.fillRect(Math.round(x), Math.round(w.y + i - hgt - 1), 2, 2); }
@@ -580,7 +580,7 @@
       if (tier >= 3) for (const q of api.enemies(u)) if (q !== v && api.dist(q, v) < 30 && !api.flying(q)) api.stun(q, 0.6); };
     if (v.big || v.heavy || (v.card && v.card.boss)) { u.swing = 0.3; slam(); return; }
     const hold = { t: 0, T: 2.2, n: 0 }, BEAT = 0.55; // (it squeezes four times, once a beat, and that is when it hurts. It used to hurt anew with every picture, sixty times a second: a buzzing clank on anyone in armour, sparks and flinching all the while. User, 26 Dec: "when a kraken grabs something there is an aggressive vibrating sound and visual match")
-    v.coiled = u; api.stun(v, hold.T + 0.1);
+    v.coiled = u; api.stun(v, hold.T + 0.1); if (G.Moves) G.Moves.act(u, 'kr_coil', 1.75, { loop: [0.24, 0.42, BEAT], hit: 0.25, out: 0.83 }); // (what is left of it over the rail winds up with every squeeze, and comes down as the slam does: js/moves/aberrations.js)
     // an arm of the crossing's kind (js/sea.js G.Sea.Art.limb) reaches from the rail to its victim and winds round it: the turns behind the body are drawn behind it, the others over it. Painted again 15 times a second
     const tr = clampT(u.card && u.card.tier), w = TW[tr - 1] * K * 0.46, slots = [], arms = { f: -1, back: [], front: [] };
     const wind = (time) => { const f = Math.floor(time * 15); if (arms.f === f) return; arms.f = f; arms.back.length = arms.front.length = 0; const R = G.Sea.Art; if (!R) return; const bx = u.x, by = u.y - (u.rail === 'near' ? 4 : 7), vx = v.x, vy = v.y - v.z - v.spr.h * 0.42, sd = bx >= vx ? 1 : -1, sq = 1 - 0.13 * Math.exp(-7 * ((hold.t / BEAT) % 1)) * (hold.n > 0 ? 1 : 0), rx = Math.max(6, v.rad * 1.15) * sq, in1 = Math.min(1, hold.t / 0.25), ry = rx * 0.34, P = [], ex = vx + sd * rx, ey = vy + 6, qy = Math.min(by, ey) - 24 + Math.sin(time * 5) * 2, turns = 1.95 * in1, dr = sd > 0 ? 1 : -1, a0 = sd > 0 ? 0 : PI;
@@ -589,7 +589,7 @@
       let run = [P[0]], k = 0; const end = () => { if (run.length > 1) { const p = R.limb(run, tr, { roll: dr * 1.4, t: time, into: slots[k] && slots[k].c }); if (p) { slots[k++] = p; (run[run.length - 1][3] ? arms.front : arms.back).push(p); } } }; for (let i = 1; i < P.length; i++) { if (P[i][3] !== run[run.length - 1][3]) { const j = run[run.length - 1]; end(); run = [[j[0], j[1], j[2], P[i][3]]]; } run.push(P[i]); } end(); };
     const life = () => hold.t < hold.T && v.alive && u.alive, lay = (L) => (c, time) => { wind(time); for (const p of L) c.drawImage(p.c, 0, 0, p.w, p.h, p.x, p.y, p.w, p.h); };
     fxList(B).push({ y: () => v.y - 0.3, life, draw: lay(arms.back) }, { y: () => v.y + 0.3, life, draw: lay(arms.front) });
-    tick(B, (dt) => { hold.t += dt; if (!u.alive || !v.alive || v.gone || v.held || v.team === u.team || api.gap(u, v) > reach + v.rad + 40) { if (v.coiled === u) v.coiled = null; hold.t = hold.T; /* (cut, dead, or its prey is out of its reach: swallowed, carried off, on its side now) */ if (v.alive) v.stun = Math.min(v.stun, 0.2); return false; }
+    tick(B, (dt) => { hold.t += dt; if (!u.alive || !v.alive || v.gone || v.held || v.team === u.team || api.gap(u, v) > reach + v.rad + 40) { if (v.coiled === u) v.coiled = null; if (u._act && u._act.v === 'kr_coil') u._act = null; hold.t = hold.T; /* (cut, dead, or its prey is out of its reach: swallowed, carried off, on its side now) */ if (v.alive) v.stun = Math.min(v.stun, 0.2); return false; }
       v.grounded = Math.max(v.grounded || 0, 0.12); if (v.z > 0) { v.z = Math.max(0, v.z - dt * 90); v.vz = Math.min(0, v.vz || 0); } v.vx = v.vy = 0; // (wound up tight, it is held down on the planks)
       v.stun = Math.max(v.stun, 0.15);
       if (hold.n < Math.floor(hold.t / BEAT + 1e-6)) { hold.n++; api.damage(u, v, u.atk * (tier >= 2 ? 1.25 : 1.0) * BEAT, { knock: 0, dot: true }); api.S.play('creak', { pitch: -3 + hold.n, vol: 0.5 }); if (v.alive) api.FX.blood(v.x, v.y, v.spr.h * 0.5, 3, 0, v); if (!v.alive) return true; }
@@ -633,7 +633,7 @@
       const foes = api.enemies(u).filter((v) => v.alive && !v.gone && !v.held && !v.swallowed && !(v.invis > 0));
       if (!S) { if (u.throwA || u.pend || u.channel || foes.some((v) => api.gap(u, v) < u.range + u.rad + v.rad + 6 && api.reachUp(u, v))) { u._far = 0; return false; }
         if ((u._far = (u._far || 0) + dt) < K.wait || u._shotCd > 0 || !foes.length) return false; const r = T.racks.filter((q) => q.left > 0 && q.rail === u.rail && Math.abs(q.x - u.x) < K.reach).sort((a, b) => Math.abs(a.x - u.x) - Math.abs(b.x - u.x))[0]; if (!r) return false;
-        u._shot = { t: 0, r }; u.face = Math.sign(r.x - u.x) || -1; u.swing = 0.25; u.swingKind = 'melee'; return true; } // (it comes down on the rack)
+        u._shot = { t: 0, r }; u.face = Math.sign(r.x - u.x) || -1; u.swing = 0.25; u.swingKind = 'melee'; if (G.Moves) G.Moves.act(u, '', 0.42, { hit: K.take }); return true; } // (it comes down on the rack)
       S.t += dt; if (S.t < K.aim * 0.7) u.face = Math.sign(S.r.x - u.x) || u.face; if (!S.got && S.t >= K.take) { S.got = true; if (S.r.left < 1) { u._shot = null; return false; } S.r.left--; u._tipBall = T.ball; api.S.play('clank'); // (drawn in the arm's own tip: js/fx.js heldRock)
         }
       if (S.t < K.aim) return true; u._shot = null; u._shotCd = K.every; const near = foes.sort((a, b) => api.dist(u, a) - api.dist(u, b)).slice(0, 3), v = near[(api.R() * near.length) | 0]; if (!v) { u._tipBall = null; return false; }

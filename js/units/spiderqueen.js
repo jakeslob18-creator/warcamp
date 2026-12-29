@@ -331,7 +331,7 @@
   };
 
   AB.brood_burst = (api, u, t, T) => {
-    T = Math.min(3, T || 1); u.swing = 0.5; u.swingKind = 'melee';
+    T = Math.min(3, T || 1); u.swing = 0.5; u.swingKind = 'melee'; if (G.Moves) G.Moves.act(u, 'sq_brood', 0.95, { hit: 0.14 }); // (js/moves/beasts.js)
     const room = Math.max(0, SQ.cap[T - 1] + 2 - brood(api, u).length), n = Math.min(SQ.burst[T - 1], room);
     api.FX.ring(u.x - u.face * u.rad * 0.5, u.y, 22, '#f0ead8'); api.FX.smoke(u.x - u.face * u.rad * 0.6, u.y - 10);
     for (let i = 0; i < 10; i++) api.FX.sparkle(u.x - u.face * u.rad * 0.6 + (api.R() - 0.5) * 14, u.y - 8 - api.R() * 10, i % 2 ? '#f0ead8' : '#d8ccb0', 2);

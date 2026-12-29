@@ -504,4 +504,9 @@
   { const d = G.UNITS.storm_giant; if (d) d.tierMul = d.tierMul.map((v, i) => Math.round(v * [1.045, 1.03, 1.165][i] * 1000) / 1000); } // (3 % more than [1, 1, 1.13] since v0.9.182: he walks up to whom he grabs now, and that had cost him 5 duels in a hundred)
   // v0.9.177 (user, 28 Dec: "Look into goblin blimp volatility of overwhelming wins or losses"): against melee, which can't get at it, it won 81 %, against shooters 21 %. It is faster now and tears where it is hit from below (js/units/goblins.js): a little more health, a little less damage for that
   { const d = G.UNITS.goblin_blimp; if (d) { d.hp = Math.round(d.hp * 1.12); d.atk = Math.round(d.atk * 0.88 * 10) / 10; d.tierMul = d.tierMul.map((v, i) => Math.round(v * [1.03, 1, 0.95][i] * 1000) / 1000); } }
+  // v0.9.205 (every unit's blow takes its time now, as the picture shows it, G.Moves.time: it lands 0.12-0.28 s after it begins). Most lose 1 or 2 % by it, all alike; these had lost more against their own old selves (60-80 even fights each at Tier 1 and 2), and get it back in strength
+  { const UP = { necromancer_adept: 1.035, goblin_shamans: 1.055, sunpetal: 1.055, mandrake: 1.04, elf_druid: 1.05, human_druid: 1.06, goblin_chieftain: 1.04, ogre: 1.055, water_elemental: 1.055, hedge_witch: 1.055, clay_golem: 1.025, sporecaps: 1.03, orc_grunts: 1.025, lightwarden: 1.02 };
+    for (const id in UP) { const d = G.UNITS[id]; if (d) d.atk = Math.round(d.atk * UP[id] * 100) / 100; } }
+  // v0.9.204 let the hybrids weigh which of their attacks does them more good: the Phoenix went from 58/48 to 67/54 % of even team fights (T1/T2), the Pit Fiend from 58/48 to 63/60: a little less attack for that
+  { const DN = { phoenix: 0.95, pit_fiend: 0.96 }; for (const id in DN) { const d = G.UNITS[id]; if (d) d.atk = Math.round(d.atk * DN[id] * 100) / 100; } }
 })();

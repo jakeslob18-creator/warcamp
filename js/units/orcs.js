@@ -989,7 +989,7 @@
       const dx = tgt.x - u.x, dy = tgt.y - u.y, d = Math.hypot(dx, dy) || 1;
       u.face = Math.sign(dx) || u.face; u.moving = true;
       if (api.gap(u, tgt) > u.rad + tgt.rad + 4) { u.x += (dx / d) * 220 * dt; u.y += (dy / d) * 220 * dt * 0.85; if (api.R() < 0.3) api.FX.dust(u.x, u.y, 2); return; }
-      hit = true; u.swing = 0.35;
+      hit = true; u.swing = 0.35; if (G.Moves) G.Moves.act(u, 'wr_raid', 0.7, { hit: 0.05 });
       api.damage(u, tgt, u.atk * u.ap * [2.2, 2.5, 2.8][tier - 1], { crit: 1, knock: 40 });
       stat(api, tgt, 'poison', 5, u.atk * u.ap * 0.3, u);
       api.FX.sparkle(tgt.x, headY(tgt), '#8aff5a', 8); api.FX.dust(tgt.x, tgt.y, 10); api.B.shake = Math.max(api.B.shake || 0, 4); api.S.play('crit');
@@ -998,7 +998,7 @@
         for (const v of api.enemies(u)) if (v !== tgt && v.alive && !v.gone && api.dist(v, tgt) < 36) { api.damage(u, v, u.atk * u.ap * 0.6, { knock: 60 }); if (v.alive && !v.big) api.stun(v, 1); }
         if (tgt.alive && !tgt.big) api.stun(tgt, 1); }
       if (u.channel) u.channel.t = Math.min(u.channel.t, 0.15);
-    });
+    }); if (G.Moves) G.Moves.act(u, 'wr_dive', 1.3, { loop: [0.35, 0.35, 0.5], hit: 0.18, out: 0.3 });
   };
 
   // the fallen wyvern: belly-up and slumped. The engine's corpse decal turns a sprite 90° (fine for small units, a tower for a wyvern),
@@ -1076,7 +1076,7 @@
 
   AB.boar_charge = (api, u, t, tier) => {
     const tgt = t && t.alive && !api.flying(t) ? t : api.nearest(u, api.enemies(u).filter((v) => !api.flying(v))); if (!tgt) return;
-    const trampled = new Set(); let hit = false; api.S.play('roar');
+    const trampled = new Set(); let hit = false; api.S.play('roar'); if (G.Moves) G.Moves.act(u, 'br_ram', 1, { hit: 0.14, loop: [0.5, 0.56, 0.3], out: 0.45 }); // (head low, the spear couched; the toss as it strikes: js/moves/orcs.js)
     api.channel(u, 1.0, (api, u, dt) => {
       if (hit || !tgt.alive) { if (u.channel && !hit) u.channel.t = 0; return; }
       const dx = tgt.x - u.x, dy = tgt.y - u.y, d = Math.hypot(dx, dy) || 1;
@@ -1101,7 +1101,7 @@
     const R = [70, 80, 100][tier - 1];
     api.buff(u, 'armor', [20, 25, 30][tier - 1], 4);
     for (const v of api.enemies(u)) if (v.alive && !v.gone && api.dist(u, v) < R) { v.tgt = u; v.retarget = [2.5, 3, 3.5][tier - 1]; }
-    api.FX.ring(u.x, u.y, R, '#ff5020'); api.text(u.x, headY(u) - 12, 'IRON WALL', '#ffb030', 1.1); api.S.play('clank'); u.swing = 0.3;
+    api.FX.ring(u.x, u.y, R, '#ff5020'); api.text(u.x, headY(u) - 12, 'IRON WALL', '#ffb030', 1.1); api.S.play('clank'); u.swing = 0.3; if (G.Moves) G.Moves.act(u, 'bo_wall', 1.2, { hit: 0.24 });
     if (tier >= 2) api.heal(u, u.maxhp * 0.12);
     if (tier >= 3) { const near = api.nearest(u, foesIn(api, u, 40)); if (near) { api.damage(u, near, u.atk * u.ap * 1.6, { knock: 70, crit: 1 }); if (near.alive && !near.big) api.stun(near, 1.2); } }
   };

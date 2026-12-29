@@ -352,24 +352,24 @@
     const n = T >= 3 ? 5 : T >= 2 ? 4 : 3, list = foes.slice(0, n); if (t && t.alive && !list.includes(t)) list[0] = t;
     for (let i = 0; i < n; i++) { const v = list[i % list.length]; api.shoot(u, v, { kind: 'arrow', dmg: u.atk * ap(u) * 1.1, speed: 250 + i * 14, arc: 3 + i * 3 });
       if (T >= 2 && i < list.length && v.alive) v.buffs.push({ k: 'spd', v: 0.6, t: 2 }); }
-    api.S.play('bow'); api.FX.sparkle(u.x, u.y - u.alt - u.spr.h * 0.7, '#e8f0d8', 5);
+    api.S.play('bow'); api.FX.sparkle(u.x, u.y - u.alt - u.spr.h * 0.7, '#e8f0d8', 5); if (G.Moves && T < 3) G.Moves.act(u, 'el_hr_volley', 0.85, { hit: 0.13 });
     if (T >= 3) { // the hawk stoops on the nearest foe
       const tg = foes[0], a0 = u.alt; let hit = false;
       api.channel(u, 0.55, (api, u, dt, el) => {
         if (!tg.alive && !hit) { u.alt += (24 - u.alt) * Math.min(1, dt * 6); return; }
         if (el < 0.25) { const k = el / 0.25; u.alt = a0 + (3 - a0) * k; u.x += (tg.x - u.face * (u.rad + tg.rad) - u.x) * Math.min(1, dt * 10); u.y += (tg.y - u.y) * Math.min(1, dt * 10); u.moving = true; u.swing = 0.2; }
         else { if (!hit) { hit = true; api.damage(u, tg, u.atk * ap(u) * 2.2, { knock: 30 }); api.FX.blood(tg.x, tg.y, 8, 5, u.face, tg); api.S.play('hit'); } u.alt += (24 - u.alt) * Math.min(1, dt * 7); }
-      });
+      }); if (G.Moves) G.Moves.act(u, 'el_hr_stoop', 0.62, { hit: 0.25 });
     }
   };
   ABI.elf_divinglance = (api, u, t, T) => {
     const pick = (not) => api.enemies(u).filter((v) => v !== not && !(v.invis > 0) && api.dist(u, v) < 260).sort((a, b) => api.dist(u, b) - api.dist(u, a))[0];
     let tg = pick(null); if (!tg) return;
     const D = 0.78, dives = T >= 3 ? 2 : 1; let n = 0, hit = false, x0 = u.x, y0 = u.y, a0 = u.alt;
-    u.face = Math.sign(tg.x - u.x) || u.face; api.S.play('whoosh'); api.label(u, 'Diving Lance!');
+    u.face = Math.sign(tg.x - u.x) || u.face; api.S.play('whoosh'); api.label(u, 'Diving Lance!'); if (G.Moves) G.Moves.act(u, 'el_ek_dive', 1.05, { hit: 0.72 });
     api.channel(u, D * dives, (api, u, dt, el) => {
       const e = el - n * D;
-      if (e >= D && n + 1 < dives) { n++; hit = false; x0 = u.x; y0 = u.y; a0 = u.alt; tg = pick(tg) || tg; u.face = Math.sign(tg.x - u.x) || u.face; api.S.play('whoosh'); return; }
+      if (e >= D && n + 1 < dives) { n++; hit = false; x0 = u.x; y0 = u.y; a0 = u.alt; tg = pick(tg) || tg; u.face = Math.sign(tg.x - u.x) || u.face; api.S.play('whoosh'); if (G.Moves) G.Moves.act(u, 'el_ek_dive', 1.05, { hit: 0.72 }); return; }
       if (!tg || !tg.alive) { if (!hit) { const nt = pick(null); if (nt) tg = nt; else return; } }
       u.moving = true;
       if (e < 0.3) u.alt = a0 + (54 - a0) * (e / 0.3);

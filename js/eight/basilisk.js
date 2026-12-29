@@ -42,7 +42,7 @@
   const REST = { H: [15, 0, 60], pt: -0.08, yw: 0, ro: 0, jw: 0.04, fr: 0.3, q: 1, bx: 0, ey: 0.35, tn: 0 };
   const P0 = (o) => Object.assign({}, REST, o), mixP = (a, b, t) => { const o = {}; for (const k in REST) o[k] = Array.isArray(REST[k]) ? REST[k].map((_, i) => lerp(a[k][i], b[k][i], t)) : lerp(a[k], b[k], t); return o; };
   const track = (L, s) => { let i = 0; while (i < L.length - 2 && L[i + 1][0] <= s) i++; const [a, P] = L[i], [b, R] = L[i + 1]; return mixP(P, R, clamp((s - a) / (b - a), 0, 1)); };
-  const strike = (z) => { const back = P0({ H: [-3, z * 9, 61], pt: 0.16, yw: -z * 0.22, jw: 0.5, fr: 0.75, ey: 0.7 }), hold = Object.assign({}, back, { H: [-7, z * 10, 59], jw: 0.75, fr: 0.85 }), out = P0({ H: [55, z * 3, 32], pt: -0.2, yw: z * 0.06, jw: 1.15, fr: 0.35, q: 0.9, bx: 9, ey: 1 }), bite = Object.assign({}, out, { H: [62, -z * 4, 24], pt: -0.34, jw: 0.14, fr: 0.25 });
+  E.basiliskPose = P0; const strike = (z) => { const back = P0({ H: [-3, z * 9, 61], pt: 0.16, yw: -z * 0.22, jw: 0.5, fr: 0.75, ey: 0.7 }), hold = Object.assign({}, back, { H: [-7, z * 10, 59], jw: 0.75, fr: 0.85 }), out = P0({ H: [55, z * 3, 32], pt: -0.2, yw: z * 0.06, jw: 1.15, fr: 0.35, q: 0.9, bx: 9, ey: 1 }), bite = Object.assign({}, out, { H: [62, -z * 4, 24], pt: -0.34, jw: 0.14, fr: 0.25 });
     return [[0, P0({})], [0.12, mixP(P0({}), back, 0.6)], [0.26, back], [0.41, hold], [0.46, out], [0.5, Object.assign({}, out, { H: [63, 0, 25], pt: -0.3, jw: 0.95 })], [0.545, bite], [0.68, Object.assign({}, bite, { H: [59, -z * 6, 23], pt: -0.4 })], [0.82, P0({ H: [34, -z * 3, 48], pt: -0.05, jw: 0.2, q: 0.95, bx: 4, tn: 0.3 })], [1, P0({})]]; };
   const BITE = strike(0.35), SIDE = strike(-1.5);
   const HIGH = (() => { const L = strike(0.35), out = (o) => Object.assign({}, o, { H: [40, 0, 82], pt: 0.42, q: 1, bx: 4 }); return L.map(([s, P]) => [s, s > 0.42 && s < 0.7 ? out(P) : P]); })(); // (at something in the air)
@@ -52,7 +52,7 @@
 
   const paint = (V, p, T, key) => {
     const k = SIZE[T - 1] * G.artScale(key, T), H = clock(p), { mv, a, B: BL } = H, n = V.n, C = COL[T - 1], t2 = T > 1, t3 = T > 2, idl = H.L ? 1 : 0, L = LEN[T - 1], dead = p.aoe === 'die', blow = p.k != null || p.aoe, s = p.s != null ? p.s : BL.s || 0, bs = (d) => S0(a - d);
-    const go = mv && !blow || p.go, P = dead ? track(DIE, s) : p.aoe === 'gaze' ? track(GAZE, s) : blow ? track(p.var === 'side' ? SIDE : p.var === 'up' ? HIGH : BITE, s) : go ? (p.rest ? mixP(GO_P, REST, p.rest) : GO_P) : REST, U = go && blow ? Object.assign({}, P, { q: 0 }) : P;
+    const go = mv && !blow || p.go, P = dead ? track(DIE, s) : p.aoe === 'gaze' ? track(GAZE, s) : blow ? track(E.basiliskMoves && E.basiliskMoves[p.var] ? E.basiliskMoves[p.var] /* (js/moves/beasts.js) */ : p.var === 'side' ? SIDE : p.var === 'up' ? HIGH : BITE, s) : go ? (p.rest ? mixP(GO_P, REST, p.rest) : GO_P) : REST, U = go && blow ? Object.assign({}, P, { q: 0 }) : P;
     const K = stand(V, k, { line: '#0c1210', tl: n === 'e' ? 0.27 : undefined, persp: n === 's' ? 0.0035 : n === 'se' ? 0.002 : 0, hz: 30 });
     const MX = new Map(), mi = (c) => { let v = MX.get(c); if (v === undefined) MX.set(c, v = K.mi(c)); return v; }, ink = (c) => { let v = MX.get(c); if (v === undefined) MX.set(c, v = K.mi({ c, q: FLAT0 })); return v; }; // (asked for every pixel: looked up once a colour)
     // ---- the body on the ground ----

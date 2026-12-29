@@ -1026,26 +1026,27 @@
       c.restore(); return true; } });
   };
 
+  const act = (u, v, sec, o) => { if (G.Moves) G.Moves.act(u, v, sec, o); }; // (what it does with itself meanwhile: js/moves/undead.js; for the eye alone. hit 0: js/battle.js has turned it into it already, G.AOE.cast)
   AB.u_hunger = (api, u, t, tier) => {
-    if (!t || !t.alive) return;
+    if (!t || !t.alive) return; act(u, 'ud_zfeast', 0.95, { hit: 0.1 });
     const d = dmg(api, u, t, u.atk * (tier >= 3 ? 3 : 2) * (u.ap || 1), { knock: 10 });
     api.heal(u, d * (tier >= 3 ? 1 : 0.6));
     if (tier >= 2) st(api, t, 'poison', 3, u.atk * 0.5, u);
     api.FX.blood(t.x, t.y, t.spr.h * 0.5, 8, Math.sign(t.x - u.x) || 1, t); api.S.play('splat');
   };
-  AB.u_reassemble = (api, u, t, tier) => {
+  AB.u_reassemble = (api, u, t, tier) => { act(u, 'ud_smend', 1, { hit: 0.13 });
     api.mend(u, u, tier >= 3 ? 0.6 : tier >= 2 ? 0.45 : 0.35);
     if (tier >= 2) api.buff(u, 'armor', 20, 4);
     if (tier >= 3) api.buff(u, 'atk', 1.3, 4);
     parts(api, 10, u.x, u.y - u.spr.h * 0.5, BONE); api.S.play('clank');
   };
-  AB.u_blackarrow = (api, u, t, tier) => {
+  AB.u_blackarrow = (api, u, t, tier) => { act(u, 'ud_ablack', 0.85, { hit: 0.06 });
     const pool = api.enemies(u).filter((v) => !(v.invis > 0));
     const targets = tier >= 3 ? pool.sort(() => api.R() - 0.5).slice(0, 3) : [t];
     for (const v of targets) if (v && v.alive) api.shoot(u, v, { kind: 'arrow', dmg: u.atk * (tier >= 2 ? 3 : 2.5) * (u.ap || 1), speed: 270, type: 'poison', crit: 1,
       onHit: (a2, tg) => st(a2, tg, 'poison', tier >= 2 ? 5 : 3, u.atk * 0.6, u) });
   };
-  AB.u_miasma = (api, u, t, tier) => {
+  AB.u_miasma = (api, u, t, tier) => { act(u, 'ud_pmiasma', 0.95, { hit: 0 });
     const r = tier >= 2 ? 54 : 42, dur = tier >= 2 ? 5 : 4;
     for (const v of near(api, u, api.enemies(u), r)) { st(api, v, 'poison', dur, u.atk * (tier >= 2 ? 0.7 : 0.55) * (u.ap || 1), u); dmg(api, u, v, u.atk * 0.6, { type: 'poison', pierce: true }); }
     if (tier >= 3) for (const v of near(api, u, api.allies(u), r)) if (v.def.race === 'Undead') api.mend(u, v, 0.15);
@@ -1053,7 +1054,7 @@
     parts(api, 18, u.x, u.y, '#7aff5a', 0, 0, r * 1.6); api.S.play('sizzle');
   };
   AB.u_drain = (api, u, t, tier) => {
-    if (!t || !t.alive) return;
+    if (!t || !t.alive) return; act(u, 'ud_wdrain', 1.2, { hit: 0.08 });
     const d = dmg(api, u, t, u.atk * (tier >= 3 ? 3.5 : tier >= 2 ? 3 : 2.5) * (u.ap || 1), { pierce: true });
     api.heal(u, d);
     if (tier >= 3 && t.alive && !t.stunImm) { stun(t, 0.9); api.text(t.x, head(t) - 8, 'TERROR', '#5affd8', 0.9); }
@@ -1061,14 +1062,14 @@
     api.S.play('zap');
   };
   AB.u_gore = (api, u, t, tier) => {
-    if (!t || !t.alive || api.flying(t)) return;
+    if (!t || !t.alive || api.flying(t)) return; act(u, 'ud_mcharge', 0.95, { hit: 0.13 });
     u.vx = (t.x - u.x) * 2.4; u.vy = (t.y - u.y) * 2.4; u.z = Math.max(u.z || 0, 1); u.vz = 70;
     dmg(api, u, t, u.atk * (tier >= 3 ? 3 : tier >= 2 ? 2.5 : 2) * (u.ap || 1), { knock: 80 });
     for (const v of near(api, t, api.enemies(u), 18)) if (v !== t) dmg(api, u, v, u.atk * 0.8, { knock: 60 });
     if (tier >= 3 && t.alive && !t.stunImm) { stun(t, 1); api.text(t.x, head(t) - 8, 'STUNNED', '#ffd23a', 0.9); }
     api.FX.dust(u.x, u.y, 14); if (api.B) api.B.shake = Math.max(api.B.shake || 0, 4); api.S.play('roar');
   };
-  AB.u_gravecleave = (api, u, t, tier) => {
+  AB.u_gravecleave = (api, u, t, tier) => { act(u, 'ud_dwhirl', 0.66, { hit: 0 });
     const r = tier >= 2 ? 30 : 24; u.spinFor = 0.28; u.spinRate = 22; u.spinTrail = 1; // one whirling turn of the blade
     for (const v of near(api, u, api.enemies(u), r)) {
       if (api.flying(v)) continue;
@@ -1078,7 +1079,7 @@
     }
     api.FX.ring(u.x, u.y, r, FROST); parts(api, 16, u.x, u.y - 6, '#d8f4ff', 0, 0, r * 2); api.S.play('swish');
   };
-  AB.u_wail = (api, u, t, tier) => {
+  AB.u_wail = (api, u, t, tier) => { act(u, 'ud_swail', 1.2, { hit: 0.1 });
     const r = tier >= 2 ? 74 : 60;
     for (const v of near(api, u, api.enemies(u), r)) {
       dmg(api, u, v, u.atk * (tier >= 2 ? 1.8 : 1.4) * (u.ap || 1), { type: 'frost', pierce: true });
@@ -1102,6 +1103,7 @@
       parts(api, dragon ? 26 : 8, x, y, NECRO, 0, 0, 24);
       if (m) { made++; u._minions.push(m); if (dragon) { u._dragonUnit = m; u._dragonUsed = true; } }
     });
+    act(u, made ? 'ud_kraise' : 'ud_kstrike', made ? 1.6 : 0.6, { hit: made ? 0.12 : 0.06 });
     if (made) { api.text(u.x, head(u) - 12, dragon ? 'RISE, WYRM!' : 'RISE!', '#8aff6a', 1.2); api.S.play(dragon ? 'roar' : 'thud'); }
     else if (t && t.alive) { // summoning unavailable: hurl a death coil instead
       api.shoot(u, t, { kind: 'arcane', dmg: u.atk * 3 * (u.ap || 1), speed: 200, type: 'poison', onHit: (a2, tg) => st(a2, tg, 'poison', 3, u.atk * 0.5, u) });
@@ -1140,6 +1142,7 @@
       api.castTo(u, x, y, NECRO, { flash: i ? 0 : 1, r: 7, wait: i * 0.04 }); api.FX.ring(x, y, 11, NECRO); api.FX.dust(x, y, 5); parts(api, 7, x, y, NECRO, 0, 0, 18);
       if (m) { made++; u._minions.push(m); }
     }
+    act(u, made ? 'ud_nraise' : 'ud_njab', made ? 1.25 : 0.5, { hit: made ? 0.12 : 0.06 });
     if (made) { api.text(u.x, head(u) - 10, 'RISE!', '#8aff6a', 1); api.S.play('thud'); }
     else if (t && t.alive) api.shoot(u, t, { kind: 'bolt', color: NECRO, size: 4, dmg: u.atk * 2.4 * (u.ap || 1), speed: 210, type: 'poison' });
   };
@@ -1150,7 +1153,7 @@
     const tg = t && t.alive ? t : api.nearest(u, api.enemies(u)); if (!tg) return;
     const close = u.meleeMode || api.gap(u, tg) < 32 + (tg.rad || 0) + (u.rad || 0);
     if (close) {
-      const r = PALL.whirl[tier - 1]; u.spinFor = 0.3; u.spinRate = 20; u.spinTrail = 1; u.swingKind = 'melee'; u.swing = 0.25; let tot = 0;
+      const r = PALL.whirl[tier - 1]; u.spinFor = 0.3; u.spinRate = 20; u.spinTrail = 1; u.swingKind = 'melee'; u.swing = 0.25; act(u, 'ud_btoll', 0.9, { hit: 0 }); let tot = 0;
       for (const v of near(api, u, api.enemies(u), r)) { if (api.flying(v) && (v.alt || 0) > 12) continue;
         tot += dmg(api, u, v, u.atk * (tier >= 2 ? 2.4 : 2) * (u.ap || 1), { knock: 40 }); if (tier >= 2) st(api, v, 'frost', 2, 1, u); }
       if (tot > 0) api.heal(u, tot * 0.4);
@@ -1172,7 +1175,7 @@
       if (along > 0 && along < len && off < w * 0.5 + (v.rad || 0) && along < best) { best = along; vic = v; } }
     if (!vic) vic = tg;
     dmg(api, u, vic, u.atk * (tier >= 3 ? 3.8 : tier >= 2 ? 3.2 : 2.6) * (u.ap || 1), { pierce: true, type: 'frost', knock: 30, dust: ICEC }); st(api, vic, 'frost', tier >= 3 ? 3.5 : 2, 1, u);
-    const ex = vic.x, ey = vic.y - (vic.alt || 0) - (vic.z || 0) - (vic.spr ? vic.spr.h * 0.45 : 8);
+    act(u, 'ud_lray', 0.95, { hit: 0.06 }); const ex = vic.x, ey = vic.y - (vic.alt || 0) - (vic.z || 0) - (vic.spr ? vic.spr.h * 0.45 : 8);
     api.castFlash(u, ICEC, 11); const t0 = B.time; (B.airFx || (B.airFx = [])).push({ draw(c, bt) { const e = bt - t0; if (e < 0) return true; if (e > 0.55) return false; const a = 1 - e / 0.55, cp = api.castPt(u), x0 = cp.x, y0 = cp.y, z0 = cp.z; c.save();
       { const x1 = ex, y1 = ey; // from the crystal of the Lich's staff to the victim's chest
         c.globalAlpha = a * 0.3; c.strokeStyle = ICEC; c.lineWidth = w * 1.4; c.beginPath(); c.moveTo(x0, y0 - z0); c.lineTo(x1, y1); c.stroke();
@@ -1190,6 +1193,7 @@
     const X = best.x, Y = best.y; api.castTo(u, X, Y - 52, ICEC, { r: 11, w: 4 }); const r = tier >= 3 ? 54 : tier >= 2 ? 48 : 42, dur = tier >= 2 ? 3.6 : 3; let tick = 0;
     api.channel(u, dur, (a2, me, dt) => { me.swing = Math.max(me.swing || 0, 0.15); me.swingKind = 'shot'; tick -= dt; if (tick > 0) return; tick = 0.3;
       for (const v of a2.enemies(me)) if (Math.hypot(v.x - X, v.y - Y) < r + (v.rad || 0)) { dmg(a2, me, v, me.atk * 0.32 * (me.ap || 1), { type: 'frost', pierce: true, noStatus: true }); st(a2, v, 'frost', 1.6, 1, me); } });
+    act(u, 'ud_lbliz', dur, { loop: [0.5, 0.84, 1.3], hit: 0.2, out: 0.45 });
     const t0 = B.time; (B.airFx || (B.airFx = [])).push({ draw(c, bt) { const e = bt - t0; if (e < 0) return true; if (e > dur + 0.4) return false;
       const a = Math.min(1, e * 3) * Math.min(1, (dur + 0.4 - e) * 2.5); c.save();
       c.globalAlpha = 0.16 * a; c.fillStyle = '#d4f2ff'; c.beginPath(); c.ellipse(X, Y, r, r * 0.55, 0, 0, 7); c.fill();
@@ -1208,7 +1212,7 @@
       const m = fn(api, 'summon') ? api.summon(u, id, tr, x, y, {}) : null;
       api.castTo(u, x, y, '#c47aff', { flash: i ? 0 : 1, r: 10, wait: i * 0.04 }); api.FX.ring(x, y, id === 'skeleton_minion' ? 12 : 18, '#c47aff'); api.FX.dust(x, y, 7); parts(api, 9, x, y, '#c47aff', 0, 0, 22); if (api.T && api.T.crater) api.T.crater(x, y, 4);
       if (m) { made++; u._minions.push(m); } });
-    if (made) { api.text(u.x, head(u) - 12, 'RISE!', '#d8a0ff', 1.2); api.S.play('thud'); }
+    if (made) { act(u, 'ud_lraise', 1.5, { hit: 0.12 }); api.text(u.x, head(u) - 12, 'RISE!', '#d8a0ff', 1.2); api.S.play('thud'); }
     else lichRay(api, u, tg, tier); // the field is full of its dead already: another ray instead
   };
   AB.u_lich_spell = (api, u, t, tier) => {

@@ -182,35 +182,36 @@
     const v = api.nearest(u, foes(api, u));
     if (v) EC.pocket(api.B, u, 1, v.x, v.y, top(v));
     u.invis = T >= 3 ? 4 : 3; u.tgt = null; u.retarget = 0; api.FX.smoke(u.x, u.y - 6); api.FX.smoke(u.x + 3, u.y - 4);
-    if (T >= 2) api.mend(u, u, 0.15);
+    if (T >= 2) api.mend(u, u, 0.15); if (G.Moves) G.Moves.act(u, 'gob_pinch', 0.6, { hit: 0.1 });
   };
   AB.econ_bonuspay = (api, u, t, T) => {
-    const k = T >= 2 ? 1.35 : 1.25, d = T >= 2 ? 5 : 4;
+    const k = T >= 2 ? 1.35 : 1.25, d = T >= 2 ? 5 : 4; if (G.Moves) G.Moves.act(u, 'hu_payout', 0.85, { hit: 0.34 });
     for (const v of api.allies(u)) if (v.alive && api.dist(u, v) < 85) { api.buff(v, 'aspd', k, d); if (T >= 3) api.buff(v, 'armor', 10, d); if (api.FX.sparkle) api.FX.sparkle(v.x, v.y - top(v), '#ffd23a', 3); }
     if (api.FX.ring) api.FX.ring(u.x, u.y, 85, '#ffd23a');
     api.S.play('coin');
   };
   AB.econ_mark = (api, u, t, T) => {
     const es = foes(api, u), ground = es.filter((v) => !api.flying(v)), v = toughest(ground.length ? ground : es); if (!v) return;
-    u.econMark = { v, t: 8, paid: false }; u.tgt = v; u.retarget = 4;
+    u.econMark = { v, t: 8, paid: false }; u.tgt = v; u.retarget = 4; if (G.Moves) G.Moves.act(u, 'bt_mark', 1.05, { hit: 0.16 });
     api.buff(u, 'atk', T >= 2 ? 1.5 : 1.3, 6);
     if (api.FX.ring) api.FX.ring(v.x, v.y, (v.rad || 8) + 5, '#ff4a3a');
     if (T >= 3) api.shoot(u, v, { kind: 'rock', dmg: u.atk * u.ap * 0.6, speed: 220, arc: 16, onHit: (a2, tt) => { if (tt && tt.alive) a2.stun(tt, 1.5); } }); // the bola
   };
   AB.econ_debt = (api, u, t, T) => {
-    const v = toughest(foes(api, u).filter((x) => api.dist(u, x) < 170)) || t; if (!v || !v.alive) return;
+    const v = toughest(foes(api, u).filter((x) => api.dist(u, x) < 170)) || t; if (!v || !v.alive) return; if (G.Moves) G.Moves.act(u, 'lend_debt', 0.85, { hit: 0.14 });
     api.shoot(u, v, { kind: 'bolt', color: GOLD, size: 4, dmg: u.atk * u.ap * 2.2, speed: 170, arc: 18, aoe: T >= 3 ? 22 : 0,
       onHit: (a2, tt) => { const h = tt || v; if (h && h.alive) a2.stun(h, T >= 2 ? 1.5 : 1); if (h && a2.FX.sparkle) a2.FX.sparkle(h.x, h.y - top(h), '#ffd23a', T >= 3 ? 10 : 5); } });
     api.S.play('coin');
   };
   AB.econ_hire = (api, u, t, T) => {
-    const n = T >= 3 ? 3 : 2;
+    const n = T >= 3 ? 3 : 2; if (G.Moves) G.Moves.act(u, 'hu_hire', 0.75, { hit: 0.16 });
     for (let i = 0; i < n; i++) { const a = (i / n) * Math.PI * 2 + api.R() * 0.6, d = 14 + api.R() * 8;
       const m = api.summon(u, 'econ_sellsword', T, u.x + Math.cos(a) * d + u.face * 8, u.y + Math.sin(a) * d * 0.7);
       if (m) { if (api.FX.sparkle) api.FX.sparkle(m.x, m.y - 10, '#ffd23a', 5); api.FX.smoke(m.x, m.y - 4); } }
     api.FX.text(u.x, u.y - top(u) - 8, 'Hired!', '#ffd23a', 1); api.S.play('coin');
   };
   AB.econ_coinburst = (api, u, t, T) => {
+    if (G.Moves) G.Moves.act(u, 'cg_burst', 1.05, { hit: 0 });
     const r = T >= 3 ? 54 : T >= 2 ? 46 : 38;
     api.explode(u.x, u.y, r, u.atk * u.ap * 1.5, u, { knock: 70 });
     if (api.FX.sparkle) for (let i = 0; i < 12; i++) { const a = (i / 12) * Math.PI * 2; api.FX.sparkle(u.x + Math.cos(a) * r * 0.6, u.y + Math.sin(a) * r * 0.35, '#ffd23a', 2); }

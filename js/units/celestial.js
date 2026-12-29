@@ -956,6 +956,7 @@ keenAcid: true, sweep: 'swipe', softFlash: true, // (keenAcid: its acid eats a s
   // --- Gibbering Mouther ---
   ABI.gibber = (api, u, t, tier) => {
     const r = [36, 44, 54][tier - 1], d = [0.7, 1.0, 1.3][tier - 1];
+    if (G.Moves) G.Moves.act(u, 'mo_gibber', 0.9, { loop: [0.46, 0.74, 0.34], hit: 0.12, out: 0.35 }); // (all its mouths at once: js/moves/aberrations.js)
     api.FX.ring(u.x, u.y, r, '#d880a0'); api.text(u.x, u.y - 22, '!?#@', '#ff9ad8', 0.9); api.S.play('roar');
     for (const v of api.enemies(u)) if (api.gap(u, v) < r + v.rad && !api.flying(v)) { C.stun(api, v, d); if (tier >= 3) C.status(api, v, 'poison', 4, C.ap(u) * 0.3, u); }
   };

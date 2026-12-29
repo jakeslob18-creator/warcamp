@@ -35,6 +35,7 @@
   const OPEN = P0({ R: [6, 10, 6, 7.4, 11.4, 9.6, 1.4, 0.2, 1.2, 1], L: [6, 10, 6, 7.4, 11.4, 9.6, 1.4, 0.2, 1.2, 1], b: [0, 0, 1], sp: [0.34], fy: [0.7] });
   const SIP = P0({ R: [5, 9, 4.6, 4, 10.2, 3, 0.5, -0.3, -1, 0.4], L: [8.4, 6.8, 5, 10.4, 5.2, 3.4, 0.6, -0.5, -1, 0.3], b: [0, 0, -1.4], sp: [-0.14], ft: [0.42], fy: [1] });
   const CLEAN = [6.4, 7.8, 8.4, 5, 7.6, 13.4, -0.15, -1, 0.5, 0.2];
+  const OWN = (E.HermitMoves = { P0, mixP, REST, COIL, REACH, SNIP, TUCKED, OPEN, m: {} }).m; // (blows of its own by p.var: js/moves/aberrations.js)
   const NLEAP = 14, NSIP = 8, NHIDE = 12, NBORN = 10, HIT = 0.32, TURN = 0.4, BORN = 0.65, RIDE = 1.15; // (pictures of each; how far the leap's own clock has run when it strikes (js/units/celestial.js); seconds: one turn over in the air, how long it takes to come out of a victim, how long it stays on a head)
 
   const paint = (V, p, T, key) => {
@@ -44,7 +45,7 @@
     else if (act === 'hide') { const i = Math.floor(s * NHIDE); if (i < 5) P = mixP(REST, TUCKED, (i + 1) / 5); else { P = Object.assign({}, TUCKED); peek = [0, 0.15, 0.6, 1, 0.85, 1, 0.3][i - 5]; wig = i & 1; P.sr = [[0, 0, 0.05, 0.08, 0.08, 0.08, 0.02][i - 5]]; } }
     else if (born) { k *= 0.5 + 0.5 * S1(s / 0.42); const w = S0(s * 40) * 0.16 * (1 - S1((s - 0.3) / 0.2)); P = s < 0.42 ? P0(Object.assign({}, TUCKED, { sr: [w], sp: [0.05 + 0.5 * (1 - S1(s / 0.4))] })) : s < 0.66 ? mixP(TUCKED, OPEN, S1((s - 0.42) / 0.2)) : mixP(OPEN, REST, S1((s - 0.74) / 0.24)); P.fy = [0]; }
     else if (dead) P = REST;
-    else if (p.k != null) P = track(BLOW, s);
+    else if (p.k != null) P = track((p.var && OWN[p.var]) || BLOW, s);
     else if (mv) P = WALK;
     const ws = n === 'e' ? 0 : 0.2, st = mv ? H.ph * PI / 2 : 0, t = idl ? H.L.t : 0, br = idl ? 0.3 * S0(a * 2) : 0;
     if (mv && P === WALK) P = Object.assign({}, WALK, { sr: [0.15 * S0(st - 0.8)], sp: [0.13 + 0.07 * S0(st * 2 - 0.5)], s: [0, 0.8 * S0(st - 0.8), 0.45 * Math.abs(S0(st - 0.4))], yw: [ws + 0.07 * S0(st)], R: upR.map((v, i) => v + (i === 5 ? 0.6 * S0(st * 2 + 1) : i === 4 ? 0.5 * S0(st) : 0)), L: upL.map((v, i) => v + (i === 5 ? 0.6 * S0(st * 2 + 2.4) : i === 4 ? -0.5 * S0(st) : 0)) });

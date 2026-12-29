@@ -1318,10 +1318,11 @@
   const stun = (v, s) => { if (v.alive && !v.stunImm) v.stun = Math.max(v.stun || 0, s); };
   const near = (api, u, x, y, r) => api.enemies(u).filter((v) => !api.flying(v) && Math.hypot(v.x - x, v.y - y) < r + v.rad);
   // leap onto v; onLand runs once the unit touches down
-  function leapTo(api, u, v, onLand, hgt = 100) {
+  const act = (u, v, dur, o) => { if (G.Moves) G.Moves.act(u, v, dur, o); }; // (what it is seen to do: js/moves.js, js/moves/beasts.js)
+  function leapTo(api, u, v, onLand, hgt = 100, look = 'be_leap') {
     const dx = v.x - u.x, dy = v.y - u.y; u.vx = dx * 2.2; u.vy = dy * 2.2; u.z = 1; u.vz = hgt; u.face = Math.sign(dx) || u.face;
     api.channel(u, 1.5, (api2, uu, dt, el) => { if (uu.z <= 0 && el > 0.02 && !uu._landed) { uu._landed = true; if (onLand) onLand(); uu.channel.t = 0; } });
-    u._landed = false;
+    u._landed = false; if (look) act(u, look, hgt / 160 + 0.34, { hit: hgt / 160 }); // (down on it just as it lands)
   }
   // charge in a line; hits each enemy once
   function charge(api, u, t, o) {
@@ -1333,17 +1334,18 @@
       if (api.R() < 0.6) api.FX.dust(uu.x, uu.y, 2);
       if (api.T.trample && api.R() < 0.3) api.T.trample(uu.x, uu.y, uu.rad * 0.6, 0.3);
       for (const v of api.enemies(uu)) if (!hit.has(v) && !api.flying(v) && api.gap(uu, v) < uu.rad + v.rad + 4) {
-        hit.add(v); if (o.horns && uu._gore && uu._gore.hit == null) uu._gore.hit = api.B.time; api.damage(uu, v, uu.atk * uu.ap * (v === t ? o.dmg : o.dmg * 0.6), { knock: o.knock });
+        hit.add(v); if (o.horns && uu._gore && uu._gore.hit == null) uu._gore.hit = api.B.time; if (o.look && !uu._toss) { uu._toss = true; act(uu, o.look, 0.52, { hit: 0.22, t0: api.B.time - 0.19 }); } /* (up with it) */ api.damage(uu, v, uu.atk * uu.ap * (v === t ? o.dmg : o.dmg * 0.6), { knock: o.knock });
         if (o.stun && v === t) stun(v, o.stun);
         if (v === t && v.rad >= uu.rad * 0.75 && uu.channel) { end = Math.min(end, el + 0.1); uu.channel.t = Math.min(uu.channel.t, 0.1); } // (it comes to a stand at the one it was after, unless that one is far smaller: it used to push it on before it)
       }
       if (el >= end - dt * 1.5 && o.onEnd && !uu._chEnd) { uu._chEnd = true; o.onEnd(hit); }
     });
-    u._chEnd = false;
+    u._chEnd = u._toss = false; if (o.look) act(u, o.look, o.dur, { loop: [0.2, 0.38, 0.36], hit: 0.08, out: 0.4 });
   }
 
   AB.howl = (api, u, t, tier) => {
-    const r = 65 + tier * 8; api.FX.ring(u.x, u.y, r, '#cfc8ff'); // (a little less than the War-Drummers give, whose whole trade it is: it was +40% for up to 6 s over 110 px, from a common that also bites) api.S.play('roar');
+    const r = 65 + tier * 8; act(u, 'be_howl', 0.82, { hit: 0.2 }); api.FX.ring(u.x, u.y, r, '#cfc8ff'); // (a little less than the War-Drummers give, whose whole trade it is: it was +40% for up to 6 s over 110 px, from a common that also bites)
+    api.S.play('roar');
     for (const v of api.allies(u)) if (api.dist(u, v) < r) { api.buff(v, 'aspd', 1.25, 4); if (tier >= 2) { api.buff(v, 'spd', 1.25, 4); api.buff(v, 'atk', 1.1, 4); } }
     if (tier >= 3) for (const e of near(api, u, u.x, u.y, 60)) { if (api.fear ? api.fear(u, e, 0.7) : (stun(e, 0.7), true)) api.text(e.x, e.y - e.spr.h - 8, 'feared', '#d8c8ff', 0.8); } // (a fear: shrugged off by much rarer foes)
   };
@@ -1358,17 +1360,17 @@
       api.FX.sparkle(v.x, v.y - 6, '#9acc40', 5);
     }, 70);
   };
-  AB.tusk_charge = (api, u, t, tier) => { if (!t) return; charge(api, u, t, { speed: 230, dur: tier >= 3 ? 0.6 : 0.45, dmg: tier >= 3 ? 2.5 : 1.8, knock: 70, stun: tier >= 2 ? 0.9 : 0 }); };
+  AB.tusk_charge = (api, u, t, tier) => { if (!t) return; charge(api, u, t, { speed: 230, dur: tier >= 3 ? 0.6 : 0.45, dmg: tier >= 3 ? 2.5 : 1.8, knock: 70, stun: tier >= 2 ? 0.9 : 0, look: 'be_charge' }); };
   AB.gore_charge = (api, u, t, tier) => {
     if (!t) return;
     u._gore = { t0: api.B.time, hit: null }; // (head down, horns first: js/eight.js goreAt)
     charge(api, u, t, { speed: 280, dur: tier >= 2 ? 0.7 : 0.55, dmg: tier >= 2 ? 2.6 : 2.2, knock: 90, stun: tier >= 3 ? 1.5 : 1, horns: 1,
-      onEnd: () => { if (u._gore && u._gore.hit == null) u._gore = null; if (tier < 3) return; u._gore = null; u.swing = 0.3; api.B.shake = Math.max(api.B.shake, 7); if (api.T.crater) api.T.crater(u.x + u.face * 10, u.y, 9); api.FX.dust(u.x + u.face * 10, u.y, 18); api.FX.ring(u.x + u.face * 10, u.y, 34, '#d8b070'); api.S.play('boom');
+      onEnd: () => { if (u._gore && u._gore.hit == null) u._gore = null; if (tier < 3) return; u._gore = null; u.swing = 0.3; act(u, 'mi_fell', 0.56, { hit: 0.09 }); api.B.shake = Math.max(api.B.shake, 7); if (api.T.crater) api.T.crater(u.x + u.face * 10, u.y, 9); api.FX.dust(u.x + u.face * 10, u.y, 18); api.FX.ring(u.x + u.face * 10, u.y, 34, '#d8b070'); api.S.play('boom');
         for (const e of near(api, u, u.x + u.face * 10, u.y, 34)) api.damage(u, e, u.atk * u.ap * 1.4, { knock: 50 }); } });
   };
   AB.web = (api, u, t, tier) => {
     if (!t) return;
-    const d = api.dist(u, t), fl = Math.max(0.15, d / 200);
+    const d = api.dist(u, t), fl = Math.max(0.15, d / 200); act(u, 'sp_web', 0.62, { hit: 0.12 });
     api.shoot(u, t, { kind: 'rock', dmg: u.atk * 0.5, speed: 200, arc: 10 });
     api.channel(u, fl + 0.05, (api2, uu, dt, el) => {
       if (el < fl || uu._webbed) return; uu._webbed = true;
@@ -1378,14 +1380,14 @@
     u._webbed = false;
   };
   AB.ferocious_roar = (api, u, t, tier) => {
-    api.buff(u, 'armor', 25, 4); api.buff(u, 'atk', 1.4, 4); api.FX.ring(u.x, u.y, 26, '#ff9a4a'); api.S.play('roar'); u.swing = 0.4;
+    api.buff(u, 'armor', 25, 4); api.buff(u, 'atk', 1.4, 4); api.FX.ring(u.x, u.y, 26, '#ff9a4a'); api.S.play('roar'); u.swing = 0.4; act(u, 'be_roar', 0.95, { hit: 0.2 });
     if (tier >= 2) for (const e of near(api, u, u.x, u.y, 24)) stun(e, 0.9);
     if (tier >= 3) api.mend(u, u, 0.25);
   };
   AB.maul = (api, u, t, tier) => {
     if (!t) return;
     if (tier >= 2) { for (const e of near(api, u, u.x, u.y, 26)) stun(e, 0.6); api.FX.ring(u.x, u.y, 26, '#f0e0b0'); api.S.play('roar'); }
-    let hits = 0;
+    let hits = 0; act(u, 'be_maul', 1.05, { hit: 0.525 }); // (its three blows are at 0.2, 0.5 and 0.8 s)
     api.channel(u, 0.95, (api2, uu, dt, el) => {
       uu.face = Math.sign(t.x - uu.x) || uu.face;
       if (el > 0.2 + hits * 0.3 && hits < 3) {
@@ -1398,7 +1400,7 @@
     });
   };
   AB.desperate_flurry = (api, u, t, tier) => {
-    if (!t) return; const n = tier >= 3 ? 5 : tier >= 2 ? 4 : 3; let hits = 0;
+    if (!t) return; const n = tier >= 3 ? 5 : tier >= 2 ? 4 : 3; let hits = 0; if (G.Moves) G.Moves.act(u, 'hu_flurry', 0.12 * n + 0.1, { loop: [0.35, 0.65, 0.24], hit: 0.05, out: 0.2, ch: null });
     api.channel(u, 0.12 * n + 0.1, (api2, uu, dt, el) => {
       if (el > 0.05 + hits * 0.12 && hits < n) { hits++; uu.swing = 0.1; uu.face = Math.sign(t.x - uu.x) || uu.face;
         if (t.alive && api.gap(uu, t) < uu.range + uu.rad + t.rad + 8) { api.damage(uu, t, uu.atk * uu.ap * 0.7, {}); if (tier >= 3) status(api, t, 'poison', 2, uu.atk * 0.1, uu); } }
@@ -1419,7 +1421,7 @@
   AB.mist_bite = (api, u, t, tier) => {
     const es = api.enemies(u).filter((e) => !api.flying(e)).sort((a, b) => a.hp - b.hp);
     const v = es[0] || t; if (!v) return;
-    u.invis = 0.9; api.S.play('swish');
+    u.invis = 0.9; api.S.play('swish'); if (G.Moves) G.Moves.act(u, 'ud_vmist', 1.6, { hit: 0.56 });
     api.channel(u, 0.75, (api2, uu, dt, el) => {
       if (el < 0.55) { if (api.R() < 0.6) api.FX.smoke(uu.x + (api.R() - 0.5) * 10, uu.y - api.R() * 12); return; }
       if (uu._bit) return; uu._bit = true;
@@ -1435,7 +1437,7 @@
     u._bit = false;
   };
   AB.blizzard = (api, u, t, tier) => {
-    const r = tier >= 2 ? 66 : 52; api.FX.ring(u.x, u.y, r, '#cfeeff'); api.S.play('roar'); if (api.aoeLand) api.aoeLand(u, 'burst', 0.7); else u.swing = 0.4; api.B.shake = Math.max(api.B.shake, 4);
+    const r = tier >= 2 ? 66 : 52; api.FX.ring(u.x, u.y, r, '#cfeeff'); api.S.play('roar'); if (api.aoeLand) api.aoeLand(u, 'burst', 0.7); else u.swing = 0.4; act(u, 'ye_storm', 1.1, { hit: 0.16 }); api.B.shake = Math.max(api.B.shake, 4);
     for (let i = 0; i < 24; i++) { const a = api.R() * 6.283, d = api.R() * r; api.FX.sparkle(u.x + Math.cos(a) * d, u.y + Math.sin(a) * d * 0.5, '#e8f8ff', 1); }
     for (const e of near(api, u, u.x, u.y, r)) {
       api.damage(u, e, u.atk * u.ap * (tier >= 2 ? 1.5 : 1.2), { type: 'frost' });
@@ -1494,8 +1496,9 @@
       return v0 && api.dist(u, v0) < 90 ? v0 : es.filter((e) => api.dist(u, e) < 90).sort((a, b) => api.dist(u, a) - api.dist(u, b))[0]; };
     const v = pick(); if (!v) return;
     const big = v.rad > u.rad * 1.3, dur = tier >= 2 ? 1.4 : 1.1, ticks = tier >= 2 ? 5 : 4, mul = (tier >= 3 ? 3.4 : tier >= 2 ? 3 : 2.4) / ticks;
-    const roll = (uu) => {
+    const roll = (uu, after) => {
       api.S.play('roar'); api.text(v.x, v.y - v.spr.h - 8, 'DEATH ROLL', '#e8d8a0', 0.9);
+      act(uu, 'cr_roll', dur, { hit: after ? 0.01 : 0.16, loop: [0.56, 0.7, 0.4], out: 0.4 }); // (after: it has just lunged at it, and has it)
       // they roll about their long axis together (js/motion.js rollFor), not a fan-spin of the picture
       stun(v, dur + 0.15); uu.rollFor = dur; uu.rollRate = 11; if (!big) { v.rollFor = dur; v.rollRate = 11; }
       let n = 0, dealt = 0, half = 0;
@@ -1517,12 +1520,12 @@
     const reach = () => api.gap(u, v) <= u.range + u.rad + v.rad + 4;
     if (reach()) { roll(u); return; }
     // a quick lunge across the gap, jaws first
-    u.face = Math.sign(v.x - u.x) || u.face; api.S.play('swish');
+    u.face = Math.sign(v.x - u.x) || u.face; api.S.play('swish'); act(u, 'cr_roll', 0.9, { hit: 0.4 });
     api.channel(u, 0.45, (a2, c, dt, el) => {
       if (c._rolled || !v.alive) return;
       const dx = v.x - c.x, dy = v.y - c.y, d = Math.hypot(dx, dy) || 1, sp = 230 * dt;
       if (d > c.rad + v.rad + 3) { c.x += dx / d * Math.min(sp, d - c.rad - v.rad); c.y += dy / d * Math.min(sp, d - c.rad - v.rad); clampXY(c); c.moving = true; c.anim += dt * 14; }
-      if (reach() || el > 0.4) { c._rolled = true; if (reach()) roll(c); }
+      if (reach() || el > 0.4) { c._rolled = true; if (reach()) roll(c, true); }
     });
     u._rolled = false;
   };
@@ -1540,13 +1543,13 @@
         api.damage(c, e, c.atk * c.ap * (tier >= 3 ? 1.8 : 1.5), { knock: 70 });
         if (tier >= 3 && e.alive && (e.wrad || e.rad) < 14 && !e.stunImm) { const a = Math.atan2(e.y - c.y, e.x - x); e.vx = Math.cos(a) * 80; e.vy = Math.sin(a) * 50; e.vz = 140; e.z = 1; stun(e, 1); } }
     };
-    let beats = 0;
+    let beats = 0; act(u, 'ap_beat', 0.56, { hit: 0.28 }); // (fist and fist and fist, and it gathers itself for the leap)
     api.channel(u, 0.62, (a2, c, dt, el) => {
       if (el > beats * 0.17 && beats < 3) { beats++; c.castVar = 'beat'; c.swing = 0.13; api.FX.ring(c.x + c.face * 4, c.y + 0.5, 8 + beats * 3, '#e8dcc0', c.spr.h * 0.55); }
       if (el >= 0.56 && !c._apeLeap) { c._apeLeap = true; c.castVar = null;
         const v = t && t.alive && !api.flying(t) && api.dist(c, t) < 150 ? t : near(api, c, c.x, c.y, 150).sort((a, b) => api.dist(c, a) - api.dist(c, b))[0];
         const w = v ? null : api.skyPrey(c, 150); if (w) { api.S.play('whoosh'); api.skyLeap(c, w, null, [1.12, 7]); api.channel(c, 1.6, (a3, uu, dt2, e2) => { if (uu.z <= 0 && e2 > 0.02 && !uu._landed) { uu._landed = true; pound(uu); uu.channel.t = 0; } }); c._landed = false; if (api.aoe) api.aoe(c, 'slam', 0.8); } // (nobody left on the ground: up at one that flies, and down with it, js/battle.js skyLeap)
-        else if (v && api.dist(c, v) > c.rad + v.rad + 6) { leapTo(api, c, v, () => pound(c), 110); if (api.aoe) api.aoe(c, 'slam', 0.8); } /* (both fists over its head all through the leap) */ else pound(c); }
+        else if (v && api.dist(c, v) > c.rad + v.rad + 6) { leapTo(api, c, v, () => pound(c), 110, null); if (api.aoe) api.aoe(c, 'slam', 0.8); } /* (both fists over its head all through the leap) */ else pound(c); }
     });
     u._apeLeap = false;
   };
@@ -1563,9 +1566,9 @@
       if (last) { stun(v, tier >= 3 ? 0.4 : 0.7);
         if (tier >= 2) { api.FX.ring(v.x, v.y, 28, '#8acc40'); for (const e of near(api, c, v.x, v.y, 28)) if (e !== v) status(api, e, 'poison', 4, c.atk * 0.22, c); } }
     };
-    if (tier < 3) { sting(u, 2, true); return; }
+    if (tier < 3) { sting(u, 2, true); act(u, api.flying(v) ? 'sc_high' : 'sc_venom', 0.62, { hit: 0.1 }); return; } // (at what flies: straight up)
     stun(v, 1.5); api.text(v.x, v.y - v.spr.h - 8, 'SEIZED', '#e8d8a0', 0.9); u.swing = 0.2; u.atkVar = null;
-    let n = 0;
+    let n = 0; act(u, 'sc_three', 1.2, { hit: 0.6 }); // (its stings are at 0.3, 0.6 and 0.9 s)
     api.channel(u, 1.2, (a2, c, dt, el) => {
       if (!v.alive) { if (c.channel) c.channel.t = 0; return; }
       if (el >= 0.3 + n * 0.3 && n < 3) { n++; sting(c, 1.1, n === 3); }

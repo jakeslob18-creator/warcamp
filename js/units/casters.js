@@ -82,7 +82,7 @@
   AB.tempest_twister = (api, u, t, T) => {
     const foes = visibleFoes(api, u).filter((v) => !api.flying(v));
     const [c] = cluster(foes.length ? foes : visibleFoes(api, u), 30); const tg = c || t; if (!tg) return;
-    const big = T >= 2, n = T >= 3 ? 2 : 1, AP = u.atk * ap(u);
+    const big = T >= 2, n = T >= 3 ? 2 : 1, AP = u.atk * ap(u); if (G.Moves) G.Moves.act(u, 'hu_twister', 0.88, { hit: 0.12 });
     for (let i = 0; i < n; i++) {
       const ox = i ? (Math.random() - 0.5) * 50 : 0, oy = i ? (Math.random() < 0.5 ? -1 : 1) * (18 + Math.random() * 14) : 0;
       // it touches down a little short of them and wanders in
@@ -130,7 +130,7 @@
     const n = T >= 3 ? 3 : T >= 2 ? 2 : 1, pw = T >= 3 ? 1.2 : 1, used = [];
     const castOne = () => { const foes = visibleFoes(api, u); if (!foes.length) return; let s = pickSpell(api, u, foes, used);
       while (s && !SPELLS[s](api, u, pw, foes)) { used.push(s); s = pickSpell(api, u, foes, used); }
-      if (s) used.push(s); { const q = api.castPt(u); api.FX.sparkle(q.x, q.y - q.z, '#e8d8ff', 5); } api.castFlash(u, '#d8c0ff', 9); u.swing = 0.2; };
+      if (s) used.push(s); { const q = api.castPt(u); api.FX.sparkle(q.x, q.y - q.z, '#e8d8ff', 5); } api.castFlash(u, '#d8c0ff', 9); u.swing = 0.2; if (G.Moves && s) G.Moves.act(u, { fireball: 'el_am_fire', chain: 'el_am_bolt', tornado: 'el_am_wind', frost: 'el_am_frost' }[s], n > 1 && used.length < n ? 0.5 : 0.72, { hit: 0.12 }); };
     castOne();
     if (n > 1) { let k = 1; api.channel(u, 0.5 * (n - 1) + 0.05, (api, u, dt, el) => { u.swing = Math.max(u.swing || 0, 0.12); if (k < n && el >= 0.5 * k) { k++; castOne(); } }); }
   };
@@ -143,7 +143,7 @@
     u.x = Math.max(X0, Math.min(X1, u.x + (ax / d) * D * 0.7 + home * D * 0.5)); u.y = Math.max(Y0, Math.min(Y1, u.y + (ay / d) * D * 0.5));
     u.invis = T >= 3 ? 3.5 : T >= 2 ? 3 : 2.5; u.blinkCD = 10; api.S.play('whoosh'); if (u._soar) { u._soar.on = false; u._soar.t = 1; }
     for (const v of api.enemies(u)) if (v.tgt === u) { v.tgt = null; v.retarget = 0; }
-    api.FX.sparkle(u.x, u.y - u.alt - u.spr.h * 0.5, '#c8a8ff', 8); api.text(u.x, u.y - u.alt - u.spr.h - 8, 'Blink', '#d8c8ff', 0.9);
+    api.FX.sparkle(u.x, u.y - u.alt - u.spr.h * 0.5, '#c8a8ff', 8); api.text(u.x, u.y - u.alt - u.spr.h - 8, 'Blink', '#d8c8ff', 0.9); if (G.Moves) G.Moves.act(u, 'el_am_blink', 0.5, { hit: 0.12 });
   }
   // ---------- ...and he flies as he pleases: up and across the field in a high curve to a place he likes better (out of the melee's way,
   // his foes in range), casting all the while, then he sinks and hangs there a moment. Whoever closes in on him sends him off at once ----------

@@ -19,7 +19,7 @@
   const FL = { gum: '#8e3a52', gumL: '#b45a74', flesh: '#d65a78', fleshD: '#8a2c48', fleshL: '#ff9ab0', deep: '#0e0306', dark: '#200810', wall: '#3a0e1c', rib: '#5a1a2c', bone: '#f4ecd8', boneD: '#b8a47c', ink: '#1a0c08' };
   function paint(o) {
     const g0 = o.g || 1.5, u = (v) => Math.round(v * g0), T = o.T || 1, art = G.chestArt(o.gi, g0), BW = art.body.width, BH = art.body.height, LH = art.lid.height, LY = art.LY, ov = LH - LY, lo = u(o.lo || 0), hi = u(o.hi || 0), up = Math.max(lo, hi);
-    const ML = u(9), MR = u(17), MT = up + 2, W = ML + BW + MR, H = MT + LY + BH + u(1), [c, g] = A.canvas(W, H), X0 = ML + u(o.dx || 0), Y0 = MT + LY; // (X0, Y0: the rim's left end)
+    const tx = o.tg && o.tg.length ? Math.max(...o.tg.map((q) => q[0])) : 0, ty = o.tg && o.tg.length ? Math.max(...o.tg.map((q) => q[1])) : 0, ML = u(9), MR = u(Math.max(17, tx - 7)), MT = up + 2, W = ML + BW + MR, H = MT + LY + BH + u(Math.max(1, ty - 8)), /* (room for the whole of its tongue) */ [c, g] = A.canvas(W, H), X0 = ML + u(o.dx || 0), Y0 = MT + LY; // (X0, Y0: the rim's left end)
     const px = (x, y, w, h, col) => { g.fillStyle = col; g.fillRect(x, y, w, h); }, dy = (x) => Math.round(lo + (hi - lo) * Math.max(0, Math.min(1, x / (BW - 1)))), th = g0 < 1.3 ? 1 : 2;
     const open = up > 0, gapAt = (x) => dy(x) - ov; // (rows of dark between the jaws; ov: how far the shut lid's lip hangs over the box)
     if (open) { // the maw: its walls bulge in between the jaws, black at the back, ridged flesh under the lid
@@ -104,6 +104,7 @@
   G.ABILITIES.mimic_gulp = (api, u, t, tier) => {
     const v = t && t.alive && !t.gone ? t : null; if (!v) return;
     const d = api.dist(u, v), reach = u.range + u.rad + v.rad + 10;
+    if (G.Moves) G.Moves.act(u, d <= reach ? 'mi_gulp' : 'mi_lick', d <= reach ? 1.3 : 0.9, { hit: 0.1 }); // (js/moves/aberrations.js)
     if (d <= reach) { u.swing = 0.3; if (api.swallow) api.swallow(u, v); else api.damage(u, v, u.atk * (tier >= 2 ? 2.4 : 2), { knock: 30 }); return; }
     // out of reach: the tongue lashes out (and at T3 drags the prey in)
     api.damage(u, v, u.atk * 1.3, {}); api.text(v.x, v.y - 18, 'lick!', '#ff8aa0', 0.9);

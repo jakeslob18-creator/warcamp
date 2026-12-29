@@ -37,7 +37,9 @@
       if (q > bs) { bs = q; best = a; } }
     return best; }
   // which way the rider has to turn in the saddle to shoot at v (u.castVar: the picture of the shot, js/eight): ahead, back over the tail, or to one side
-  function aim(u, r, v) { if (!u.saddle) { u.castVar = 'ahead'; return; } const d = wrap(Math.atan2(v.y - u.y, v.x - u.x) - r.a), q = Math.abs(d); u.castVar = q < 0.95 ? 'ahead' : q > 2.2 ? 'back' : d > 0 ? 'right' : 'left'; }
+  // and how he shoots (js/moves/elves.js): low along the horse's neck at one who is close, up in the stirrups at one far off, bent right back at what flies; the volleys to one side and the other by turns. Every other shot or so is the plain one
+  const HOW = (u, r, v) => { if (u._vol) return u._vol.n % 2 ? '_vol' : '_vol2'; if ((v.alt || 0) + (v.z || 0) > 10) return '_sky'; if ((u.swing || 0) > (r.sw || 0) + 0.02) r.k = (r.k || 0) + 1; r.sw = u.swing || 0; const g = Math.hypot(v.x - u.x, v.y - u.y) - v.rad - u.rad; return (r.k || 0) % 3 === 2 ? '' : g < u.range * 0.4 ? '_low' : g > u.range * 0.68 ? '_high' : ''; };
+  function aim(u, r, v) { const how = HOW(u, r, v); if (!u.saddle) { u.castVar = 'ahead' + how; return; } const d = wrap(Math.atan2(v.y - u.y, v.x - u.x) - r.a), q = Math.abs(d); u.castVar = (q < 0.95 ? 'ahead' : q > 2.2 ? 'back' : d > 0 ? 'right' : 'left') + how; }
 
   G.PASSIVES.elf_outrider = {
     onStart(api, u) { u._rd = { a: u.face < 0 ? PI : 0, to: u.face < 0 ? PI : 0, v: 0, look: 0, wind: RD.wind, rest: 0, run: false, foes: [], pals: [], gap: 1e9, hunt: 1e9, at: { x: 0, y: 0, alive: true } }; u._vol = null; },

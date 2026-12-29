@@ -15,8 +15,8 @@
 
   // ---------- what it does with itself, in shares of its height: from pose to pose along a blow ----------
   // ln: bent on ahead; tw: the shoulders turned (+ the right one back); py: down into the knees; R L: its hands from the middle of the chest [ahead, its right, up];
-  // bd: the way the blade points, be: the way its edge looks; nod: the head; fR fL: the feet ahead of where they stand; jw: the jaws of all of them open
-  const REST = { ln: 0.3, tw: 0, py: 0, R: [0.16, 0.37, -0.42], L: [0.13, -0.37, -0.3], bd: [0.72, -0.3, -0.5], be: [0.5, 0, -0.8], nod: 0, fR: 0.02, fL: -0.02, jw: 0 };
+  // uR: its right foot off the ground; bd: the way the blade points, be: the way its edge looks; nod: the head; fR fL: the feet ahead of where they stand; jw: the jaws of all of them open
+  const REST = { ln: 0.3, tw: 0, py: 0, R: [0.16, 0.37, -0.42], L: [0.13, -0.37, -0.3], bd: [0.72, -0.3, -0.5], be: [0.5, 0, -0.8], nod: 0, fR: 0.02, fL: -0.02, uR: 0, jw: 0 };
   const P0 = (o) => Object.assign({}, REST, o), mixP = (a, b, t) => { const o = {}; for (const k in REST) o[k] = Array.isArray(REST[k]) ? REST[k].map((_, i) => lerp(a[k][i], b[k][i], t)) : lerp(a[k], b[k], t); return o; };
   const track = (L, s) => { let i = 0; while (i < L.length - 2 && L[i + 1][0] <= s) i++; const [a, P] = L[i], [b, R] = L[i + 1]; return mixP(P, R, clamp((s - a) / (b - a), 0, 1)); };
   const FIST = (() => { const back = P0({ ln: 0.02, tw: 0.6, py: 0.02, R: [-0.16, 0.32, 0.5], L: [0.24, -0.34, -0.24], bd: [0.8, -0.2, -0.35], nod: -0.14, fR: -0.05, fL: 0.06, jw: 0.5 }), hit = P0({ ln: 0.56, tw: -0.35, py: 0.07, R: [0.56, 0.12, -0.36], L: [-0.08, -0.42, -0.22], bd: [0.3, -0.7, -0.4], nod: 0.12, fR: 0.12, fL: -0.08, jw: 1 });
@@ -26,12 +26,14 @@
   const SLAM = (() => { const up = P0({ ln: -0.06, tw: 0, py: -0.02, R: [0.0, 0.3, 0.66], L: [0.0, -0.3, 0.62], bd: [0.05, -0.12, 0.98], be: [0.9, 0, 0.1], nod: -0.24, fR: 0.03, fL: 0.03, jw: 1 }), dn = P0({ ln: 0.62, tw: 0, py: 0.1, R: [0.5, 0.24, -0.34], L: [0.46, -0.26, -0.28], bd: [0.8, 0.1, -0.55], be: [0.5, 0, -0.85], nod: 0.06, fR: 0.05, fL: 0.05, jw: 1 });
     return [[0, REST], [0.24, Object.assign(mixP(REST, up, 0.8), { py: 0.05 })], [0.36, up], [0.44, Object.assign({}, up, { py: -0.04 })], [0.5, dn], [0.78, Object.assign({}, dn, { py: 0.11 })], [0.9, mixP(dn, REST, 0.55)], [1, REST]]; })();
 
+  const MORE = {}; G.BoneColossus = { move: (name, L) => { let last = REST; MORE[name] = L.map(([t, o]) => [t, (last = Object.assign({}, o ? last : REST, o))]); } }; // (moves by p.var: js/moves/undead.js; what a key doesn't name stays as the one before had it)
+
   // ---------- what it is packed with: where on a ball (golden spiral, shaken), how each lies, what it is ----------
   const PACK = (() => { const R = A.rng(4711), L = [], N = 74; for (let i = 0; i < N; i++) { const y = 1 - 2 * (i + 0.5) / N, r = Math.sqrt(1 - y * y), t = i * 2.399963 + (R() - 0.5) * 0.5; L.push({ d: [C0(t) * r, S0(t) * r, y], t: R() * TAU, l: 0.75 + R() * 0.6, k: i % 6 === 2 ? 'skull' : i % 6 === 4 ? 'rib' : 'bone', m: (R() * 4) | 0 }); } return L; })();
 
   const paint = (V, p, T, key) => {
     const h = HIGH[T - 1], t2 = T > 1, t3 = T > 2, H = clock(p), { mv, a, B: BL } = H, n = V.n, idl = H.L ? 1 : 0, bs = (d) => S0(a - d), s = p.s != null ? p.s : BL.s || 0;
-    const both = p.aoe && !/^(spin|slash|sweep|swipe)$/.test(p.aoe), reap = p.var === 'reap' || (p.aoe && !both); let P = both ? track(SLAM, s) : p.k != null || p.aoe || p.throw ? track(reap ? REAP : FIST, s) : REST; const shk = (BL.sh || 0) * 0.008 * h;
+    const both = p.aoe && !/^(spin|slash|sweep|swipe)$/.test(p.aoe), reap = p.var === 'reap' || (p.aoe && !both); let P = both ? track(SLAM, s) : p.k != null || p.aoe || p.throw ? track(p.var && MORE[p.var] ? MORE[p.var] : reap ? REAP : FIST, s) : REST; const shk = (BL.sh || 0) * 0.008 * h;
     if (V.back && P !== REST) { const w = n === 'n' ? 1 : 0.5, o = {}; for (const [q, z] of both ? [['R', 1], ['L', -1]] : reap ? [['L', -1]] : [['R', 1]]) { const v = P[q], k = S1((v[0] - 0.1) / 0.35) * w; o[q] = [v[0], lerp(v[1], z * Math.max(0.44, z * v[1]), k), v[2] + 0.1 * k]; } P = Object.assign({}, P, o); } // (going away from you it strikes out past its own back, where you see it)
     const K = stand(V, 1, { line: '#140e18', tl: n === 'e' ? 0.16 : undefined });
     const M0 = new Map(), mi = (c) => { let v = M0.get(c); if (v === undefined) M0.set(c, v = K.mi(c)); return v; }, M1 = new Map(), ink = (c) => { let v = M1.get(c); if (v === undefined) M1.set(c, v = K.ink(c)); return v; }; // (asked for every pixel: kept)
@@ -41,7 +43,7 @@
     // ---- where everything is ----
     const bob = mv ? Q.riseAt(p, 1, 0) * 0.5 : idl * 0.5 * H.br, sway = idl * 0.6 * (H.L && H.L.sw || 0) + (mv ? H.sw * 0.02 * h : 0), ln = P.ln + (mv ? 0.05 : 0) + idl * 0.015 * H.br, hipY = (0.35 - P.py) * h + bob, hips = [0, sway * 0.4, hipY], bk = 0.29 * h, chest = [S0(ln) * bk, sway * 0.8, hipY + C0(ln) * bk + shk];
     const tw = P.tw + (mv ? H.sw * 0.1 : idl * 0.03 * bs(0.7)), ct = C0(tw), st = S0(tw), up3 = norm([S0(ln * 0.8), 0, C0(ln * 0.8)]), fw3 = perp([ct, st, 0], up3), rt3 = cross(up3, fw3), at3 = (o, f, z, y) => add(add(add(o, fw3, f * h), rt3, z * h), up3, y * h), out = (f, z, y) => at3(chest, f, z, y);
-    const feet = [0, 1].map((i) => { const F = p.st && p.st.feet[i], z = (i ? -1 : 1) * 0.15 * h; return F ? [F.x, z, F.h, F.tilt || 0] : [(i ? P.fL : P.fR) * h, z, 0, 0]; });
+    const feet = [0, 1].map((i) => { const F = p.st && p.st.feet[i], z = (i ? -1 : 1) * 0.15 * h; return F ? [F.x, z, F.h, F.tilt || 0] : [(i ? P.fL : P.fR) * h, z, i ? 0 : P.uR * h, 0]; });
     const AX = [fw3, rt3, up3], SK = {};
 
     // a skull: n the way it looks, r its size; o.jaw: how far its jaw hangs, o.lit: the light in its sockets

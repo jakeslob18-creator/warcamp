@@ -69,7 +69,7 @@
     hit.forEach((v, i) => { const share = (i ? N.leap : 1) / els.length; els.forEach((el) => { if (!v.alive) return; api.damage(u, v, u.atk * u.ap * N.ray[T] * share, { type: EL[el].type, noStatus: true, noFire: true, knock: i ? 0 : 20, dust: el === 'acid' ? EL.acid.c[1] : null }); burst(api, v, el, !i); }); els.forEach((el) => touch(api, u, v, el, !i)); });
     api.FX.ring(u.x, u.y, 16, EL[els[0]].c[1]); api.S.play('zap'); if (els.includes('frost')) api.S.play('clank'); if (els.includes('acid') || els.includes('venom')) api.S.play('sizzle'); api.B.shake = Math.max(api.B.shake || 0, 2.5);
     u._wfT = 0.16; } // (its hide takes the next colour as the arm comes home)
-  AB.prismatic_wrath = (api, u, t) => { let done = false; u.swingKind = 'shot'; u.atkVar = null; u.swing = N.wind + 0.13; u.atkT = Math.max(u.atkT || 0, 0.6); // (drawn back, and loosed as the arm comes down: half way through the picture of the blow)
+  AB.prismatic_wrath = (api, u, t) => { let done = false; u.swingKind = 'shot'; u.atkVar = null; u.swing = N.wind + 0.13; u.atkT = Math.max(u.atkT || 0, 0.6); if (G.Moves) G.Moves.act(u, 'wf_wrath', 0.8, { hit: N.wind }); // (drawn back, and loosed as the arm comes down: half way through the picture of the blow)
     api.S.play('whoosh'); api.channel(u, N.wind + 0.12, (a2, u2, dt, el) => { const v = u2.tgt && u2.tgt.alive ? u2.tgt : t; if (v && v.alive && a2.faceTo) a2.faceTo(u2, v.x); if (!done && el >= N.wind) { done = true; loose(a2, u2, v); } }); if (u.channel && u.grounded > 0) u.channel.foot = true; };
 
   // ======================================================================================

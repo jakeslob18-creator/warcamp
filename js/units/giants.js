@@ -808,6 +808,8 @@
   // Redraws of existing giants, with their identity kept
   if (G.UNITS.forest_troll) Object.assign(G.UNITS.forest_troll, { cls: 'brawler', regen: 0.012, rad: 12, tameable: true, foot: [5, 'bare'],
     ability: Object.assign(G.UNITS.forest_troll.ability || {}, { desc: 'Knits flesh back together, healing 35%. Trolls also regenerate constantly, but burning or acid halves all their healing.' }) });
+  // Regenerate as js/battle.js has it (castGo 'regen'), to the letter, and he is seen to do it (js/moves/giants.js tr_knit)
+  G.ABILITIES.regen = (api, u, t, tier) => { if (G.Moves) G.Moves.act(u, 'tr_knit', 0.95, { hit: 0.44 }); api.mend(u, u, tier === 2 ? 0.45 : 0.35); u.wounds.length = 0; if (u.scars) { u.scars = u.scars.filter((s) => u.stuckW && u.stuckW.includes(s.w)); if (!u.scars.length) u.scars = null; } if (tier >= 3) api.mendOver(u, u, 0.05, 5); };
   if (G.UNITS.cyclops) Object.assign(G.UNITS.cyclops, { cls: 'brawler', rad: 17, tameable: true, foot: [8, 'bare'], passive: 'gi_cyclops_boulder',
     ability: Object.assign(G.UNITS.cyclops.ability || {}, { desc: 'Cracks the ground, launching nearby units. Between stomps it rips boulders out of the earth and hurls them.' }) });
 
@@ -820,35 +822,38 @@
   const boom = (api, x, y, r, col) => { api.FX.ring(x, y, r, col); api.FX.dust(x, y, Math.round(r / 2)); if (api.B) api.B.shake = Math.max(api.B.shake || 0, r / 6); };
 
   AB.gi_shield_bash = (api, u, t, tier) => {
-    if (!t) return; const dmg = u.atk * u.ap * (tier >= 2 ? 1.96 : 1.4);
+    if (!t) return; if (G.Moves) G.Moves.act(u, 'aa_bash', 0.5, { hit: 0.06 }); const dmg = u.atk * u.ap * (tier >= 2 ? 1.96 : 1.4);
     const hits = tier >= 3 ? near(api, u, u.x + u.face * 12, u.y, 18) : [t];
     for (const v of hits) { api.damage(u, v, dmg, { knock: 40 }); stun(v, tier >= 3 ? 1.6 : 1); }
     if (tier >= 2) api.buff(u, 'armor', 15, 4); api.S.play('clank'); api.FX.ring(t.x, t.y, 10, '#cfd4dc');
   };
   AB.gi_reform = (api, u, t, tier) => {
+    if (G.Moves) G.Moves.act(u, 'cl_reform', 1.1, { hit: 0.4 });
     api.mend(u, u, tier >= 3 ? 0.5 : tier >= 2 ? 0.4 : 0.3);
     if (tier >= 2) api.buff(u, 'armor', 20, 4);
     if (tier >= 3) for (const v of api.allies(u)) if (v !== u && api.dist(u, v) < 50) api.mend(u, v, 0.15);
     api.FX.ring(u.x, u.y, 18, '#c07a4a'); api.S.play('heal');
   };
   AB.gi_stone_slam = (api, u, t, tier) => {
-    if (!t) return; const dmg = u.atk * u.ap * (tier >= 2 ? 2.3 : 1.8), sd = tier >= 2 ? 1.4 : 1;
+    if (!t) return; if (G.Moves) G.Moves.act(u, 'sg_slam', 0.7, { hit: 0 }); /* (it has just landed: js/moves/constructs.js) */ const dmg = u.atk * u.ap * (tier >= 2 ? 2.3 : 1.8), sd = tier >= 2 ? 1.4 : 1;
     const hits = tier >= 3 ? near(api, u, t.x, t.y, 26) : [t];
     for (const v of hits) { api.damage(u, v, dmg, { knock: 30 }); stun(v, sd); }
     api.T.crater(t.x, t.y, tier >= 3 ? 12 : 6); boom(api, t.x, t.y, tier >= 3 ? 26 : 14, '#a8a8a0'); api.S.play('thud');
   };
   AB.gi_glacial_shell = (api, u, t, tier) => {
+    if (G.Moves) G.Moves.act(u, 'ic_shell', 0.8, { hit: 0 });
     api.buff(u, 'armor', tier >= 2 ? 35 : 25, 4);
     const r = tier >= 3 ? 60 : 44;
     for (const v of near(api, u, u.x, u.y, r)) { st(api, v, 'frost', 3, 1, u); if (tier >= 2) st(api, v, 'frost', 3, 1, u); if (tier >= 3) { st(api, v, 'frost', 3, 1, u); api.damage(u, v, u.atk * u.ap * 1.2, { type: 'frost' }); } }
     api.FX.ring(u.x, u.y, r, '#bfeaff'); api.FX.sparkle(u.x, u.y - 20, '#e8faff', 12); api.S.play('clank');
   };
   AB.gi_piston_barrage = (api, u, t, tier) => {
-    if (!t) return; const dur = tier >= 2 ? 1.5 : 1.2; let next = 0;
+    if (!t) return; const dur = tier >= 2 ? 1.5 : 1.2; let next = 0, last = tier < 2 || !G.Moves;
     api.channel(u, dur, (api, u, dt, el) => {
       const tg = u.tgt && u.tgt.alive ? u.tgt : null; if (!tg) return;
-      u.swing = 0.12; u.face = Math.sign(tg.x - u.x) || u.face;
+      u.swing = 0.12; u.face = Math.sign(tg.x - u.x) || u.face; if (!last && el >= dur - 0.2) { last = true; G.Moves.act(u, tier >= 3 ? 'st_blast' : 'st_last', 0.65, { hit: 0.2 }); }
       if (el >= next && api.gap(u, tg) < u.range + u.rad + tg.rad + 10) { next += 0.15; api.damage(u, tg, u.atk * u.ap * 0.45, { knock: 0 }); api.FX.dust(tg.x, tg.y, 2); api.S.play('clank'); }
+      if (G.Moves && !u._act && el < dur - 0.25) G.Moves.act(u, 'st_barrage', dur, { loop: [0.285, 0.56, 0.3], hit: Math.max(0.05, next - el), out: 0.3 }); // (a blow each 0.15 s: left, right; taken up again if it was stunned in the middle of it)
       if (el + dt >= dur) {
         if (tier >= 2) api.damage(u, tg, u.atk * u.ap * 0.8, { knock: 90 });
         if (tier >= 3) { if (api.aoeLand) api.aoeLand(u, 'burst'); for (const v of near(api, u, u.x, u.y, 40)) { api.damage(u, v, u.atk * u.ap, { type: 'fire' }); st(api, v, 'burn', 2, 3, u); } boom(api, u.x, u.y, 40, '#ff9a3a'); api.FX.smoke(u.x, u.y - 30); api.S.play('boom'); }
@@ -856,6 +861,7 @@
     });
   };
   AB.gi_eruption = (api, u, t, tier) => {
+    if (G.Moves) G.Moves.act(u, 'lv_erupt', 0.95, { hit: 0 });
     const r = tier >= 3 ? 62 : tier >= 2 ? 52 : 44; // (always wider than the golem's plain swarm slam)
     api.explode(u.x, u.y, r, u.atk * u.ap * 1.6, u, { ignite: 1, crater: tier >= 3, type: 'fire' });
     if (tier >= 3) for (let i = 0; i < 5; i++) { const a = i * 1.26; api.T.ignite(u.x + Math.cos(a) * r * 0.8, u.y + Math.sin(a) * r * 0.5, 10, 1); }
@@ -865,7 +871,7 @@
     if (tier >= 3) api.buff(u, 'aspd', 1.5, 4);
   };
   AB.gi_tidal_wave = (api, u, t, tier) => {
-    if (!t) return; const L = tier >= 2 ? 150 : 120, a = Math.atan2(t.y - u.y, t.x - u.x), ca = Math.cos(a), sa = Math.sin(a); api.castTo(u, u.x + ca * L * 0.8, u.y + sa * L * 0.8, '#9ad8ff', { r: 10, w: 5, lift: 10 }); // (flung out of its hand)
+    if (!t) return; if (G.Moves) G.Moves.act(u, 'wa_tidal', 0.6, { hit: 0 }); const L = tier >= 2 ? 150 : 120, a = Math.atan2(t.y - u.y, t.x - u.x), ca = Math.cos(a), sa = Math.sin(a); api.castTo(u, u.x + ca * L * 0.8, u.y + sa * L * 0.8, '#9ad8ff', { r: 10, w: 5, lift: 10 }); // (flung out of its hand)
     const inLine = (v) => { const dx = v.x - u.x, dy = v.y - u.y, along = dx * ca + dy * sa, across = Math.abs(-dx * sa + dy * ca); return along > -6 && along < L && across < 20 + (v.rad || 4); };
     for (const v of api.enemies(u)) if (!api.flying(v) && inLine(v)) { api.damage(u, v, u.atk * u.ap * 1.2, { knock: 80 }); if (v.alive) { v.vx = (v.vx || 0) + ca * 90; v.vy = (v.vy || 0) + sa * 60; } if (tier >= 3) { st(api, v, 'frost', 3, 1, u); st(api, v, 'frost', 3, 1, u); } }
     for (const v of api.allies(u)) if (inLine(v) || v === u) { api.mend(u, v, tier >= 2 ? 0.15 : 0.1); v.burn = 0; }
@@ -873,6 +879,7 @@
     api.S.play('swish');
   };
   AB.gi_tremor = (api, u, t, tier) => {
+    if (G.Moves) G.Moves.act(u, 'ea_tremor', 0.9, { hit: 0 });
     const r = tier >= 2 ? 54 : 44, sd = tier >= 3 ? 1.4 : tier >= 2 ? 1.1 : 0.8;
     for (const v of near(api, u, u.x, u.y, r)) { api.damage(u, v, u.atk * u.ap * 1.2, {}); stun(v, sd); }
     if (tier >= 3) api.T.crater(u.x, u.y, 16); api.T.trample(u.x, u.y, r * 0.7, 0.6); boom(api, u.x, u.y, r, '#b89a70'); api.S.play('boom');
@@ -884,7 +891,8 @@
     const X0 = Math.max(6, (Tr.campX || 0) + 4), X1 = Tr.wallX ? Tr.wallX - 6 : Tr.W - 6, Y0 = Tr.Y0 != null ? Tr.Y0 : 26, Y1 = Tr.Y1 != null ? Tr.Y1 : Tr.H - 6;
     if (!G.Tornado) { if (t) for (const v of near(api, u, t.x, t.y, 30)) { api.damage(u, v, AP, {}); lift(u, v, 1.2); } return; }
     G.Tornado.spawn(api, u, u.x, u.y, { follow: u, r: tier >= 3 ? 21 : 17, H: tier >= 3 ? 76 : 64, life: D, dps: AP * (tier >= 3 ? 0.75 : 0.6), liftMax: tier >= 3 ? 13 : tier >= 2 ? 9 : 6.5, big: true }); // (BALANCE-2: a T1 cyclone lifts only small foes; the T3 one lifts larger ones)
-    api.channel(u, D, (api, u, dt) => {
+    let turn = 0; api.channel(u, D, (api, u, dt, el) => {
+      if (G.Moves && (el >= turn || (turn < 99 && el + dt >= D))) { G.Moves.act(u, el + dt >= D ? 'ai_calm' : turn ? 'ai_storm' : 'ai_wind', 0.42); turn = el + dt >= D ? 99 : turn + 0.42; } // (round and round inside its storm)
       const foes = api.enemies(u).filter((v) => v.alive && !v.gone && !api.flying(v));
       const tg = foes.length ? foes.reduce((b, v) => (api.dist(u, v) < api.dist(u, b) ? v : b)) : null;
       if (tg) { const dx = tg.x - u.x, dy = tg.y - u.y, d = Math.hypot(dx, dy) || 1, k = Math.min(1, d / 6);
@@ -946,7 +954,7 @@
       const gx = u.x + (u.face || 1) * 10, gy = u.y + 3;
       api.T.crater(gx, gy, 9); api.T.trample(gx, gy, 12, 1); api.FX.dust(gx, gy, 14); api.S.play('thud');
       api.text(u.x, u.y - (u.spr ? u.spr.h : 50) - 8, 'Boulder!', '#e8d0a0', 0.9);
-      let thrown = false;
+      let thrown = false; if (G.Moves) G.Moves.act(u, 'cy_rock', 0.85, { hit: 0.45 });
       api.channel(u, 0.75, (api, u, dt, el) => {
         u.swing = el < 0.45 ? 0.3 : 0.1;
         if (!thrown && el >= 0.45) { thrown = true; const tg = u.tgt && u.tgt.alive && !api.flying(u.tgt) ? u.tgt : api.nearest(u, api.enemies(u).filter((v) => !api.flying(v))); if (!tg) return;
@@ -1172,7 +1180,7 @@
     const past = (e, h) => sc(unit(plus(h, e, -1)), 4.4 * b * R.K(h) * (s.hands || 1)); J.gripR = plus(J.hdR, past(J.elR, J.hdR));
     if (armed && (s.both || (p.aoe && s.two)) && J.wd && gw < 1) for (let i = 0; i < 6; i++) { const g = plus(J.gripR, J.wd, s.two * (q.gap || 1)), v = plus(g, J.shL, -1), l = len(v), far = l - RE * 0.985 - 4.4 * b * (s.hands || 1) * 0.8; if (far <= 0.2) break; [J.elR, J.hdR] = ik3(J.shR, plus(J.hdR, v, -far * (1 - gw) / l), UL, FL, q.pR || pole(q.hR, 1)); J.gripR = plus(J.hdR, past(J.elR, J.hdR)); } // (both: both hands are on it whatever he does: it comes as close as the left one needs)
     if (armed && s.two && J.wd && gt >= 0.98) HH.L = null; if (GB && GB.out && !s.two && HH && HH.L) HH.L = mix(HH.L, plus(J.shL, q.hL, RE), S1(GB.out)); if (armed && s.two && J.wd && gt > 0 && HH && HH.L) { const g1 = plus(J.gripR, J.wd, s.two * (q.gap || 1)), v = plus(g1, J.shL, -1); HH.L = mix(HH.L, plus(g1, unit(v), -4.4 * b * (s.hands || 1)), gt); if (gt > 0.6) HH.gL = J.wd; }
-    if (armed && s.two && J.wd && !(HH && HH.L)) { const g1 = plus(J.gripR, J.wd, s.two * (q.gap || 1)), pl = pole([0, 0, (g1[2] - J.shL[2]) / RE], -1); let g = g1; for (let i = 0; i < 3; i++) { [J.elL, J.hdL] = ik3(J.shL, g, UL, FL, pl); g = plus(g1, past(J.elL, J.hdL), -1); } J.two = len(plus(J.hdL, g, -1)) < 3; } else [J.elL, J.hdL] = HH && HH.L ? ik3(J.shL, HH.L, UL, FL, HH.pL || [-0.6, -1, -0.4]) : ik3(J.shL, plus(J.shL, q.hL, RE), UL, FL, q.pL || pole(q.hL, -1));
+    if (armed && s.two && J.wd && !(HH && HH.L)) { const g1 = plus(J.gripR, J.wd, s.two * (q.gap || 1)), pl = pole([0, 0, (g1[2] - J.shL[2]) / RE], -1); let g = g1; for (let i = 0; i < 3; i++) { [J.elL, J.hdL] = ik3(J.shL, g, UL, FL, pl); g = plus(g1, past(J.elL, J.hdL), -1); } J.two = len(plus(J.hdL, g, -1)) < 3; if (q.free > 0) { /* (this blow wants his left hand for itself, js/moves/giants.js: off the haft it goes, and back) */ [J.elL, J.hdL] = ik3(J.shL, mix(J.hdL, plus(J.shL, q.hL, RE), q.free), UL, FL, q.pL || pole(q.hL, -1)); if (q.free > 0.1) J.two = false; } } else [J.elL, J.hdL] = HH && HH.L ? ik3(J.shL, HH.L, UL, FL, HH.pL || [-0.6, -1, -0.4]) : ik3(J.shL, plus(J.shL, q.hL, RE), UL, FL, q.pL || pole(q.hL, -1));
     // (l2: how much of his left hand lies on the shaft for this blow, gp: how far on from the right one; it slides along to where the arm reaches, and if that isn't enough the right one brings the shaft nearer)
     if (armed && q.l2 > 0 && J.wd && !s.two && !HH) { const mx = RE * 0.985, fs = 4.4 * b * (s.hands || 1); let g = J.gripR; for (let i = 0; i < 5; i++) { const v = plus(J.gripR, J.shL, -1), e = dot3(v, J.wd), D = e * e - dot3(v, v) + (mx + fs * 0.7) ** 2, r = D > 0 ? Math.sqrt(D) : 0, x = clamp(q.gp, -e - r, -e + r), m = q.gp > 0 ? 13 : -40; g = plus(J.gripR, J.wd, Math.max(m, x)); const w = plus(g, J.shL, -1), far = len(w) - mx - fs * 0.8; if (far <= 0.2) break; [J.elR, J.hdR] = ik3(J.shR, plus(J.hdR, w, -far * q.l2 / len(w)), UL, FL, q.pR || pole(q.hR, 1)); J.gripR = plus(J.hdR, past(J.elR, J.hdR)); }
       const f0 = plus(J.shL, q.hL, RE), pl = q.pL || pole([0, 0, (g[2] - J.shL[2]) / RE], -1); let t9 = g; for (let i = 0; i < 3; i++) { [J.elL, J.hdL] = ik3(J.shL, t9, UL, FL, pl); t9 = plus(g, past(J.elL, J.hdL), -1); } if (q.l2 < 0.98) [J.elL, J.hdL] = ik3(J.shL, mix(f0, J.hdL, q.l2), UL, FL, pl); else J.two = 1; }
@@ -1398,7 +1406,7 @@
   // the lightning on it: it gathers while he draws back, from point to point and creeping up the shaft, and goes off at the points as they strike home
   function stormOn(R, J, at, L) { const { T, blow: s } = J; if (s == null || J.p.throw) return; const up = J.kind === 'hail', c = s < 0.46 ? S1((s - 0.08) / 0.24) : 1 - S1((s - (up ? 0.8 : 0.66)) / 0.16), n = Math.round(s * 13);
     if (c > 0.25) { zap(R, J, at(L + 20, -6), at(L + 27, 0), 41 + n, { w: 0.8, free: 1 }); zap(R, J, at(L + 27, 0), at(L + 20, 6), 47 + n, { w: 0.8, free: 1 }); if ((s < 0.46 && T < 3) || up) { const a = 8 + (n % 4) * 9; zap(R, J, at(a - 9, n % 2 ? 4 : -4), at(a + 12, n % 2 ? -5 : 5), 53 + n, { w: 1.1, fork: T >= 2, free: 1 }); if (c > 0.8 && T === 2) zap(R, J, at(L - 6, n % 2 ? -8 : 8), at(L + 19, n % 2 ? 9 : -9), 59 + n, { w: 1.2, free: 1 }); } }
-    if (s > 0.47 && s < 0.72 && J.kind !== 'twirl' && J.kind !== 'twirlL') { const k = up ? 1.15 : 1 - (s - 0.47) * 2, m = T >= 2 ? 5 : 4; for (let i = 0; i < m; i++) { const a = (i / (m - 1) - 0.5) * 2.5 + (jag(n + i, 5) - 0.5) * 0.4, r = (13 + 9 * jag(n * 3 + i, 9) + T * 1.5) * k; zap(R, J, at(L + 25, 0), at(L + 25 + Math.cos(a) * r, Math.sin(a) * r), 61 + i * 7 + n, { w: 1, fork: i % 2 === 0, free: 1 }); }
+    if (s > 0.47 && s < 0.72 && J.kind !== 'twirl' && J.kind !== 'twirlL' && J.kind !== 'st_heel' && J.kind !== 'st_boot') { const k = up ? 1.15 : 1 - (s - 0.47) * 2, m = T >= 2 ? 5 : 4; for (let i = 0; i < m; i++) { const a = (i / (m - 1) - 0.5) * 2.5 + (jag(n + i, 5) - 0.5) * 0.4, r = (13 + 9 * jag(n * 3 + i, 9) + T * 1.5) * k; zap(R, J, at(L + 25, 0), at(L + 25 + Math.cos(a) * r, Math.sin(a) * r), 61 + i * 7 + n, { w: 1, fork: i % 2 === 0, free: 1 }); }
       const q = R.pt(at(L + 25, 0)), r = 4.4 * k; if (s < 0.62) for (let y = -5; y <= 5; y++) for (let x = -5; x <= 5; x++) { const d = Math.hypot(x, y); if (d <= r) R.post.push([Math.floor(q[0]) + x, Math.floor(q[1]) + y, d < r * 0.5 ? [255, 255, 255] : [170, 214, 255], d < r * 0.5 ? 0.9 : 0.5, d < r * 0.5 ? 0.9 : 0.4]); } } }
   function stormGear(R, J, Q) { const { b, T, C } = J, G2 = T >= 3 ? GOLD : ELEC, rim = T >= 2 ? GOLD : ELEC; if (T >= 2) { const V2 = T >= 3 ? CAPEV : CAPEB; cloak(R, J, { m: (u, v) => (v > 0.93 ? [GOLD, 0.02] : T >= 3 && v > 0.42 && ((((u * 18) | 0) * 5 + ((v * 6) | 0) * 7) % 11 === 0) ? [V2, 0.16] : V2), y: 9, wide: 23, folds: 3.5, deep: R.V.s > 0 ? 1 : 2.8, wind: 6, back: 12, gust: 2, trim: GOLD }); }
     const sk = skirt(R, J, { m: (u, v) => (v > 0.9 && T >= 2 ? [GOLD, 0.02] : KILT), len: 21, n: 40, folds: 14, fold: 1.3, flare: 0.2 }); if (T === 1) cord(R, sk[4], 0.9 * b, ELEC, 0.02); cuirass(R, J, { m: G2, abs: 1, rim, chest: 1 });
@@ -1418,7 +1426,7 @@
   const GREAT = {
     cyclops: { h: 63, build: 1.36, arms: 1.12, hands: 1.22, armL: 1.18, legs: 1, legL: 0.94, hip: 41, trunk: 25, hunch: 0.62, shZ: 18.6, shY: 8, footZ: 10.4, head: { r: 14.6, f: 12, y: 18, pitch: -0.12, turn: 0.3 }, seed: 57, skin: TAN, w0: 1.7, w: 2.1, up: 1.6, up0: 1.35, blow: 'slam', vars: { sweep: 'hook' }, bare: 'hook', rest: { hR: [0.08, 0.36, -0.88], hL: [0.34, -0.34, -0.8] }, gait: { L: 19 * 1.45, fc: 2.9 * 1.45 },
       paint(R, J) { trunk(R, J, TAN, { chest: 1.04 }); R.on(0.8, 0, 1); for (let i = 0; i < 5; i++) { const t = i / 4, p = plus(mix(J.C.at(-10 * J.b, 0, 14), J.P.at(-10 * J.b, 0, 8), t), J.C.f, -2.6 * Math.sin(t * PI) * J.b); if (R.V.s < 0.5) R.ell(p, sc(J.C.f, 3), sc(J.C.z, 2.6), sc(J.C.y, 2.6), TAN, 0.04); } R.off();
-        for (const [d] of [[-1], [1]]) { const L = leg(R, J, d, TAN); cyclopsShin(R, J, L); } cyclopsHead(R, J); const Q = [-1, 1].map((d) => arm(R, J, d, TAN, { fore: 1.12 })); cyclopsGear(R, J, Q); for (const q of Q) knuckles(R, J, q, hand(R, J, q, TAN)); if (J.p.fly) boulder(R, J); } },
+        for (const [d] of [[-1], [1]]) { const L = leg(R, J, d, TAN); cyclopsShin(R, J, L); } cyclopsHead(R, J); const Q = [-1, 1].map((d) => arm(R, J, d, TAN, { fore: 1.12 })); cyclopsGear(R, J, Q); for (const q of Q) knuckles(R, J, q, hand(R, J, q, TAN)); if (J.p.fly || J.q.rock > 0.5) boulder(R, J); } }, // (rock: the one he tears out of the ground, js/moves/giants.js cy_rock)
     gi_frost_giant: { h: 64, waist: (T) => (T >= 3 ? [11.2, 13.5] : [10.2, 12.5]), build: 1.2, arms: 1.06, hands: 1.1, legs: 1, hip: 43.5, trunk: 25.5, hunch: 0.16, shZ: 18.4, shY: 9, footZ: 10, head: { r: 11.6, f: 5.4, y: 21.5, pitch: 0.02, turn: 0.3 }, seed: 69, skin: BLUE, w0: 2.6, w: 3.1, up0: 1.6, up: 2.05, blow: 'smash', vars: { sweep: 'sweep' }, bare: 'hook', weapon: 1, two: -14, aside: 1, wr: 12, dnE: 0.24, carry: CARRY.two, gait: { L: 19 * 1.3, fc: 2.9 * 1.3 },
       paint(R, J) { trunk(R, J, BLUE); for (const d of [-1, 1]) frostShin(R, J, leg(R, J, d, BLUE)); frostHead(R, J); const Q = [-1, 1].map((d) => arm(R, J, d, BLUE)); frostGear(R, J, Q); if (J.armed) frostAxe(R, J); for (const q of Q) hand(R, J, q, BLUE, J.armed && (q.d > 0 || J.two) ? { g: J.wd } : {}); } },
     gi_fire_giant: { h: 65, waist: (T) => (T >= 2 ? [11.6, 13.6] : [11.4, 12.6]), build: 1.3, arms: 1.08, hands: 1.1, legs: 1, hip: 42.5, trunk: 25.5, hunch: 0.1, shZ: 18.2, shY: 9, footZ: 10, head: { r: 12, f: 5, y: 21, pitch: 0.02, turn: 0.3 }, seed: 81, skin: COAL, w0: 2.7, w: 3.2, up0: 1.75, up: 2.1, blow: 'smash', vars: { sweep: 'sweep' }, bare: 'hook', weapon: 1, two: -11, aside: 1, wl: 50, dnE: 0.24, carry: CARRY.two, gait: { L: 19 * 1.35, fc: 2.9 * 1.35 },

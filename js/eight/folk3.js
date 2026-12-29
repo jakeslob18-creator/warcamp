@@ -734,7 +734,7 @@
 
   // ----- the hirelings of js/units/econ.js
   const HIRE = {
-    hu_paymaster: (T) => Object.assign({ h: 15, skin: '#e0a47a', hair: '#5a3a22', seed: 31, burst: 'dart', packCol: '#5a5e66', pouch: '#7a5a34' },
+    hu_paymaster: (T) => Object.assign({ h: 15, skin: '#e0a47a', hair: '#5a3a22', seed: 31, burst: 'dart', packCol: '#5a5e66', pouch: '#7a5a34', after: (F) => G.Folk.coins && G.Folk.coins(F) },
       T === 1 ? { armor: 'padded', headgear: 'cap', capCol: '#2e4a7a', feather: '#e8e0c8', weapon: { kind: 'crossbow' } } : T === 2 ? { armor: 'padded', tabard: '#2a4a8a', tabardMark: 'coin', headgear: 'cap', capCol: '#1e3a6a', plume: '#e8c040', weapon: { kind: 'crossbow' }, bracer: LEATHER }
       : { top: '#3a3a48', armor: 'brigandine', headgear: 'kettle', helmCol: STEEL, plume: '#e8c040', weapon: { kind: 'heavycrossbow' }, collar: GOLD, cape: '#2a3a6a', capeTrim: GOLD, bracer: LEATHER_D, glove: '#5a4030' }),
     hu_baron: (T) => Object.assign({ h: 16, build: 1.18, skin: '#e8b08a', hair: '#7a5a3a', seed: 37, pouch: '#8a2a3a', collar: GOLD },

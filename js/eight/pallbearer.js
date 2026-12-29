@@ -51,8 +51,8 @@
   const iron = (K, c, q) => K.mat(c, Object.assign({ tex: 'metal' }, q)), plate = (K, c, q) => K.mat(c, Object.assign({ tex: 'plate' }, q));
   // ---------- what he does with himself, from pose to pose along a blow; lengths in his own units (a head's top at 47) ----------
   // S: the sword's guard [ahead, his right, up] from the ground between his feet, w: the way the blade points; ln: the back bent on ahead; tw: the shoulders turned (+ the right one back); py: down into
-  // the knees; hx: the hips ahead; nod: the face (+ lifted); fl: how the crack shines; un: the linen loose, 0 .. 1; fR fL: the feet; R L: his hands when they are empty
-  const REST = { S: [12, 0, 24.6], w: [0, 0, -1], ln: 0, tw: 0, py: 0, hx: 0, nod: 0, fl: 0.15, un: 0, fR: 0.8, fL: -0.8, R: [4.5, 9.8, 19], L: [4.5, -9.8, 19] };
+  // the knees; hx: the hips ahead; bz: how far aside the sword is held where you see his back; nod: the face (+ lifted); fl: how the crack shines; un: the linen loose, 0 .. 1; fR fL: the feet; R L: his hands when they are empty
+  const REST = { S: [12, 0, 24.6], w: [0, 0, -1], ln: 0, tw: 0, py: 0, hx: 0, nod: 0, fl: 0.15, un: 0, bz: 0, fR: 0.8, fL: -0.8, R: [4.5, 9.8, 19], L: [4.5, -9.8, 19] };
   const P0 = (o) => Object.assign({}, REST, o), mixP = (a, b, t) => { const o = {}; for (const k in REST) o[k] = Array.isArray(REST[k]) ? mix3(a[k], b[k], t) : lerp(a[k], b[k], t); o.w = norm(o.w); return o; };
   const track = (L, s) => { let i = 0; while (i < L.length - 2 && L[i + 1][0] <= s) i++; const [a, P] = L[i], [b, R] = L[i + 1]; return mixP(P, R, clamp((s - a) / (b - a), 0, 1)); };
   const keys = (L) => L.map(([t, o]) => [t, P0(o)]);
@@ -68,7 +68,7 @@
     [0.577, { S: [15.5, 5.5, 23.5], w: [0.64, 0.56, -0.52], ln: 0.34, tw: 0.5, py: 2.6, hx: 0.6, un: 1, fR: -3.8, fL: 5, R: [-3, 10, 24], L: [16, 3, 31], fl: 0.5 }], [0.7, { S: [14, 6.5, 22.5], w: [0.48, 0.6, -0.64], ln: 0.33, tw: 0.56, py: 2.6, hx: 0.5, un: 0.95, fR: -3.8, fL: 5, R: [-3, 10, 24], L: [13, 3, 29], fl: 0.4 }],
     [0.85, { S: [13.4, 5, 25.6], w: [0.74, 0.42, 0.2], ln: 0.18, tw: 0.36, py: 1.6, un: 0.45, fR: 0, fL: 1, L: [8, -6, 24], fl: 0.35 }], [1, READY]]);
   const TOLL = keys([[0, {}], [0.2, { nod: 0.26, ln: -0.08, fl: 0.6 }], [0.4, { nod: 0.42, ln: -0.13, hx: -0.4, fl: 1, S: [12, 0, 25] }], [0.5, { nod: 0.1, ln: 0.12, hx: 0.6, py: 0.5, fl: 1.6 }], [0.62, { nod: 0.08, ln: 0.1, hx: 0.6, py: 0.6, fl: 1.1 }], [0.8, { nod: 0.05, ln: 0.03, fl: 0.5 }], [1, {}]]);
-  const whirl = (z) => keys([[0, { S: [13, 3 * z, 29], w: [0.6, 0.6 * z, -0.4], tw: 0.2 * z, un: 0.3, fl: 0.6 }], [0.3, { S: [11, 7 * z, 31], w: [0.25, 0.95 * z, 0.12], tw: 0.45 * z, py: 1, ln: 0.06, un: 0.5, fl: 0.8 }], [0.5, { S: [7.5, 11.5 * z, 29], w: [0.05, 0.99 * z, 0.02], tw: 0.72 * z, py: 2, ln: 0.1, un: 1, fl: 1.2, fR: 3.4, fL: -3.4 }], [0.8, { S: [10, 8 * z, 27.5], w: [0.3, 0.85 * z, -0.4], tw: 0.45 * z, py: 1, ln: 0.06, un: 0.6, fl: 0.6, fR: 2, fL: -2 }], [1, {}]]), SPIN = whirl(1), SPINL = whirl(-1);
+  const whirl = (z) => keys([[0, { S: [13, 3 * z, 29], w: [0.6, 0.6 * z, -0.4], tw: 0.2 * z, un: 0.3, fl: 0.6 }], [0.3, { S: [11, 7 * z, 31], w: [0.25, 0.95 * z, 0.12], tw: 0.45 * z, py: 1, ln: 0.06, un: 0.5, fl: 0.8 }], [0.5, { S: [7.5, 11.5 * z, 29], w: [0.05, 0.99 * z, 0.02], tw: 0.72 * z, py: 2, ln: 0.1, un: 1, fl: 1.2, fR: 3.4, fL: -3.4 }], [0.8, { S: [10, 8 * z, 27.5], w: [0.3, 0.85 * z, -0.4], tw: 0.45 * z, py: 1, ln: 0.06, un: 0.6, fl: 0.6, fR: 2, fL: -2 }], [1, {}]]), SPIN = whirl(1), SPINL = whirl(-1), MORE = {}; // (MORE: moves by p.var, js/moves/undead.js: G.Pall.move)
 
   // ---------- his colours, by tier ----------
   const GL = { m: '#38c070', l: '#90f8a0', w: '#f0ffe4' }, HOLD = [39, 39, 41], SIZE = [0.88, 0.92, 0.97];
@@ -77,7 +77,7 @@
 
   const paint = (V, p, T) => {
     const m = SIZE[T - 1], t2 = T > 1, t3 = T > 2, C = LOOK[T - 1], H = clock(p), { mv, a, B: BL } = H, n = V.n, side = n === 'e', idl = H.L ? 1 : 0, bs = (d) => S0(a - d), s = p.throw ? (p.k < 4 ? 0.34 : 0.54) : p.s != null ? p.s : BL.s || 0;
-    const bare = !!p.unarmed || (p.throw && p.k >= 4), act = p.k != null || !!p.aoe || !!p.throw, spin = p.aoe === 'spin', KS = spin ? (p.mir ? SPINL : SPIN) : p.shot ? TOLL : p.aoe === 'sweep' || p.aoe === 'swipe' || (p.var === 'low' && !p.aoe) ? CUT2 : CUT;
+    const bare = !!p.unarmed || (p.throw && p.k >= 4), act = p.k != null || !!p.aoe || !!p.throw, spin = p.aoe === 'spin', KS = spin ? (p.mir ? SPINL : SPIN) : p.var && MORE[p.var] ? MORE[p.var] : p.shot ? TOLL : p.aoe === 'sweep' || p.aoe === 'swipe' || (p.var === 'low' && !p.aoe) ? CUT2 : CUT;
     const at0 = (q) => track(KS, clamp(q, 0, 1)), guard = !act && !mv && p.var === 'ready', P = act ? at0(s) : guard ? GUARD : REST, shk = act && !p.shot && !spin ? (BL.sh || 0) * 0.3 : 0, armed = !bare;
     const K = stand(V, 1, { line: '#0e0c12' }), R = (r) => r.map((v) => v * m), W = (v) => v.map((x) => x * m);
     const FE = iron(K, C.fe), FEL = iron(K, C.fel), TR = iron(K, C.tr), TRL = iron(K, sh(C.tr, 0.24)), MSK = iron(K, C.msk), LIN = wet(C.ln, '#ffffff', { id: 'ln' }), LID = wet(sh(C.ln, -0.22), '#f0ece0', { id: 'ld' }), INN = K.mat('#2a2630', {}), STL = iron(K, '#59637c');
@@ -134,7 +134,7 @@
 
     // ---- the sword in its wrappings, and both hands on it ----
     const wS = [4.2, 4.6, 5.2][T - 1] * 0.5, BLL = 23.6, BK = V.back && act && !p.shot && !spin ? (n === 'n' ? 1 : 0.5) : 0;
-    const pose = (Pq) => { let S = Pq.S, w = Pq.w; if (act) { const k = clamp(w[0], 0, 1) * S1((S[0] - 6) / 8); if (BK) S = [S[0], S[1] + 7 * k * BK, S[2] + 3 * k * BK]; if (n === 's' || n === 'n') w = norm(add(w, UP, (n === 's' ? -0.5 : 0.35) * k)); if (n === 'se' || n === 'ne') w = norm(add(w, UP, (n === 'se' ? -0.16 : 0.12) * k)); } return [S, w]; };
+    const pose = (Pq) => { let S = Pq.S, w = Pq.w; if (act) { if (V.back && Pq.bz) S = [S[0], S[1] + Pq.bz * (n === 'n' ? 1 : 0.5), S[2]]; const k = clamp(w[0], 0, 1) * S1((S[0] - 6) / 8); if (BK) S = [S[0], S[1] + 7 * k * BK, S[2] + 3 * k * BK]; if (n === 's' || n === 'n') w = norm(add(w, UP, (n === 's' ? -0.5 : 0.35) * k)); if (n === 'se' || n === 'ne') w = norm(add(w, UP, (n === 'se' ? -0.16 : 0.12) * k)); } return [S, w]; };
     let [SG, w] = pose(P); if (!act) { if (mv) { SG = [12.6, 0.8 * H.sw, 28 + (hipY - 19) + 0.3 * H.cw]; w = norm([-0.1 + 0.05 * S0(a * 2 - 0.6), 0.05 * S0(a - 0.5), -1]); } else { SG = [SG[0], SG[1] + z0 * 0.15, SG[2] + (guard ? 0.5 * bs(0.6) : 0)]; if (guard) w = norm([w[0] + 0.05 * bs(1.1), w[1] + 0.03 * bs(2), w[2]]); } } else SG = add(SG, [0, 0, shk]);
     const SO = W(SG), view = [V.s, V.c, 0.34], es0 = cross(view, w), es = len(es0) > 0.2 ? norm(es0) : perp([0.3, 1, 0.2], w), eu = (() => { let nat = [0.7, -1, 0]; if (act && !p.shot && !spin) { const d = sub(at0(s + 0.025).w, at0(s - 0.025).w); if (len(d) > 0.12) nat = d; } let e = perp(nat, w); if (!(len(e) > 0.5)) e = es; const q = dot(e, es), sq = q < 0 ? -1 : 1; if (abs(q) < 0.78) e = norm(add(mul(e, 0.4), es, sq)); return dot(e, [0.7, -1, 0]) < 0 ? mul(e, -1) : e; })();
     let hR, hL, gR = null; if (p.hold && G.Hold) { const z1 = (k) => U(1.4, k * 8.6, 33.4); gR = G.Hold.hands(p, { R: z1(1), L: z1(-1), arm: 17 * m, H: 45 * m, S: 1, V, head: HO, hr: 6 * m }); }
@@ -164,13 +164,13 @@
     return f; };
 
   // ---------- two blows from the right, over his head, then one from the left: told by how many he has struck; and his guard while somebody is within reach (for the eye alone) ----------
-  const moment = (u, p) => { if (p.k == null) { u._pbO = 0; if (p.idle && u.meleeMode && !p.hold && !p.unarmed && u.tgt && u.tgt.alive && !(u.stun > 0)) { p.var = 'ready'; if (G.LOW && p.ii) p.ii -= p.ii % 3; } return p; } if (p.shot || p.aoe || p.throw || p.go || p.hold || p.unarmed || G.LOW) return p; const sw = u.swing || 0; if (!u._pbO || sw > u._pbO + 0.03) u._pbN = (u._pbN || 0) + 1; u._pbO = sw; if (u._pbN % 3 === 0) p.var = 'low'; return p; };
+  const moment = (u, p) => { if (p.k == null) { u._pbO = 0; if (p.idle && u.meleeMode && !p.hold && !p.unarmed && u.tgt && u.tgt.alive && !(u.stun > 0)) { p.var = 'ready'; if (G.LOW && p.ii) p.ii -= p.ii % 3; } return p; } if (p.shot || p.aoe || p.throw || p.go || p.hold || p.unarmed || G.LOW || p.var || (G.Moves && G.Moves.of(KEY))) return p; const sw = u.swing || 0; if (!u._pbO || sw > u._pbO + 0.03) u._pbN = (u._pbN || 0) + 1; u._pbO = sw; if (u._pbN % 3 === 0) p.var = 'low'; return p; };
   E.reg(KEY, paint, { live: { idle: 24, loop: 4, atk: 13, pose: moment, foot: () => ({ x: 1.6, z: 4.3 }) } });
   if (A.REG[KEY]) A.REG[KEY].opts.portrait = (T) => { const f = E.frame(KEY, T, 'se', { idle: 1, ii: 0, in: 24, card: 1 }); return f && Object.assign({}, f, { face: Object.assign({}, f.face) }); };
 
   // ---------- the wrappings let go: out in a ring, round with him, and back (nothing here touches the fight) ----------
   const OUT = 0.13, BACK = 0.34, END = 0.72, FLAT = 0.36, LNC = [['#8a8478', '#b4ac9c', '#dcd6c8'], ['#948c80', '#c4bcac', '#ece6da'], ['#a49c88', '#d8d0bc', '#fffbee']];
-  G.Pall = {
+  G.Pall = { move: (name, L) => { MORE[name] = keys(L.map(([t, o]) => [t, o === 'ready' ? READY : o])); },
     toll(B, u, r) { u._pall = { t: B.time, r, N: ((u._pbK = (u._pbK || 0) + 1) * 1.7) % TAU }; },
     ring(c, u, x, y, time, front) { const q = u._pall; if (!q) return; const e = time - q.t; if (e < 0 || e > END) { if (e > END || e < -1) u._pall = null; return; }
       const k = e < OUT ? S1(e / OUT) : e < BACK ? 1 : 1 - S1((e - BACK) / (END - BACK)), T = Math.max(1, Math.min(3, u.tier || 1)), L = LNC[T - 1], hw = u.spr.h * 0.42, R = lerp(7, q.r + 5, k), n = G.LOW ? 16 : 34, al = e > END - 0.1 ? (END - e) / 0.1 : 1, c0 = c.globalAlpha;

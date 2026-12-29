@@ -936,7 +936,7 @@
     api.FX.sparkle(u.x + u.face * 6, chest(u), '#e8e0c8', 4); api.S.play('clank');
   };
   ABI.hum_firepot = (api, u, t, T) => {
-    if (!t || !t.alive) return;
+    if (!t || !t.alive) return; if (G.Moves) G.Moves.act(u, 'hu_potthrow', 0.5, { hit: 0.08 });
     api.shoot(u, t, { kind: 'pot', dmg: u.atk * u.ap * (T >= 2 ? 2.6 : 2), aoe: T >= 2 ? 20 : 15, ignite: 1, arc: 26, speed: 150, type: 'fire', split: T >= 3, aim: { x: t.x, y: t.y } });
   };
   ABI.hum_hex = (api, u, t, T) => {
@@ -948,12 +948,12 @@
       if (i && api.FX.bolt) api.FX.bolt(list[i - 1].x, chest(list[i - 1]), v.x, chest(v), '#9aff6a');
       api.FX.sparkle(v.x, chest(v), '#9aff6a', 6); api.FX.smoke(v.x, v.y - 4); api.text(v.x, chest(v) - 10, 'HEXED', '#9aff6a', 0.8);
     });
-    api.castFlash(u, '#9aff6a', 7); api.castBeam(u, first.x, chest(first), '#7ad850', 2);
+    if (G.Moves) G.Moves.act(u, 'hu_hex', 0.78, { hit: 0.12 }); api.castFlash(u, '#9aff6a', 7); api.castBeam(u, first.x, chest(first), '#7ad850', 2);
   };
   ABI.hum_barkskin = (api, u, t, T) => {
     const n = T >= 3 ? 4 : T >= 2 ? 3 : 2, arm = T >= 3 ? 30 : T >= 2 ? 25 : 20;
     const list = [u].concat(wounded(api, u, 110).filter((v) => v !== u).slice(0, n));
-    api.castFlash(u, '#9adf5a', 7); for (const v of list) { if (v !== u) api.castTo(u, v.x, chest(v), '#9adf5a', { flash: 0 }); api.buff(v, 'armor', arm, 4); api.mendOver(u, v, 0.03 * u.ap, 4); api.FX.ring(v.x, v.y, 12, '#8a6a3a'); api.FX.sparkle(v.x, chest(v), '#9adf5a', 5); }
+    if (G.Moves) G.Moves.act(u, 'hu_bark', 0.75, { hit: 0.2 }); api.castFlash(u, '#9adf5a', 7); for (const v of list) { if (v !== u) api.castTo(u, v.x, chest(v), '#9adf5a', { flash: 0 }); api.buff(v, 'armor', arm, 4); api.mendOver(u, v, 0.03 * u.ap, 4); api.FX.ring(v.x, v.y, 12, '#8a6a3a'); api.FX.sparkle(v.x, chest(v), '#9adf5a', 5); }
     if (T >= 3 && t && t.alive && !api.flying(t)) { api.stun(t, 1.2); api.FX.splinters(t.x, t.y); api.text(t.x, chest(t) - 10, 'ROOTED', '#9adf5a', 0.8); }
     api.S.play('heal');
   };
@@ -961,13 +961,13 @@
     const v = t && t.alive && api.dist(u, t) < u.range + 26 ? t : api.nearest(u, ground(api, api.enemies(u)).filter((w) => api.dist(u, w) < u.range + 26)); if (!v) { u.mana = u.manaMax * 0.6; return; }
     u.face = Math.sign(v.x - u.x) || u.face;
     api.damage(u, v, u.atk * u.ap * 2.2, { knock: 50, crit: 1 }); if (v.alive) api.stun(v, 0.8);
-    api.FX.blood(v.x, v.y, 8, 6, u.face, v); api.S.play('roar');
+    api.FX.blood(v.x, v.y, 8, 6, u.face, v); api.S.play('roar'); if (G.Moves) G.Moves.act(u, 'be_savage', 0.72, { hit: 0.001 }); // (the paw has landed: now the teeth, js/moves/beasts.js)
     if (T >= 2) for (const w of api.enemies(u)) if (api.dist(u, w) < 55) { api.buff(w, 'atk', 0.75, 3); api.FX.ring(u.x, u.y, 30, '#c09060'); }
     if (T >= 3) api.mend(u, u, 0.2);
   };
   ABI.hum_mend = (api, u, t, T) => {
     const list = wounded(api, u, 170), heal = (T >= 3 ? 0.38 : T >= 2 ? 0.32 : 0.27) * u.ap;
-    const picks = list.slice(0, T >= 3 ? 2 : 1); if (!picks.length) picks.push(u);
+    const picks = list.slice(0, T >= 3 ? 2 : 1); if (!picks.length) picks.push(u); if (G.Moves) G.Moves.act(u, 'hu_mend', 0.78, { hit: 0.18 });
     for (const v of picks) {
       api.mend(u, v, heal * (v === u ? 0.5 : 1)); cleanse(v); if (v !== u) api.castTo(u, v.x, chest(v), '#ffe9a0', { r: 8 }); else api.castFlash(u, '#ffe9a0', 8); holyBeam(api, v, '#ffe9a0'); // a cleric mends others first; self-heals are halved
       if (T >= 2) { api.buff(v, 'armor', 25, 4); api.FX.ring(v.x, v.y, 18, '#fff4c0'); }
@@ -991,7 +991,7 @@
         done = true; api.FX.dust(u.x, u.y, 14); api.FX.ring(u.x, u.y, 30, '#d8c8a0'); api.S.play('thud'); api.B.shake = Math.max(api.B.shake || 0, 6);
         if (T >= 2) { const foes = byNear(api, u, api.enemies(u)).slice(0, 6); for (let i = 0; i < (T >= 3 ? 6 : 4) && foes.length; i++) api.shoot(u, foes[i % foes.length], { kind: 'arrow', dmg: u.atk * 0.35, speed: 240 }); }
       }
-    });
+    }); if (G.Moves) G.Moves.act(u, 'el_trample', dur, { loop: [0.24, 0.4, 0.5], hit: 0.12, out: 0.6 }); // (js/moves/beasts.js)
   };
   ABI.hum_titanslam = (api, u, t, T) => {
     const x = u.x + u.face * 20, y = u.y, r = T >= 2 ? 48 : 40;
@@ -1005,12 +1005,12 @@
     slam(r, T >= 2 ? 2 : 1.7, T >= 2 ? 1.3 : 0.9); // (his hammer lands with it: js/battle.js G.AOE.cast)
     if (T >= 3) { api.buff(u, 'armor', 25, 5); let done = false; let up = false; api.channel(u, 0.9, (api, u, dt, el) => { if (!up && el >= 0.3) { up = true; api.aoe(u, 'doom2', 0.8 - el); } /* (up goes the hammer again, and down) */ if (!done && el >= 0.8) { done = true; slam(66, 1, 0.6, 1); } }); }
   };
-  ABI.elf_verdantguard = (api, u, t, T) => {
+  ABI.elf_verdantguard = (api, u, t, T) => { if (G.Moves) G.Moves.act(u, 'el_guard', 0.95, { hit: 0.15 });
     api.buff(u, 'armor', T >= 3 ? 40 : T >= 2 ? 35 : 25, 4); api.mendOver(u, u, 0.03, 4); api.FX.ring(u.x, u.y, 12, '#5a9a3a'); api.FX.sparkle(u.x, chest(u), '#9adf5a', 5); api.S.play('clank');
     if (T >= 3) for (const v of api.enemies(u)) if (!api.flying(v) && api.gap(u, v) < 28 + v.rad) { api.stun(v, 1); api.FX.splinters(v.x, v.y); }
   };
   ABI.elf_prismatic = (api, u, t, T) => {
-    const foes = byNear(api, u, api.enemies(u)).slice(0, 7); if (!foes.length) return;
+    const foes = byNear(api, u, api.enemies(u)).slice(0, 7); if (!foes.length) return; if (G.Moves) G.Moves.act(u, 'el_prism', 0.8, { hit: 0.12 });
     if (t && t.alive && foes.indexOf(t) > 0) { foes.splice(foes.indexOf(t), 1); foes.unshift(t); }
     const EL = [['firebolt', 'fire', '#ff7a2a'], ['frost', 'frost', '#9ae4ff'], ['lightning', 'lightning', '#cfe4ff']];
     const n = T >= 3 ? 7 : T >= 2 ? 5 : 3, mul = T >= 3 ? 1.35 : 1.15;
@@ -1018,7 +1018,7 @@
     api.FX.sparkle(u.x, chest(u) - 4, '#9affff', 10); api.castFlash(u, '#9affff', 10); api.FX.ring(u.x, u.y, 14, '#9affff');
   };
   ABI.elf_moonfire = (api, u, t, T) => {
-    const foes = byNear(api, u, api.enemies(u)); if (!foes.length) return;
+    const foes = byNear(api, u, api.enemies(u)); if (!foes.length) return; if (G.Moves) G.Moves.act(u, 'el_moon', 0.95, { hit: 0.13 });
     const tg = [t && t.alive ? t : foes[0]]; if (T >= 3) { const b = foes.find((v) => v !== tg[0] && api.dist(v, tg[0]) > 30) || foes.find((v) => v !== tg[0]); if (b) tg.push(b); }
     const r = T >= 2 ? 24 : 20;
     for (const v of tg) {
@@ -1041,9 +1041,10 @@
         if (v === tg) { gored = true; if (T < 3) u.channel = null; }
       }
     });
+    if (G.Moves) G.Moves.act(u, 'el_st_charge', api.gap(u, tg) < u.rad + tg.rad + 9 ? 0.42 : dur + 0.42, api.gap(u, tg) < u.rad + tg.rad + 9 ? { hit: 0.09 } /* (beside it already: no run, the toss at once) */ : { loop: [0.32, 0.42, 0.26], hit: 0.07, out: 0.42 });
     if (gored) api.S.play('hit');
   };
-  ABI.elf_lifebloom = (api, u, t, T) => {
+  ABI.elf_lifebloom = (api, u, t, T) => { if (G.Moves) G.Moves.act(u, 'el_bloom', 1, { hit: 0.16 });
     const n = T >= 3 ? 4 : 3, rate = (T >= 3 ? 0.027 : T >= 2 ? 0.024 : 0.02) * u.ap;
     const list = wounded(api, u, 180).slice(0, n);
     for (const v of list) {

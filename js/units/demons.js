@@ -73,7 +73,7 @@
 
   AB.imp_dive = (api, u, t, tier) => {
     if (!t || !t.alive) return;
-    const dmg = u.atk * u.ap * (tier >= 3 ? 2.6 : tier >= 2 ? 2.2 : 1.8);
+    const dmg = u.atk * u.ap * (tier >= 3 ? 2.6 : tier >= 2 ? 2.2 : 1.8); if (G.Moves) G.Moves.act(u, 'd_dive', 0.6, { hit: 0.13 });
     api.damage(u, t, dmg, { type: 'poison' });
     stat(api, t, 'poison', 4, (tier >= 2 ? 2.4 : 1.6) * u.ap, u);
     sparks(api, t.x, headY(t), '#7dff5a', 8); api.FX.ring(t.x, t.y, 10, '#7dff5a');
@@ -86,7 +86,7 @@
   };
 
   AB.lemure_reform = (api, u, t, tier) => {
-    api.mend(u, u, tier >= 2 ? 0.5 : 0.4);
+    api.mend(u, u, tier >= 2 ? 0.5 : 0.4); if (G.Moves) G.Moves.act(u, 'd_melt', 1, { hit: 0.3 });
     sparks(api, u.x, u.y - 8, '#ff7a5a', 6); api.FX.ring(u.x, u.y, 9, '#c04a5e');
     if (tier >= 2) api.buff(u, 'armor', 20, 4);
     if (tier >= 3 && api.summon) { const s = api.summon(u, 'lemure', 1, u.x - u.face * 8, u.y + 6, { life: 20 }); if (s) api.FX.smoke(s.x, s.y - 4); }
@@ -98,7 +98,7 @@
     api.text(v.x, headY(v) - 6, 'TERRIFIED', '#c070ff', 0.8); sparks(api, v.x, headY(v), '#c070ff', 4); };
   AB.quasit_scare = (api, u, t, tier) => {
     if (!t || !t.alive) return;
-    fear(api, t, 1.2, u);
+    if (G.Moves) G.Moves.act(u, 'd_boo', 0.8, { hit: 0.13 }); fear(api, t, 1.2, u);
     api.damage(u, t, u.atk * u.ap * 1.6, { type: 'poison' });
     stat(api, t, 'poison', 3, 1.2 * u.ap, u);
     if (tier >= 2) api.enemies(u).filter((v) => v !== t && api.dist(v, t) < 46).slice(0, 2).forEach((v) => fear(api, v, 1, u));
@@ -142,19 +142,19 @@
       });
     });
   }
-  AB.hound_breath = (api, u, t, tier) => breathChannel(api, u, t, {
+  AB.hound_breath = (api, u, t, tier) => { breathChannel(api, u, t, {
     dur: tier >= 3 ? 1.5 : tier >= 2 ? 1.2 : 0.9, len: tier >= 2 ? 62 : 46, half: tier >= 2 ? 0.42 : 0.34, mouth: 12, mz: 6,
-    mul: 0.42, burn: tier >= 3 ? 4 : 2.5, linger: tier >= 3, heads: [{ off: 0, type: 'fire' }] });
+    mul: 0.42, burn: tier >= 3 ? 4 : 2.5, linger: tier >= 3, heads: [{ off: 0, type: 'fire' }] }); if (G.Moves) G.Moves.act(u, 'd_breath', 2, { loop: [0.42, 0.62, 0.6], hit: 0.07, out: 0.3 }); };
 
-  AB.cerberus_breath = (api, u, t, tier) => breathChannel(api, u, t, {
+  AB.cerberus_breath = (api, u, t, tier) => { breathChannel(api, u, t, {
     dur: tier >= 2 ? 1.8 : 1.4, len: tier >= 2 ? 92 : 76, half: 0.26, mouth: 24, mz: 14, mul: 0.27, burn: 3.5, linger: tier >= 2, perHead: true, // each head breathes from its own mouth
-    heads: [{ off: -0.36, type: tier >= 3 ? 'poison' : 'fire' }, { off: 0, type: 'fire' }, { off: 0.36, type: tier >= 3 ? 'lightning' : 'fire' }] });
+    heads: [{ off: -0.36, type: tier >= 3 ? 'poison' : 'fire' }, { off: 0, type: 'fire' }, { off: 0.36, type: tier >= 3 ? 'lightning' : 'fire' }] }); if (G.Moves) G.Moves.act(u, 'd_triple', 2.2, { loop: [0.42, 0.62, 0.8], hit: 0.08, out: 0.35 }); };
 
   AB.infernal_charge = (api, u, t, tier) => {
     if (!t || !t.alive) return;
     const dx = t.x - u.x, dy = t.y - u.y, d = Math.hypot(dx, dy) || 1, nx = dx / d, ny = dy / d, len = Math.min(170, d + 50);
     const x0 = u.x, y0 = u.y;
-    u.vx = nx * 260; u.vy = ny * 260; u.face = Math.sign(nx) || u.face;
+    u.vx = nx * 260; u.vy = ny * 260; u.face = Math.sign(nx) || u.face; if (G.Moves) G.Moves.act(u, 'd_charge', 0.75, { hit: 0.18 });
     api.S.play('roar'); api.FX.dust(u.x, u.y, 10);
     const hitList = api.enemies(u).filter((v) => {
       const px = v.x - x0, py = v.y - y0, along = px * nx + py * ny, perp = Math.abs(px * ny - py * nx);
@@ -200,7 +200,7 @@
               if (t2 < 0.46) { if (far.alive) { far.x += (stop[0] - far.x) * 0.16; far.y += (stop[1] - far.y) * 0.16; } fr.shrink = 1.4; return tgtP(); }
               const [hx2, hy2] = hand(), [tx2, ty2] = tgtP(), q = Math.min(1, (t2 - 0.46) / 0.2); fr.shrink = 3; return [tx2 + (hx2 - tx2) * q, ty2 + (hy2 - ty2) * q]; } });
           api.damage(u, far, u.atk * u.ap * 2, {}); if (far.alive && !far.stunImm) far.stun = Math.max(far.stun || 0, 1);
-          api.text(far.x, headY(far) - 6, 'HOOKED!', '#ff8a8a', 1);
+          api.text(far.x, headY(far) - 6, 'HOOKED!', '#ff8a8a', 1); if (G.Moves) G.Moves.act(u, 'd_yank', 0.75, { hit: 0.26 });
         }
       }
     });
@@ -1122,7 +1122,7 @@
   AB.hellfork = (api, u, t, tier) => {
     if (!t || !t.alive) return;
     if (u.meleeMode || api.dist(u, t) < 40) { // impale: hoist the foe on the fork, then fling it burning
-      if (t.stunImm || t.big || (t.rad || 8) > 14) { api.damage(u, t, u.atk * u.ap * 2.6, { type: 'fire', fire: true, knock: 50 }); if (t.alive) stat(api, t, 'burn', 3, 2 * u.ap, u); api.S.play('slash'); return; }
+      if (t.stunImm || t.big || (t.rad || 8) > 14) { if (G.Moves) G.Moves.act(u, 'd_stoop', 0.55, { hit: 0.13 }); api.damage(u, t, u.atk * u.ap * 2.6, { type: 'fire', fire: true, knock: 50 }); if (t.alive) stat(api, t, 'burn', 3, 2 * u.ap, u); api.S.play('slash'); return; }
       api.S.play('slash'); api.stun(t, tier >= 3 ? 1.5 : 0.9); api.text(t.x, headY(t) - 6, 'IMPALED', '#ff6a3a', 0.9);
       let flung = false; const dx = t.x - u.x, dy = (t.y - u.y) * 1.5, dl = Math.hypot(dx, dy) || 1, ux = Math.abs(dx) < 1 && Math.abs(dy) < 1 ? u.face : dx / dl, uy = Math.abs(dx) < 1 && Math.abs(dy) < 1 ? 0 : dy / dl, hh = (t.spr && t.spr.h || 18) * 0.5;
       u.swingKind = 'melee'; u.atkVar = 'hoist'; u._hoist = 1; u.flyAlt = api.flying(t) ? Math.max(4, t.alt - 8) : 4; // (on the wing it hangs low on hard beats while the foe is on its fork)
@@ -1139,9 +1139,9 @@
       }); if (u.grounded > 0) u.channel.foot = true; // (grounded, it does this standing: js/eight.js, js/fx.js)
       return;
     }
-    const n = tier >= 3 ? 3 : 1, aoe = tier >= 2 ? 32 : 26; // the hellfire orb
+    if (G.Moves) G.Moves.act(u, 'd_orb', 0.65, { hit: 0.14 }); const n = tier >= 3 ? 3 : 1, aoe = tier >= 2 ? 32 : 26; // the hellfire orb
     for (let i = 0; i < n; i++) { const a = Math.atan2(t.y - u.y, t.x - u.x) + (i - (n - 1) / 2) * 0.55, d = i === (n - 1) / 2 ? 0 : 26;
-      api.shoot(u, t, { kind: 'fireball', dmg: u.atk * u.ap * (i === (n - 1) / 2 ? 2.6 : 1.4), aoe: i === (n - 1) / 2 ? aoe : 20, ignite: 1, speed: 170, arc: 12, aim: { x: t.x + Math.cos(a) * d, y: t.y + Math.sin(a) * d * 0.6 }, type: 'fire' }); }
+      api.shoot(u, t, { ...(api.castPt(u).drawn ? { hold: 0.14 } : {}), kind: 'fireball', dmg: u.atk * u.ap * (i === (n - 1) / 2 ? 2.6 : 1.4), aoe: i === (n - 1) / 2 ? aoe : 20, ignite: 1, speed: 170, arc: 12, aim: { x: t.x + Math.cos(a) * d, y: t.y + Math.sin(a) * d * 0.6 }, type: 'fire' }); }
   };
 
   AB.pincer_crush = (api, u, t, tier) => {
@@ -1149,7 +1149,7 @@
     const victims = [t]; if (tier >= 3) { const v2 = api.enemies(u).filter((v) => v !== t && v.alive && !api.flying(v) && api.gap(u, v) < 34 + v.rad).sort((a, b) => api.dist(u, a) - api.dist(u, b))[0]; if (v2) victims.push(v2); }
     const held = victims.filter((v) => !v.stunImm && !v.big && (v.rad || 8) <= 16);
     for (const v of victims) if (!held.includes(v)) { api.damage(u, v, u.atk * u.ap * (tier >= 2 ? 2.6 : 2.1), { knock: 40 }); }
-    if (!held.length) { api.S.play('slash'); return; }
+    if (!held.length) { if (G.Moves) G.Moves.act(u, tier >= 3 ? 'd_brow' : '', 0.6, { hit: 0.15 }); api.S.play('slash'); return; }
     api.S.play('roar'); for (const v of held) { api.stun(v, 1.3); api.text(v.x, headY(v) - 6, 'SEIZED', '#ff9a6a', 0.9); }
     let crushed = false, thrown = false; u.swing = 0.8; u._pinch = 1; const SH = G.Farrier; if (SH) SH.begin(api.B, u, held); // (how it looks: js/eight/hellfarrier.js)
     api.channel(u, 1.1, (api2, u2, dt, el) => { if (SH) SH.tick(api2.B, u2, el);
@@ -1603,7 +1603,7 @@
   };
   AB.dretch_stench = (api, u, t, tier) => {
     const r = tier >= 2 ? 33 : 30, pw = AP(u) * 0.4, x = u.x, y = u.y;
-    api.S.play('whoosh'); stinkPuffs(api, x, y, r, tier >= 2 ? 26 : 18);
+    if (G.Moves) G.Moves.act(u, 'd_belch', 0.85, { hit: 0.15 }); api.S.play('whoosh'); stinkPuffs(api, x, y, r, tier >= 2 ? 26 : 18);
     const gas = (dur, sick, f = 1) => { for (const v of api.enemies(u)) if (!api.flying(v) && Math.hypot(v.x - x, v.y - y) < r + v.rad && !(f < 1 && v.status && v.status.poison && v.status.poison.t > 0)) { stat(api, v, 'poison', dur, pw * f, u); } }; // (poison itself slows its victims)
     gas(tier >= 2 ? 5 : 4, false);
     if (tier >= 3) { // the cloud settles and lingers
@@ -1621,7 +1621,7 @@
     const v = es.sort((a, b) => (b.def.ranged ? 60 : 0) + api.dist(u, b) - ((a.def.ranged ? 60 : 0) + api.dist(u, a)))[0]; // the farthest back (the archers and casters first)
     const vz = 135, air = (2 * vz) / 320, dx = v.x - u.x, dy = v.y - u.y, d = Math.hypot(dx, dy) || 1, stop = Math.max(0, d - (u.rad + v.rad) * 0.8);
     u.vx = (dx / d) * stop / air; u.vy = (dy / d) * stop / air; u.z = 1; u.vz = vz; u.tgt = v; u.leapMul = 1.5 * (u.ap || 1); u.face = Math.sign(dx) || u.face;
-    u._goreLand = tier; api.S.play('roar'); api.FX.dust(u.x, u.y, 8); api.aoe(u, 'slam', air); // (both fists up all through the leap, and down as it lands)
+    u._goreLand = tier; api.S.play('roar'); api.FX.dust(u.x, u.y, 8); api.aoe(u, 'slam', air); if (G.Moves) G.Moves.act(u, 'd_bound', air + 0.5, { hit: air }); // (stretched out over them, both fists up, and down as it lands)
   };
   PS.gorehowler = {
     onTick(api, u) {
@@ -1631,7 +1631,7 @@
       if (tier >= 2) for (const v of api.enemies(u)) if (!api.flying(v) && api.gap(u, v) < 30 + v.rad) {
         const a = Math.atan2(v.y - u.y, v.x - u.x); v.vx = (v.vx || 0) + Math.cos(a) * 90; v.vy = (v.vy || 0) + Math.sin(a) * 40; api.stun(v, 0.8);
         if (v !== u.tgt) api.damage(u, v, AP(u) * 0.9, { knock: 30 }); }
-      if (tier >= 3) { api.buff(u, 'aspd', 1.6, 5); api.buff(u, 'ls', 0.3, 5); api.text(u.x, midY(u) - 14, 'HOWL!', '#ff7a4a', 1); api.FX.ring(u.x, u.y, 18, '#ff4a2a'); }
+      if (tier >= 3) { if (G.Moves) G.Moves.act(u, 'd_howl', 0.9, { hit: 0.45 }); api.buff(u, 'aspd', 1.6, 5); api.buff(u, 'ls', 0.3, 5); api.text(u.x, midY(u) - 14, 'HOWL!', '#ff7a4a', 1); api.FX.ring(u.x, u.y, 18, '#ff4a2a'); }
     },
   };
 

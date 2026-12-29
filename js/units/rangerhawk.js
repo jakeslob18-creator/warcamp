@@ -21,7 +21,7 @@
   AB.hunting_hawk = (api, u, t, tier) => {
     const B = api.B, T = clamp(tier - 1, 0, 2), had = [], P = u.atk * (u.ap || 1); if (!B.hawks) B.hawks = []; let any = null;
     for (let i = 0; i < N.birds[T]; i++) { const H = { u, team: u.team, T, P, v: null, had, ph: 0, t0: B.time, D: N.wait + i * N.gap, dir: u.face || 1, ux: u.face || 1, uy: 0, from: null, fx: [], i }; H.v = pick(api, H, u.x, u.y, u.range + u.rad + N.reach) || (fair(H, t) && !i ? t : null); if (!H.v) break; had.push(H.v); any = any || H; B.hawks.push(H); show(B, H); }
-    if (!any) { u.mana = u.manaMax * 0.85; return; } api.faceTo(u, any.v.x); api.S.play('whistle'); };
+    if (!any) { u.mana = u.manaMax * 0.85; return; } api.faceTo(u, any.v.x); api.S.play('whistle'); if (G.Moves) G.Moves.act(u, 'el_hawk', 0.72, { hit: 0.3 }); };
   // (the hawk is up before the fight begins: the first whistle comes early)
   (G.PASSIVES = G.PASSIVES || {}).falconer = { onStart(api, u) { const T = clamp((u.tier || 1) - 1, 0, 2); if (u.manaMax) u.mana = Math.max(u.mana, u.manaMax * N.start[T]); ahead(api.B, T); } };
 

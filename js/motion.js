@@ -440,5 +440,5 @@
   const TW = [0.26, 0.62]; // tail whip phases: coil until 26%, the lash until 62%, then the turn back (the hydra's)
   const TW1 = [0.15, 0.5], twOf = (u) => (u.spr && u.spr.live ? TW : TW1); // (the others': the tail is round in front, half the turn done, just as it lands: js/battle.js, 0.25 s of 0.52)
   const whipOf = (u) => { const m = u._mo; return m && m.twOn && m.tw0 > 0 && m.spr === u.spr ? clamp(1 - Math.max(0, u.tailWhip) / m.tw0, 0, 1) : null; };
-  G.Motion = { step: (u, dt, B) => { step(u, dt, B); if (u._mo) u._mo.B = B; }, hold, pose, xf, hand, animStep, faceOf, spinOf, whipOf, TW, headOf, styleOf: (u) => state(u).P.style };
+  G.Motion = { step: (u, dt, B) => { if (u._castV != null && G.Moves) G.Moves.cast(u, B); step(u, dt, B); if (u._mo) u._mo.B = B; }, hold, pose, xf, hand, animStep, faceOf, spinOf, whipOf, TW, headOf, styleOf: (u) => state(u).P.style };
 })();

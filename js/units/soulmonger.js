@@ -66,7 +66,7 @@
   function bind(api, u, C) { const B = api.B, L = mine(B, u); if (N.pay[C.T] && u.alive && !u.gone) api.heal(u, u.maxhp * N.pay[C.T]); while (L.length >= N.most[C.T]) { const z = L.reduce((a, b) => (a.maxhp * a.atk <= b.maxhp * b.atk ? a : b)); if (z.maxhp * z.atk > C.hp * C.atk * N.share[C.T] ** 2 * 1.02) return; L.splice(L.indexOf(z), 1); api.release(z); } // (no more than he can keep: the weakest one is let go, and that may be the new one)
     const n = L.length, a = [0, 0.9, -0.9, 1.8][n] || 0, d = G.UNITS[C.id], r = u.rad + (d.big ? 20 : 14), z = api.FX.quiet(() => api.summon(u, C.id, C.tier, u.x + u.face * Math.cos(a) * r, u.y + Math.sin(a) * r * 0.8 + 2)); if (!z) return;
     if (C.lead) { C.hp = Math.min(C.hp, z.maxhp); C.atk = Math.min(C.atk, z.atk); } /* (a boss or a den's leader comes as what its kind is, without what made it the leader) */ const k = N.share[C.T] * (1 + ((B.tv[u.team] && B.tv[u.team].summoner) || 0)); z.soulOf = u; z.bornS = B.time; z.maxhp = z.hp = Math.max(1, C.hp * k); z.atk = C.atk * k; z.armor = C.armor; z.aspd = C.aspd || z.aspd; z.undeadRise = 0; z.raiser = false; z.gobBang = false; z.overgrow = 0; z.revives = null; z.shiftBack = 0; z.transformed = true;
-    api.S.play('heal', { pitch: -7, vol: 0.5 }); api.text(z.x, top(z) - 12, 'SOUL', '#bfe6ff', 1); }
+    if (G.Moves && u.alive) G.Moves.act(u, 'd_bow', 1.1, { free: true }); api.S.play('heal', { pitch: -7, vol: 0.5 }); api.text(z.x, top(z) - 12, 'SOUL', '#bfe6ff', 1); }
 
   // ==================================================================================================================
   // For the eye only: none of this takes a throw of the battle's dice or changes anything

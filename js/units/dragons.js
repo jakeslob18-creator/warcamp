@@ -1906,7 +1906,7 @@
   // WYVERN, DRAKE RIDER, DRAGONFOLK, KOBOLDS
   // ---------------------------------------------------------------------------------------------
   AB.wyvern_sting = (api, u, t, tier) => {
-    if (!t || !t.alive) return;
+    if (!t || !t.alive) return; if (G.Moves) G.Moves.act(u, 'wy_venom', 0.75, { hit: 0.06 });
     const dmg = u.atk * u.ap * [2.2, 2.5, 2.8][tier - 1];
     api.damage(u, t, dmg, { pierce: true }); stat(api, t, 'poison', 5, u.atk * u.ap * 0.3, u);
     api.FX.sparkle(t.x, headY(t), '#8aff5a', 8); api.FX.ring(t.x, t.y, 12, '#8aff5a'); u.swing = 0.3;
@@ -1927,7 +1927,7 @@
       if (api.R() < 0.6) api.FX.dust(u.x - u.face * 8, u.y, 2);
       if (tier >= 3) for (const v of api.enemies(u)) if (v !== tgt && !trampled.has(v) && !api.flying(v) && api.gap(u, v) < u.rad + v.rad + 2) { trampled.add(v); api.damage(u, v, u.atk * u.ap, { knock: 50 }); if (v.alive && !v.big && !v.stunImm) { v.vx += (v.y < u.y ? -1 : 1) * 10; v.vy += (v.y < u.y ? -60 : 60); } }
       if (api.gap(u, tgt) < u.rad + tgt.rad + 6) { // (gap: a big body is met at its flank; measured to its middle the charge never landed)
-        hit = true; u.swing = 0.3;
+        hit = true; u.swing = 0.3; if (G.Moves && tier < 2) G.Moves.act(u, 'dk_skewer', 0.6, { hit: 0.05 });
         api.damage(u, tgt, u.atk * u.ap * [2.4, 2.8, 3.2][tier - 1], { knock: 60, crit: 1 });
         if (tgt.alive && !tgt.big) api.stun(tgt, 0.7);
         api.B.shake = Math.max(api.B.shake || 0, 4); api.S.play('crit'); api.FX.dust(tgt.x, tgt.y, 8);
@@ -1938,14 +1938,14 @@
             for (let i = 0; i < 2; i++) api.FX.flame(mx, u.y, 10, a + (api.R() - 0.5) * 0.6, 50);
             if ((tk -= dt2) > 0) return; tk = 0.15;
             for (const v of inCone(api, u, mx, u.y, a, 50, 0.45)) { api.damage(u, v, u.atk * u.ap * 0.3, { fire: true, type: 'fire' }); if (v.alive) stat(api, v, 'burn', 2.5, u.atk * 0.1, u); }
-          });
+          }); if (G.Moves) G.Moves.act(u, 'dk_fire', 0.8, { loop: [0.5, 0.65, 0.28], hit: 0.05, out: 0.3 });
         } else if (u.channel) u.channel.t = 0;
       }
-    });
+    }); if (G.Moves) G.Moves.act(u, 'dk_charge', 1.1, { loop: [0.35, 0.35, 0.5], hit: 0.16, out: 0.3 });
   };
 
   AB.dragonfolk_breath = (api, u, t, tier) => {
-    let tk = 0; const len = [44, 52, 62][tier - 1];
+    let tk = 0; const len = [44, 52, 62][tier - 1]; if (G.Moves) G.Moves.act(u, tier === 2 ? 'df_breath2' : 'df_breath', 1.2, { hit: 0.12, loop: [0.5, 0.64, 0.4], out: 0.3 });
     api.S.play('whoosh');
     if (tier >= 2) api.buff(u, 'armor', 20, 3);
     api.channel(u, 1.2, (api, u, dt, el) => {
@@ -1963,7 +1963,7 @@
 
   AB.kobold_pebbles = (api, u, t, tier) => {
     const n = tier >= 2 ? 5 : 3, foes = api.enemies(u).filter((v) => api.dist(u, v) < u.range + 30 && !(v.invis > 0));
-    if (!foes.length && t) foes.push(t);
+    if (!foes.length && t) foes.push(t); if (G.Moves) G.Moves.act(u, 'sl_storm', 0.66, { hit: 0.09 });
     for (let i = 0; i < n && foes.length; i++) {
       const v = i === 0 && t && t.alive ? t : pick(api, foes);
       api.shoot(u, v, { kind: 'rock', dmg: u.atk * u.ap * 1.1, speed: 190 + i * 15, arc: 10 + i * 3,

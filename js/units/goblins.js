@@ -1622,11 +1622,12 @@
     onTick(api, u, dt) { if (u.boomed && u.alive) { u._refuse = (u._refuse || 0) + (dt || 1 / 60); if (u._refuse > BOMB.again) { u.boomed = false; u._refuse = 0; } return; } if (!u.alive || u.stun > 0) return;
       for (const v of foes(api, u)) if (!api.flying(v) && api.gap(u, v) <= u.range + u.rad + v.rad + 2) { bomberBlast(api, u); if (u.alive) api.damage(u, u, AP(u) * BOMB.mul[Math.min(3, u.tier || 1) - 1], { explode: true }); return; } },
     onDeath(api, u) { bomberBlast(api, u); } };
-  AB.gob_fuse = (api, u) => { api.buff(u, 'spd', 1.7, 2.2); api.label(u, 'Short fuse!'); };
+  AB.gob_fuse = (api, u) => { api.buff(u, 'spd', 1.7, 2.2); api.label(u, 'Short fuse!'); if (G.Moves) G.Moves.act(u, 'gob_fuse', 2.2, { loop: [0.3, 0.7, 0.36], hit: 0.2, out: 0.2 }); };
   // ---- Goblin Gyrocopter: a burst of crossbow bolts ----
   AB.gob_strafe = (api, u, t, T) => { const es = foes(api, u); if (!es.length) return; const n = T >= 3 ? 10 : T >= 2 ? 8 : 6;
     for (let i = 0; i < n; i++) { const v = es[(api.R() * es.length) | 0]; api.shoot(u, v, { kind: 'arrow', dmg: AP(u) * 0.75, speed: 250 + i * 8, type: T >= 2 ? 'fire' : undefined }); }
     if (T >= 3) for (const v of es) if (api.gap(u, v) < 48 + v.rad && !api.flying(v)) fling(api, u, v, 0.6);
+    if (G.Moves) G.Moves.act(u, 'cp_strafe', 1.15, { hit: 0.12 });
     api.S.play('bow'); };
   // ---- Goblin War-Blimp: its bombs burst on whoever is below, and Para-Drop tips goblins over the rail ----
   // (user, 28 Dec: "Look into goblin blimp volatility of overwhelming wins or losses": out of every blade's reach to the end it won 81% against melee, and 21% against shooters: it crept along so slowly that they had won before it was over them. Now it is twice as fast; from half its health on it loses gas
@@ -1637,6 +1638,7 @@
     const ids = T >= 3 ? ['goblin_minion', 'goblin_bombers', 'goblin_minion', 'goblin_minion', 'goblin_bombers', 'goblin_minion'] : T >= 2 ? ['goblin_minion', 'goblin_bombers', 'goblin_minion', 'goblin_minion'] : ['goblin_minion', 'goblin_minion', 'goblin_minion'];
     ids.forEach((id, i) => { const m = api.summon(u, id, T, u.x + (i - (ids.length - 1) / 2) * 11 + u.face * 6, u.y + (api.R() - 0.5) * 14); if (m) { m.z = Math.min(26, (u.alt || 20) + 4); m.vz = 8; } });
     if (T >= 3) { const es = foes(api, u); for (let k = 0; k < 4 && es.length; k++) { const v = es[(api.R() * es.length) | 0]; api.shoot(u, v, { kind: 'pot', dmg: AP(u) * 1.1, aoe: 20, ignite: 0.7, knock: 50, arc: 14, speed: 120 + k * 10, aim: { x: v.x + (api.R() - 0.5) * 14, y: v.y + (api.R() - 0.5) * 10 } }); } }
+    if (G.Moves) G.Moves.act(u, 'bl_drop', 1.3, { hit: 0.14 });
     api.FX.text(u.x, u.y - (u.alt || 20) - 30, 'Geronimooo!', '#ffd060', 1); api.S.play('horn'); };
   // ---- Goblin Siege Mech: Full Broadside, then a stamp ----
   AB.gob_broadside = (api, u, t, T) => { const es = foes(api, u); const n = T >= 3 ? 10 : T >= 2 ? 8 : 6;
@@ -1647,23 +1649,23 @@
 
   AB.orc_axestorm = (api, u, t, T) => {
     const es = foes(api, u).sort((a, b) => api.dist(u, a) - api.dist(u, b)).slice(0, 8), n = T >= 3 ? 7 : T >= 2 ? 5 : 3;
-    if (!es.length) return;
+    if (!es.length) return; if (G.Moves) G.Moves.act(u, 'ax_storm', 0.62, { hit: 0.07 });
     for (let i = 0; i < n; i++) { const v = es[i % es.length]; api.shoot(u, v, { kind: 'weapon', dmg: AP(u) * 1.3, speed: 200 + i * 14, arc: 10, stun: T >= 2 ? 0.3 : 0, pierceLine: T >= 3 }); } };
 
-  AB.orc_drums = (api, u, t, T) => { const r = T >= 3 ? 115 : 80;
+  AB.orc_drums = (api, u, t, T) => { const r = T >= 3 ? 115 : 80; if (G.Moves) G.Moves.act(u, 'dr_roll', 1.3, { hit: 0.16 });
     for (const v of api.allies(u)) if (api.dist(u, v) < r) { api.buff(v, 'aspd', 1.3, 4); if (T >= 2) api.buff(v, 'atk', 1.2, 4); if (T >= 3) api.mend(u, v, 0.1); }
     api.FX.ring(u.x, u.y, r, '#e0c040'); api.FX.ring(u.x, u.y, r * 0.6, '#ff8a3a'); api.S.play('horn'); };
 
   AB.gob_phalanx = (api, u, t, T) => {
     api.buff(u, 'armor', 40, 4); if (T >= 2) api.buff(u, 'atk', 1.3, 4);
     for (const v of api.allies(u)) if (v !== u && api.dist(u, v) < 52 && v.def.race === 'Goblins') { api.buff(v, 'armor', 15, 4); if (T >= 3) api.mend(u, v, 0.15); }
-    if (T >= 3) api.mend(u, u, 0.15);
+    if (T >= 3) api.mend(u, u, 0.15); if (G.Moves) G.Moves.act(u, 'hob_lock', 1, { hit: 0.14 });
     api.FX.ring(u.x, u.y, 52, '#e0b040'); api.S.play('clank'); };
 
   AB.gob_maul = (api, u, t, T) => {
     const v = foes(api, u).filter((e) => !api.flying(e) && api.dist(u, e) < 150).sort((a, b) => api.dist(u, a) - api.dist(u, b))[0] || t;
     if (!v || api.flying(v)) return;
-    leapAt(u, v, 2 * (u.ap || 1)); api.stun && api.stun(v, 0.7);
+    leapAt(u, v, 2 * (u.ap || 1)); if (G.Moves) G.Moves.act(u, 'be_leap', 1.08, { hit: 0.75 }); /* (js/moves/beasts.js) */ api.stun && api.stun(v, 0.7);
     if (T >= 2) api.buff(u, 'ls', 0.4, 2.5);
     if (T >= 3) { for (const a of api.allies(u)) if (api.dist(u, a) < 80 && (a.def.race === 'Beasts' || a.def.race === 'Goblins')) api.buff(a, 'atk', 1.25, 4); api.FX.ring(u.x, u.y, 80, '#ffd040'); api.S.play('roar'); } };
 
@@ -1685,7 +1687,7 @@
       if (u._hT <= 0) { u._hT = 0.5; let miss = 0, n = 0; for (const v of api.allies(u)) if (!v.gone && api.dist(u, v) < 150) { miss += hurt(v); n++; } u._hNeed = n ? miss / n : 0; }
       u.mana = Math.min(u.manaMax, u.mana + dt * (1 + 6 * (u._hNeed || 0))); } };
   AB.gob_mend = (api, u, t, T) => {
-    const r = T >= 3 ? 58 : T >= 2 ? 50 : 42, pct = T >= 3 ? 0.32 : T >= 2 ? 0.24 : 0.23, sp = healSpot(api, u, 150, r);
+    const r = T >= 3 ? 58 : T >= 2 ? 50 : 42, pct = T >= 3 ? 0.32 : T >= 2 ? 0.24 : 0.23, sp = healSpot(api, u, 150, r); if (G.Moves) G.Moves.act(u, 'gob_brew', 1, { hit: 0.14 });
     api.castTo(u, sp.x, sp.y - 6, '#7dff6a', { r: 8 }); api.FX.ring(sp.x, sp.y, r, '#7dff6a'); api.FX.ring(sp.x, sp.y, r * 0.55, '#c8ffb0'); api.S.play('heal');
     for (let k = 0; k < 6; k++) api.FX.smoke(sp.x + (api.R() - 0.5) * r, sp.y + (api.R() - 0.5) * r * 0.5);
     for (const v of api.allies(u)) if (!v.gone && Math.hypot(v.x - sp.x, v.y - sp.y) < r + v.rad) { api.mend(u, v, pct); cleanse(v); if (T >= 3) api.mendOver(u, v, 0.02, 4); }
@@ -1694,7 +1696,7 @@
   // the old Plague Hex stays registered for any saved card or enemy that still points at it
   AB.gob_hex = (api, u, t, T) => { if (!t) return; const r = T >= 3 ? 50 : T >= 2 ? 40 : 30; plague(api, u, t.x, t.y, r, T); api.FX.ring(t.x, t.y, r, '#7dff6a'); api.S.play('zap'); };
 
-  AB.orc_spirits = (api, u, t, T) => {
+  AB.orc_spirits = (api, u, t, T) => { if (G.Moves) G.Moves.act(u, 'sh_spirits', 1.2, { hit: 0.18 });
     const r = T >= 3 ? 125 : 85, pct = T >= 3 ? 0.13 : T >= 2 ? 0.13 : 0.11; // v0.9.59: was 25 / 35 / 40% and 3% a second (72% of team fights won in his slot, the other supports about 60%)
     for (const v of api.allies(u)) if (!v.gone && api.gap(u, v) < r + v.rad) {
       api.mend(u, v, pct); api.buff(v, 'aspd', T >= 3 ? 1.22 : 1.25, 4);
@@ -1714,7 +1716,7 @@
     const bx = u.x + ux * L, by = u.y + uy * L;
     for (const v of foes(api, u)) if (!api.flying(v) && segDist(v, u.x, u.y, bx, by) < 9 + v.rad) { api.damage(u, v, AP(u) * 1.6, { knock: T >= 2 ? 60 : 30 }); if (T >= 2) fling(api, u, v, 0.6); }
     if (T >= 2 && t.alive) api.damage(u, t, AP(u) * 0.8, {});
-    u.vx = ux * 210; u.vy = uy * 210; u.z = 0.5; u.vz = 30;
+    u.vx = ux * 210; u.vy = uy * 210; u.z = 0.5; u.vz = 30; if (G.Moves) G.Moves.act(u, 'wr_charge', 0.8, { hit: 0.1 });
     api.FX.dust(u.x, u.y, 10); api.S.play('roar');
     if (T >= 3) api.buff(u, 'aspd', 1.5, 4); };
 
@@ -1730,6 +1732,7 @@
     const n = T >= 3 ? 8 : T >= 2 ? 5 : 3;
     for (let i = 0; i < n; i++) { const v = es[(api.R() * es.length) | 0];
       api.shoot(u, v, { kind: T >= 3 ? 'fireball' : 'boulder', dmg: AP(u) * 1.5, aoe: T >= 2 ? 22 : 18, ignite: T >= 3 ? 0.8 : 0, knock: 50, arc: 44, speed: 150 + i * 12, aim: { x: v.x + (api.R() - 0.5) * 16, y: v.y + (api.R() - 0.5) * 10 } }); }
+    if (G.Moves) G.Moves.act(u, 'cn_barrage', 1.2, { hit: 0.12 });
     api.FX.smoke(u.x + u.face * 14, u.y - 30); api.S.play('boom'); };
 
   // The Goblin King: a few guards at his side from the start, and more on every Royal Summons
@@ -1745,5 +1748,6 @@
       rank(api, u, 'goblin_minion', T, some(K.calls[k]), 20); rank(api, u, 'goblin_archer', T, some(K.bows[k]), -16);
     } else { royal(api, u, some(K.calls[k])); if (T >= 2) summonAround(api, u, 'goblin_archer', T, some(K.bows[k])); }
     for (const v of api.allies(u)) if (v !== u && v.def.race === 'Goblins') { api.buff(v, 'aspd', K.zeal[k][0], 6); api.buff(v, 'atk', K.zeal[k][1], 6); } else if (v !== u) api.buff(v, 'aspd', K.rest[k], 6); // (for the King: every goblin on his side; the others strike faster to his horn)
+    if (G.Moves) G.Moves.act(u, 'king_call', 1.05, { hit: 0.16 });
     api.castFlash(u, '#ffd860', 13); api.FX.ring(u.x, u.y, 40, '#f2c23a'); api.S.play('horn'); };
 })();

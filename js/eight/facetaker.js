@@ -24,6 +24,7 @@
     return [[0, P0({})], [0.12, mixP(P0({}), back, 0.6)], [0.25, back], [0.4, Object.assign({}, back, { tw: -0.9, py: 0.06 })], [0.46, P0(Object.assign({}, hit, { L: [0.24, -0.24, -0.34], tw: -0.1 }))], [0.5, hit], [0.58, mixP(hit, thru, 0.55)], [0.66, thru], [0.78, thru], [0.9, mixP(thru, P0({}), 0.7)], [1, P0({})]]; })();
   const TAKE = (() => { const lift = P0({ ln: 0.1, tw: 0.3, R: [0.12, 0.2, 0.06], sp: 0.5, cl: 0.6, nod: -0.1, mk: 1 }), out = P0({ ln: 0.36, tw: -0.4, R: [0.62, 0.05, 0.12], L: [-0.06, -0.24, -0.3], sp: 1, cl: -0.05, nod: 0.02, fR: 0.1, fL: -0.05, st: 0.2, mk: 1 }), pull = P0({ ln: 0.16, tw: 0.1, R: [0.24, 0.06, 0.13], L: [0.2, -0.08, 0.08], sp: 0.5, cl: 0.95, spL: 0.6, clL: 0.7, nod: -0.16, mk: 1 });
     return [[0, P0({})], [0.2, lift], [0.4, out], [0.5, Object.assign({}, out, { sp: 1.1 })], [0.66, Object.assign({}, out, { cl: 0.75, sp: 0.8 })], [0.86, pull], [1, pull]]; })();
+  const OWN = (E.FaceMoves = { P0, mixP, REST, m: {} }).m; // (blows of its own by p.var: js/moves/aberrations.js; hand: which one leads, 'L' or 'R'; soft: 1: it lays hold, and tears nothing)
   const THROW = (() => { const back = P0({ ln: 0, tw: 0.8, R: [-0.16, 0.22, 0.26], L: [0.28, -0.12, -0.02], sp: 0.3, cl: 0.9, nod: -0.1, fR: -0.06, fL: 0.05 }), go = P0({ ln: 0.4, tw: -0.5, R: [0.46, 0.02, 0.06], L: [-0.1, -0.24, -0.26], sp: 0.7, cl: 0.1, fR: 0.12, fL: -0.08, st: 0.1 }); return [[0, P0({})], [0.25, back], [0.42, back], [0.5, go], [0.7, go], [1, P0({})]]; })();
 
   // ---------- what it wears: the faces ----------
@@ -50,8 +51,8 @@
   // ---------- the figure ----------
   const paint = (V, p, T, key) => {
     const h = HIGH[T - 1], t2 = T > 1, t3 = T > 2, H = clock(p), { mv, a, B: BL } = H, n = V.n, idl = H.L ? 1 : 0, bs = (d) => S0(a - d), s = p.s != null ? p.s : BL.s || 0;
-    let P = p.throw ? track(THROW, s) : p.k != null || p.aoe ? track(p.aoe === 'take' ? TAKE : p.var === 'low' ? LOW : RAKE, s) : REST; const shk = (BL.sh || 0) * 0.008 * h;
-    if (V.back && P !== REST) { const w = n === 'n' ? 1 : 0.5, l = p.var === 'low', q = l ? 'L' : 'R', v = P[q], k = S1((v[0] - 0.1) / 0.3) * w; P = Object.assign({}, P, { [q]: [v[0], v[1] + (l ? -0.22 : 0.22) * k - (l ? -1 : 1) * Math.min(0, v[1] * (l ? -1 : 1)) * k, v[2] + 0.1 * k] }); } // (going away from you, it strikes out past its own back, where you see it)
+    let P = p.throw ? track(THROW, s) : p.k != null || p.aoe ? track(p.aoe === 'take' ? TAKE : (p.var && OWN[p.var]) || (p.var === 'low' ? LOW : RAKE), s) : REST; const shk = (BL.sh || 0) * 0.008 * h;
+    if (V.back && P !== REST) { const w = n === 'n' ? 1 : 0.5, l = p.var === 'low' || (OWN[p.var] || 0).hand === 'L', q = l ? 'L' : 'R', v = P[q], k = S1((v[0] - 0.1) / 0.3) * w; P = Object.assign({}, P, { [q]: [v[0], v[1] + (l ? -0.22 : 0.22) * k - (l ? -1 : 1) * Math.min(0, v[1] * (l ? -1 : 1)) * k, v[2] + 0.1 * k] }); } // (going away from you, it strikes out past its own back, where you see it)
     const K = stand(V, 1, { line: '#120c18', tl: n === 'e' ? 0.14 : undefined });
     const SKIN = wet('#cabdb2', '#ffffff'), SKD = wet('#a8988f', '#f4ecec'), CLO = wet(t3 ? '#352a4c' : t2 ? '#40324c' : '#4b3b42', t3 ? '#b8a0e8' : '#c8a8b8', { id: 'mt' }), CLO2 = wet(t3 ? '#43366076'.slice(0, 7) : t2 ? '#4e3e58' : '#5a4850', t3 ? '#c4b0f0' : '#d0b4c0', { id: 'cp' }), INN = K.mat(t3 ? '#191228' : '#1e161e', {}), WRAP = wet(t3 ? '#4a3a58' : '#55444a', '#d0b8c0', { id: 'wr' }), TRM = K.mat(t3 ? '#d8b45a' : t2 ? '#9a7448' : '#6a5040', {});
     // ---- where everything is ----
@@ -129,7 +130,7 @@
     const f = K.done(); if (!f) return null; const J = (v) => { const w = K.at(v); return [w[0], w[1]]; }, fc = K.pt(hd);
     f.h = 0.985 * h; f.face = { x: fc[0], y: fc[1], r: 0.15 * h }; f.cast = J(AR.hn);
     if (p.hold) f.grip = { R: [...K.at(AR.hn).slice(0, 3)], L: [...K.at(AL.hn).slice(0, 3)], r: 3, w: 3 };
-    const hit = p.k != null && !p.aoe && !p.throw && s > 0.44 && s < 0.68; if (hit) { const i = p.var === 'low' ? 1 : 0, A1 = i ? AL : AR; f.rake = { tips: tipAt[i].map(J), root: J(A1.hn) }; }
+    const hit = p.k != null && !p.aoe && !p.throw && s > 0.44 && s < 0.68 && !(OWN[p.var] || 0).soft; if (hit) { const i = p.var === 'low' || (OWN[p.var] || 0).hand === 'L' ? 1 : 0, A1 = i ? AL : AR; f.rake = { tips: tipAt[i].map(J), root: J(A1.hn) }; }
     f.joints = { neck: J(nk), pelvis: J(hips), head: J(hd), hr: 0.11 * h, hb: t2 ? 0.13 * h : 0, tw: 0.13 * h, aw: 0.032 * h, lw: 0.04 * h, shF: J(AR.S), elF: J(AR.el), haF: J(AR.hn), shB: J(AL.S), elB: J(AL.el), haB: J(AL.hn) };
     feet.forEach((q, i) => { const s1 = i ? 'B' : 'F', hp = add(hips, [0, (i ? -1 : 1) * 0.045 * h, 0]), an = [q[0], q[1], q[2] + 0.04 * h]; f.joints['hip' + s1] = J(hp); f.joints['kn' + s1] = J(joint3(hp, an, 0.226 * h, 0.206 * h, [1, 0, 0.1])); f.joints['ft' + s1] = J(an); });
     return f; };

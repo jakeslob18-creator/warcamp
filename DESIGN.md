@@ -1536,6 +1536,14 @@ A place just taken is greyed out under its flag on the map, a beaten boss too. G
 - The skull on the boss's place on the map and on your fallen cards has teeth
 - Taking in the deserter raises our own blue flag with the crossed swords
 
+## v0.9.205
+- New attack moves for nearly every unit: simple ones have two or three ways to strike, rarer ones more, and each is used when it makes sense (a low swing at a small foe, a finishing blow, a sweep into a crowd, a snap up at a flyer)
+- Abilities have a movement of their own: roars, war cries, spells, leaps, breath and slams
+- Blows and shots land exactly when the picture shows them landing
+- The Specter has a wispy, smoke-like head
+- The wolves' howl can be heard again
+- Balance: a few casters and brutes hit slightly harder to make up for the new blow times; the Phoenix and the Pit Fiend hit about 4-5% softer
+
 ## Next up / ideas
 - More spells and relics, and more map events
 - Real boss fights for each stage and the demon lord

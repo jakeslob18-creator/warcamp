@@ -41,6 +41,7 @@
     return [[0, P0({ bp: 0.3 })], [0.09, low], [0.2, up], [0.25, top], [0.285, a], [0.85, b], [0.89, Object.assign({}, b, { H: [19, 3.5, 21.5], pt: -0.42, gp: 0.7, fl: 0.2, ba: 0, ac: 0.7 })], [1, P0({ bp: 0.8 })]]; })();
   const HURT = [[0, P0({ H: [3, 2.4, 30.5], pt: 0.34, yw: 0.2, gp: 1.15, fl: -1 })], [0.5, P0({ H: [1.5, 3.6, 26.5], pt: 0.02, yw: 0.34, gp: 0.25, fl: -0.7 })], [1, P0({})]];
   const DIE = [[0, P0({})], [0.14, P0({ H: [1, -3, 32], pt: 0.62, yw: -0.3, gp: 1.4, fl: 1, q: 0.95 })], [0.34, P0({ H: [9, 2, 28], pt: 0.12, yw: 0.2, gp: 1.1, fl: 0.3, q: 0.86, ro: 0.2 })], [0.62, P0({ H: [23, 7, 9], pt: -0.5, yw: 0.35, gp: 0.8, fl: -0.4, q: 0.72, ro: 0.5 })], [0.72, P0({ H: [25, 8, 5.2], pt: 0, yw: 0.42, gp: 1, fl: 0.5, q: 0.68, ro: 0.62 })], [0.8, P0({ H: [25, 8, 6.3], pt: 0.06, yw: 0.44, gp: 0.8, fl: 0, q: 0.67, ro: 0.68 })], [1, P0({ H: [25.4, 8, 5.1], pt: 0, yw: 0.45, gp: 0.75, fl: -0.3, q: 0.66, ro: 0.72 })]];
+  const OWN = (E.BroodMoves = { P0, mixP, REST, m: {} }).m; // (blows of its own by p.var: js/moves/aberrations.js)
   const GO_P = P0({ H: [24, 0, 24], pt: -0.1, gp: 0.55, fl: 0, q: 0 });
 
   // A stretch of its body, a tube that knows which way its underside looks: as K.limb of the kit lays it, but which part of the skin a pixel shows is worked out only for those that are seen in the end (it is long, and lies over itself)
@@ -55,7 +56,7 @@
 
   const paint = (V, p, T, key) => {
     const k = SIZE[T - 1] * G.artScale(key, T), H = clock(p), { mv, a, B: BL } = H, n = V.n, idl = H.L ? 1 : 0, L = LEN[T - 1], dead = p.aoe === 'die', blow = p.k != null || p.aoe, s = p.s != null ? p.s : BL.s || 0, bs = (d) => S0(a - d), spew = p.aoe === 'spew', skin = SKINC[T - 1];
-    const go = mv && !blow || p.go, P = dead ? track(DIE, s) : spew ? track(SPEW, s) : p.aoe === 'hurt' ? track(HURT, s) : p.aoe && p.aoe !== 'slam' ? track(SWEEP, s) : blow ? track(p.var === 'side' ? SIDE : p.var === 'up' ? HIGH : BITE, s) : go ? (p.rest ? mixP(GO_P, REST, p.rest) : GO_P) : REST, U = go && blow ? Object.assign({}, P, { q: 0 }) : P, pour = spew && s > 0.285 && s < 0.86;
+    const go = mv && !blow || p.go, P = dead ? track(DIE, s) : spew ? track(SPEW, s) : p.aoe === 'hurt' ? track(HURT, s) : p.aoe && p.aoe !== 'slam' ? track(SWEEP, s) : blow ? track((p.var && OWN[p.var]) || (p.var === 'side' ? SIDE : p.var === 'up' ? HIGH : BITE), s) : go ? (p.rest ? mixP(GO_P, REST, p.rest) : GO_P) : REST, U = go && blow ? Object.assign({}, P, { q: 0 }) : P, pour = spew && s > 0.285 && s < 0.86;
     const cw = go ? 1 - U.q : 0, str = n === 's' || n === 'n', K = stand(V, k, { line: '#1a1020', tl: n === 'e' ? lerp(0.12, 0.29, U.q) : undefined, persp: n === 's' ? 0.007 : n === 'se' ? 0.004 : 0.001, hz: 16 }); // (cw: how much of it is on its way)
     const MM = new Map(), mi = (c) => { let v = MM.get(c); if (v === undefined) MM.set(c, v = K.mi(c)); return v; }, ink = (c) => { let v = MM.get(c); if (v === undefined) MM.set(c, v = K.mi({ c, q: FLAT0 })); return v; }; // (looked up once a colour)
     // ---- the body on the ground ----

@@ -89,7 +89,7 @@
     const L = { fly, W, D, Lf, w, back, card: p.card }, C = clay(V, k, { persp: n === 's' ? 0.003 : n === 'se' ? 0.002 : 0, hz: 40 }), far = (s) => (straight ? 0 : (side || V.c > 0) && s < 0 ? 1 : 0), cR = (r) => r;
     // how it is tipped: in flight about its breast (well forward under way, upright where it hovers), on its feet from the hips; it coils back before it throws
     const leg = p.L || 0, J0 = p.J || null, pt = fly ? (leg === 1 ? -0.14 : leg === 2 ? 0.1 : 0.4) * (1 - 0.4 * Lf.c) + 0.16 * (Lf.c + Lf.e * 0.6) - 0.2 * Lf.a : m1(0.05 + (mv ? 0.07 : 0) - Lf.br * 0.012, -0.16, 0.26, 0.18), piv = fly ? 37 : 25, cp = C0(pt), sp = S0(pt);
-    const bob = fly ? W * -0.9 + 1 : bobAt(p, k, Lf.br * 0.35 - Lf.c * 1 - Lf.e * 0.6), tw = m1(mv ? -Lf.sw * 0.1 : (Lf.swy - 0.5) * 0.06, -0.34, 0.36, 0.3) * (straight ? 0.8 : 1), swz = (mv ? -Lf.sw * 0.7 : (Lf.swy - 0.5) * 1.2) * (fly ? 0 : 1);
+    const bob = fly ? W * -0.9 + 1 : bobAt(p, k, Lf.br * 0.35 - Lf.c * 1 - Lf.e * 0.6), tw = m1(mv ? -Lf.sw * 0.1 : (Lf.swy - 0.5) * 0.06, -0.34, 0.36, 0.3) * (straight ? 0.8 : 1) * (Lf.blow && E.fiendHands && E.fiendHands[p.var] ? E.fiendHands[p.var].tw : 1), swz = (mv ? -Lf.sw * 0.7 : (Lf.swy - 0.5) * 1.2) * (fly ? 0 : 1);
     const R = (v, q = 1) => { const c = q === 1 ? cp : C0(pt * q), s = q === 1 ? sp : S0(pt * q); return [v[0] * c + v[2] * s, v[1], v[2] * c - v[0] * s]; };
     const B = (f, z, y) => { const t = clamp((y - 26) / 12, 0, 1), v = turnY([f, z, 0], tw * t), q = R([v[0], v[1], y - piv]); return [q[0], q[1] + swz * clamp(y / 25, 0, 1.2), q[2] + piv + bob]; };
 
@@ -152,9 +152,9 @@
       if (!back) for (const [el, s, u] of S4) { const q = u ? B(4.2, 3.2 * s, 40) : B(4.4, 2.6 * s, 34.6); C.dot(q, '#2a1206', 2, 2, { b: 1.6 }); C.dot(q, EL[el][5], 2, 1, { b: 2 }); C.dot(add(q, [0, 0, 0.5]), EL[el][7], 1, 1, { b: 2.2 }); } }
 
     // ---- its arms: long and thin, long talons; between them its magic gathers ----
-    const CH = B(0.6, 0, 39.4), hands = (g) => { const h = HANDS[g][n]; return h; }, mixH = (i) => m3(hands('i')[i], hands('a')[i], hands('c')[i], hands('e')[i]), H = {}, arms = {}, idl = Lf.I && !fly ? 1 : 0;
+    const CH = B(0.6, 0, 39.4), HV = Lf.blow && E.fiendHands ? E.fiendHands[p.var] : null, hands = (g) => ((HV && HV[g]) || HANDS[g])[n], mixH = (i) => m3(hands('i')[i], hands('a')[i], hands('c')[i], hands('e')[i]), H = {}, arms = {}, idl = Lf.I && !fly ? 1 : 0;
     for (const [s, i] of [[1, 0], [-1, 1]]) { const h = mixH(i), q = R(h, 0.5), dl = Lf.blow ? 0 : fly ? S0(w - 0.8 - i) * 0.6 : mv ? S0(w * 2 - i) * 0.5 : S0(w - 0.6 - i * 2.2) * 0.8; H[s] = [CH[0] + q[0] + (mv ? Lf.sw * -0.8 * s : 0), CH[1] + q[1], CH[2] + q[2] + dl]; }
-    const mid = l3(H[1], H[-1], 0.5), orbR = add(mid, R([side ? 5 : n === 'se' ? 4 : 3, 0, 0], 0.5)), cast = ez(Lf.a / 0.5), orb = Lf.blow ? (Lf.s < 0.44 ? add(l3(orbR, H[1], cast), [cast * 1.2, 0, cast * 3.2]) : add(H[1], norm(add([1, 0, 0], [0, 0, -0.1])), 3.4)) : orbR;
+    const mid = l3(H[1], H[-1], 0.5), orbR = add(mid, R([side ? 5 : n === 'se' ? 4 : 3, 0, 0], 0.5)), cast = ez(Lf.a / 0.5), HO9 = HV && HV.both ? mid : H[HV && HV.left ? -1 : 1], orb = Lf.blow ? (Lf.s < 0.44 ? add(l3(orbR, HO9, cast), [cast * 1.2, 0, cast * 3.2]) : add(HO9, norm(add([1, 0, 0], [0, 0, -0.1])), 3.4)) : orbR;
     for (const s of sg) { C.far = far(s); const S = B(0.4, 5.6 * s, 40.4), Hn = H[s], El = joint(S, Hn, 9.4, 10, s > 0 && Lf.a > 0.4 ? [-0.5, 0.9, -0.2] : [-0.45, 0.75 * s, -0.7]); arms[s] = [S, El, Hn]; C.g = s > 0 ? 8 : 9; C.chain([S, l3(S, El, 0.4), El], [2, 1.75, 1.2], 1); C.chain([El, l3(El, Hn, 0.35), Hn], [1.25, 1.45, 0.95], 1); if (t2) { C.g = s > 0 ? 21 : 22; C.chain([l3(El, Hn, 0.5), l3(El, Hn, 0.86)], [1.9, 1.5], 7); }
       if (t3) { C.g = s > 0 ? 23 : 24; C.ell(add(S, [0, 0.7 * s, 0.9]), [2.7, 2.6, 2], 13, { r: -0.35 * s }); C.cap(add(S, [-0.3, 1.8 * s, 1.8]), add(S, [-2, 4.6 * s, 4.4]), 0.95, 0.15, 3, { t: 3 }); }
       // the hand: three long fingers and a thumb round the ball of light
