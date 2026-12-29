@@ -12,7 +12,11 @@
   // ---------- registry ----------
   G.EVENTS = G.EVENTS || [];
   G.addEvent = (e) => { const i = G.EVENTS.findIndex((q) => q.id === e.id); if (i >= 0) G.EVENTS[i] = e; else G.EVENTS.push(e); };
+  // the one event every '?' turns out to be, for trying it out; null: all of them, each with its own chance again (user, 28 Dec: "I want every ? Node to be this event temporarily, so that I can test it. Keep all others in the
+  // game, but make them show up 0% of the time until we want to set everything back to its normal chances")
+  G.ONLY_EVENT = 'orcdice';
   RN.pickEvent = () => {
+    const only = G.ONLY_EVENT && G.EVENTS.find((e) => e.id === G.ONLY_EVENT); if (only) return only;
     const st = RN.s.stage || 0;
     let l = G.EVENTS.filter((e) => (e.minStage || 0) <= st && (!e.ok || e.ok()) && e.id !== RN.s.lastEvent);
     if (!l.length) l = G.EVENTS.filter((e) => !e.ok || e.ok());

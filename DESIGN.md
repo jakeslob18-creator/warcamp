@@ -1488,6 +1488,11 @@ A place just taken is greyed out under its flag on the map, a beaten boss too. G
 ## v0.9.192
 - The Sell button sits lower again: its foot just touches the white edge of the picked card.
 
+## v0.9.193
+- New '?' event, The Orc's Dice: $10 on Gorzug's drum and two dice. No seven and your pot grows to 1.2 times what it was; roll again as often as you dare, or take it. A seven takes all of it.
+- For now every '?' on the map is this event, for testing (G.ONLY_EVENT in js/events.js; null brings all the others back with their usual chances).
+- 3-3 battles are tougher than 3-2 battles again: 3-2 a little easier, 3-3 harder, still well below the 3-3 fortress.
+
 ## Next up / ideas
 - More spells and relics, and more map events
 - Real boss fights for each stage and the demon lord

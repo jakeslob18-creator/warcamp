@@ -18,6 +18,7 @@ G.Voice = (() => {
     goblin: { f: 470, rng: 4, cps: 24, w: ['square', 'sawtooth'], fm: 1.32, q: 7, nasal: 0.8, rasp: 0.1, glide: 1.5, vib: 0.3, vol: 0.35, gap: 0.18, fall: 1.5 }, // Snik: high, quick, nasal chatter
     goblinElite: { f: 400, rng: 3, cps: 17, w: ['square', 'triangle'], fm: 1.25, q: 8, nasal: 0.45, rasp: 0.05, glide: 2.5, sing: 1.2, vib: 0.5, vol: 0.3, gap: 0.22, fall: 2 }, // the posh Snik: slower, rounder
     oldGoblin: { f: 360, rng: 4, cps: 15, w: ['sawtooth', 'square'], fm: 1.2, q: 6, nasal: 0.6, rasp: 0.45, breath: 0.2, glide: 1, vib: 0.9, vol: 0.44, gap: 0.2, fall: 2.5 }, // Grizzlebeard: cracked and wheezy
+    orcDice: { f: 112, rng: 4, cps: 13, w: ['sawtooth', 'square'], fm: 0.84, q: 5, rasp: 0.6, growl: 21, glide: 0.8, vib: 0.2, vol: 0.86, gap: 0.14, fall: 2 }, // Gorzug, who throws the bones: deep, loud and rough
     trickster: { f: 285, rng: 6, cps: 15, w: ['triangle', 'square'], fm: 1.08, q: 9, nasal: 0.25, glide: 4, sing: 3, vib: 0.4, vol: 0.48, gap: 0.16, fall: 1 }, // sly, sliding, sing-song
     healer: { f: 300, rng: 3, cps: 13, w: ['sine', 'triangle'], fm: 1.15, q: 7, breath: 0.25, glide: 1.5, sing: 0.8, vib: 0.35, vol: 0.5, gap: 0.24, fall: 1.5 }, // Sister Maren: soft and warm
     soldier: { f: 175, rng: 2.5, cps: 12, w: ['sawtooth', 'triangle'], fm: 0.98, q: 6, rasp: 0.25, breath: 0.15, glide: 0.5, vib: 0.2, vol: 0.99, gap: 0.24, fall: 3.5 }, // the deserter: tired, sinking
