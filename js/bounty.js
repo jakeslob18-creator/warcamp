@@ -1,7 +1,7 @@
 // ---------- bounties: tame it or claim the price on its head (v0.9.154) ----------
 // User, 27 Dec: "Tame or slay is a cool idea, like a bounty system". Every beast's den on the map has a price on its head, pinned to it as a
 // small note. Beat the beast and you choose: try to tame it (75%, a legendary one 50%; Loaded Dice help, and with the Tamer's Whistle or a druid it never fails), or turn it in
-// for the bounty, which is certain: gold, and for the rarer ones a gem as well. One or the other, never both.
+// for the bounty, which is certain: gold (until v0.9.189 now and then a gem as well). One or the other, never both.
 //   G.Bounty.of(n)            -> { gold, gem: rarity | null } of a den's node (the one you are at without n); fixed by the run's seed and kept on the node
 //   G.Bounty.gold(id, tier)   -> what is paid for this beast at this tier
 //   G.Bounty.chance(id, druid) -> how likely this beast is tamed just now (0..1); druid: one fought with you
@@ -14,15 +14,16 @@
   // User, 27 Dec: "Bounty gold should be based on the rarity and strength of the unit we are facing. High amounts like legendary creatures can be higher than your normal boss payout, with rates being about a
   // fortress lv" (a fortress pays $8 for the win, a boss $10: js/run.js G.WIN_GOLD). gold: a beast of middling strength, by rarity and by the tier it is fought at; strong ones of their rarity up to a quarter more,
   // weak ones up to a fifth less (might: health with armor times what it deals; more: what its numbers don't show, a phoenix that rises again, the many heads of a hydra). gem: how often one comes with it, and which (js/run.js G.GEM_ODDS)
-  G.BOUNTY = { gold: { rare: [8, 9, 10], epic: [11, 13, 15], legendary: [15, 18, 22] }, lean: 0.6, low: 0.8, high: 1.25, more: { phoenix: 1.8, hydra: 1.5, wyvern: 1.3, forest_troll: 1.3, spider_queen: 1.3, basilisk: 1.1, cerberus: 1.1 }, gem: { rare: 0.15, epic: 0.4, legendary: 1 }, from: { rare: 'fort', epic: 'fort', legendary: 'boss' } };
+  G.BOUNTY = { gold: { rare: [8, 9, 10], epic: [11, 13, 15], legendary: [15, 18, 22] }, lean: 0.6, low: 0.8, high: 1.25, more: { phoenix: 1.8, hydra: 1.5, wyvern: 1.3, forest_troll: 1.3, spider_queen: 1.3, basilisk: 1.1, cerberus: 1.1 }, up: 1.15, gem: { rare: 0, epic: 0, legendary: 0 } /* (user, 28 Dec: "remove finding gems from beast battles, but increase the amount of gold given by 15% rounded up") */, from: { rare: 'fort', epic: 'fort', legendary: 'boss' } };
   const hash = (str) => { let h = 2166136261; for (let i = 0; i < str.length; i++) { h ^= str.charCodeAt(i); h = Math.imul(h, 16777619); } return h >>> 0; };
   const might = (id, t) => { const d = G.UNITS[id], q = G.tierStats(d, t), n = q.count || 1; return Math.sqrt(q.hp * n / (1 - G.armorPct(q.armor) / 100) * q.atk * n / (d.aspd || 1) * (d.ranged ? 1.15 : 1)) * (G.BOUNTY.more[id] || 1); }, MID = {};
   const mid = (r, t) => { const k = r + t; if (MID[k]) return MID[k]; const L = G.tameables().filter((d) => d.rarity === r); let a = 0; for (const d of L) a += Math.log(might(d.id, t)); return (MID[k] = L.length ? Math.exp(a / L.length) : 1); };
-  const gold = (id, t) => { const T = G.BOUNTY, r = G.UNITS[id].rarity, g = T.gold[r] || T.gold.rare; return Math.max(1, Math.round(g[Math.min(g.length, Math.max(1, t)) - 1] * Math.min(T.high, Math.max(T.low, Math.pow(might(id, t) / mid(r, t), T.lean))))); };
+  const more = (g) => Math.ceil(g * G.BOUNTY.up - 1e-6);
+  const gold = (id, t) => { const T = G.BOUNTY, r = G.UNITS[id].rarity, g = T.gold[r] || T.gold.rare; return Math.max(1, more(Math.round(g[Math.min(g.length, Math.max(1, t)) - 1] * Math.min(T.high, Math.max(T.low, Math.pow(might(id, t) / mid(r, t), T.lean)))))); };
   const nodeNow = () => RN.s && RN.s.map && RN.s.map.nodes.find((n) => n.id === RN.s.node);
-  const of = (n = nodeNow()) => { if (!n || n.type !== 'tame' || !n.beast || !G.UNITS[n.beast]) return null; if (n.bounty) return n.bounty;
+  const of = (n = nodeNow()) => { if (!n || n.type !== 'tame' || !n.beast || !G.UNITS[n.beast]) return null; if (n.bounty) { const b = n.bounty; if (!b.v) { b.gem = null; b.gold = more(b.gold); b.v = 2; } return b; } // (v: a price set before v0.9.190, in a run saved then, is brought up to today's)
     const s = RN.s, st = s.stage | 0, T = G.BOUNTY, r = G.UNITS[n.beast].rarity, R = G.Art.rng((((s.seed | 0) >>> 0) ^ Math.imul(st + 1, 6607) ^ hash('bounty:' + n.id)) | 0); R(); R();
-    return (n.bounty = { gold: gold(n.beast, G.tameTier ? G.tameTier(st, n.beast) : 1), gem: R() < (T.gem[r] == null ? T.gem.rare : T.gem[r]) ? G.rollGem(T.from[r] || 'fort', R) : null }); };
+    return (n.bounty = { gold: gold(n.beast, G.tameTier ? G.tameTier(st, n.beast) : 1), gem: R() < (T.gem[r] == null ? T.gem.rare : T.gem[r]) ? G.rollGem(T.from[r] || 'fort', R) : null, v: 2 }); };
   // how likely it is tamed (user, 27 Dec: "Up taming chance to 75% ... Legendary tames should still be 50%"; until v0.9.153 50% for all of them): x1.25 for Loaded Dice, at most 95%; and certain with the Tamer's Whistle or a druid in the fight (user, 27 Dec: "Affected druid and whistle tame rate should be 100% if theyre active"; before that they gave 25% each)
   G.TAME_CHANCE = { rare: 0.75, epic: 0.75, legendary: 0.5 };
   const chance = (id, druid) => { if (druid || RN.has('whistle')) return 1; const T = G.TAME_CHANCE, d = G.UNITS[id], k = (d && T[d.rarity]) || T.rare; return RN.luck ? RN.luck(k) : k; };

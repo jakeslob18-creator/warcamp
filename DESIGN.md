@@ -1475,6 +1475,13 @@ A place just taken is greyed out under its flag on the map, a beaten boss too. G
 - The old goblin with the coin has a proper arm now: after the flip it stays in one piece, shoulder, elbow, sleeve and hand, and he rakes your coins in with smooth strokes.
 - The skulls beside bosses and minibosses are clean: no dark lines through them at any zoom, and a dark edge that follows the skull instead of a black box.
 
+## v0.9.190
+- The last world's fortresses are harder (3-1 and 3-3), and its random battles are easier (3-2 and 3-3, a little at 3-1): a fortress is always the harder fight now, and stays below the floor's boss.
+- The extra chance to find copies of your own units is 5 % instead of 7 %, the same for your legendary; your spells' extra chance is down by the same share.
+- Beast fights pay no gems any more; their gold is up by 15 %, rounded up.
+- The Sell button on a shop card sits a little higher.
+- The teeth of the Goblin Chieftain's skull cap have the shade of the skull, so his eyes stand out.
+
 ## Next up / ideas
 - More spells and relics, and more map events
 - Real boss fights for each stage and the demon lord
