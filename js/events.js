@@ -104,8 +104,8 @@
   const mkScene = (o) => Object.assign({ noQuit: false, band: true, update(dt) { if (o.tick) o.tick(dt); }, draw(c, t) { bg(c, o.top || '#1a1024', o.bot || '#0a060c'); G.midBlock(c, () => o.body(c, t)); if (o.after) o.after(c, t); } }, o.extra || {});
 
   // =====================================================================================================================
-  //  OLD GOBLIN'S COIN — a grey-bearded goblin by his campfire flips a coin. Money: win doubles your purse (at most +$50),
-  //  lose and he takes it all. Relics: win a relic from his sack, lose one of yours. Fair 50/50.
+  //  OLD GOBLIN'S COIN — a grey-bearded goblin by his campfire flips a coin. Money: you win or lose as much as you carry,
+  //  at most $100 either way (user, 28 Dec: "Goblin coin flip maxes out at losing $100, and winning $100 rather than winning 50 and losing all"). Relics: win a relic from his sack, lose one of yours. Fair 50/50.
   // =====================================================================================================================
   // m: how he takes it once the coin has landed, as the words beside him say (user, 26 Dec: "give the old goblin that does coinflips a reaction depending on the flavor text after the flip"): { k, t: seconds since, icon }.
   //  hrmph: he has to pay: ears down, scowling past you, puffing, and shoves the purse over · grumble: the same, a relic held out to you at arm's length · empty: ears down, abashed, his sack turned inside out, a moth out of it
@@ -189,11 +189,12 @@
     let phase = 'offer', call = null, side = null, won = false, ft = 0, msg = '', gained = 0, lostRelic = null, wonRelic = null, rt0 = null; // (rt0: when the coin came to rest, for his face)
     if (keep) ({ phase, call, side, won, msg, gained, lostRelic, wonRelic } = keep); if (phase === 'result') ft = 9; // (a coin in the air comes down as it was going to)
     const flip = (c0) => { if (phase !== 'offer') return; call = c0; won = rnd() < RN.luck(0.5); side = won ? call : call === 'heads' ? 'tails' : 'heads'; /* (Loaded Dice: the coin favours you) */ phase = 'flipping'; ft = 0; G.Sfx.play('coin'); RN.save(); };
+    const stake = () => Math.min(RN.s.money, 100); // (what lies on the coin, for him as for you)
     const settle = () => {
       phase = 'result';
       if (variant === 'money') {
-        if (won) { gained = Math.min(RN.s.money, 50); RN.s.money += gained; msg = `It lands ${side}! "Hrmph. A deal's a deal." +$${gained}`; G.Sfx.play('win'); G.Sfx.play('coin'); }
-        else { gained = -RN.s.money; RN.s.money = 0; msg = `It lands ${side}. He cackles and sweeps up every coin you carried (-$${-gained}).`; G.Sfx.play('lose'); }
+        if (won) { gained = stake(); RN.s.money += gained; msg = `It lands ${side}! "Hrmph. A deal's a deal." +$${gained}`; G.Sfx.play('win'); G.Sfx.play('coin'); }
+        else { gained = -stake(); RN.s.money += gained; msg = RN.s.money > 0 ? `It lands ${side}. He cackles and rakes a hundred coins out of your purse (-$${-gained}).` : `It lands ${side}. He cackles and sweeps up every coin you carried (-$${-gained}).`; G.Sfx.play('lose'); }
       } else {
         if (won) { const l = unowned(); if (l.length) { wonRelic = pick(l); RN.s.relics.push(wonRelic); RN.gotRelic(wonRelic); msg = `It lands ${side}! He grumbles and hands over the ${G.RELICS[wonRelic].name}.`; G.Sfx.play('relic'); } else { RN.s.money += 30; msg = `It lands ${side}! His sack is empty, so he pays you $30 instead.`; G.Sfx.play('coin'); } }
         else { lostRelic = pick(RN.s.relics); RN.s.relics.splice(RN.s.relics.indexOf(lostRelic), 1); msg = `It lands ${side}. He pockets your ${G.RELICS[lostRelic].name} with a toothless grin.`; G.Sfx.play('lose'); }
@@ -215,7 +216,7 @@
         }
         if (phase === 'offer') { if (G.Voice) G.Voice.line('oldGoblin', variant === 'money' ? '"Heh heh... a little wager, warlord? Call the coin."' : '"Coins bore me. Let\'s play for trinkets!"');
           L.keep = variant === 'relic' ? 30 : 0; say(c, L, 'Old Grizzlebeard', (variant === 'money'
-            ? `"Heh heh... a little wager, warlord? Call the coin. Right, and I double your purse (up to $50 more). Wrong, and every coin you carry is mine." You have $${RN.s.money}.`
+            ? `"Heh heh... a little wager, warlord? Call the coin. Right, and I double your purse. Wrong, and it's mine. A hundred at most, either way." You have $${RN.s.money}${RN.s.money > 100 ? ', and $100 of it is at stake' : ''}.`
             : '"Coins bore me. Let\'s play for trinkets! Call it right and you get a relic from my sack. Call it wrong and I keep one of yours."') + (RN.has('dice') ? ` (Loaded Dice: ${Math.round(RN.luck(0.5) * 100)}% that it falls your way.)` : ''));
           if (variant === 'relic') RN.s.relics.forEach((r, i) => relicIcon(c, r, L.px + i * 22, L.ay + L.ah * S - 62, 18));
           const can = variant === 'relic' || RN.s.money > 0;

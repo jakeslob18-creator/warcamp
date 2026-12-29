@@ -1482,6 +1482,9 @@ A place just taken is greyed out under its flag on the map, a beaten boss too. G
 - The Sell button on a shop card sits a little higher.
 - The teeth of the Goblin Chieftain's skull cap have the shade of the skull, so his eyes stand out.
 
+## v0.9.191
+- The old goblin's coin flip: you win or lose as much as you carry, at most $100 either way (it was at most $50 won, and everything lost).
+
 ## Next up / ideas
 - More spells and relics, and more map events
 - Real boss fights for each stage and the demon lord
