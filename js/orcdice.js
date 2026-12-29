@@ -1,7 +1,7 @@
 // ===== ROGUEWAR — "The Orc's Dice": a '?' event (user, 28 Dec: "Lets add a random event that is essentially playing craps, where 2 dice roll and if they
 // total to 7 you lose all your money you bet, but if they don't, you win 1.2x your money you put in, and then you can roll again, and again, until you want to
 // pull out. Upon losing, you must walk away."; "Make the base amount of money to play $20"; "if you don't have $20, it puts in all of your money if you choose to play, and still is 1.2x rounded up on a win") =====
-// The stake is $20, or all you have if that is less. Every roll without a seven makes the pot 1.2 times what it was, rounded up; a seven takes all of it.
+// The stake is $20, or all you have if that is less; with $60 or more it is half of what you have, rounded up (user, 28 Dec: "There is no need to explain this in the event text"). Every roll without a seven makes the pot 1.2 times what it was, rounded up; a seven takes all of it.
 // The picture: a 100 x 64 low-res canvas with 16 rows of headroom (y -16..63), like the other events. What stands still is painted once (G.EventArt.spr).
 (() => {
   const RN = G.Run, V = G._EV; if (!V || !G.EventArt) return;
@@ -11,7 +11,7 @@
   const glow = (c, x, y, r, col, a) => { const gr = c.createRadialGradient(x, y, 1, x, y, r); gr.addColorStop(0, col.replace('A', a)); gr.addColorStop(1, col.replace('A', 0)); c.fillStyle = gr; c.fillRect(x - r, y - r, r * 2, r * 2); };
 
   // ---------- the rules ----------
-  const STAKE = 20, GROW = 1.2, stakeNow = () => Math.min(STAKE, Math.floor(RN.s.money || 0)), more = (pot) => Math.ceil(pot * GROW - 1e-6);
+  const STAKE = 20, RICH = 60, GROW = 1.2, stakeNow = () => { const m = Math.floor(RN.s.money || 0); return m >= RICH ? Math.ceil(m / 2) : Math.min(STAKE, m); }, more = (pot) => Math.ceil(pot * GROW - 1e-6);
   const chance = () => RN.luck(1 / 6, false); // (Loaded Dice: a seven comes less often)
   const roll = () => { const seven = Math.random() < chance(); for (;;) { const a = 1 + ((Math.random() * 6) | 0), b = 1 + ((Math.random() * 6) | 0); if ((a + b === 7) === seven) return [a, b]; } };
 
@@ -166,7 +166,7 @@
           const X = (x) => F0.ax + x * S, Y = (y) => F0.ay + (y + F0.oy) * S; if (phase === 'safe' || phase === 'rolling') { const up = phase === 'safe' && rt < 0.3 ? Math.sin((rt / 0.3) * Math.PI) * 5 : 0; G.txt(c, `$${pot}`, X(20), Y(46) - up, '#ffd23a', 14, 'center', true, true); }
           if (phase === 'safe' || phase === 'lost') G.txt(c, `${sum}`, X(80), Y(57), phase === 'lost' ? '#ff6a4a' : '#fff2d0', 18, 'center', true, true); });
         const says = (l) => { if (G.Voice) G.Voice.line('orcDice', l); }, pc = Math.round(chance() * 100);
-        if (phase === 'offer') { const st = stakeNow(), full = st >= STAKE, l = full ? '"Ha! Twenty gold on the drum, warlord, and we roll the bones!' : st > 0 ? `"Only $${st}? Hah! Then all of it goes on the drum, warlord, and we roll the bones!` : '"No gold? Then no bones, warlord.'; says(l + '"');
+        if (phase === 'offer') { const st = stakeNow(), full = st >= STAKE, l = full ? `"Ha! ${st > STAKE ? '$' + st : 'Twenty gold'} on the drum, warlord, and we roll the bones!` : st > 0 ? `"Only $${st}? Hah! Then all of it goes on the drum, warlord, and we roll the bones!` : '"No gold? Then no bones, warlord.'; says(l + '"');
           say(c, F0, 'Gorzug Bonethrower', st > 0 ? `${l} No seven, and your pot grows by a fifth. Roll again as long as you dare. But one seven, and I take it all!" (${RN.has('dice') ? 'Loaded Dice: only ' : ''}${pc}% for a seven.)${full ? ` You have $${RN.s.money}.` : ''}` : l + '"');
           choices(c, F0, [{ label: st > 0 ? `Play $${st}` : 'Play', fn: play, disabled: st < 1 }, { label: 'Walk away', col: '#7a4a3a', fn: () => G.go(G.MapScene()) }]);
         } else if (phase === 'rolling') say(c, F0, 'Gorzug Bonethrower', n ? `The bones rattle in his cup. $${pot} is on the drum...` : 'He sweeps your gold together. The bones rattle in his cup...');
