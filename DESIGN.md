@@ -1556,6 +1556,9 @@ A place just taken is greyed out under its flag on the map, a beaten boss too. G
 - Nib's teeth stay in front of his arm, and he has a new line about booster packs
 - The orc's dice game: green rolls on, red leaves
 
+## v0.9.207
+- Beast dens in 1-1: every epic beast, the Cyclops too, and the rare legendary ones can show up there again, always alone
+
 ## Next up / ideas
 - More spells and relics, and more map events
 - Real boss fights for each stage and the demon lord

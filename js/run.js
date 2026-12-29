@@ -121,8 +121,9 @@ G.BEAST_DEN = { alphaHeal: 0.4, // v0.9.16: retuned for the new rarity odds (eac
   young: { 2: 1, 3: 0 },
   // beasts that hit above their rarity come with one fewer: a mate (a beast of their own rarity) where there is one, or an escort
   strong: { cyclops: 'mate', hill_giant: 'escort' },
-  // too much for a young warband in 1-1, where a beast has nobody with it as it is: up to which column of that map they are not met
-  notFirst: { cyclops: 9, giant_ape: 2, hill_giant: 2 } };
+  // (user, 29 Dec: "Cyclops and other epic tames, as well as the rare legendary tames, can still show up in 1-1, but theyre alone in their battle": fights.epic[0] and fights.legendary[0] stay [0, 0], and no epic or legendary is kept out)
+  // a rare one that is too much for the first den of all: up to which column of 1-1 it is not met
+  notFirst: { hill_giant: 2 } };
 // ===== WARCAMP — run state: collection, economy, map, enemy armies, saving =====
 G.Run = (() => {
   // three saves side by side, each with a run of its own (and records of its own, js/records.js). The first keeps the key it always had.
