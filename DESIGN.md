@@ -1504,6 +1504,9 @@ A place just taken is greyed out under its flag on the map, a beaten boss too. G
 ## v0.9.196
 - The Orc's Dice: the dice slide out of the mouth of the cup, one behind the other, tumble and come to rest without a jump, and the cup is drawn back out of their way.
 
+## v0.9.197
+- The Orc's Dice: Gorzug has no small teeth beside his gold tusk any more.
+
 ## Next up / ideas
 - More spells and relics, and more map events
 - Real boss fights for each stage and the demon lord
