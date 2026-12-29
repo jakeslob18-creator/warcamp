@@ -1485,6 +1485,9 @@ A place just taken is greyed out under its flag on the map, a beaten boss too. G
 ## v0.9.191
 - The old goblin's coin flip: you win or lose as much as you carry, at most $100 either way (it was at most $50 won, and everything lost).
 
+## v0.9.192
+- The Sell button sits lower again: its foot just touches the white edge of the picked card.
+
 ## Next up / ideas
 - More spells and relics, and more map events
 - Real boss fights for each stage and the demon lord
