@@ -1507,6 +1507,9 @@ A place just taken is greyed out under its flag on the map, a beaten boss too. G
 ## v0.9.197
 - The Orc's Dice: Gorzug has no small teeth beside his gold tusk any more.
 
+## v0.9.198
+- All the '?' events are back with their usual chances, and The Orc's Dice is one of them, as frequent as the Trickster's cards or the Drunk Dwarf (about 1 in 18).
+
 ## Next up / ideas
 - More spells and relics, and more map events
 - Real boss fights for each stage and the demon lord

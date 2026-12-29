@@ -178,5 +178,5 @@
     const sc = mkScene(o); sc._dbg = () => ({ phase, n, d, pot, stake, gained }); sc._roll = again; sc._play = play; sc._take = take; sc.evState = () => ({ phase, n, d, gained, stake, pot }); return sc;
   };
   G.OrcDiceScene = scene;
-  G.addEvent({ id: 'orcdice', name: "The Orc's Dice", weight: 8, kind: 'risky', ok: () => RN.s.money > 0, scene });
+  G.addEvent({ id: 'orcdice', name: "The Orc's Dice", weight: 7, kind: 'risky', ok: () => RN.s.money > 0, scene });
 })();
