@@ -1493,6 +1493,9 @@ A place just taken is greyed out under its flag on the map, a beaten boss too. G
 - For now every '?' on the map is this event, for testing (G.ONLY_EVENT in js/events.js; null brings all the others back with their usual chances).
 - 3-3 battles are tougher than 3-2 battles again: 3-2 a little easier, 3-3 harder, still well below the 3-3 fortress.
 
+## v0.9.194
+- The Orc's Dice: Gorzug holds his arm still and rocks the cup in his hand, and the dice are a little smaller.
+
 ## Next up / ideas
 - More spells and relics, and more map events
 - Real boss fights for each stage and the demon lord
