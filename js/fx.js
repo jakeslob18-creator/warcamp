@@ -1130,7 +1130,7 @@ const PX = { a: 1, d: 1, e: 0, f: 0 }; // how the field lies on the screen while
 G.sidestep = (u, B) => { const d = u._dg, t = B.time - d.t0; if (t < 0 || t > 0.46 || !u.alive) { u._dg = null; return null; } if (d.at === B.time) return d.r; d.at = B.time; const s3 = (v) => v * v * (3 - 2 * v), o = 1 - Math.min(1, t / 0.1), q = t < 0.1 ? 1 - o * o : t < 0.19 ? 1 : 1 - s3((t - 0.19) / 0.27), k = Math.max(0.8, Math.min(1.7, ((u.spr && u.spr.h) || 26) / 27)), a = d.shot ? 2 : 5.5, b = (d.shot ? 5.5 : 2.5) * d.sd;
   return (d.r = [(d.ax * a - d.ay * b) * k * q, (d.ay * a + d.ax * b) * k * q * 0.72 - (t < 0.19 ? 1.2 * Math.sin(t / 0.19 * Math.PI) : 0), d.ax * (d.shot ? 0.09 : 0.17) * q, Math.max(0, 1 - t / 0.3), t]); };
 const BACKSHOT = new Set(['arcane', 'bolt', 'poison', 'frost', 'acid', 'eye', 'radiant', 'arrow', 'firebolt', 'fireball', 'lightning', 'needle', 'spore', 'sunray', 'web']); // (shots that lie behind the back of one who is turned away; what is thrown leaves a raised hand, over the head)
-G.drawBattle = (ctx, B, time, opts = {}) => {
+G.drawBattle = (ctx, B, time, opts = {}) => { if (B.started && !B.over) G.fightAt = performance.now(); /* (js/easel.js: a fight is on) */
   { const m = ctx.getTransform(), a = m.a || 1, d = m.d || 1; PX.a = a; PX.d = d; PX.e = m.e; PX.f = m.f; } // (units glide by the screen's own pixels, not by the field's: drawUnit)
   const T = B.T; B.iconHits = []; // where each overhead icon was drawn this frame (world space), for hover / hold
   ctx.save();

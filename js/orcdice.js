@@ -168,10 +168,10 @@
         const says = (l) => { if (G.Voice) G.Voice.line('orcDice', l); }, pc = Math.round(chance() * 100);
         if (phase === 'offer') { const st = stakeNow(), full = st >= STAKE, l = full ? `"Ha! ${st > STAKE ? '$' + st : 'Twenty gold'} on the drum, warlord, and we roll the bones!` : st > 0 ? `"Only $${st}? Hah! Then all of it goes on the drum, warlord, and we roll the bones!` : '"No gold? Then no bones, warlord.'; says(l + '"');
           say(c, F0, 'Gorzug Bonethrower', st > 0 ? `${l} No seven, and your pot grows by a fifth. Roll again as long as you dare. But one seven, and I take it all!" (${RN.has('dice') ? 'Loaded Dice: only ' : ''}${pc}% for a seven.)${full ? ` You have $${RN.s.money}.` : ''}` : l + '"');
-          choices(c, F0, [{ label: st > 0 ? `Play $${st}` : 'Play', fn: play, disabled: st < 1 }, { label: 'Walk away', col: '#7a4a3a', fn: () => G.go(G.MapScene()) }]);
+          choices(c, F0, [{ label: st > 0 ? `Play $${st}` : 'Play', fn: play, col: '#3d8b4a', disabled: st < 1 }, { label: 'Walk away', col: '#b0402a', fn: () => G.go(G.MapScene()) }]);
         } else if (phase === 'rolling') say(c, F0, 'Gorzug Bonethrower', n ? `The bones rattle in his cup. $${pot} is on the drum...` : 'He sweeps your gold together. The bones rattle in his cup...');
         else if (phase === 'safe') { const l = SAFE[(n - 1) % SAFE.length]; says(l); say(c, F0, `${d[0]} + ${d[1]} = ${sum}`, `${l} Your pot is $${pot}. Roll again and it is $${more(pot)}, or lose it all to a seven (${pc}%).`);
-          choices(c, F0, [{ label: `Roll for $${more(pot)}`, col: '#b0402a', fn: again, size: 12 }, { label: `Take $${pot}`, fn: take }]);
+          choices(c, F0, [{ label: `Roll for $${more(pot)}`, col: '#3d8b4a', fn: again, size: 12 }, { label: `Take $${pot}`, col: '#b0402a', fn: take }]); // (user, 29 Dec: "red is leave and green is gamble more")
         } else if (phase === 'lost') { says('"HAR HAR HAR! Seven! All mine!"'); say(c, F0, 'Seven! You lose...', `${d[0]} + ${d[1]} = 7. "HAR HAR HAR! All mine!" He rakes in ${n ? `the whole pot, $${pot} of it` : `your $${stake}`}.`, '#ff9a8a'); onward(c, F0, 'Leave his tent'); }
         else { says('"Hmph. Smart. Smart is boring."'); say(c, F0, `You walk off with $${pot}`, `"Hmph. Smart. Smart is boring." He shoves the gold across the drum. ${gained > 0 ? `You are $${gained} up.` : ''}`, '#9affb0'); onward(c, F0, 'Leave his tent'); }
       } };

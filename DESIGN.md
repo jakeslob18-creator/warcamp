@@ -1544,6 +1544,18 @@ A place just taken is greyed out under its flag on the map, a beaten boss too. G
 - The wolves' howl can be heard again
 - Balance: a few casters and brutes hit slightly harder to make up for the new blow times; the Phoenix and the Pit Fiend hit about 4-5% softer
 
+## v0.9.206
+- Colorblind modes no longer freeze the game when you switch: pictures change color as they are shown. Their descriptions are short and no longer overlap
+- Music is quieter compared to the sound effects, most of all when both are set low
+- Beast dens: every beast has exactly its card's stats, plus what the traits of its pack give. Their packs were adjusted so that dens are about as hard as before
+- Cards in your inventory are a little bigger
+- Heavy units no longer throw sturdy ones like the Pallbearer off their feet with every hit, and nobody loses his own swing to a push
+- The Wyvern's Tail Sting: it hangs before its target and hits as the stinger goes in
+- The Balor's fiery swipe no longer cuts across his own body from the side
+- Smoother fights when you meet the same units again
+- Nib's teeth stay in front of his arm, and he has a new line about booster packs
+- The orc's dice game: green rolls on, red leaves
+
 ## Next up / ideas
 - More spells and relics, and more map events
 - Real boss fights for each stage and the demon lord

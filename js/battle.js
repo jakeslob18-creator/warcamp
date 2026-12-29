@@ -460,7 +460,9 @@ G.Battle = function (cfg) {
     if (eff >= 0.3) FX.text(t.x, t.y - z - 6, Math.max(1, Math.round(eff)).toString(), tcol, o.crit ? 1.6 : 1);
     if (!o.blocked && (!o.fire || R() < 0.2)) { const f = () => FX.blood(t.x, t.y, z, Math.min(14, 2 + frac * 30), src ? Math.sign(t.x - src.x) || 1 : 0, t); if (o.dust && t.hp <= 0) FX.quiet(f); else f(); } // a shield block draws sparks, not blood (nor does a ray that turns it to dust)
     if (!o.blocked && frac > 0.07 && t.wounds.length < 7) t.wounds.push({ fx: 0.25 + R() * 0.5, fy: 0.2 + R() * 0.6, big: frac > 0.25 });
-    if (o.knock && (t.wrad || t.rad) < 10 && !flying(t) && !t.stunImm) { const dx = Math.sign(t.x - (src ? src.x : t.x - 1)) || 1; t.vx += dx * o.knock; t.vz = Math.max(t.vz, o.knock * 0.8); t.z = Math.max(t.z, 0.5); }
+    // (user, 29 Dec: "Ensure that when a unit like pricklback fights something like a pallbearer, that the pallbearer isnt unable to attack due to the knock back effect of the prickleback": every plain blow of a heavy one threw him
+    // off his feet, a fifth of the fight in the air against one of them, a third against two. A plain blow now only pushes back whoever is heavy or sturdy himself, and not in the middle of his own blow; the light still fly, but once in two seconds)
+    if (o.knock && (t.wrad || t.rad) < 10 && !flying(t) && !t.stunImm) { const dx = Math.sign(t.x - (src ? src.x : t.x - 1)) || 1; if (o.blow && (t.heavy || (t.wrad || t.rad) >= 8.9)) { if (!t.pend) t.vx += dx * 16; } else if (o.blow && t._lift > B.time) { if (!t.pend) t.vx += dx * 16; } else { if (o.blow) t._lift = B.time + 2; t.vx += dx * o.knock; t.vz = Math.max(t.vz, o.knock * 0.8); t.z = Math.max(t.z, 0.5); } }
     if (!o.knock && !o.blocked && frac > 0.15 && t.hp > 0 && (t.wrad || t.rad) < 10 && !t.big && !flying(t) && !t.stunImm) t.vx += t.flinchDir * Math.min(45, frac * 140); // heavy hits shove you back
     if (t.hp > 0 && !o.blocked && (frac > 0.22 || (o.crit && o.crit >= 1.5))) t.hitStop = 0.06; // a beat of hit-stop on big blows
     if (o.poise && t.def.poise && t.alt > 6) { t.poiseD += o.poise; if (t.poiseD >= t.def.poise) knockDown(t); }

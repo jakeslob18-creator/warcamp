@@ -1905,14 +1905,18 @@
   // ---------------------------------------------------------------------------------------------
   // WYVERN, DRAKE RIDER, DRAGONFOLK, KOBOLDS
   // ---------------------------------------------------------------------------------------------
+  // (user, 29 Dec: "Ensure wyvern attacks with its tail when it uses its tail attack ability": it hangs in the air before its prey, a sting's length away, the tail goes up over its back, and the harm is done when the sting goes in)
   AB.wyvern_sting = (api, u, t, tier) => {
-    if (!t || !t.alive) return; if (G.Moves) G.Moves.act(u, 'wy_venom', 0.75, { hit: 0.06 });
-    const dmg = u.atk * u.ap * [2.2, 2.5, 2.8][tier - 1];
-    api.damage(u, t, dmg, { pierce: true }); stat(api, t, 'poison', 5, u.atk * u.ap * 0.3, u);
-    api.FX.sparkle(t.x, headY(t), '#8aff5a', 8); api.FX.ring(t.x, t.y, 12, '#8aff5a'); u.swing = 0.3;
-    if (tier >= 2) for (const o of api.enemies(u).filter((v) => v !== t && api.dist(v, t) < 44).slice(0, 2)) { stat(api, o, 'poison', 4, u.atk * u.ap * 0.2, u); api.FX.sparkle(o.x, headY(o), '#8aff5a', 4); }
-    if (tier >= 3 && t.alive) { api.stun(t, 1.5); api.text(t.x, headY(t) - 8, 'PARALYSED', '#b8ff6a', 1); }
-    api.S.play('slash');
+    if (!t || !t.alive) return; const HIT = 0.3, open = (v) => v && v.alive && !v.gone && !v.swallowed; let done = false, low = u.alt || 0; u.pend = null; u.swing = 0; if (G.Moves) G.Moves.act(u, 'wy_venom', 0.8, { hit: HIT });
+    const sting = () => { done = true; if (!open(t)) t = api.enemies(u).filter((v) => open(v) && api.dist(u, v) < 60 + v.rad).sort((a, b) => api.dist(u, a) - api.dist(u, b))[0]; if (!t) return;
+      api.S.play('slash'); api.damage(u, t, u.atk * u.ap * [2.5, 2.85, 3.2][tier - 1], { pierce: true }); stat(api, t, 'poison', 5, u.atk * u.ap * 0.3, u);
+      api.FX.sparkle(t.x, headY(t), '#8aff5a', 8); api.FX.ring(t.x, t.y, 12, '#8aff5a');
+      if (tier >= 2) for (const o of api.enemies(u).filter((v) => v !== t && api.dist(v, t) < 44).slice(0, 2)) { stat(api, o, 'poison', 4, u.atk * u.ap * 0.2, u); api.FX.sparkle(o.x, headY(o), '#8aff5a', 4); }
+      if (tier >= 3 && t.alive) { api.stun(t, 1.5); api.text(t.x, headY(t) - 8, 'PARALYSED', '#b8ff6a', 1); } };
+    api.channel(u, 0.66, (api, u, dt, el) => {
+      if (open(t)) { const f = Math.sign(t.x - u.x) || u.face; u.face = f; if (el < 0.5) { const dx = t.x - f * (24 + u.rad) - u.x, dy = t.y - u.y, d = Math.hypot(dx, dy); if (d > 1) { const k = Math.min(d, (el < HIT ? 150 : 60) * dt) / d; u.x += dx * k; u.y += dy * k; u.moving = true; } } }
+      if (open(t) && el < 0.5) { const aim = Math.max(api.flying(t) ? 7 : 2, (t.alt || 0) + (t.z || 0) + t.spr.h * 0.5 - u.spr.h * 0.62); low += Math.max(-90 * dt, Math.min(90 * dt, aim - low)); u.alt = low; } /* (so low, or so high, that the sting meets the middle of it) */
+      if (!done && el >= HIT) sting(); });
   };
 
   AB.drake_charge = (api, u, t, tier) => {

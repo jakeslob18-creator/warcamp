@@ -12,13 +12,16 @@ G.Music = (() => {
   let muted = false; try { muted = localStorage.getItem(LS) === '1'; } catch (e) {}
   let vol = 0.0875, duckF = 1, E = null, cur = null, want = null, timer = null;
   try { const v = parseFloat(localStorage.getItem('warcamp_music_vol')); if (v >= 0 && v <= 0.35) vol = v; } catch (e) {}
+  // how loud it really is for where the slider stands (vol): well under the effects at the same mark, and the more so the lower both are set (user, 29 Dec: "Turn music volume down in proportion to sound effects. If both are set to very low,
+  // I can barely hear the effects but the music is loud"; music goes on all the time, a blow is over in a tenth of a second): 4 dB less than before at the top, 8 at a quarter, 11 at a tenth
+  const loud = () => 0.21 * Math.pow(vol / 0.35, 1.35);
   const mtof = (m) => 440 * Math.pow(2, (m - 69) / 12);
   const rng = (seed) => () => { seed |= 0; seed = (seed + 0x6D2B79F5) | 0; let t = Math.imul(seed ^ (seed >>> 15), 1 | seed); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
   const hash = (s) => { let h = 2166136261; for (let i = 0; i < s.length; i++) h = Math.imul(h ^ s.charCodeAt(i), 16777619); return h >>> 0; };
 
   // ---------- engine (works on a live AudioContext or an OfflineAudioContext) ----------
   function makeEngine(ctx, live) {
-    const master = ctx.createGain(); master.gain.value = live ? (muted ? 0 : vol * duckF) : vol;
+    const master = ctx.createGain(); master.gain.value = live ? (muted ? 0 : loud() * duckF) : vol;
     const comp = ctx.createDynamicsCompressor();
     comp.threshold.value = -16; comp.knee.value = 10; comp.ratio.value = 4; comp.attack.value = 0.008; comp.release.value = 0.25;
     master.connect(comp); comp.connect(ctx.destination);
@@ -430,7 +433,7 @@ G.Music = (() => {
   }
   // (switched off, the whole context goes to sleep once it has faded out; switched on again it goes on where it was)
   const silent = () => muted || vol <= 0; let restT = 0; const rest = () => { clearTimeout(restT); if (silent()) restT = setTimeout(() => { if (E && silent() && E.ctx.state === 'running') try { E.ctx.suspend(); } catch (e) { /* then it plays on, unheard */ } }, 700); else G.Sound.wake(true); };
-  function applyMaster() { if (!E) return; const g = E.master.gain, t = E.ctx.currentTime; g.cancelScheduledValues(t); g.setValueAtTime(g.value, t); g.linearRampToValueAtTime(muted ? 0 : vol * duckF, t + 0.4); }
+  function applyMaster() { if (!E) return; const g = E.master.gain, t = E.ctx.currentTime; g.cancelScheduledValues(t); g.setValueAtTime(g.value, t); g.linearRampToValueAtTime(muted ? 0 : loud() * duckF, t + 0.4); }
   function go(name) {
     if (!E) return; const t = E.ctx.currentTime;
     if (cur && cur.name === name && !cur.fading) return;
