@@ -1559,6 +1559,10 @@ A place just taken is greyed out under its flag on the map, a beaten boss too. G
 ## v0.9.207
 - Beast dens in 1-1: every epic beast, the Cyclops too, and the rare legendary ones can show up there again, always alone
 
+## v0.9.208
+- In a battle, the details of a card in your inventory are those of its unit on the field: its health right now, its buffs and its shape
+- Beast dens: any rare beast, the Hill Giant too, can wait in the very first den
+
 ## Next up / ideas
 - More spells and relics, and more map events
 - Real boss fights for each stage and the demon lord

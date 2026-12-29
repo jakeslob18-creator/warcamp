@@ -88,6 +88,10 @@ G.BattleScene = (kind, col = 0, keep = null) => {
   const enemyInfo = new Map(); // stable info objects so hover details don't flicker
   let sidN = 0; const statusInfo = new Map(); // one info object per unit + icon, so a hovered status tip stays put while its numbers tick
   const liveInfo = new Map(); // viewing the field: one info object per unit, carrying the unit itself (its current HP)
+  // your card in the fight tells what its unit on the field tells, health and all (user, 29 Dec: "Clicking on the cards info in your inventory should give you the same description as the live fighting unit when you hover the unit itself,
+  // when you're in an active battle"): the very same details. Of a squad it is the first who still stands, and stays him until he falls; of a card with nobody left, the last of them
+  const stands = new WeakMap(), fighter = (cd) => { let q = stands.get(cd); if (!q || q.B !== B || !q.u || !q.u.alive) { const u = B.units.find((v) => v.alive && v.card === cd) || (q && q.B === B && q.u) || B.units.find((v) => v.card === cd); if (!u) return cd; stands.set(cd, (q = { B, u })); }
+    if (!liveInfo.has(q.u)) liveInfo.set(q.u, Object.assign({ kind: 'unit' }, q.u.card, { live: q.u, liveB: B })); return liveInfo.get(q.u); };
   build();
   const figs = G.Easel ? G.Easel.cards(s.hand) : null; // (js/easel.js)
   const cost = () => placed.reduce((a, p) => a + RN.costIn(p.card), 0);
@@ -412,7 +416,7 @@ G.BattleScene = (kind, col = 0, keep = null) => {
   }
   function drawFight(c, t) {
     const CW = 92, cw = TCW, ch = TCH, up = placed.map((p) => B.units.filter((u) => u.alive && (u.charm ? u.charm.team : u.team) === 0 && u.card === p.card).length); // (how many of each still stand)
-    tray(c, t, placed.map((p, i) => ({ cd: p.card, st: faceOf(p.card), dim: !up[i], count: up[i], dead: !up[i], tap: true })), s.spells.map((sp) => ({ cd: sp, dim: used.has(sp.uid) || !!B.over, sel: spellSel === sp, away: spellDrag && spellDrag.sp === sp && G.input.moved, down: () => spellPress(sp) })), CW, `UNITS ${up.filter((n) => n).length}/${placed.length}`, `SPELLS ${s.spells.filter((sp) => !used.has(sp.uid)).length}`);
+    tray(c, t, placed.map((p, i) => ({ cd: p.card, info: fighter(p.card), st: faceOf(p.card), dim: !up[i], count: up[i], dead: !up[i], tap: true })), s.spells.map((sp) => ({ cd: sp, dim: used.has(sp.uid) || !!B.over, sel: spellSel === sp, away: spellDrag && spellDrag.sp === sp && G.input.moved, down: () => spellPress(sp) })), CW, `UNITS ${up.filter((n) => n).length}/${placed.length}`, `SPELLS ${s.spells.filter((sp) => !used.has(sp.uid)).length}`);
     if (spellDrag && spellDrag.x != null) { const gw = cw + 4, gh = ch + 6; G.drawCard(c, spellDrag.sp, Math.round(spellDrag.x - gw / 2), Math.round(spellDrag.y - gh - 8), gw, gh, { time: t, sel: true }); } // the card, carried
     if (spellDrag && spellDrag.x != null) G.txt(c, spellDrag.y < BT ? `Release to cast ${G.SPELLS[spellDrag.sp.id].name}` : 'Drop it on the battlefield to cast (or back here to cancel)', G.W / 2, BT - 9, spellDrag.y < BT ? '#ffd23a' : '#d8c8ff', 12, 'center');
     else if (spellSel) G.txt(c, G.input.ptype && G.input.ptype !== 'mouse' ? `Touch and drag to aim ${G.SPELLS[spellSel.id].name}, let go to cast` : `Click the battlefield to cast ${G.SPELLS[spellSel.id].name}`, G.W / 2, BT - 9, '#ffd23a', 12, 'center');

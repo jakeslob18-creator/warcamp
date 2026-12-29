@@ -121,9 +121,8 @@ G.BEAST_DEN = { alphaHeal: 0.4, // v0.9.16: retuned for the new rarity odds (eac
   young: { 2: 1, 3: 0 },
   // beasts that hit above their rarity come with one fewer: a mate (a beast of their own rarity) where there is one, or an escort
   strong: { cyclops: 'mate', hill_giant: 'escort' },
-  // (user, 29 Dec: "Cyclops and other epic tames, as well as the rare legendary tames, can still show up in 1-1, but theyre alone in their battle": fights.epic[0] and fights.legendary[0] stay [0, 0], and no epic or legendary is kept out)
-  // a rare one that is too much for the first den of all: up to which column of 1-1 it is not met
-  notFirst: { hill_giant: 2 } };
+  // (user, 29 Dec: "Cyclops and other epic tames, as well as the rare legendary tames, can still show up in 1-1, but theyre alone in their battle": fights.epic[0] and fights.legendary[0] stay [0, 0]; and "Let the hull giant and other rares be in the first den battle": no beast is kept out of any den)
+  };
 // ===== WARCAMP — run state: collection, economy, map, enemy armies, saving =====
 G.Run = (() => {
   // three saves side by side, each with a run of its own (and records of its own, js/records.js). The first keeps the key it always had.
@@ -359,7 +358,7 @@ G.Run = (() => {
           let fixed = false; if (c === 4 && i === 0) { type = 'shop'; fixed = true; }
           if (c === 6 && i === n - 1) { type = rnd() < 0.5 ? 'shop' : 'event'; fixed = true; }
           const nd = { id: `n${c}_${i}`, col: c, y: (i + 0.5) / n + (rnd() - 0.5) * 0.08, type, fixed }; nodes.push(nd); col.push(nd);
-          if (type === 'tame') nd.beast = RN.pickBeast(RN.s.stage, 0, nd.col); // the den's beast is known on the map (hover / hold the node)
+          if (type === 'tame') nd.beast = RN.pickBeast(RN.s.stage); // the den's beast is known on the map (hover / hold the node)
         }
         prev.push(col);
       }
@@ -382,8 +381,8 @@ G.Run = (() => {
     // ---- beast dens: the wild beast's rarity is rolled for each den (G.tameOdds), its tier is the world's; you fight it as the
     // alpha of its pack, and lesser beasts of the pack run ahead of it (G.BEAST_DEN.fights) ----
     rollTame(st) { const o = G.tameOdds(st), x = rnd(); return x < o.legendary ? 'legendary' : x < o.legendary + o.epic ? 'epic' : 'rare'; },
-    pickBeast(st, r0, col) {
-      const rar = r0 || RN.rollTame(st), bk = G.BIOME_KEYS[st] || 'forest', here = G.tameables().filter((d) => !(G.coldIn && G.coldIn(bk, d.id)) && !(st === 0 && col <= G.BEAST_DEN.notFirst[d.id])), at = (r) => here.filter((d) => d.rarity === r); let l = at(rar);
+    pickBeast(st, r0) {
+      const rar = r0 || RN.rollTame(st), bk = G.BIOME_KEYS[st] || 'forest', here = G.tameables().filter((d) => !(G.coldIn && G.coldIn(bk, d.id))), at = (r) => here.filter((d) => d.rarity === r); let l = at(rar);
       if (!l.length) for (const r of ['epic', 'rare', 'legendary']) if (!l.length) l = at(r); // (no beast of that rarity lives in this land: another of its own, never one from elsewhere)
       if (!l.length) return pick(G.tameables()).id;
       const fav = l.filter((d) => d.biomes && d.biomes.includes(bk));
