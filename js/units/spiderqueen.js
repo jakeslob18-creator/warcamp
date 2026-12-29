@@ -224,7 +224,7 @@
       range: 110, speed: 30, aspd: 1.25, cost: 6, tierMul: [0.68, 1.75, 3.6], sprite: 'beast_spiderqueen', ranged: true, proj: 'web', weapon: 'bite', rad: 17, big: true, poise: 90, body: 'spider', foot: [6, 'claw'],
       // hybrid: webs from afar, the venomous bite once a foe on the ground gets close (ground: flyers overhead don't make her switch;
       // her webs drag them down to her instead). v0.9.15 round robin vs every legendary: T1 48% · T3 57% (8 seeds), T2 58% (4 seeds)
-      hybrid: { range: 20, on: 48, off: 80, shot: 0.95, melee: 1.1, ground: true }, passive: 'spider_queen', tameable: true, resist: { poison: 1 }, biomes: ['caves', 'forest', 'styx'],
+      hybrid: { range: 20, on: 48, off: 80, shot: 0.95, melee: 1.1, ground: true, weigh: false }, passive: 'spider_queen', tameable: true, resist: { poison: 1 }, biomes: ['caves', 'forest', 'styx'],
       ability: { id: 'brood_burst', mana: 70, name: 'Brood Burst', desc: 'Bursts an egg sac, unleashing 2 spiderlings that skitter for the enemy\'s backline. From afar she spits webs that burst over a foe and those beside it, slow them and drag flyers out of the sky; up close she bites with venom. She lays a new spiderling every few seconds (up to 2 at once).',
         up: ['T2: 4 venomous spiderlings, and her brood grows to 4.', 'T3: 5 spiderlings, venom-soaked webs, and a web net that roots the thickest knot of enemies for 2.5s.'] } },
     spiderling: { name: 'Spiderling', race: 'Beasts', cls: 'brawler', rarity: 'common', hidden: true, count: 1, hp: 16, atk: 3.6, armor: 0, range: 9, speed: 54, aspd: 0.75, cost: 1, tierMul: [1, 1.8, 3.2],

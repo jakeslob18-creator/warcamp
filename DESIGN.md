@@ -1528,6 +1528,14 @@ A place just taken is greyed out under its flag on the map, a beaten boss too. G
 ## v0.9.203
 - In the shop, the words on Buy are now as large as the ones on Sell
 
+## v0.9.204
+- Goblin Pickpockets no longer run back and forth doing nothing: they still run when someone comes for them, but as soon as a foe is busy with somebody else they slip round behind it and stab
+- Units that both shoot and strike by hand now all weigh every foe and pick the attack that does more, as the Solar does
+- Magic packs cost $1 less, and at the ordinary merchant about 40% of the booster packs are magic ones, 60% creature packs. Relic packs are as rare as before
+- With Loaded Dice a beast is tamed 85% of the time (a legendary one 63%, as before)
+- The skull on the boss's place on the map and on your fallen cards has teeth
+- Taking in the deserter raises our own blue flag with the crossed swords
+
 ## Next up / ideas
 - More spells and relics, and more map events
 - Real boss fights for each stage and the demon lord

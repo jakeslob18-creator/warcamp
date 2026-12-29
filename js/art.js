@@ -827,7 +827,7 @@ G.Art = (() => {
       case 'banner': P.r(3, 1, 1, 14, '#6b4a2e'); P.p([[4, 2], [14, 2], [12, 6], [14, 10], [4, 10]], '#3d6bff'); P.e(9, 6, 2, 2, '#ffc531'); break;
       case 'stone': P.e(8, 9, 6, 3.4, '#8a8a92'); P.l(3, 6, 13, 6, 1, '#cfd4dc'); break;
       case 'belt': P.r(1, 7, 14, 3, '#6b4a2e'); for (const x of [3, 7, 11]) P.r(x, 4, 2, 4, ['#ff4a4a', '#4a8aff', '#4cc05a'][x % 3]); break;
-      case 'skull': P.e(8, 7, 5, 4.6, '#e8e0cc'); P.r(5, 10, 6, 3, '#e8e0cc'); P.r(5, 6, 2, 2, '#1a1414'); P.r(9, 6, 2, 2, '#1a1414'); break;
+      case 'skull': P.e(8, 7, 5, 4.6, '#e8e0cc'); P.r(5, 10, 6, 3, '#e8e0cc'); P.r(5, 6, 2, 2, '#1a1414'); P.r(9, 6, 2, 2, '#1a1414'); P.r(6, 10, 1, 3, '#5e523e'); P.r(9, 10, 1, 3, '#5e523e'); /* (two shaded lines: its teeth. User, 29 Dec) */ break;
       case 'pack': RELIC_ART.pack(P); return finish(c, RF);
       case 'sword': P.l(3, 13, 12, 3, 2, '#dfe4ea'); P.l(4, 9, 7, 12, 1.4, '#a07a30'); break;
       case 'shield': P.p([[3, 3], [13, 3], [13, 8], [8, 14], [3, 8]], '#5a7ab0'); P.r(7, 4, 2, 8, '#c8d0dc'); break;

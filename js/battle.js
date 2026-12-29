@@ -1011,25 +1011,25 @@ G.Battle = function (cfg) {
   // no farther than the pictures let it: a golem has to walk up to a hydra till its fist is in the necks (r: the range it would have; c: how much of the way to t goes along the field)
   let LACK = 0; function capRange(u, t, r) { LACK = 0; const at = strikeAng(u, t, t.face * (t.x - u.x) > 0); if (!at) return r; const g = girth(u, t), R2 = u.rad + t.rad, now = r + R2 + g; if (now <= at) return r; const lo = R2 * 0.85 + g * 0.9 + 3; if (at < lo - 3) LACK = lo - at; return Math.min(r, Math.max(1, Math.max(at, lo) - R2 - g)); } // (LACK: so much air is left even as near as the two bodies let it: it has to come round to the side, roundTo)
   function hybridMode(u) {
-    const h = u.def.hybrid; if (u.rangeR == null) u.rangeR = u.range;
+    const h = u.def.hybrid, wise = h.weigh != null ? h.weigh : HY.all && !u.def.rooted; if (u.rangeR == null) u.rangeR = u.range;
     let nd = 1e9, nv = null;
     for (const v of B.units) if (v.alive && !v.gone && v.team !== u.team && !(v.invis > 0) && !v.swallowed && !(h.ground && !reachUp(u, v))) { const dd = dist(u, v) - u.rad - v.rad; if (dd < nd) { nd = dd; nv = v; } } // (h.ground: only foes it can bite count: flyers overhead stay targets for its shots)
     const enter = (v, why) => { u.meleeMode = true; u._hyWhy = why; setReach(u, h.range * G.SCALE); u.tgt = v; u.retarget = why === 'near' ? 0.6 : 0.9; u._flee = false; HY.enter[why]++; };
     const leave = () => { u.meleeMode = false; u._hyWhy = null; u.range = u.rangeB = u.rangeR; u.reachX = 0; u.retarget = 0; };
-    if (B.time >= (u._hyNext || 0)) { u._hyNext = B.time + 0.4; u._hyPick = h.weigh ? hyWeigh(u, h) : hyChoice(u, h); } // (re-weighed a couple of times a second)
+    if (B.time >= (u._hyNext || 0)) { u._hyNext = B.time + 0.4; u._hyPick = wise ? hyWeigh(u, h) : hyChoice(u, h); } // (re-weighed a couple of times a second)
     const pick = u._hyPick;
     if (!u.meleeMode && nv && nd < (h.on || 34)) enter(nv, 'near'); // one is right on top of it: blade out
     else if (!u.meleeMode && pick && pick.melee) enter(pick.t, 'choice'); // worth walking in for: its blade hits far harder than its shots
     else if (u.meleeMode && u._hyWhy === 'near' && (!nv || nd > (h.off || 64))) { if (pick && pick.melee) u._hyWhy = 'choice'; else leave(); }
     else if (u.meleeMode && u._hyWhy === 'choice' && !(pick && pick.melee) && !(nv && nd < (h.on || 34))) leave();
-    if (h.weigh && u.meleeMode && pick && pick.melee && pick.t !== u.tgt && pick.t.alive && !u.pend && u._hyTo !== pick) { u._hyTo = pick; u.tgt = pick.t; u.retarget = 0.9; } // (on to where the blade does the most)
+    if (wise && u.meleeMode && pick && pick.melee && pick.t !== u.tgt && pick.t.alive && !u.pend && u._hyTo !== pick) { u._hyTo = pick; u.tgt = pick.t; u.retarget = 0.9; } // (on to where the blade does the most)
     if (u.meleeMode) HY.tMelee += 1; else HY.tRanged += 1;
   }
   // a hybrid weighs its two ways of fighting the foe it's after: the damage its shots would do from here over the rest of
   // that duel, against its (much harder) melee blows once it has walked in. Walking in costs time (more against a shooter
   // that backs away), a shield soaks shots but not a blade, and a melee brute that outclasses it up close isn't worth
   // closing with. Hysteresis (enter at +12%, leave below -10%) keeps it from dithering.
-  const HY = G.HYBRID_AI = G.HYBRID_AI || { on: true, enterK: 1.12, stayK: 0.9, horizon: [2.5, 8], enter: { near: 0, choice: 0 }, tMelee: 0, tRanged: 0 };
+  const HY = G.HYBRID_AI = G.HYBRID_AI || { on: true, all: true, /* (all: every one of them weighs it as carefully as the Solar: user, 29 Dec "Hybrid units in general should always choose the type of attack that benefits them"; whoever is rooted can't walk in; weigh: false: the Spider Queen and the Horned Devil, who do better by looking only at the foe they are after, as before) */ enterK: 1.12, stayK: 0.9, horizon: [2.5, 8], enter: { near: 0, choice: 0 }, tMelee: 0, tRanged: 0 };
   function hyChoice(u, h) {
     if (!HY.on) return null;
     const t = u.tgt && u.tgt.alive && !u.tgt.gone ? u.tgt : null; if (!t || t.team === u.team) return null;
@@ -1051,14 +1051,14 @@ G.Battle = function (cfg) {
   const WEIGH = G.HYBRID_WEIGH = { time: 6, wrath: 5, gain: 1.15, stay: 0.85, keep: 1.15 }; // (time: how far ahead it thinks, s; wrath: a cast to so many blows; gain: how much better the blade must be to go in, stay: to stay; keep: the one it is at counts for more)
   function hyWeigh(u, h) {
     const es = []; for (const v of B.units) if (v.alive && !v.gone && v.team !== u.team && !(v.invis > 0) && !v.swallowed) es.push(v); if (!es.length || u.charm) return null;
-    const W = WEIGH, SA = u.def.sweepAs, arm = (v) => 1 - G.armorPct(armNow(v)) / 100, aspd = Math.max(0.2, u.aspd), atk = u.atk * buff(u, 'atk'), ap = u.atk * (u.ap || 1), t0 = u.tgt && u.tgt.alive && u.tgt.team !== u.team ? u.tgt : es[0], got = (v, d) => { const e = d * arm(v); return Math.min(v.hp, e) + (e >= v.hp ? v.maxhp * 0.12 : 0); };
+    const W = WEIGH, own = h.weigh === true, /* (the Solar: what his Wrath and his ray do is counted as well) */ SA = u.def.sweepAs, arm = (v) => 1 - G.armorPct(armNow(v)) / 100, aspd = Math.max(0.2, u.aspd), atk = u.atk * buff(u, 'atk'), ap = u.atk * (u.ap || 1), t0 = u.tgt && u.tgt.alive && u.tgt.team !== u.team ? u.tgt : es[0], got = (v, d) => { const e = d * arm(v); return Math.min(v.hp, e) + (e >= v.hp ? v.maxhp * 0.12 : 0); };
     let big = es[0]; for (const v of es) if (v.maxhp > big.maxhp) big = v; const slay = (v) => { const e = 3.5 * ap; return e >= v.hp || v.hp - e < v.maxhp * 0.3 ? v.hp : e; };
-    const rS = got(t0, atk * (h.shot || 1) * 0.92) * (t0.blocker && !t0.fighting ? 1 - (G.SHIELD_BLOCK || 0.75) * 0.7 : 1) / aspd + slay(big) / (W.wrath * aspd); // (from here: blast upon blast, and now and then the ray at the greatest)
+    const rS = got(t0, atk * (h.shot || 1) * 0.92) * (t0.blocker && !t0.fighting ? 1 - (G.SHIELD_BLOCK || 0.75) * 0.7 : 1) / aspd + (own ? slay(big) / (W.wrath * aspd) : 0); // (from here: blast upon blast, and now and then the ray at the greatest)
     const spd = Math.max(1, u.speed * buff(u, 'spd')) * (flying(u) ? 1.5 : 1), out = h.range * G.SCALE + u.rad + Math.max(0, u.reachX || 0); let best = null, bs = 0;
-    for (const t of es) { if (flying(t) && !flying(u) && !reachUp(u, t)) continue; const dx = t.x - u.x, dy = t.y - u.y, d = Math.hypot(dx, dy) || 1, reach = out + t.rad, k = Math.max(0, d - reach * 0.8) / d, px = u.x + dx * k, py = u.y + dy * k, f = Math.sign(dx) || 1;
+    for (const t of es) { if (flying(t) && (h.ground || !flying(u)) && !reachUp(u, t)) continue; const dx = t.x - u.x, dy = t.y - u.y, d = Math.hypot(dx, dy) || 1, reach = out + t.rad, k = Math.max(0, d - reach * 0.8) / d, px = u.x + dx * k, py = u.y + dy * k, f = Math.sign(dx) || 1;
       let all = 0, n = 0, wr = 0, harm = 0; for (const v of es) { const q = Math.hypot(v.x - px, v.y - py); if (!flying(v) && q <= out + v.rad + 3 && (v.x - px) * f > -u.rad * 0.35) { n++; if (SA) all += got(v, atk * (h.melee || 1) * SA.dmg); } if (q < 50 + v.rad + u.rad) wr += got(v, 2.2 * ap); if (rngd(v) ? !flying(v) && q < 40 : q < 60 + v.rad) harm += v.atk / Math.max(0.3, v.aspd); }
       const one = got(t, atk * (h.melee || 1)) / aspd, cut = SA && n >= SA.min ? all / (SA.slow * aspd) : 0, way = d * k / spd * (rngd(t) && !t.def.hybrid ? 1.25 : 1); harm *= 1 - G.armorPct(u.armor) / 100;
-      const last = u.hp / Math.max(1, harm), safe = last < 3 ? 0.5 : last < 6 ? 0.75 : 1; const s = (Math.max(one, cut) + wr / (W.wrath * aspd)) * Math.max(0, 1 - way / W.time) * safe * (u.meleeMode && t === u.tgt ? W.keep : 1); if (s > bs) { bs = s; best = t; } }
+      const last = u.hp / Math.max(1, harm), safe = last < 3 ? 0.5 : last < 6 ? 0.75 : 1; const s = (Math.max(one, cut) * (own ? 1 : h.keen || 1) + (own ? wr / (W.wrath * aspd) : 0)) * Math.max(0, 1 - way / W.time) * safe * (u.meleeMode && t === u.tgt ? W.keep : 1); if (s > bs) { bs = s; best = t; } }
     return best ? { t: best, melee: bs > rS * (u.meleeMode ? W.stay : W.gain), mS: bs, rS } : { t: t0, melee: false }; }
   // Assassins (class 'assassin', js/data.js) open every fight the same way: they slip round the enemy line to its back
   // rank and their first blow from behind is a BACKSTAB (×3, ×4 with 3 assassins). A rogue does it unseen (invis); any
@@ -1069,7 +1069,7 @@ G.Battle = function (cfg) {
   // room to get round behind the mark (not when it stands with its back to the field's edge: then a blow from the side counts)
   function sneakRoom(u, t) { const bx = t.x + (u.team ? -1 : 1) * (t.rad + u.rad + 6); return bx > X0 + 2 && bx < maxX(u, t.y) - 2; }
   // a stalking assassin that hasn't got round its mark yet: it circles to the mark's back before it strikes
-  function sneaking(u, t) { return stalking(u) && !rngd(u) && !behindOf(u, t) && sneakRoom(u, t); }
+  function sneaking(u, t) { return (stalking(u) || (u._slip === t && !!t && t.tgt !== u)) && !rngd(u) && !behindOf(u, t) && sneakRoom(u, t); }
   function pickTarget(u) {
     const es = enemiesOf(u).filter((v) => v.invis <= 0);
     if (!es.length) return null;
@@ -1102,17 +1102,29 @@ G.Battle = function (cfg) {
   // shooting. Cornered they fight, and if only money folk are left on their side they make a stand after a while (G.SAVE)
   G.SAVE = G.SAVE || { hurt: 0.45, far: 6, grim: 0.4, near: 74, stand: 6, off: false };
   const might = (v) => Math.max(1, v.hp) * v.atk / Math.max(0.35, v.aspd / (v.aspdMul || 1));
+  // A thief (def.econ 'pick') has eyes for more than danger: whoever is afraid of him or not, a foe that is taken up with somebody else is a purse nobody watches. He keeps away from those who could turn on him this moment, as ever, and goes in, from behind,
+  // on those who can't: blade to blade with another, holding one, casting, dazed. With nobody like that about and only giants to choose from he waits near his friends until one is (user, 29 Dec: "Ensure goblin pickpocket don't just run around doing nothing,
+  // but try to run away to safety when needed like they do now, and instead of running back and forth doing nothing, they go in to attack the units they are afraid of when that unit is distracted")
+  const taken = (v, u) => v.stun > 0.4 || !!v.held || (v.tgt !== u && !(v.pend && v.pend.tgt === u) && (!!v.grab || !!v.channel || (v.tgt && v.tgt.alive && !v.tgt.gone && v.tgt.team !== v.team && dist(v, v.tgt) < v.range + v.rad + v.tgt.rad + 9)));
+  G.THIEF = Object.assign({ off: false, wait: 3.5, far: 6, big: 2.5 }, G.THIEF); // (far, big: whom he is afraid of: so many times as strong as he, and so many times his health)
+  function prowl(u, dt) { // -> true: he waits for his moment
+    if ((u._pwT = (u._pwT || 0) - dt) <= 0) { u._pwT = 0.25 + R() * 0.05; const mine = might(u) * G.THIEF.far; let best = null, bs = 1e9, big = null, bd = 1e9, grim = false;
+      for (const v of B.units) { if (!v.alive || v.gone || v.swallowed || v.team === u.team || v.invis > 0 || (flying(v) && !reachUp(u, v))) continue; const d = dist(u, v), scary = might(v) > mine && v.maxhp > u.maxhp * G.THIEF.big, k = taken(v, u); if (scary && !k && !rngd(v)) { if (d < bd) { bd = d; big = v; } continue; } const s = d - (k ? 34 : 0) - (v === u.tgt ? 18 : 0); if (s < bs) { bs = s; best = v; grim = scary; } }
+      u._pwL = !best && !!big; u._pwF = grim ? best : null; if (best) { u._pwS = 0; if (best !== u.tgt && !u.pend) { u.tgt = best; u._slip = taken(best, u) ? best : null; } u.retarget = Math.max(u.retarget, 0.4); } }
+    if (!u._pwL || !u._pals || (u._pwS = (u._pwS || 0) + dt) > G.THIEF.wait) return false; if (u.tgt) faceTo(u, u.tgt.x); return dist(u, u.tgt || u) > 52; }
   function saveSelf(u, dt) {
     const S = G.SAVE; if (S.off || u.charm || u._stand || u.invis > 0) return false; // (unseen, nobody is after them)
+    const thief = u.def.econ === 'pick' && !G.THIEF.off;
+    if (thief && u._pwF && u._pwF.alive && u._pwF.tgt === u && !(u._sv > 0) && !(u._pwF.stun > 0.2)) { u._sv = 0.6; u._svD = 0; u._svW = 1; u._pwF = null; u._pwT = 0; } // (it has noticed him: he is off that very moment)
     if ((u._svT = (u._svT || 0) - dt) <= 0) { u._svT = 0.2 + R() * 0.05;
       const mine = might(u); let foe = 0, own = 0, pals = 0, brute = false, close = 1e9;
       for (const v of B.units) { if (!v.alive || v.gone || v.swallowed) continue; const m = might(v);
         if (v.team === u.team) { own += m; if (!v.def.econ) pals++; continue; }
-        foe += m; if (rngd(v) || v.stun > 0.4 || v.invis > 0) continue; const g = dist(u, v) - v.rad - u.rad - v.range; if (g < close) close = g;
-        if (m > mine * S.far && v.maxhp > u.maxhp * 2.5 && g < (v.tgt === u ? S.near : 16)) brute = true; }
-      const why = brute ? 1 : close < S.near && u.hp < u.maxhp * S.hurt ? 2 : close < S.near * 1.3 && own < foe * S.grim ? 3 : 0;
+        foe += m; if (rngd(v) || v.stun > 0.4 || v.invis > 0 || (thief && taken(v, u))) continue; const g = dist(u, v) - v.rad - u.rad - v.range; if (g < close) close = g;
+        if (m > mine * (thief ? G.THIEF.far : S.far) && v.maxhp > u.maxhp * (thief ? G.THIEF.big : 2.5) && g < (v.tgt === u ? S.near : 16)) brute = true; }
+      const why = u._svW = brute ? 1 : close < S.near && u.hp < u.maxhp * S.hurt ? 2 : close < S.near * 1.3 && own < foe * S.grim ? 3 : 0;
       u._pals = pals; if (why) { if (!u._svN) { u._svN = 1; label(u, why === 1 ? 'Too big for me!' : why === 2 ? 'Not dying for this!' : 'Not worth it!'); } u._sv = why === 1 ? 0.6 : 0.9; } }
-    if (!(u._sv > 0)) return false; u._sv -= dt;
+    if (!(u._sv > 0)) return thief ? prowl(u, dt) : false; u._sv -= dt; u._slip = null;
     if (!u._pals && (u._svAll = (u._svAll || 0) + dt) > S.stand) { u._stand = true; label(u, 'Fine! Have it your way!'); return false; }
     // the best way to run: a dozen headings, the one that ends furthest from every blade, a little toward its own side and behind friends
     if ((u._svD = (u._svD || 0) - dt) <= 0 || !u._svA) { u._svD = 0.22; let best = -1e9; const y0 = yTopOf(u), x1 = maxX(u);

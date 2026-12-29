@@ -396,7 +396,7 @@
           f.push(['Price', `$${G.ELITE_PACK_PRICE[p.kind]} at elite merchants from world 2 on (one Creature and one Magic pack each visit). Epic and up come at the merchant's tripled odds, 6x with the Four-Leaf Clover.`]);
         } else {
         f.push(['What it does', `Open it and choose 1 of ${n} ${p.kind === 'spell' ? 'spells' : 'units'} to keep.${p.jumbo ? ' A jumbo pack holds 2 extra choices.' : ''} The Overstuffed Packs relic shows one more.`]);
-        f.push(['Price', `$${p.jumbo ? 7 : 5} in the shop after each battle.${p.jumbo ? ' Jumbo packs turn up about 1 time in 5.' : ''}`]); }
+        f.push(['Price', `$${G.PACK_PRICE[p.kind][p.jumbo ? 1 : 0]} in the shop after each battle.${p.jumbo ? ' Jumbo packs turn up about 1 time in 5.' : ''}`]); }
         f.push(['Odds per card', null]); // drawn as bars
       } else if (it.kind === 'scroll') {
         f.push(['What it does', 'Unrolls into a choice of 3 spells: learn one of them (it takes a spell slot).']);

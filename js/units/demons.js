@@ -1093,7 +1093,7 @@
     horned_devil: { name: 'Horned Devil', race: 'Demons', cls: 'brawler', rarity: 'epic', count: 1, hp: 125, atk: 11, armor: 20, tierMul: [1, 1.72, 2.95],
       range: 110, speed: 32, aspd: 1.1, cost: 4, sprite: 'dm_horned', weapon: 'spear', ranged: true, proj: 'firebolt', fly: true, hover: true, rad: 10, foot: [4, 'claw'], body: 'biped', poise: 28,
       // hybrid: on the wing it hurls small bursting fireballs while foes are far, and stoops on them with the pitchfork once one closes in (like the Solar)
-      hybrid: { range: 18, on: 30, off: 60, shot: 0.6, melee: 1.2 },
+      hybrid: { range: 18, on: 30, off: 60, shot: 0.6, melee: 1.2, weigh: false },
       dmgType: 'fire', resist: { fire: 1 }, passive: 'horned_devil', biomes: HELL,
       ability: { id: 'hellfork', mana: 55, name: 'Hellfire & Fork', desc: 'Flies on leathery wings, raining small fireballs that burst on whoever they hit, and swoops in to stab with its pitchfork up close. Its ability: at range, a big hellfire orb that bursts and sets the ground ablaze; up close, it impales its foe on the fork, hoists it into the air and flings it away burning.',
         up: ['T2: A bigger orb; the impaled foe is flung into its friends.', 'T3: The orb splits in three; the impaled foe is stunned for 1.5s.'] } },

@@ -26,7 +26,8 @@
     return (n.bounty = { gold: gold(n.beast, G.tameTier ? G.tameTier(st, n.beast) : 1), gem: R() < (T.gem[r] == null ? T.gem.rare : T.gem[r]) ? G.rollGem(T.from[r] || 'fort', R) : null, v: 2 }); };
   // how likely it is tamed (user, 27 Dec: "Up taming chance to 75% ... Legendary tames should still be 50%"; until v0.9.153 50% for all of them): x1.25 for Loaded Dice, at most 95%; and certain with the Tamer's Whistle or a druid in the fight (user, 27 Dec: "Affected druid and whistle tame rate should be 100% if theyre active"; before that they gave 25% each)
   G.TAME_CHANCE = { rare: 0.75, epic: 0.75, legendary: 0.5 };
-  const chance = (id, druid) => { if (druid || RN.has('whistle')) return 1; const T = G.TAME_CHANCE, d = G.UNITS[id], k = (d && T[d.rarity]) || T.rare; return RN.luck ? RN.luck(k) : k; };
+  const DICE = 0.85; // (with the Loaded Dice alone: user, 29 Dec "Loaded dice should make taming 85% by itself"; until v0.9.203 94%. A legendary one, half as easy to win over, is lifted by a quarter as ever: 50 -> 63%)
+  const chance = (id, druid) => { if (druid || RN.has('whistle')) return 1; const T = G.TAME_CHANCE, d = G.UNITS[id], k = (d && T[d.rarity]) || T.rare; return RN.has('dice') && k >= 0.75 ? DICE : RN.luck ? RN.luck(k) : k; };
   const says = (b) => `$${b.gold}${b.gem ? ' + gem' : ''}`;
 
   // ---- the note on the map: a scrap of parchment on a nail, the price in ink, a little gem beside it if there is one ----

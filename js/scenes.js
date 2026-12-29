@@ -351,7 +351,7 @@ G.BattleScene = (kind, col = 0, keep = null) => {
     all.map((q, i) => i).sort((p, r) => (p === hov) - (r === hov) || (all[p].sel ? 1 : 0) - (all[r].sel ? 1 : 0)).forEach((i) => { const q = all[i], X = q.x; if (q.away) { c.save(); c.strokeStyle = 'rgba(255,210,58,0.55)'; c.setLineDash([3, 3]); c.strokeRect(X + 0.5, y + 0.5, cw - 1, ch - 1); c.restore(); return; }
       c.fillStyle = 'rgba(18,0,4,0.42)'; c.fillRect(X + 2, y + 3, cw, ch); if (i !== 0 && i !== nU && step < cw + 2) for (let k = 1; k <= 3; k++) { c.fillStyle = `rgba(14,0,4,${0.13 * k})`; c.fillRect(X - 4 + k, y + 2, 4 - k + 0.5, ch - 3); }
       G.drawCardFx(c, q.cd, X, y, cw, ch, { time: t, dim: q.dim, st: q.st, sel: q.sel, count: q.count, hover: i === hov, liftPx: q.sel ? 4 : 2.5 });
-      if (q.dead) { const ks = Math.min(22, Math.round(ch * 0.28)); c.drawImage(G.icons.skull, Math.round(X + cw / 2 - ks / 2), Math.round(y + ch * 0.36 - ks / 2), ks, ks); } }); // (on the art, between the badges and the name plate)
+      if (q.dead) { const S = G.S || 1, z = Math.max(1, Math.round(Math.min(22, ch * 0.28) * S / 16)), ks = 16 * z / S, on = (v) => Math.round(v * S) / S, sm = c.imageSmoothingEnabled; c.imageSmoothingEnabled = false; c.drawImage(G.icons.skull, on(X + cw / 2 - ks / 2), on(y + ch * 0.36 - ks / 2), ks, ks); c.imageSmoothingEnabled = sm; /* (each of its pixels as large as the next, or its teeth are lost) */ } }); // (on the art, between the badges and the name plate)
   }
   // the dark tray the controls lie in, like the gem pouch of the shop. -> its height
   function pouch(c, x, w, col, rim) { return G.fightPouch(c, x, TY, TCH, FH, w, col, rim); }

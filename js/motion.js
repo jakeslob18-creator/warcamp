@@ -222,7 +222,7 @@
     // attacks: a fresh swing starts when u.swing jumps up
     if (u.swing > m.swing + 0.02) { m.sw0 = u.swing; m.wAt = m.ant; m.slammed = false;
       // big units with alternate attacks: about half their swings use one (bite / claw / tail, smash / sweep...), never the same one three times running
-      const V = u.spr.atkV; if (u.aoe) u.atkVar = u.club && u.aoe === 'sweep' ? 'sweep' : null; else if (u.castVar) u.atkVar = u.castVar; else if (V) { const ks = Object.keys(V).filter((k) => !CASTV[k]); /* (castVar: the pose its ability calls for; CASTV: kept for abilities) */ let v = Math.random() < 0.45 ? null : ks[(Math.random() * ks.length) | 0];
+      const V = u.spr.atkV; let mv; if (u.aoe) u.atkVar = u.club && u.aoe === 'sweep' ? 'sweep' : null; else if (u.castVar) u.atkVar = u.castVar; else if (G.Moves && !u.club && !u.lift && !u.unarmed && (mv = G.Moves.pick(u, B)) !== undefined) u.atkVar = mv || null; /* (js/moves.js: the blow that suits the moment) */ else if (V) { const ks = Object.keys(V).filter((k) => !CASTV[k]); /* (castVar: the pose its ability calls for; CASTV: kept for abilities) */ let v = Math.random() < 0.45 ? null : ks[(Math.random() * ks.length) | 0];
         if (v === m.v1 && v === m.v2) v = v ? null : ks[(Math.random() * ks.length) | 0]; m.v2 = m.v1; m.v1 = v; u.atkVar = v; } }
     m.swing = u.swing;
     // anticipation: lean into the wind-up while the next basic attack is about to land
@@ -358,7 +358,7 @@
     if (u.stun > 0 && !(st.frozen > 0)) { O.rot += 0.06 * Math.sin(bt * 9 + m.ph); O.dx += Math.sin(bt * 9 + m.ph) * 0.8; }
     if (u.channel) O.rot += 0.04 * P.rk + 0.015 * Math.sin(bt * 40);
     // attack: wind-up while the blow is coming, snap to the strike, ease back
-    const S = (u.atkVar && u.swing > 0 && VST[u.atkVar]) || (u.def.hybrid && u.swingKind ? ST[u.swingKind === 'shot' ? 'cast' : 'slash'] : P.st), tk = P.tk, rk = P.rk; // a hybrid moves like whichever attack it just made
+    const S = (u.atkVar && u.swing > 0 && (VST[u.atkVar] || (G.Moves && ST[G.Moves.style(u)]))) || (u.def.hybrid && u.swingKind ? ST[u.swingKind === 'shot' ? 'cast' : 'slash'] : P.st), tk = P.tk, rk = P.rk; // a hybrid moves like whichever attack it just made
     let w = 0, sk = 0; const ao = u.swing > 0 && u.aoe && u._ao ? u._ao : null;
     if (ao) { const h = Math.max(0.01, ao.hit), q = ao.t / h; if (q < 1) { w = Math.max(m.wAt * (1 - q), smooth(clamp(q / 0.45, 0, 1))) * (q > 0.82 ? clamp((1 - q) / 0.18, 0, 1) : 1); sk = q > 0.82 ? clamp((q - 0.82) / 0.18, 0, 1) : 0; } else sk = 1 - smooth(clamp((ao.t - ao.hit) / Math.max(0.01, ao.end - ao.hit), 0, 1)); }
     else if (u.swing > 0 && m.sw0 > 0) {

@@ -76,7 +76,9 @@ G.rollGem = (kind, R, best) => { // best: a giant's gullet
 // It never goes wild: epics and up always start at Tier 1, nothing is found at Tier 3, and mythics stay as rare as ever
 G.FOUND = { up: [-0.085, 0, 0.14, 0.16, 0.1, 0], t2: [0.08, 0.06, 0.03, 0, 0, 0] };
 G.GEM_PRICE = { common: 6, uncommon: 10, rare: 15, epic: 22, legendary: 30, prismatic: 38 }; G.gemSell = (g) => Math.floor((G.GEM_PRICE[g] || 6) * (G.Run && G.Run.s && G.Run.has('loupe') ? Math.max(0.5, G.Run.discount()) : 0.5) + 1e-6); // (an elite merchant's price for a gem; you get half of it back, like for a card; with the Jeweler's Loupe all of what he asks of you)
-G.ELITE_PACK_PRICE = { unit: 20, spell: 17 }; // (a plain jumbo is $8; an epic card $12, a legendary $18)
+G.MAGIC_PACK = 0.8; // (how often an ordinary merchant's second booster is a magic one: newShop)
+G.PACK_PRICE = { unit: [6, 8], spell: [5, 7] }; // (plain, jumbo; magic ones $1 cheaper than the others, elite ones as well: user, 29 Dec: "Make magic packs $1 cheaper")
+G.ELITE_PACK_PRICE = { unit: 20, spell: 16 }; // (a plain jumbo is $8; an epic card $12, a legendary $18)
 G.tameables = () => { const l = Object.values(G.UNITS).filter((d) => d.tameable && !d.hidden && d.rarity !== 'mythic'); return l.length ? l : ['dire_wolves', 'forest_troll', 'cyclops'].map((k) => G.UNITS[k]).filter(Boolean); };
 // the enemy curve by difficulty d (stage + column / 7): army budget = base + per·d (+1 at a fortress); each enemy is tier 2
 // with chance t2·d and tier 3 with chance t3·(d − t3from); the army's leader is tier 1 + floor(d / leaderStep)
@@ -266,13 +268,14 @@ G.Run = (() => {
     starterPack() { return RN.packCards('unit', false, 'starter'); }, // a normal creature pack's odds, minus legendaries and mythics
 
     // ---- shop ----
+    // (of the boosters on an ordinary merchant's table 60 in a hundred are creature packs, 40 magic ones: the second is a magic one four times out of five. User, 29 Dec: "Make it so seeing a magic pack in the standard shop is about 40% of the time rather than 50/50"; how often one of the two is a relic pack instead is as it was)
     // After-battle shop: rerollable cards + relic + packs. Path merchant (special): 5 elite slots (cards and items), no rerolls; elite packs from world 2.
     newShop(special) {
-      const mk = (kind) => { const jumbo = rnd() < 0.22; return { kind, jumbo, price: RN.price(jumbo ? 8 : 6) }; };
+      const mk = (kind) => { const jumbo = rnd() < 0.22; return { kind, jumbo, price: RN.price((G.PACK_PRICE[kind] || G.PACK_PRICE.unit)[jumbo ? 1 : 0]) }; };
       // elite merchants from world 2 on (2-1 … 3-3) also stock one elite Creature and one elite Magic pack: always jumbo, rare or
       // better only, epic and up at the merchant's tripled odds, and dear
       const packs = special ? (RN.s.stage >= 3 ? [{ kind: 'unit', jumbo: true, elite: true, price: RN.price(G.ELITE_PACK_PRICE.unit) }, { kind: 'spell', jumbo: true, elite: true, price: RN.price(G.ELITE_PACK_PRICE.spell) }] : [])
-        : [mk('unit'), mk('spell')]; if (!special && RN.has('wagon')) packs.push(mk(RN.rollKind()));
+        : [mk('unit'), mk(rnd() < G.MAGIC_PACK ? 'spell' : 'unit')]; if (!special && RN.has('wagon')) packs.push(mk(RN.rollKind()));
       const s = RN.s; s.shop = { special: !!special, rerolls: 0, slots: [], packs, relic: null, relicPrice: 0, disc: RN.discount() };
       RN.fillSlots();
       if (!special) { s.shop.relic = RN.pickRelic(); s.shop.relicPrice = RN.relicPrice(s.shop.relic); }
