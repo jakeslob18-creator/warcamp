@@ -40,7 +40,7 @@
 
   // ---------- the settings rows, shared by the in-run menu and the title's settings panel ----------
   // (y: the middle of the first row; step: from one row to the next, as the panel has room. -> the middle of the last one)
-  const ROWS = 7, eyesH = () => (G.CBC && G.eyesShow ? 36 : 0); // (eyesH: room for what a colorblind mode does, shown under its row while one is on)
+  const ROWS = G.TOUCH || (window.matchMedia && matchMedia('(pointer: coarse)').matches) ? 8 : 7, eyesH = () => (G.CBC && G.eyesShow ? 36 : 0); // (eyesH: room for what a colorblind mode does, shown under its row while one is on)
   function settingsRows(c, PX, y, PW, step) {
     const M = G.Music, sx = PX + 142, sw = PW - 142 - 56;
     G.txt(c, 'Music', PX + 46, y, '#f0e4c8', 12, 'left', true);
@@ -71,6 +71,8 @@
     y += step; // how much the picture asks of the device (js/core.js)
     G.txt(c, 'Graphics', PX + 46, y, '#f0e4c8', 12, 'left', true);
     [['auto', 'Auto'], ['full', 'Full'], ['light', 'Light']].forEach(([id, name], i) => G.button(c, name, sx + [0, 49.5, 98][i], y - 12, [48, 47, 54][i], 24, G.GFX === id ? '#3d8b4a' : '#5a4a6a', () => { G.setGfx(id); G.Sfx.play('cardHover'); }, { size: 9.5 }));
+    if (ROWS > 7) { y += step; // phones and tablets: half the pictures a second (js/ui.js resting())
+      G.txt(c, 'Battery saver', PX + 46, y, '#f0e4c8', 12, 'left', true); G.button(c, G.SAVER ? 'On' : 'Off', sx, y - 12, 64, 24, G.SAVER ? '#3d8b4a' : '#5a4a6a', () => { G.setSaver(!G.SAVER); G.Sfx.play('cardHover'); }, { size: 11 }); G.txt(c, 'max 60 fps', sx + 74, y, '#9a90a8', 10, 'left'); }
     y += step; // colorblind modes (js/colorsafe.js): each tap goes on to the next, and the whole screen shows it at once
     G.txt(c, 'Colorblind', PX + 46, y, '#f0e4c8', 12, 'left', true);
     { const L = G.COLORBLIND, i = Math.max(0, L.findIndex(([id]) => id === G.CB)), go = (d) => { G.setColorblind(L[(i + d + L.length) % L.length][0]); G.Sfx.play('cardHover'); };
@@ -92,7 +94,7 @@
       back() { if (confirm) confirm = false; else G.overlay = null; },
       draw(c, t) {
         dim(c); G.hit(-400, -400, G.W + 800, G.H + 800, { click: () => (G.overlay = null) });
-        const locked = G.scene && G.scene.noQuit, foot = (locked ? 118 : 106) + eyesH(), step = Math.min(34, Math.floor((Math.min(G.H - 10, 380) - 58 - foot) / (ROWS - 1))), PW = confirm ? 360 : 316, PH = confirm ? 172 : 58 + step * (ROWS - 1) + foot, PX = Math.round((G.W - PW) / 2), PY = Math.round((G.H - PH) / 2);
+        const locked = G.scene && G.scene.noQuit, room = Math.min(G.H - 10, 380) - 58, foot0 = (locked ? 118 : 106) + eyesH(), flat = (room - foot0) / (ROWS - 1) < 25, /* (too little room for all the rows: the three buttons stand side by side) */ foot = foot0 - (flat ? 36 : 0), step = Math.min(34, Math.floor((room - foot) / (ROWS - 1))), PW = confirm ? 360 : 316, PH = confirm ? 172 : 58 + step * (ROWS - 1) + foot, PX = Math.round((G.W - PW) / 2), PY = Math.round((G.H - PH) / 2);
         if (confirm) {
           panelFrame(c, PX, PY, PW, PH, 'Return to main menu?');
           G.prose(c, G.scene && G.scene.sandbox ? 'Leave the sandbox? Your setup is not saved.' : 'Your run is kept: Continue brings you right back here. If you close the game itself, a battle in progress starts over.', PX + PW / 2, PY + 56, PW - 40, { align: 'center', h: PH - 100 });
@@ -103,6 +105,8 @@
         panelFrame(c, PX, PY, PW, PH, 'Menu');
         const y = settingsRows(c, PX, PY + 58, PW, step) + 19; // (the rows share out all the room the screen has; under them the three buttons, then the panel ends)
         c.fillStyle = 'rgba(201,160,80,0.3)'; c.fillRect(PX + 20, y, PW - 40, 1);
+        if (flat) { const w3 = (PW - 48 - 12) / 3; G.button(c, 'Resume', PX + 24, y + 9, w3, 29, '#3d8b4a', () => (G.overlay = null), { size: 12 }); G.button(c, 'Encyclopedia', PX + 30 + w3, y + 9, w3, 29, '#3d6bff', () => G.Menu.codex(() => (G.overlay = menuOverlay())), { size: 9.5 }); G.button(c, 'Main Menu', PX + 36 + w3 * 2, y + 9, w3, 29, '#9a3a2a', () => (confirm = true), { size: 11, disabled: locked });
+          if (locked) G.txt(c, 'Finish opening this pack first', PX + PW / 2, y + 49, '#ffb070', 10, 'center'); return; }
         const bw = (PW - 48 - 10) / 2;
         G.button(c, 'Resume', PX + 24, y + 9, bw, 29, '#3d8b4a', () => (G.overlay = null), { size: 13 });
         G.button(c, 'Encyclopedia', PX + 34 + bw, y + 9, bw, 29, '#3d6bff', () => G.Menu.codex(() => (G.overlay = menuOverlay())), { size: 12 });

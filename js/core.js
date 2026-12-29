@@ -41,6 +41,8 @@ G.initScreen = (cv) => {
   G.setLow = (n) => { if (n === G.LOW) return; if (G.note) G.note(n > (G.LOW || 0) ? 'Graphics made lighter (' + n + ')' : 'Graphics back up (' + n + ')'); G.LOW = n; G.Mem.purge(); fit(true); };
   G.setGfx = (v) => { G.GFX = v; set('warcamp_gfx', v); G.setLow(want()); };
   G.LOW = want();
+  // ---- battery saver (user, 28 Dec: "Battery saver would be cool as a mobile option"): phones and tablets only, off until it is switched on. js/ui.js resting() draws half as many pictures then, in fights too ----
+  G.TOUCH = touch; G.SAVER = touch && get('warcamp_saver') === '1'; G.setSaver = (on) => { G.SAVER = touch && !!on; set('warcamp_saver', on ? '1' : '0'); };
   // the pace, in windows of 90 frames: slow is under 28 frames a second, or under 45 with the game's own work filling the frame. (A phone that saves
   // power at 30 a second is neither.) Three slow windows in a row lighten the picture a step; a long easy stretch gives a step back, once
   let gaps = [], busy = [], bad = 0, good = 0, scene = null, wait = 0; const med = (l) => l.slice().sort((a, b) => a - b)[l.length >> 1];

@@ -1519,6 +1519,9 @@ A place just taken is greyed out under its flag on the map, a beaten boss too. G
 - Easier on the battery: every picture is lighter to draw, on every screen, and music or sound that is switched off no longer runs unheard
 - Sister Maren, the wandering healer, only appears right before a fortress or a stage boss, and never before the final boss
 
+## v0.9.201
+- New in the settings on phones and tablets: Battery saver. It is off until you switch it on; then fights and everything else run at 60 pictures a second at most, and at 30 where the game only waits for you
+
 ## Next up / ideas
 - More spells and relics, and more map events
 - Real boss fights for each stage and the demon lord

@@ -819,7 +819,7 @@ G.TitleScene = () => {
         G.prose(c, `Your current run${info ? ` (at ${info.where}, ${info.units} unit${info.units === 1 ? '' : 's'}, $${info.money})` : ''} will be deleted. This can't be undone.`, PX + 18, PY + 45, PW - 36, { col: '#f0e4c8', h: 54 });
         G.button(c, 'Keep my run', PX + 18, PY + PH - 50, 147, 38, '#3d6bff', () => { confirmNew = false; }, { size: 15 });
         G.button(c, 'Start new', PX + PW - 165, PY + PH - 50, 147, 38, '#c0402a', startNew, { size: 15 });
-        G.txt(c, 'v0.9.200', G.W / 2, G.H - 12, '#a098b0', 10, 'center'); return;
+        G.txt(c, 'v0.9.201', G.W / 2, G.H - 12, '#a098b0', 10, 'center'); return;
       }
       if (has) { // a run in progress: Continue is the big button; New Run sits apart below it, smaller, and asks first
         G.button(c, 'Continue', G.W / 2 - 90, 182 + oy, 180, 36, '#3d6bff', () => G.continueRun(), { size: 15 }); // (js/resume.js)
@@ -832,7 +832,7 @@ G.TitleScene = () => {
       // the three saves, bottom right: small tabs like those of the records page; over them what the chosen one holds
       { const w = 62, h = 22, y = G.H - h - 9; let x = G.W - 8 - RN.slots * (w + 4) + 4; const I = RN.saveInfo(), note = I ? (I.over ? `Fallen at ${I.where}` : `${I.where} · ${I.units} unit${I.units === 1 ? '' : 's'} · $${I.money}`) : 'Empty'; G.txt(c, note, G.W - 9, y - 9, I ? '#e8dcc0' : '#a89cb4', G.bodyPx('note', 10), 'right');
         for (let k = 1; k <= RN.slots; k++, x += w + 4) { const on = k === RN.slot; G.button(c, `Save ${k}`, x, y, w, h, on ? '#b08a2a' : '#4a3e58', () => { if (!on) RN.useSlot(k); }, { size: 11 }); if (!on && RN.hasSave(k)) { c.fillStyle = '#140c10'; c.fillRect(x + w - 8, y - 2, 6, 6); c.fillStyle = '#ffd23a'; c.fillRect(x + w - 7, y - 1, 4, 4); } } } // (a gold stud: a run waits in there)
-      G.txt(c, 'v0.9.200', G.W / 2, G.H - 12, '#a098b0', 10, 'center'); if (G.Menu.slow) G.hit(G.W / 2 - 34, G.H - 22, 68, 22, { click: () => G.Menu.slow() }); // (js/slowlog.js)
+      G.txt(c, 'v0.9.201', G.W / 2, G.H - 12, '#a098b0', 10, 'center'); if (G.Menu.slow) G.hit(G.W / 2 - 34, G.H - 22, 68, 22, { click: () => G.Menu.slow() }); // (js/slowlog.js)
     },
   };
 };
@@ -1375,11 +1375,12 @@ G.boot = () => {
   // SAVING THE BATTERY (user, 28 Dec: "See if you could reduce how much battery this game seems to drain without changing performance, or lag at all. I want all the animations as smooth as possible"): a fast screen asks for 120
   // pictures a second and more. In a fight and wherever a finger, a fade, a coin or a card is on the move it gets them all. On a screen that merely waits for the player (the map, the shop, setting up ...) nothing moves faster than
   // the figures' own drawings change, some 24 times a second: there, scene.rests seconds after the last touch, every second one is left out (60 a second, never fewer), and the first touch brings them all back with the very next picture.
-  // scene.rests: that many seconds, or a function that says so; none: always all of them
-  let period = 16.7, gaps = [], seenAt = 0, busyAt = 0, sceneWas = null; for (const k of ['pointerdown', 'pointermove', 'pointerup', 'touchstart', 'touchmove', 'wheel', 'keydown', 'resize', 'focus']) window.addEventListener(k, () => { busyAt = performance.now(); }, { capture: true, passive: true });
+  // scene.rests: that many seconds, or a function that says so; none: always all of them. With the battery saver on (G.SAVER) there are some 60 a second everywhere, fights included, and half of that where the game waits
+  let period = 16.7, beat = 16.7, gaps = [], seenAt = 0, busyAt = 0, sceneWas = null; for (const k of ['pointerdown', 'pointermove', 'pointerup', 'touchstart', 'touchmove', 'wheel', 'keydown', 'resize', 'focus']) window.addEventListener(k, () => { busyAt = performance.now(); }, { capture: true, passive: true });
   const resting = (now) => { const g = now - seenAt; seenAt = now; if (g > 2 && g < 60 && gaps.push(g) > 40) { period = gaps.sort((a, b) => a - b)[20]; gaps = []; }
-    const sc = G.scene; if (sc !== sceneWas || G.fade || (G.toasts && G.toasts.length) || G.input.down || (RN.s && G.moneyShown != null && G.moneyShown !== RN.s.money)) { sceneWas = sc; busyAt = Math.max(busyAt, now); return false; }
-    const n = Math.floor(16.7 / period + 0.15); if (n < 2) return false; const q = G.overlay ? 3 : sc && (typeof sc.rests === 'function' ? sc.rests() : sc.rests); return !!q && now - busyAt > q * 1000 && now - last < (n - 0.5) * period; };
+    const sc = G.scene; if (sc !== sceneWas || G.fade || (G.toasts && G.toasts.length) || G.input.down || (RN.s && G.moneyShown != null && G.moneyShown !== RN.s.money)) { sceneWas = sc; busyAt = Math.max(busyAt, now); }
+    const q = G.overlay ? 3 : sc && (typeof sc.rests === 'function' ? sc.rests() : sc.rests), waits = !!q && now - busyAt > q * 1000, all = 16.7 / period; /* (pictures the screen could show in a 60th of a second; always every nth of them, so that they come evenly) */
+    const n = G.SAVER ? (waits ? Math.floor(all * 2 + 0.15) : Math.ceil(all - 0.45)) : waits ? Math.floor(all + 0.15) : 1; beat = g; return n > 1 && now - last < (n - 0.5) * period; };
   G.Pace = { get hz() { return 1000 / period; }, get idle() { return performance.now() - busyAt; } };
   const frame = (now) => {
     requestAnimationFrame(frame); if (resting(now)) return; const w0 = performance.now(), gap = now - last;
@@ -1411,7 +1412,7 @@ G.boot = () => {
       else { c.fillStyle = `rgba(8,4,10,${a})`; c.fillRect(0, 0, G.W, G.H); } }
     if (G.portrait) { c.fillStyle = 'rgba(8,4,10,0.92)'; c.fillRect(0, 0, G.W, G.H); G.txt(c, 'Rotate your device to landscape', G.W / 2, G.H / 2, '#ffd23a', 22, 'center', true, true); }
     safe(c, () => G.drawBleed(c)); if (G.finePacks) safe(c, G.finePacks);
-    const ms = performance.now() - w0; if (G.tune) G.tune(gap, ms, G.time); if (G.Slow) G.Slow.frame(gap, w1 - w0, ms); /* (js/slowlog.js) */ if (G.letGoSoon.list.length) G.letGoSoon.some(); if (G.fields.size && !(G.frameNo & 63)) G.fieldsRest(performance.now());
+    const ms = performance.now() - w0; if (G.tune) G.tune(Math.min(gap, beat), ms, G.time); /* (beat: since the screen last asked. Pictures left out on purpose don't count as slow) */ if (G.Slow) G.Slow.frame(gap, w1 - w0, ms); /* (js/slowlog.js) */ if (G.letGoSoon.list.length) G.letGoSoon.some(); if (G.fields.size && !(G.frameNo & 63)) G.fieldsRest(performance.now());
   };
   requestAnimationFrame(frame); G.cameBack();
 };
