@@ -198,7 +198,7 @@
   G.Folk.coins = (F) => { const { S, B, u, p } = F, s = p.var === 'hu_payout' && p.s != null ? p.s : 1; for (const [a, z] of [[0.3, -1], [0.72, 1]]) { const t = (s - a) / 0.2; if (t < 0 || t > 1) continue; for (let i = 0; i < 5; i++) { const g = 1.5 + t * (6 + i * 1.6), q = B.bv([2.6 + g * 0.55, z * (z < 0 ? 3.6 : 1.4) + z * g * (0.5 + i * 0.12), 13 + 7 * t - (10 + i * 1.5) * t * t + (i % 2)]); S.spark(q[0] * u, (-q[2] + q[1] * 0.34) * u, ['#fff2a8', '#ffd23a', '#e0a020'][(i + Math.round(t * 5)) % 3]); } } };
 
   // ================================================================ who has which, and what for ================================================================
-  const reg = (key, hits, acts, shot) => MV.reg(key, { hits: [{ v: '', w: 1 }].concat(hits.map(([v, on, w, w2, st, more]) => Object.assign({ v, w: w || 1, st }, on ? { on } : null, w2 ? { w2 } : null, more))), acts, shot });
+  const reg = (key, hits, acts, shot) => MV.reg(key, { hits: [{ v: '', w: 1 }].concat(hits.map(([v, on, w, w2, st, more]) => Object.assign({ v, w: w || 1, st }, on ? { on } : null, w2 ? { w2 } : null, more))), low: 'hu_plunge hu_plunge1' /* (set down into one who is at his feet) */, acts, shot });
   // ---- common ----
   reg('farmer', [['hu_swat', 'small', 0.7, 0.3, 'slash'], ['hu_swat', 'mob', 0.5, 0, 'slash'], ['hu_pitch', 'air', 2, 0, 'slash'], ['hu_pitch', 'big', 0.6, 0.15, 'slash']], { hu_forkcharge: {} });
   reg('hobbit', [['hu_hopstab', 'air', 2, 0, 'stab'], ['hu_hopstab', 'big', 0.5, 0.35, 'stab'], ['hu_shin', 'big', 0.6, 0, 'stab'], ['hu_shin', 'near', 0.25, 0, 'stab']], { hu_snack: {} });

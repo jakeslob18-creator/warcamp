@@ -999,7 +999,7 @@ G.Battle = function (cfg) {
   // Melee reach follows the drawing: a blow lands as far out as the arm, weapon, neck or tail of its strike pictures really goes
   // (their foremost point, measured once per sprite, dug into the foe a little), never less than the unit's own range. Up or down
   // the field a body is seen foreshortened, so there it reaches less far (reachTick, each step)
-  const TIPS = new WeakMap(), tipOf = (S) => { let v = TIPS.get(S); if (v != null) return v; v = 0; const bx = S.walk && S.walk[0] && S.walk[0].box; /* (box [back, front, height, its head's front, how far it strikes]: its painter says so) */ if (bx && bx[4] != null) v = bx[4]; else
+  const TIPS = new WeakMap(), tipOf = (S) => { let v = TIPS.get(S); if (v != null) return v; v = 0; const sc = S.walk && S.walk[0] && S.walk[0]._src, t0 = sc && G.TIP0 && G.TIP0[sc.key]; if (t0) { v = t0[sc.tier - 1]; TIPS.set(S, v); return v; } /* (as it was before its blow was painted afresh: js/reach.js) */ const bx = S.walk && S.walk[0] && S.walk[0].box; /* (box [back, front, height, its head's front, how far it strikes]: its painter says so) */ if (bx && bx[4] != null) v = bx[4]; else
     for (const f of S.atk || []) if (f && (f.simTip || f.reach)) v = Math.max(v, f.simTip || f.reach[0]); /* (a painter's own number, so that a new coat changes no fight) */ else if (f && f.c) { const w = f.c.width, h = f.c.height, d = new Uint32Array(f.c.getContext('2d').getImageData(0, 0, w, h).data.buffer); for (let x = w - 1; x > f.ax; x--) { let n = 0; for (let y = 0; y < h && n < 2; y++) if ((d[y * w + x] >>> 24) > 140) n++; if (n > 1) { v = Math.max(v, x + 1 - f.ax); break; } } }
     TIPS.set(S, v); return v; };
   function setReach(u, base = u.range) { const t = rngd(u) || !u.spr ? 0 : tipOf(u.spr); u.rangeB = base; u.reachX = Math.max(0, t - Math.max(2, Math.min(7, t * 0.1)) - base - u.rad); u.range = base + u.reachX; }
@@ -1691,7 +1691,7 @@ G.ELDER = 0.25; // the Elder Wyrm's share of the other Dragonkind's attack and h
   G.WHIRL = G.WHIRL || { every: 0.2, dmg: [0.27, 0.33, 0.5], knock: 14, go: 0.4 }; // (the Berserker's whirl, 1.2s and from tier 2 on 1.6s of it: a cut every so often, x his attack; how hard it shoves; how fast he goes after them, x his speed)
   G.AOE = { wind: 0.18, // (how long an ability draws back before it lands; the sweeps have their own wind-up)
     winds: { doom: 0.4 }, // (one that takes its time over it: the Colossus's Titan Slam, js/units/giants.js BLOW.doom)
-    after: { sweep: 0.26, swipe: 0.24, slam: 0.32, spin: 0.24, tail: 0.32, stomp: 0.34, burst: 0.42, wave: 0.42, doom: 0.6, doom2: 0.6 }, // (how long the body takes to follow through and come home)
+    after: { sweep: 0.26, swipe: 0.24, slam: 0.32, tailswipe: 0.32 /* (the Basilisk's: a slam in everything but the look) */, spin: 0.24, tail: 0.32, stomp: 0.34, burst: 0.42, wave: 0.42, doom: 0.6, doom2: 0.6 }, // (how long the body takes to follow through and come home)
     of: { slash: 'sweep', swipe: 'swipe', slam: 'slam', spin: 'spin', tail: 'tail' }, // (the look of each kind of swarm sweep; a def's aoeLook: its own)
     look: { wyvern_rider_orc: 'sweep' }, // (whose sweep looks otherwise than its kind: an orc on foot has no tail)
     // abilities that strike everything round one spot at one moment: kind, or (u, t) -> kind or null (this time it is something else)
@@ -1768,7 +1768,7 @@ G.ELDER = 0.25; // the Elder Wyrm's share of the other Dragonkind's attack and h
     if (k === 'spin') { p.t = 0.17; u.spinFor = 0.3; u.spinRate = 21; u.spinTrail = 1; aoe(u, look, p.t, 0.17); } // a full turn: the polearm sweeps round
     else if (k === 'tail' && look !== 'tail') { p.t = 0.2; aoe(u, look, p.t); } // (its reach and its force are a tail's, its body has none)
     else if (k === 'tail') { p.aoe = null; p.t = u.spr.live ? 0.2 : 0.25; u.tailWhip = 0.52; u.swing = 0; } // coil, then a half turn away so the tail lashes round in front, and back (js/motion.js)
-    else if (k === 'slam') { p.t = 0.2; aoe(u, look, p.t); } // a heavy wind-up, then down it comes
+    else if (k === 'slam') { p.t = 0.2; aoe(u, look, p.t); if (look === 'tailswipe') S.play('hiss', { pitch: 2, vol: 0.45 }); } // a heavy wind-up, then down it comes
     else { p.t = 0.16; aoe(u, look, p.t); if (look === 'spin') { u.spinFor = 0.3; u.spinRate = 21; u.spinTrail = 1; } } // a wide slash / swipe: drawn back on one side, carried through to the other (the whirlwind: once round)
     return true;
   }
@@ -1781,8 +1781,8 @@ G.ELDER = 0.25; // the Elder Wyrm's share of the other Dragonkind's attack and h
       if (v === p.tgt) onBasicHit(u, v, eff); // (only the main target gets the on-hit effects and statuses: the sweep is a plain blow)
       if (k === 'slam' && v.alive && swSmall(u, v)) stunU(v, 0.3); }
     const [ax, ay, th] = landAt(u, u.rad * 0.6 + u.range * 0.5);
-    (B.sweepFx || (B.sweepFx = [])).push({ k: look === 'sweep' ? 'slash' : look, x: u.x, y: u.y, face: u.face, th, sx: G.Eight && G.Eight.sxOf ? G.Eight.sxOf(u, th) : u.face, gx: ax, gy: ay, r: u.range + u.rad + 8, h: Math.min(h * 0.45, 26), t0: B.time, dur: k === 'slam' ? 0.5 : 0.32, big: u.big });
-    if (k === 'slam') { B.shake = Math.max(B.shake, u.big ? 7 : 4); B.rings.push({ x: ax, y: ay, r: 3, R: u.range + u.rad + 14, t: 0.35, c: '#e8d6a8' }); FX.dust(ax, ay, 18); T.crater(ax, ay, 3 + u.rad * 0.12); T.trample(ax, ay, u.rad, 1); S.play('thud'); } // (it bursts from where the weapon came down)
+    (B.sweepFx || (B.sweepFx = [])).push({ k: look === 'sweep' ? 'slash' : look, x: u.x, y: u.y, face: u.face, th, sx: G.Eight && G.Eight.sxOf ? G.Eight.sxOf(u, th) : u.face, gx: ax, gy: ay, r: (u.range + u.rad + 8) * (look === 'tailswipe' ? 0.78 : 1), h: Math.min(h * 0.45, 26), t0: B.time, dur: k === 'slam' ? 0.5 : 0.32, big: u.big });
+    if (k === 'slam') { B.shake = Math.max(B.shake, u.big ? 7 : 4); const tl = look === 'tailswipe'; /* (a tail that comes round: a swish and a thump, no ring bursting out of one spot; all else as ever) */ if (!tl) B.rings.push({ x: ax, y: ay, r: 3, R: u.range + u.rad + 14, t: 0.35, c: '#e8d6a8' }); FX.dust(ax, ay, 18); T.crater(ax, ay, 3 + u.rad * 0.12); T.trample(ax, ay, u.rad, 1); if (tl) S.play('swish', { pitch: -4 }); S.play('thud', tl ? { vol: 0.5 } : undefined); } // (it bursts from where the weapon came down)
     else if (k === 'tail') { FX.dust(u.x - u.face * u.rad, u.y, 12); S.play('swish'); B.shake = Math.max(B.shake, 3); }
     else S.play(u.heavy ? 'swish' : 'slash');
     if (p.crit) S.play('crit');

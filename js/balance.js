@@ -509,4 +509,8 @@
     for (const id in UP) { const d = G.UNITS[id]; if (d) d.atk = Math.round(d.atk * UP[id] * 100) / 100; } }
   // v0.9.204 let the hybrids weigh which of their attacks does them more good: the Phoenix went from 58/48 to 67/54 % of even team fights (T1/T2), the Pit Fiend from 58/48 to 63/60: a little less attack for that
   { const DN = { phoenix: 0.95, pit_fiend: 0.96 }; for (const id in DN) { const d = G.UNITS[id]; if (d) d.atk = Math.round(d.atk * DN[id] * 100) / 100; } }
+  // ===== v0.9.210 (user, 29 Dec: "Look into solar balance" / "Look into eagle knight balance" / "Look into king of the peaks balance"). The same army on both sides, one of them with him, the other with another of his rarity (work/pla/mirror.js), and one to one:
+  // the Solar beat the other mythics in 78 % of the armies and 75 % of the duels, more than any: he hits less hard and lasts a little less. The Eagle Knight won 64 / 58 / 60 % by tier (duels 47 / 28 / 61): a little less at Tier 1 and 3. The Giant Eagle 52 / 69 / 45 % (duels 51 / 51 / 46): Tier 2 down, Tier 3, the King of the Peaks, up =====
+  { const d = G.UNITS.solar; if (d) { d.atk = Math.round(d.atk * 0.9 * 10) / 10; d.hp = Math.round(d.hp * 0.97); } }
+  { const M = { eagle_knight: [1, 1.05, 0.965], giant_eagle: [1, 0.955, 1.04] }; for (const id in M) { const d = G.UNITS[id]; if (d) d.tierMul = (d.tierMul || [1, 1.6, 2.5]).map((v, i) => Math.round(v * M[id][i] * 1000) / 1000); } }
 })();

@@ -8,7 +8,7 @@
 //   p.aoe 'hurt': it jerks back from a hard blow · p.aoe 'die': how it falls, 0..1 (js/deaths.js 'limp')
 (() => {
   const E = G.Eight, A = G.Art, Q = E && E.OddKit; if (!Q) return;
-  const { stand, clock, wet, own, dot, add, sub, len, norm, cross, perp, clamp, lerp, mod, S1, FLAT0 } = Q;
+  const { stand, clock, wet, own, dot, add, sub, len, norm, cross, perp, clamp, lerp, mod, S1, FLAT0, coiling, coiled, inCoil } = Q;
   const CYC = [27.6, 30, 32.4]; // (px that one round of its crawl carries it: js/motion.js)
   const KEY = 'cel_broodwyrm', PI = Math.PI, TAU = PI * 2, S0 = Math.sin, C0 = Math.cos, UP = [0, 0, 1], sg = [1, -1], sh = A.plain, Hy = G.Hy;
   const SIZE = [1, 1.13, 1.26].map((v) => v * G.SCALE), LEN = [74, 78, 82], NS = 22; // (px to one of its units; how much of it lies on the ground; how many pictures it spews in)
@@ -114,10 +114,10 @@
     const f = Object.assign({}, first[T] || (first[T] = E.frame(KEY, T, 'e', { idle: 1, ii: 0, in: 24 }) || { c: A.canvas(2, 2)[0], ax: 1, ay: 1, h: 33 * k, face: { x: 1, y: 1, r: 1 } }));
     return f; }, { atkVars: ['side'], portrait: (T) => { const f = E.frame(KEY, T, 'se', { idle: 1, ii: 0, in: 24, card: 1 }); return f && Object.assign({}, f, { face: Object.assign({}, f.face) }); } });
   // From lying looped to being on its way and back it goes through two pictures in between; its spew goes by its own clock (u._spew: js/units/celestial.js); a hard blow makes it jerk back (u._bwH)
-  const moment = (u, p, time, B) => { const t = B && B.time != null ? B.time : time, dt = Math.max(0, Math.min(0.1, t - (u._bwT == null ? t : u._bwT))); u._bwT = t; if (p.hold || p.throw || p.live) return p; const going = p.walk != null && p.k == null, busy = p.k != null; let q = u._bwQ == null ? (going ? 0 : 1) : u._bwQ; q = busy && !p.go ? 1 : q + (going || p.go ? -1 : 1) * dt / 0.36; u._bwQ = q = clamp(q, 0, 1);
-    if (busy) { if (p.aoe === 'spew') { const W = u._spew, v = W ? Math.min(0.999, W.el / W.T) : 0.97; p.s = (Math.floor(v * NS) + 0.5) / NS; p.k = Math.floor(p.s * 9); } else if (!p.aoe && !p.go && u.tgt && (u.tgt.alt || 0) + (u.tgt.z || 0) > 12) p.var = 'up'; return p; }
-    if (q > 0.08 && q < 0.92) { const r = q < 0.5 ? 0.34 : 0.68, w = going ? p.walk : u._bwW || 0; u._bwW = w; const o = Object.assign({}, p, { walk: Math.round(w * 2) / 2 % 4, rest: r }); delete o.idle; delete o.ii; delete o.in; return o; } if (going) u._bwW = p.walk;
-    const h = u._bwH != null ? t - u._bwH : 9; if (p.idle && h >= 0 && h < 0.24) { const s = (Math.floor(h / 0.08) + 0.5) / 3; return { unarmed: p.unarmed, aoe: 'hurt', s, k: Math.floor(s * 9), shot: false }; } return p; };
+  const moment = (u, p, time, B) => { if (p.hold || p.throw || p.live) return p; const t = B && B.time != null ? B.time : time, going = p.walk != null && p.k == null, busy = p.k != null, q = coiling(u, going, busy, t, B);
+    if (busy) { if (p.go) inCoil(u, p); if (p.aoe === 'spew') { const W = u._spew, v = W ? Math.min(0.999, W.el / W.T) : 0.97; p.s = (Math.floor(v * NS) + 0.5) / NS; p.k = Math.floor(p.s * 9); } else if (!p.aoe && u.tgt && (u.tgt.alt || 0) + (u.tgt.z || 0) > 12) p.var = 'up'; return p; }
+    if (going) u._bwW = p.walk; const w = u._bwW || 0; if (q > 0.08 && q < 0.92) return { unarmed: p.unarmed, walk: Math.round(w * 2) / 2 % 4, rest: q < 0.5 ? 0.34 : 0.68 }; // (js/eight/oddities.js coiling)
+    const h = u._bwH != null ? t - u._bwH : 9; if (q >= 0.92 && h >= 0 && h < 0.24) { const s = (Math.floor(h / 0.08) + 0.5) / 3; return { unarmed: p.unarmed, aoe: 'hurt', s, k: Math.floor(s * 9), shot: false }; } return q >= 0.92 ? (going || u._cq.ph ? coiled(u, p, time, 3.2) : p) : going ? p : { unarmed: p.unarmed, walk: w }; };
   const HURTS = [0, 1, 2].map((i) => ({ aoe: 'hurt', s: (i + 0.5) / 3, k: Math.floor((i + 0.5) * 3), shot: false })), SPEWS = Array.from({ length: NS }, (_, i) => { const s = (i + 0.5) / NS; return { aoe: 'spew', s, k: Math.floor(s * 9), shot: false }; });
   E.reg(KEY, paint, { live: { idle: 24, loop: 3.2, atk: 13, vars: ['side'], own: () => SPEWS.concat(HURTS), pose: moment } });
 

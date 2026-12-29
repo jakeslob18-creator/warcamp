@@ -378,7 +378,7 @@
         if (!hit && k >= 1) { hit = true;
           api.damage(u, tg, u.atk * ap(u) * 2.4, { knock: 50, crit: 1 }); if (tg.alive) api.stun(tg, 0.8);
           api.FX.dust(tg.x, tg.y, 12); api.FX.ring(tg.x, tg.y, 20, '#e8f0ff'); api.S.play('hit'); api.B.shake = Math.max(api.B.shake || 0, 4);
-          if (T >= 2) for (const w of api.enemies(u)) if (w !== tg && w.alive && !api.flying(w) && api.dist(tg, w) < 19 + w.rad) { api.damage(u, w, u.atk * ap(u) * 0.75, { knock: 40 }); }
+          if (T >= 2) for (const w of api.enemies(u)) if (w !== tg && w.alive && !api.flying(w) && api.dist(tg, w) < 19 + w.rad) { api.damage(u, w, u.atk * ap(u) * 0.55, { knock: 40 }); /* (0.75 until v0.9.210: he won much in armies and little one to one) */ }
         } }
     });
   };

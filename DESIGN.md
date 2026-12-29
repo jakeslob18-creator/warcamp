@@ -1574,6 +1574,14 @@ A place just taken is greyed out under its flag on the map, a beaten boss too. G
 - Tier 3 Owlbear wears nothing on its head any more; its Maul is a real one: it rears, screeches and rakes left, right and down with both paws
 - Sandbox: mythics have their one tier only
 
+## v0.9.210
+- Blows land on whoever they are meant for: stamps, ground hammers and low sweeps are only used on foes that are really low, and the plain blows of orcs, apes, giants, minotaurs, ents and others meet a body, not the ground
+- Basilisk: it bites at the height and distance its foe stands at, and when it is mobbed it sweeps its tail through them all
+- Basilisk and Brood Wyrm no longer shudder between coil and crawl when they only shift a little: they stay coiled until they really set off
+- Solar: attack -10 %, health -3 % (it beat the other mythics in three fights of four)
+- Eagle Knight: Tier 2 a little stronger, Tier 3 a little weaker, less splash damage from its Diving Lance
+- Giant Eagle: Tier 2 a little weaker, Tier 3 (King of the Peaks) a little stronger
+
 ## Next up / ideas
 - More spells and relics, and more map events
 - Real boss fights for each stage and the demon lord
