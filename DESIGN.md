@@ -1525,6 +1525,9 @@ A place just taken is greyed out under its flag on the map, a beaten boss too. G
 ## v0.9.202
 - Fixed: on phones and tablets with light graphics, card packs were black (since v0.9.200)
 
+## v0.9.203
+- In the shop, the words on Buy are now as large as the ones on Sell
+
 ## Next up / ideas
 - More spells and relics, and more map events
 - Real boss fights for each stage and the demon lord
