@@ -33,13 +33,164 @@
 
   // =================================================================================================================
   //  THE DRUNK DWARF — Borin Ironbelly, a barrel of a dwarf, arm-wrestling across a tavern table.
-  //  pose: sway (-3..3: + leans the hands toward the dwarf's side), out: null | 'win' (dwarf wins) | 'lose' | 'idle'
+  //  pose: sway (-3..3 in half steps: + leans the arms toward the dwarf's side), out: null | 'win' (dwarf wins) | 'lose' | 'idle'
   // =================================================================================================================
   const BEARD = ['#c8501e', '#ec7c3c', '#943412', '#62200a'], IRON = ['#6c6c76', '#a2a2ae', '#46464e', '#2c2c32'], TUNIC = ['#5a3a7c', '#7c5aa2', '#3c2456', '#26163a'];
   const LEATH = ['#7a4a24', '#a06a3a', '#56321a', '#3a200e'], SLEEVE = ['#36569a', '#5a7cc4', '#22386a', '#142246'], STEEL = ['#8c8e9a', '#c8cad4', '#5e606c', '#3a3c46'];
-  const dwarfFig = (sway, out) => spr(`dwarf:${sway}:${out}`, 100, 80, (g) => {
+  // ---- the clasp (user, 29 Dec: "Clean up the hand situation in the arm wrestling event"): two right hands, palm to palm, drawn pixel by pixel.
+  // The champion's hand is the nearer one: we see its back, its knuckles and four fair fingers going round the dwarf's hand; the dwarf's four thick
+  // fingers come round it from behind and lie on its back; the thumbs hook over each other on top. Every layer gets its own dark line, so front
+  // and back can't be mistaken. The forearms are rods on fixed elbows, joined by the hands: they lean, they never slide or stretch.
+  const HAND = { a: '#eec8a6', A: '#fde2c8', b: '#cc9e7e', c: '#9a6e56', r: '#cd825e', R: '#e8a680', s: '#a65e42', S: '#74392a' };
+  const INK = new Uint32Array(new Uint8Array([26, 14, 10, 255]).buffer)[0]; // #1a0e0a
+  const stamp = (g, rows, x, y, lean = 0) => { const m = (rows.length - 1) / 2; for (let j = 0; j < rows.length; j++) { const dx = Math.round((m - j) * lean); for (let i = 0; i < rows[j].length; i++) { const c = HAND[rows[j][i]]; if (c) P(g, x + i + dx, y + j, c); } } }; // (a lean shears it row by row: no pixel is ever torn)
+  // a band round a limb (a bracer, a cuff): square ends, shaded as a cylinder lit from the left
+  const band = (g, x0, y0, r0, x1, y1, r1, C) => { const dx = x1 - x0, dy = y1 - y0, l = Math.hypot(dx, dy), R0 = Math.max(r0, r1) + 1; let nx = -dy / l, ny = dx / l; if (nx + ny > 0) { nx = -nx; ny = -ny; } // (n: to the light)
+    for (let y = Math.floor(Math.min(y0, y1) - R0); y <= Math.max(y0, y1) + R0; y++) for (let x = Math.floor(Math.min(x0, x1) - R0); x <= Math.max(x0, x1) + R0; x++) { const u = ((x - x0) * dx + (y - y0) * dy) / l, v = ((x - x0) * nx + (y - y0) * ny), k = v / (r0 + (r1 - r0) * u / l); if (u < 0 || u > l || Math.abs(k) > 1) continue; P(g, x, y, k > 0.3 ? C[1] : k > -0.35 ? C[0] : k > -0.8 ? C[2] : C[3]); } };
+  // one layer: painted apart, tidied (lone pixels off, one-pixel notches filled), given its dark line, laid over what is there
+  let layerCv = null; const layer = (g, paint) => { if (!layerCv) { layerCv = document.createElement('canvas'); layerCv.width = 100; layerCv.height = 80; } const q = layerCv.getContext('2d', { willReadFrequently: true }); q.setTransform(1, 0, 0, 1, 0, 0); q.clearRect(0, 0, 100, 80); q.setTransform(1, 0, 0, 1, 0, 16); paint(q);
+    const d = q.getImageData(0, 0, 100, 80), o = new Uint32Array(d.data.buffer), N = o.length; let a; const near = (i) => { const x = i % 100; return (x && a[i - 1] ? 1 : 0) + (x < 99 && a[i + 1] ? 1 : 0) + (i > 99 && a[i - 100] ? 1 : 0) + (i < N - 100 && a[i + 100] ? 1 : 0); };
+    a = o.slice(); for (let i = 0; i < N; i++) { if (a[i]) { if (near(i) < 2) o[i] = 0; } else if (near(i) > 2) o[i] = a[i - 1] || a[i + 1]; }
+    a = o.slice(); for (let i = 0; i < N; i++) if (!a[i] && near(i)) o[i] = INK; q.putImageData(d, 0, 0); g.drawImage(layerCv, 0, -16); };
+  const CLASP = {
+    back: [ // the dwarf's hand: its thumb over the top, the heel of it going down into his wrist
+      '......RRRRr.........',
+      '....RRRrrrrrRRr.....',
+      '...RRrrrrrrrrrrrs...',
+      '...Rrrrrrrrrrrrrrs..',
+      '...sssss..srrrrrrrs.',
+      '............rrrrrrs.',
+      '............rrrrrrrs',
+      '............rrrrrrrs',
+      '............rrrrrrrs',
+      '............rrrrrrrs',
+      '............rrrrrrrs',
+      '............rrrrrrrs',
+      '...........rrrrrrrrs',
+      '...........srrrrrrs.',
+      '...........srrrrrrs.',
+      '...........srrrrrrs.',
+      '...........srrrrrrs.',
+      '............srrrrrs.'],
+    front: [ // the champion's: its thumb hooked over his, the back of the hand, knuckles, four fingers
+      '...........AAa......',
+      '..........AAaab.....',
+      '.........AAaab......',
+      '........AAaab.......',
+      '.......AAaab........',
+      '......AAaaab........',
+      '.....AAaaaabbb......',
+      '....AaaaaaAAAAab....',
+      '....AaaaAaaaaaab....',
+      '....Aaaaabccccc.....',
+      '....AaaaaaAAAAAab...',
+      '....AaaaAaaaaaaab...',
+      '....Aaaaabcccccc....',
+      '....AaaaaaAAAAab....',
+      '....AaaaAaaaaab.....',
+      '....Aaaaabcccc......',
+      '...AaaaaaaAAab......',
+      '...Aaaaaabbbb.......'],
+    tips: [ // the dwarf's fingers, round the back of it
+      '....................',
+      '....................',
+      '....................',
+      '....................',
+      '....................',
+      '.RRRr...............',
+      'RRrrrs..............',
+      'SSSSS...............',
+      '.RRRrr..............',
+      'RRrrrrs.............',
+      'SSSSSS..............',
+      '.RRRrr..............',
+      'RRrrrrs.............',
+      'SSSSS...............',
+      '.RRrr...............',
+      '.srrs...............',
+      '....................',
+      '....................'] };
+  // the same clasp gone down on its side: the beaten hand's back flat on the wood, the winner's hand on top of it
+  const DOWN = {
+    win: { his: [ // the dwarf's on top, his thumb down over the end of it
+      '......RRRRRr......',
+      '...RRRrrrrrrRRrrr.',
+      '..RRrrrrrrrrrrrrrr',
+      '.RRrrrrrrrrrrrrrrr',
+      '.Rrrrrrrrrrrrrrrrr',
+      'RRrrrrrrrrrrrrrrrr',
+      'RRrrrsrrrrrrrrrrrr',
+      'Rrrrsssrrrrrrrrrrs',
+      'Rrrs..ssssssssssss',
+      'Rrrs..............',
+      'Rrrs..............',
+      'Rrrs..............',
+      'Rrrs..............',
+      'srrs..............',
+      '.ss...............'], ours: [ // the champion's under it: palm up, four fingers still round his hand
+      '..................',
+      '..................',
+      '..................',
+      '..........Aa......',
+      '.......Aa.AacAa...',
+      '.......AacAacAac..',
+      '.A.....AacAacAac..',
+      'AAa....AacAacAacAa',
+      'AAaa...AacAacAacAb',
+      '.Aaaa..AacAacAacAb',
+      '..Aaaa.AabAabAabAb',
+      '...AaaaaaaaaaaaaaA',
+      '....Aaaaaaaaaaaaab',
+      '....baaaaaaaaaaaab',
+      '.....baaaaaaaaaabb',
+      '......bbbbbbbbbbb.'] },
+    lose: { his: [ // the dwarf's underneath, his thumb up round the end
+      '..................',
+      '..................',
+      '..................',
+      '..................',
+      '..............RRr.',
+      '.............RRrrr',
+      '.............Rrrrr',
+      '..............rrrr',
+      '..............rrrs',
+      '..............rrrs',
+      '.............rrrrs',
+      '.rrrrrrrrrrrrrrrrs',
+      '.rrrrrrrrrrrrrrrs.',
+      'Rrrrrrrrrrrrrrrrs.',
+      'Rrrrrrrrrrrrrrrs..',
+      'srrrrrrrrrrrrss...',
+      '.ssssssssssss.....'], ours: [ // the champion's on top: its back, its knuckles, four fingers down over his
+      '..................',
+      '..................',
+      '..................',
+      '....AAAAAAa.......',
+      '.AAAaaaaaaaAa.....',
+      'AAaaaaaaaaaaaAa...',
+      'AaaaaaaaaaaaaaAa..',
+      'aaaaaaaaaaaabaaAa.',
+      'AbAAbAAbAAbb.baaAa',
+      'AbAacAacAac...baaa',
+      'AbAacAacAac....bab',
+      '.bAacAacAac.......',
+      '..AabAacAab.......',
+      '...b.Aab.b........',
+      '......b...........'], tips: [ // his fingertips, over the top of it
+      '......RrsRr.......',
+      '...RrsRrsRrsRr....',
+      '...RrSRrSRrSRr....',
+      '...RrSRrSRrSRr....',
+      '...rsSRrSRrSrs....',
+      '......rs.rs.......'] } };
+  const ARM = { c: [26, 47], d: [43.5, 47], len: 15.5, w: 8 }; // the champion's elbow, the dwarf's; elbow to wrist; from wrist to wrist across the clasp
+  const claspAt = (sway) => { const [ax, ay] = ARM.c, [bx, by] = ARM.d, L0 = ARM.len, W = ARM.w, a0 = Math.asin((bx - ax - W) / 2 / L0), th = a0 + sway * 0.085, x1 = ax + Math.sin(th) * L0, y1 = ay - Math.cos(th) * L0;
+    const dx = bx - x1, dy = by - y1, d = Math.hypot(dx, dy), q = (d * d + W * W - L0 * L0) / (2 * d), h = Math.sqrt(Math.max(0, W * W - q * q)), x2 = x1 + (dx * q + dy * h) / d, y2 = y1 + (dy * q - dx * h) / d; // (where the two rods let the other wrist be)
+    const tilt = Math.atan2(y2 - y1, x2 - x1); return { w1: [x1, y1], w2: [x2, y2], tilt, x: (x1 + x2) / 2 + Math.sin(tilt) * 9, y: (y1 + y2) / 2 - Math.cos(tilt) * 9 }; };
+  // himself and the table, without the wrestling arms: one picture per face ('sly' | 'grim' | 'win' | 'lose')
+  const dwarfBody = (out) => spr(`dwarf:body:${out}`, 100, 80, (g) => {
     g.translate(0, 16); // paint in scene coordinates (y -16..64)
-    const S = SKIN.ruddy, grim = out === 'lose' || (!out && Math.abs(sway) >= 2); // straining (or being beaten): teeth gritted
+    const S = SKIN.ruddy, grim = out === 'lose' || out === 'grim'; // straining (or being beaten): teeth gritted
     // ---- the dwarf himself, behind the table: a barrel chest, shoulders like a yoke, a head set straight on them ----
     const bx = 68; // his centre line
     Q(g, [[bx - 15, 47], [bx - 15, 31], [bx - 10, 25], [bx + 10, 25], [bx + 15, 31], [bx + 15, 47]], TUNIC[2]); // the tunic's bulk
@@ -76,57 +227,54 @@
       for (let k = 0; k < 4; k++) { const yy = hy + 14 + k * 3, xx = bx + ox + dir * (k * 0.4); E(g, xx, yy, 1.8, 1.6, k % 2 ? BEARD[2] : BEARD[0]); P(g, xx - 1, yy - 1, BEARD[1]); }
       R(g, bx + ox - 2 + dir * 1.5, hy + 25, 4, 2, '#c8a040'); P(g, bx + ox - 2 + dir * 1.5, hy + 25, '#f8e090'); P(g, bx + ox + dir * 1.6, hy + 28, BEARD[2]); }
     // ---- his left arm (our right): resting on the table round his tankard ----
-    limb(g, bx + 14, 30, 4.6, bx + 17, 44, 4.0, S); bulge(g, bx + 13.5, 35, 3.6, 4.8, S); // upper arm with its bicep
-    limb(g, bx + 17, 45, 3.8, bx + 24, 47, 3.2, S); R(g, bx + 18, 43, 5, 5, LEATH[0]); R(g, bx + 18, 43, 5, 1, LEATH[1]); P(g, bx + 19, 45, '#d8c070'); P(g, bx + 21, 45, '#d8c070'); // bracer
+    limb(g, bx + 14, 30, 4.6, bx + 16, 43, 4.0, S); bulge(g, bx + 13.5, 35, 3.6, 4.8, S); // upper arm with its bicep
+    limb(g, bx + 16, 43.5, 3.8, bx + 20, 42, 3.2, S); // the forearm, toward us
     // the tankard: a pewter-banded oak mug, foam spilling
-    const tx = bx + 22; R(g, tx, 34, 7, 11, LEATH[2]); R(g, tx, 34, 3, 11, LEATH[0]); R(g, tx, 36, 7, 1, IRON[1]); R(g, tx, 42, 7, 1, IRON[1]); R(g, tx + 7, 37, 2, 1, LEATH[2]); R(g, tx + 8, 37, 1, 5, LEATH[2]); R(g, tx + 7, 41, 2, 1, LEATH[2]);
+    const tx = bx + 22; R(g, tx, 34, 7, 14, LEATH[2]); R(g, tx, 34, 3, 14, LEATH[0]); R(g, tx, 36, 7, 1, IRON[1]); R(g, tx, 46, 7, 1, IRON[1]); R(g, tx + 7, 37, 2, 1, LEATH[2]); R(g, tx + 8, 37, 1, 5, LEATH[2]); R(g, tx + 7, 41, 2, 1, LEATH[2]);
     E(g, tx + 3.5, 33.5, 4, 1.6, '#f4f0e8'); P(g, tx + 1, 32, '#ffffff'); P(g, tx + 6, 35, '#f4f0e8'); P(g, tx + 6, 36, '#e8e0d0');
-    E(g, bx + 25, 46, 3, 2.3, S[0]); E(g, bx + 24.4, 45.4, 1.6, 1.2, S[1]); // his fist round the mug
+    // his hand round it: a bracer, the back of the hand against the oak, four thick fingers across the front, the thumb over the rim
+    R(g, tx - 6, 38, 4, 9, LEATH[0]); R(g, tx - 6, 38, 4, 1, LEATH[1]); R(g, tx - 6, 38, 1, 9, LEATH[3]); R(g, tx - 6, 45, 4, 2, LEATH[2]); P(g, tx - 4, 40, '#d8c070'); P(g, tx - 4, 43, '#d8c070');
+    R(g, tx - 2, 37, 3, 9, S[0]); R(g, tx - 2, 37, 1, 8, S[1]); R(g, tx - 1, 45, 2, 1, S[2]); R(g, tx - 1, 34, 2, 3, S[0]); P(g, tx - 1, 34, S[1]); P(g, tx + 1, 34, S[2]);
+    for (const [y, w] of [[37, 5], [39, 6], [41, 6], [43, 5]]) { R(g, tx + 1, y, w, 1, S[1]); P(g, tx + w, y, S[0]); R(g, tx + 1, y + 1, w, 1, S[3]); P(g, tx + 1, y, S[0]); }
     // ---- the tavern table (in front of the bodies, under the wrestling arms) ----
     E(g, 53, 51, 42, 6.5, '#3a2414'); E(g, 53, 50, 41, 6, '#7a5030'); E(g, 50, 49, 34, 4.2, '#8a5e38'); E(g, 42, 48, 18, 2.2, '#9e7044'); // the top, lit at the back left
     for (const [x0, x1, yy] of [[18, 44, 50], [56, 86, 51], [26, 60, 52], [64, 88, 49]]) L(g, x0, yy, x1, yy, '#6a4428'); // grain
     Q(g, [[13, 52], [93, 52], [91, 64], [15, 64]], '#4a2e18'); R(g, 13, 52, 80, 1, '#2a180c'); for (const xx of [26, 53, 80]) R(g, xx, 53, 1, 11, '#3a2212'); // the apron
     E(g, 74, 52, 1.6, 0.8, '#5a3a20'); E(g, 26, 50, 2.6, 1, '#6a4428'); // a knot, a spilled-ale stain
-    // ---- the wrestling arms: elbows planted on the table, forearms locked, hands clenched together ----
-    const cx = 39 + sway, cy = out === 'win' ? 47 : out === 'lose' ? 47 : 28 + Math.abs(sway) * 0.35; // the clasp, high over the table
-    const dEl = [42, 48], oEl = [27, 48]; // elbows: his out to the left of his shoulder (the arm opens in a V), the champion's across from it
-    let dHand = [cx + 1, cy], oHand = [cx - 2, cy];
-    if (out === 'win') { dHand = [22, 46]; oHand = [20, 46]; } // the dwarf slams the champion's hand to the table (on the champion's side)
-    if (out === 'lose') { dHand = [58, 46]; oHand = [56, 46]; }
-    // the champion's arm, in from the left: a blue sleeve, a steel vambrace, a bare fist
-    limb(g, -4, 36, 6, 10, 43, 5.2, SLEEVE); limb(g, 10, 43, 5.2, oEl[0], oEl[1], 4.4, SLEEVE); E(g, oEl[0], oEl[1] + 0.5, 4.2, 2.4, SLEEVE[2]); // upper arm onto the table
-    limb(g, oEl[0], oEl[1] - 1, 4.0, oHand[0] - 1, oHand[1] + 4, 3.4, STEEL); for (let k = 1; k < 4; k++) { const fx = oEl[0] + (oHand[0] - 1 - oEl[0]) * k / 4, fy = oEl[1] - 1 + (oHand[1] + 4 - oEl[1] + 1) * k / 4; P(g, fx - 2, fy, STEEL[1]); }
-    // the dwarf's wrestling arm: a deltoid like a cannonball, a bicep swollen with the strain, a studded bracer
-    const sh = [bx - 13, 29]; // his right shoulder (our left)
-    limb(g, sh[0], sh[1], 5.6, dEl[0] + 1, dEl[1] - 2, 4.4, S); // upper arm, slanting down to the elbow on the table
-    bulge(g, sh[0] + 0.5, sh[1] + 0.5, 5.4, 4.8, S); // the deltoid, round as a cannonball
-    { const q = 0.48, bxp = sh[0] + (dEl[0] + 1 - sh[0]) * q - 1.6, byp = sh[1] + (dEl[1] - 2 - sh[1]) * q - 1.2, bul = out === 'lose' ? 3.8 : 4.8 + Math.abs(sway) * 0.22;
-      bulge(g, bxp, byp, bul + 0.6, bul, S); // the bicep, swollen with the strain (it faces up into the crook of the arm)
-      if (out !== 'lose') { L(g, bxp - 2, byp - 2, bxp + 2, byp + 2, S[3]); P(g, bxp - 3, byp - 1, S[3]); } } // a vein standing out
-    // a tattooed band round the upper arm: blue knotwork
-    { const tx = sh[0] + (dEl[0] + 1 - sh[0]) * 0.72, ty = sh[1] + (dEl[1] - 2 - sh[1]) * 0.72; L(g, tx - 3, ty - 2, tx + 1, ty + 2, '#2e4a8a'); L(g, tx - 2, ty - 3, tx + 2, ty + 1, '#2e4a8a'); P(g, tx - 1, ty, '#5a7ac8'); }
-    E(g, dEl[0], dEl[1] + 0.5, 4.4, 2.4, S[3]); // the elbow ground into the wood
-    limb(g, dEl[0], dEl[1] - 1, 4.4, dHand[0] + 1, dHand[1] + 4, 3.6, S); // forearm, thick as a ham
-    { const a0 = 0.5, a1 = 0.82, f = (q) => [dEl[0] + (dHand[0] + 1 - dEl[0]) * q, dEl[1] - 1 + (dHand[1] + 4 - dEl[1] + 1) * q], [x0, y0] = f(a0), [x1, y1] = f(a1);
-      limb(g, x0, y0, 4.0, x1, y1, 3.8, LEATH); const [mx, my] = f((a0 + a1) / 2); P(g, mx - 2, my, '#f0d070'); P(g, mx + 1, my - 1, '#f0d070'); const [sx2, sy2] = f(a0 + 0.04); L(g, sx2 - 3, sy2, sx2 + 3, sy2, LEATH[3]); } // the bracer: studded leather at the wrist
-    // the hands, locked: two fists in one knot, knuckles white
-    E(g, (dHand[0] + oHand[0]) / 2 + 0.5, dHand[1] + 1, 5, 4, S[3]); E(g, dHand[0] + 1, dHand[1], 3.6, 3.4, S[0]); E(g, oHand[0] - 1, oHand[1] + 0.5, 3.4, 3.2, SKIN.fair[0]);
-    E(g, oHand[0] - 2, oHand[1] - 1, 1.6, 1.2, SKIN.fair[1]); E(g, dHand[0], dHand[1] - 1.5, 1.8, 1.2, S[1]);
-    for (let k = 0; k < 3; k++) P(g, dHand[0] - 1 + k * 1.3, dHand[1] - 2.6, out ? S[1] : '#fff0e0'); // knuckles
-    L(g, oHand[0] + 1, oHand[1] - 2, oHand[0] + 1, oHand[1] + 2, SKIN.fair[2]);
     outline(g, 100, 80, '#1a0e0a');
+    // what the wrestling never moves: the elbows' shadows on the wood, the champion's upper arm in its blue sleeve, in from the left
+    const cE = ARM.c, dE = ARM.d; E(g, cE[0] + 1, cE[1] + 4, 6, 1.4, '#5a3a20'); E(g, dE[0] + 1, dE[1] + 4, 6, 1.4, '#5a3a20');
+    layer(g, (g) => { limb(g, -4, 36, 6, 10, 43, 5.2, SLEEVE); limb(g, 10, 43, 5.2, cE[0], cE[1] + 1, 4.4, SLEEVE); E(g, cE[0], cE[1] + 1.5, 4.2, 2.4, SLEEVE[2]); });
+  });
+  const dwarfFig = (sway, out) => spr(`dwarf:${sway}:${out}`, 100, 80, (g) => {
+    g.drawImage(dwarfBody(out || (Math.abs(sway) >= 2 ? 'grim' : 'sly')), 0, 0); g.translate(0, 16); const S = SKIN.ruddy, bx = 68;
+    // ---- the wrestling arms: elbows planted on the table, forearms leaning together, one grip between them ----
+    const K = claspAt(sway), dE = ARM.d, cE = ARM.c, sh = [bx - 13, 29]; // (sh: his right shoulder, our left)
+    // the dwarf's upper arm: a deltoid like a cannonball, a bicep swollen with the strain, down to the elbow
+    layer(g, (g) => { limb(g, sh[0] + 1, sh[1] + 1, 5.4, dE[0] + 1, dE[1] - 1, 4.2, S); bulge(g, sh[0] + 0.5, sh[1] + 0.2, 5.6, 5.4, S);
+      const bul = out === 'lose' ? 3.6 : 4.2 + Math.abs(sway) * 0.2, bxp = sh[0] - 5.2, byp = sh[1] + 9; bulge(g, bxp, byp, bul + 0.4, bul, S); if (out !== 'lose') { L(g, bxp - 1, byp - 2, bxp + 2, byp + 1, S[2]); P(g, bxp + 2, byp + 2, S[2]); } // the bicep, a vein standing out on it
+      const tx = sh[0] - 7, ty = sh[1] + 13; L(g, tx, ty - 1, tx + 5, ty + 3, '#2e4a8a'); L(g, tx + 1, ty - 2, tx + 6, ty + 2, '#2e4a8a'); P(g, tx + 3, ty + 1, '#5a7ac8'); }); // a tattooed band: blue knotwork
+    const at = (a, b, k) => [a[0] + (b[0] - a[0]) * k, a[1] + (b[1] - a[1]) * k];
+    const dFore = (w, hand, k0 = 0.42, k1 = 0.92) => { const e = at(dE, w, 0.66); layer(g, (g) => { limb(g, dE[0], dE[1], 4.4, e[0], e[1], 3.6, S); hand(g); }); const p = at(dE, w, k0), q = at(dE, w, k1); layer(g, (g) => band(g, p[0], p[1], 5, q[0], q[1], 4.4, LEATH)); const m = at(p, q, 0.5); P(g, m[0] - 2, m[1], '#f0d070'); P(g, m[0] + 1, m[1], '#f0d070'); };
+    const cFore = (w) => layer(g, (g) => { const p = at(cE, w, 0.72), q = at(cE, w, 0.8); limb(g, cE[0], cE[1], 4.0, p[0], p[1], 3.4, STEEL); band(g, p[0], p[1], 3.8, w[0], w[1], 3.6, STEEL); band(g, q[0], q[1], 4.6, w[0], w[1], 4.6, STEEL); const r = at(cE, w, 0.66); band(g, r[0], r[1], 3.9, p[0], p[1], 3.9, [STEEL[2], STEEL[0], STEEL[3], STEEL[3]]); });
+    if (!out) {
+      const x = Math.round(K.x - 10.5), y = Math.round(K.y - 8.5), ln = Math.tan(K.tilt);
+      dFore(K.w2, (g) => stamp(g, CLASP.back, x, y, ln)); layer(g, (g) => stamp(g, CLASP.front, x, y, ln)); cFore(K.w1); layer(g, (g) => stamp(g, CLASP.tips, x, y, ln));
+    } else if (out === 'win') { const H = DOWN.win, x = 7, y = 36; // (his forearm lies over ours, ours is bent back at the elbow)
+      dFore([24, 41], (g) => stamp(g, H.his, x, y)); cFore([22, 48]); L(g, 27, 45, 27, 51, STEEL[3]); P(g, 29, 47, STEEL[1]); layer(g, (g) => stamp(g, H.ours, x, y));
+    } else { const H = DOWN.lose, x = 47, y = 35;
+      dFore([51, 46.2], (g) => stamp(g, H.his, x, y), 0.02, 0.6); layer(g, (g) => stamp(g, H.ours, x, y)); cFore([46.5, 41]); layer(g, (g) => stamp(g, H.tips, x, y - 1)); }
   });
 
   // the whole dwarf scene (the wall and lighting stay in js/events.js): t animates the strain; res: the outcome
   const dwarf = (g, t, x, res) => {
-    let sway = 0, out = null;
+    let sway = 0, out = null, strain = false;
     if (res) out = res.good ? 'lose' : res.bad ? 'win' : 'idle'; // (res.good: the player's champion won, so the dwarf lost)
-    else { const s = Math.sin(t * 1.25) * 2.2 + Math.sin(t * 3.1) * 0.8; sway = Math.max(-3, Math.min(3, Math.round(s))); }
-    if (out === 'idle') sway = 0;
+    else { const s = Math.sin(t * 1.25) * 2.2 + Math.sin(t * 3.1) * 0.8; sway = Math.max(-3, Math.min(3, Math.round(s * 2) / 2)); strain = Math.abs(Math.round(s)) >= 2; }
     g.drawImage(dwarfFig(sway, out === 'idle' ? null : out), 0, -16);
-    if (!res) { // sweat flies off his brow when the strain peaks
-      const ph = (t * 1.6) % 1; if (Math.abs(sway) >= 2 && ph < 0.6) { P(g, 72 + ph * 6, 10 + ph * 8, '#bfe8ff'); P(g, 55 - ph * 5, 11 + ph * 7, '#bfe8ff'); }
-      if (Math.abs(sway) >= 2) for (let k = 0; k < 3; k++) P(g, 44 + sway + (k - 1) * 4, 25 - k % 2, '#fff6c0'); } // strain marks over the fists
+    if (strain) { // sweat flies off his brow when the strain peaks
+      const ph = (t * 1.6) % 1; if (ph < 0.6) { P(g, 72 + ph * 6, 10 + ph * 8, '#bfe8ff'); P(g, 55 - ph * 5, 11 + ph * 7, '#bfe8ff'); }
+      const K = claspAt(sway); for (let k = -1; k < 2; k++) P(g, K.x + k * 5, K.y - 12 + Math.abs(k), '#fff6c0'); } // strain marks over the fists
   };
 
   // =================================================================================================================

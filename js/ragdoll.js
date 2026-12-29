@@ -901,7 +901,7 @@ G.Ragdoll = (() => {
   function rigFor(f, body, noLegs) {
     let e = rigs.get(f.c); if (!e) rigs.set(f.c, (e = {}));
     const key = body + (noLegs ? 0 : 1); if (e[key] && !(e[key].mime && given.size)) return e[key];
-    let rig = null; if (given.size && !noLegs) { const g = given.get(idOf(f, body)); if (g && g.W === f.c.width && g.own.length === f.c.width * f.c.height && g.ax === f.ax) { g.fc = f.c; g.bb = G.bboxOf(f.c); return (e[key] = g); } } if (e[key]) return e[key];
+    let rig = null; if (given.size && !noLegs) { const g = given.get(f._gid || idOf(f, body)); if (g && g.W === f.c.width && g.own.length === f.c.width * f.c.height && g.ax === f.ax) { g.fc = f.c; g.bb = G.bboxOf(f.c); return (e[key] = g); } } if (e[key]) return e[key];
     if (body === 'wurm') { rig = buildWurm(f); if (!rig) body = 'serpent'; }
     if (!rig) try { rig = whole(f, body); f._rd = null; } catch (e) { console.warn('[warcamp] ragdoll', f._src && f._src.key, e && e.stack); rig = null; }
     if (!rig && body === 'biped') { const old = plan(f, 'biped', false), J = validJ(f, f.joints) || guessJ(f, old); if (J) rig = buildBiped(f, J, old); }

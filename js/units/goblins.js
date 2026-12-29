@@ -1643,7 +1643,7 @@
   // ---- Goblin Siege Mech: Full Broadside, then a stamp ----
   AB.gob_broadside = (api, u, t, T) => { const es = foes(api, u); const n = T >= 3 ? 10 : T >= 2 ? 8 : 6;
     for (let i = 0; i < n && es.length; i++) { const v = es[(api.R() * es.length) | 0];
-      api.shoot(u, v, { kind: T >= 2 ? 'fireball' : 'boulder', dmg: AP(u) * 0.8, aoe: 24, ignite: T >= 2 ? 0.7 : 0, knock: 60, arc: 46, speed: 150 + i * 10, aim: { x: v.x + (api.R() - 0.5) * 18, y: v.y + (api.R() - 0.5) * 12 } }); }
+      api.shoot(u, v, { look: G.SiegeMech && G.SiegeMech.shell, lit: 1, gun2: i % 2, kind: T >= 2 ? 'fireball' : 'boulder', dmg: AP(u) * 0.8, aoe: 24, ignite: T >= 2 ? 0.7 : 0, knock: 60, arc: 46, speed: 150 + i * 10, aim: { x: v.x + (api.R() - 0.5) * 18, y: v.y + (api.R() - 0.5) * 12 } }); const p = api.B.proj[api.B.proj.length - 1]; if (p && p.src === u && p.hold) p.hold = Math.min(p.T * 0.5, 0.14 + (i >> 1) * 0.055); } /* (two by two out of the guns; each lands when it always did) */
     api.FX.smoke(u.x + u.face * 22, u.y - 70); api.S.play('boom');
     slam(api, u, T >= 3 ? 72 : 58, 1.1, 1.3); };
 

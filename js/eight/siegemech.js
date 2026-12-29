@@ -81,5 +81,15 @@
     if (!api.flying(t) && top(t) < u.spr.h * N.low) { const n = (u._mArm = (u._mArm || 0) + 1); if (n % 2 && L.includes(t)) go(api, u, p, 'm_stomp', q, stomped); else go(api, u, p, n % 4 < 2 ? 'm_dR' : 'm_dL', q, punched); return true; } // (a small one right at its toes: foot and claw by turns)
     p.pair = 0; go(api, u, p, 'm_R', q, punched); return true; };
   if (G.Hold) G.Hold.TWO.goblin_mech = 1; // (js/props.js: the claw comes home from a grab in pictures of its own)
-  G.SiegeMech = { pose, MOVES, N };
+  // its shells: balls of iron as wide as the bore they come out of, one from either gun (user, 29 Dec: "size down the cannonball to fit the size of the cannon"; they were rocks twice as wide as the barrel, out of the middle of its chest).
+  // p.lit: lit, with a tail of flame. p.gun2: from the other gun. A plain shot is seen as two balls, one from each, that come together on whom it strikes (p counts as one)
+  const BALLS = new Map(), ballOf = (r, hot) => { const key = r + (hot ? 'h' : ''); let c = BALLS.get(key); if (c) return c; const d = r * 2 + 3, [cv, g] = G.Art.canvas(d, d), m = d / 2, R = r + 0.35; const im = g.createImageData(d, d), C = hot ? ['#1c0f12', '#4a2a2a', '#7c3a26', '#c8622a', '#ffb458'] : ['#0e0f14', '#2a2c34', '#444852', '#666c78', '#aab2be'];
+    for (let y = 0; y < d; y++) for (let x = 0; x < d; x++) { const X = x + 0.5 - m, Y = y + 0.5 - m, q = Math.hypot(X, Y); if (q > R + 1) continue; const l = q > R ? 0 : (-X * 0.6 - Y * 0.8) / R, k = q > R ? 0 : l > 0.62 ? 4 : l > 0.2 ? 3 : l > -0.35 ? 2 : 1, h = parseInt(C[k].slice(1), 16), i = (y * d + x) * 4; im.data[i] = h >> 16; im.data[i + 1] = (h >> 8) & 255; im.data[i + 2] = h & 255; im.data[i + 3] = 255; }
+    g.putImageData(im, 0, 0); BALLS.set(key, cv); return cv; }; if (G.Mem) G.Mem.add(() => BALLS.clear());
+  const bore = (u) => Math.max(2, Math.round(2.9 * G.SCALE * G.artScale('goblin_mech', (u.card && u.card.tier) || 1)));
+  const shell = (c, p, x, y, bt) => { const u = p.src, r = bore(u), im = ballOf(r, p.lit), s = p.hold ? Math.max(0, p.t - p.hold) / (p.T - p.hold) : p.t / p.T, put = (X, Y) => c.drawImage(im, Math.round(X - im.width / 2), Math.round(Y - im.height / 2)); if (p.basic && !p.two && u._cp && u._cp.x2 != null) p.two = [u._cp.x2 - u._cp.x, u._cp.z2 - u._cp.z];
+    if (p.lit) { const vx = (p.tx - p.sx) / (p.T - (p.hold || 0)), vy = (p.ty - p.sy) / (p.T - (p.hold || 0)) - (p.tz - p.sz + p.arc * 4 * (1 - 2 * s)) / (p.T - (p.hold || 0)), v = Math.hypot(vx, vy) || 1; for (let i = 5; i > 0; i--) { const w = Math.max(1, r + 1 - (i >> 1)), a = Math.sin(bt * 40 + i * 2.3) * 0.8; c.fillStyle = i > 3 ? '#b8300e' : i > 1 ? '#f2701c' : '#ffc24a'; c.fillRect(Math.round(x - vx / v * i * 2.4 - w / 2 + a), Math.round(y - vy / v * i * 2.4 - w / 2 - a), w, w); } }
+    if (p.two) { const k = Math.max(0, 1 - s); put(x + p.two[0] * k, y - p.two[1] * k); } put(x, y); };
+  if (G.UNITS && G.UNITS.goblin_mech) G.UNITS.goblin_mech.shotLook = () => shell;
+  G.SiegeMech = { pose, MOVES, N, shell, bore };
 })();

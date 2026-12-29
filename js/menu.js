@@ -171,7 +171,7 @@
     let COLS = 9, GX = 0, builtW = 0, items = [], layout = [], contentH = 0, vel = 0; // columns follow the screen width
     let nFrame = 0, bdT = null; // (frames drawn; when the backdrop first showed, for its fade-in)
     const pickInfo = new Map(); // one card object per unit + tier, so its hover details hold still
-    const card = (it) => (it.spell ? { id: it.id, kind: 'spell', tier: st.tier, uid: 'cx_' + it.id } : { id: it.id, kind: 'unit', tier: st.tier, uid: 'cx_' + it.id });
+    const card = (it) => (it.spell ? { id: it.id, kind: 'spell', tier: st.tier, uid: 'cx_' + it.id } : { id: it.id, kind: 'unit', tier: it.d && it.d.rarity === 'mythic' ? 1 : st.tier, uid: 'cx_' + it.id }); // (a mythic has the one tier only)
     const groupOf = (it) => (it.kind ? it.grp : it.spell ? G.RAR[it.d.rarity].name : it.d.race); // section heads: race / spell rarity / item kind
     // the credit that the free rules document's licence asks for: a few creatures' names are from it
     const CREDIT_H = 50, CREDIT = ['This work includes material taken from the System Reference Document 5.1 (“SRD 5.1”) by Wizards of the Coast LLC and available at', 'https://dnd.wizards.com/resources/systems-reference-document. The SRD 5.1 is licensed under the Creative Commons Attribution 4.0', 'International License available at https://creativecommons.org/licenses/by/4.0/legalcode.'];

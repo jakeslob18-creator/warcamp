@@ -1563,6 +1563,17 @@ A place just taken is greyed out under its flag on the map, a beaten boss too. G
 - In a battle, the details of a card in your inventory are those of its unit on the field: its health right now, its buffs and its shape
 - Beast dens: any rare beast, the Hill Giant too, can wait in the very first den
 
+## v0.9.209
+- Late fights run smoother: unit pictures are now painted by two or three helper threads on phones and computers with cores to spare, and none is painted in the middle of a fight's frame any more
+- Hydra heads growing back and skeletons being raised no longer hold the screen up
+- Fortresses are never harder than their boss: legendary leaders are Tier 1 in all of world 2, epic leaders come from 1-3 on, and the strongest armies are trimmed while the weakest got a little stronger
+- Our ship flies our own flag with the crossed swords, on the mast, the stern and the mainsail; its bow and foredeck are redrawn so that nothing overlaps or pokes through
+- Balor's wave of fire burns everyone it reaches, also those further off (65 % of the harm up close)
+- Goblin Siege Mech: its shells are iron balls that fit the barrels and leave from both cannons; the Broadside fires them two by two
+- Arm wrestling: the two hands are a proper grip now, and the arms lean with it
+- Tier 3 Owlbear wears nothing on its head any more; its Maul is a real one: it rears, screeches and rakes left, right and down with both paws
+- Sandbox: mythics have their one tier only
+
 ## Next up / ideas
 - More spells and relics, and more map events
 - Real boss fights for each stage and the demon lord

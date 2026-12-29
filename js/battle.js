@@ -720,7 +720,7 @@ G.Battle = function (cfg) {
     const tx = o.aim ? o.aim.x : t.x + t.mvx * fl + (wa ? o.ox : 0), ty = o.aim ? o.aim.y : t.y + t.mvy * fl;
     const tz = o.aim ? 0 : wa ? Math.max(2, t.alt + t.z - wa.y) : t.alt + t.z + t.spr.h * 0.5;
     // a caster's magic leaves the head of its staff, or its hand (js/castfx.js): it gathers there while the arm comes forward, then flies, and lands at the very moment it always did
-    let hold = 0; if (o.ray) { o.arc = 0; o.look = G.Cast.gather; } if (!mz && u._cp && o.kind !== 'weapon' && G.Cast.is(u.def)) { const q = G.Cast.pt(u, B); if (q.drawn) { sx = q.x; sz = q.z; hold = o.ray ? fl * 0.99 : o.lead ? Math.min(o.lead, fl - 0.08) : Math.min(o.basic ? 0.145 : 0.1, fl * 0.5); } }
+    let hold = 0; if (o.ray) { o.arc = 0; o.look = G.Cast.gather; } if (!mz && u._cp && o.kind !== 'weapon' && G.Cast.is(u.def)) { const q = G.Cast.pt(u, B, o.gun2); if (q.drawn) { sx = q.x; sz = q.z; hold = o.ray ? fl * 0.99 : o.lead ? Math.min(o.lead, fl - 0.08) : Math.min(o.basic ? 0.145 : 0.1, fl * 0.5); } }
     if (u.rangerK && o.dmg && !o.aoe) o.dmg *= 1 + u.rangerK * Math.min(1, d / Math.max(1, u.range));
     B.proj.push(Object.assign({ x: sx, y: sy, z: sz, sx, sy, sz, tx, ty, tz, t: 0, T: fl, arc: o.arc != null ? o.arc : d * 0.12, src: u, tgt: t, spin: 0, hold }, o));
     S.play(o.kind === 'arrow' ? 'bow' : o.kind === 'needle' ? 'thwip' : o.kind === 'spore' ? 'puff' : ['arcane', 'firebolt', 'fireball', 'bolt', 'frost', 'lightning', 'eye', 'radiant', 'acid', 'poison', 'sunray'].includes(o.kind) ? 'zap' : 'throw');
@@ -2280,7 +2280,7 @@ G.ELDER = 0.25; // the Elder Wyrm's share of the other Dragonkind's attack and h
     for (const u of B.units) if (u.alive && u.def.fly && !u.gone) { const hi = Math.max(u.alt || 0, u.z || 0); if (hi > 11) u._up = true; else if (u._up && hi < 0.8) { u._up = false; if (u.rad >= 8 || u.big) FX.landing(u); else FX.dust(u.x, u.y, 4); } } // a flyer touching down: dust rolls away from a big one
     separate(dt);
     B.stepRopes(dt);
-    for (const p of B.proj) { p.t += dt; if (p.home) seek(p, dt); if (p.hold && p.t < p.hold + 0.034 && p.src && p.src.alive) { const q = G.Cast.pt(p.src, B); if (q.drawn) { p.sx = q.x; p.sy = q.y; p.sz = q.z; } } const s = Math.min(1, p.hold ? Math.max(0, p.t - p.hold) / (p.T - p.hold) : p.t / p.T); p.x = p.sx + (p.tx - p.sx) * s; p.y = p.sy + (p.ty - p.sy) * s; p.z = p.sz + (p.tz - p.sz) * s + p.arc * 4 * s * (1 - s); p.spin += dt * 20;
+    for (const p of B.proj) { p.t += dt; if (p.home) seek(p, dt); if (p.hold && p.t < p.hold + 0.034 && p.src && p.src.alive) { const q = G.Cast.pt(p.src, B, p.gun2); if (q.drawn) { p.sx = q.x; p.sy = q.y; p.sz = q.z; } } const s = Math.min(1, p.hold ? Math.max(0, p.t - p.hold) / (p.T - p.hold) : p.t / p.T); p.x = p.sx + (p.tx - p.sx) * s; p.y = p.sy + (p.ty - p.sy) * s; p.z = p.sz + (p.tz - p.sz) * s + p.arc * 4 * s * (1 - s); p.spin += dt * 20;
       if (!p.aoe && !p.braced && p.tgt && p.tgt.blocker && p.T - p.t < 0.15) { p.braced = true; if (canBlock(p.tgt)) raiseShield(p.tgt, p); } // shield comes up as the shot closes in
       if (!p._dr && p.tgt && p.tgt.dodge && p.src && !p.aoe && !p.type && !p.fire && !p.explode && p.T - p.t < 0.11 && p.tgt.alive) p._dr = dodges(p.tgt, p.src, p.sx, p.sy, true);
       if (p.kind === 'fireball' || p.kind === 'meteor' || p.kind === 'firebolt') FX.fireBit(p.x, p.y - p.z, 0, p.kind === 'meteor' ? 3 : 1);

@@ -210,6 +210,8 @@
   // the fire a cut of his throws out before him: as wide as what it burns (80 px), and gone where it ends
   function fireArc(api, u, ang, tier, k, x) { const B = api.B; if (!B.iconHits || !G.PhoenixWave) return; const t0 = B.time, x0 = u.x + Math.cos(ang) * 22, y0 = u.y + Math.sin(ang) * 14, z0 = (u.alt || 0) - (u._bdy || 0) + u.spr.h * 0.42, dx = Math.cos(ang), dy = Math.sin(ang), way = ((Math.round(Math.atan2(dy * 74 + z0 * 0.7, dx * 74) / (Math.PI / 8)) % 16) + 16) % 16, tilt = [0.3, -0.3, 0, 0.55][k]; if (k === 3 && !x) fireArc(api, u, ang, tier, 3, -1); // (the last one, both blades crossed: two of them, crossed as they were)
     (B.airFx || (B.airFx = [])).push({ draw(c, now) { const q = (now - t0) / 0.3; if (q < 0) return true; if (q >= 1) return false; const e = 1 - (1 - q) * (1 - q), im = G.PhoenixWave.wave(2, way, Math.floor(now * 24 + (x ? 3 : 0)) % 6), S = 1.25 + e * (0.8 + tier * 0.12), w = Math.round(im.width * S), g = c.globalAlpha, sm = c.imageSmoothingEnabled; c.imageSmoothingEnabled = false; c.globalAlpha = g * (q < 0.6 ? 0.95 : 0.95 * (1 - (q - 0.6) / 0.4)); c.save(); c.translate(Math.round(x0 + dx * 74 * e), Math.round(y0 + dy * 74 * e - z0 * (1 - 0.7 * e))); c.rotate(tilt * (x || 1) * (k === 3 ? 1 : 1 - e)); c.drawImage(im, -(w >> 1), -(w >> 1), w, w); c.restore(); c.globalAlpha = g; c.imageSmoothingEnabled = sm; return true; } }); }
+  // what such a wave runs into beyond the reach of his blades: [who, when it is there] -> it goes on to 96 px from him and is some 30 px to every side, so that far it burns, weaker (user, 29 Dec: "Ensure balor's fire wave attack doesnt do zero damage if the unit is further away but still being hit by the wave")
+  const WAVE = { len: 116, half: 28, far: 0.65 }, waveMeets = (api, u, ang, near) => { const cx = Math.cos(ang), cy = Math.sin(ang), o = []; for (const v of api.enemies(u)) { if (near.includes(v)) continue; const dx = v.x - u.x, dy = v.y - u.y, a = dx * cx + dy * cy, s = Math.abs(dy * cx - dx * cy); if (a < 0 || a > WAVE.len + v.rad * 0.5 || s > WAVE.half + v.rad) continue; o.push([v, 0.3 * (1 - Math.sqrt(1 - Math.min(1, Math.max(0, (a - 42) / 74))))]); } return o; };
   // hellfire bursting up out of the ground: n pictures of one pillar of flame, painted once. It shoots up, roars, tears loose from the ground and is gone (user, 26 Dec: "Ensure balor no longer uses lightning. sub that for some sort of fire attack")
   const HF = { n: 15, w: 44, h: 92, life: 0.78, hop: 0.075 }; let hfP = null; if (G.Mem) G.Mem.add(() => { hfP = null; });
   function pillars() { if (hfP) return hfP; const V = (x, y) => { const xi = Math.floor(x), yi = Math.floor(y), fx = x - xi, fy = y - yi, q = (a, b) => { const v = Math.sin(a * 127.1 + b * 311.7) * 43758.5453; return v - Math.floor(v); }, s = (t) => t * t * (3 - 2 * t), a = q(xi, yi), b = q(xi + 1, yi), c = q(xi, yi + 1), d = q(xi + 1, yi + 1); return a + (b - a) * s(fx) + (c - a) * s(fy) * (1 - s(fx)) + (d - b) * s(fx) * s(fy); };
@@ -226,14 +228,14 @@
   // the fire on its way over the ground, from one to the next
   const runs = (api, a, b, q) => { for (let i = 0; i < 2; i++) { const k = Math.min(1, q + Math.random() * 0.25), x = a[0] + (b[0] - a[0]) * k, y = a[1] + (b[1] - a[1]) * k; api.FX.fireBit(x + (Math.random() - 0.5) * 5, y + (Math.random() - 0.5) * 3, 0, 2); part(api, { x, y, z: 2, vx: (Math.random() - 0.5) * 16, vz: 24 + Math.random() * 34, life: 0.3, s: 2, c: i ? '#ff8a2a' : '#ffdc6a', g: 60 }); } };
   AB.balor_wrath = (api, u, t, tier) => {
-    const hell = { L: [], i: 0 }; // (whom the hellfire runs to, in turn)
+    const hell = { L: [], i: 0, far: [] }; // (whom the hellfire runs to, in turn)
     u._bCut = -1; let tickW = 0, struck = false, landed = false, called = false; u._bw = 1; const tipOf = () => { const e = u._e8, q = e && e.tip; return q ? [u.x + (u._e8s || 1) * q[0], u.y - (u.alt || 0) + (u._bdy || 0) + q[1]] : [u.x + u.face * 30, u.y - (u.alt || 0) - u.spr.h * 0.75]; }; // (where the point of his right blade is, as he is drawn)
     api.S.play('roar');
     u.hover = true;
     api.channel(u, 2.6, (api, u, dt, el) => {
       const tgt = u.tgt && u.tgt.alive ? u.tgt : api.nearest(u, api.enemies(u));
       // nobody left where his blades could find him: he lets them sink and is done, instead of cutting the empty air to the end of it (user, 26 Dec: "Ensure balors rapid-whip animation doesnt keep whipping nothing if everything died already")
-      if (el < 2.1 && el > 0.3 && !api.enemies(u).some((v) => v.alive && !v.gone && api.dist(u, v) - v.rad < 96)) { u.channel = null; u.hover = false; u._bSlam = 0; u.swing = 0; return; }
+      if (el < 2.1 && el > 0.3 && !hell.far.length && !api.enemies(u).some((v) => v.alive && !v.gone && api.dist(u, v) - v.rad * 0.5 < WAVE.len)) { u.channel = null; u.hover = false; u._bSlam = 0; u.swing = 0; return; }
       if (tgt) u.face = Math.sign(tgt.x - u.x) || u.face;
       if (el < 2.1) u.swing = 0.2; else if (!u._bSlam) { u._bSlam = 1; api.aoe(u, 'slam', 2.3 - el); } // (at the end it comes down with the sword)
       for (let i = 0; i < 2; i++) api.FX.fireBit(u.x + (api.R() - 0.5) * u.rad * 2, u.y - (u.alt || 0) - api.R() * u.spr.h * 0.8, 0, 2);
@@ -244,6 +246,8 @@
         for (let k = 0; k < (tier >= 2 ? 7 : 5) && cur; k++) { hit.add(cur); hell.L.push({ v: cur, at, k, from }); from = [cur.x, cur.y]; at += HF.hop; cur = api.enemies(u).filter((v) => !hit.has(v) && api.dist(v, cur) < 90).sort((a, b) => api.dist(a, cur) - api.dist(b, cur))[0]; }
         api.S.play('boom'); api.B.shake = Math.max(api.B.shake || 0, 6); }
       while (hell.i < hell.L.length) { const q = hell.L[hell.i], v = q.v; runs(api, q.from, [v.x, v.y], 1 - Math.max(0, q.at - el) / HF.hop); if (el < q.at) break; hell.i++; if (!v.alive || v.gone) continue; const big = !!(v.big || v.rad > 14); pillar(api, v.x, v.y, big); if (q.k % 2) api.S.play('whoosh'); api.damage(u, v, u.atk * u.ap * 1.6 * Math.pow(0.85, q.k), { type: 'fire', fire: true }); if (v.alive) { v.burn = Math.max(v.burn || 0, 2.5); stat(api, v, 'burn', 2.5, 3 * u.ap, u); if (!v.stunImm) api.stun(v, 0.25); } }
+      const sear = (v, k) => { api.damage(u, v, u.atk * u.ap * k, { type: 'fire', fire: true }); if (v.alive) { v.burn = Math.max(v.burn || 0, 2.5); stat(api, v, 'burn', 2.5, 3 * u.ap, u); } };
+      if (hell.far.length) hell.far = hell.far.filter(([v, at]) => { if (el < at) return true; if (v.alive && !v.gone) sear(v, 0.55 * WAVE.far); return false; }); // (those further off, as the wave gets there)
       // the storm of blades: four cuts, and off each of them a crescent of fire goes out over all it reaches
       if (el > 1.1 && el < 2.1) {
         tickW -= dt;
@@ -251,7 +255,7 @@
           tickW = 0.3; api.S.play('whoosh'); api.S.play('slash');
           const ang = Math.atan2(tgt.y - u.y, tgt.x - u.x); fireArc(api, u, ang, tier, (u._bCut = ((u._bCut || 0) + 1) % 4));
           const hits = inCone(api, u, u.x, u.y, ang, 80, 0.85);
-          for (const v of hits) { api.damage(u, v, u.atk * u.ap * 0.55, { type: 'fire', fire: true }); if (v.alive) { v.burn = Math.max(v.burn || 0, 2.5); stat(api, v, 'burn', 2.5, 3 * u.ap, u); } }
+          for (const v of hits) sear(v, 0.55); for (const [v, at] of waveMeets(api, u, ang, hits)) hell.far.push([v, el + at]);
           if (tier >= 2) { const far = hits.filter((v) => !api.flying(v) && !v.stunImm).sort((a, b) => api.dist(u, b) - api.dist(u, a))[0]; if (far) { const d = api.dist(u, far) || 1; far.vx = (u.x - far.x) / d * 140; far.vy = (u.y - far.y) / d * 80; } }
         }
       }

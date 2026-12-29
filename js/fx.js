@@ -586,7 +586,8 @@ G.drawSweeps = (ctx, B) => {
   ctx.globalAlpha = 1;
 };
 // The strokes of a claw blow. A frame that strikes with a paw says where its claws end (f.rake: { tips: [[x, y], ...] and root, the
-// shoulder, in px from the feet; k: how far into the blow it is, 0-3 wound up, 4-5 the blow, 6-8 back; w: how thick a claw is), and
+// shoulder, in px from the feet; k: how far into the blow it is, 0-3 wound up, 4-5 the blow, 6-8 back; w: how thick a claw is; act: it is
+// a blow of an ability's own pictures, js/moves.js, which come before the harm is done), and
 // from the moment the paw moves each claw leaves a streak along the way it really went: from where it was held to where it is
 // now, side by side as far apart as the claws are. They hang there a moment, wear away from their far end and are gone.
 // at(p): a point of the frame -> px from where the unit stands, as it is drawn (its lean, its lunge); wind(): the rake of the wound-up frame
@@ -1521,9 +1522,10 @@ G.drawBattle = (ctx, B, time, opts = {}) => { if (B.started && !B.over) G.fightA
       u._mp = L ? { t: B.time, r, back: V.s < -0.3, q: L.map(([X, Y]) => { const a = (X - bf1.ax) * pX, b = (Y - bf1.ay) * pY; return [x + sg * eK * (ox + a * cs - b * sn) - u.x, u.y - (y + sinkPx + eK * (oy + a * sn + b * cs)) - (u.alt || 0)]; }) } : null; }
     if (G.Cast.is(u.def)) { // where its magic leaves it in this very picture (js/castfx.js)
       const P = G.Cast.of(bf1); if (P) { const sg = (E ? E.sx : vf) < 0 ? -1 : 1, V = E1 ? E1.V : { c: 1, s: 0 }, ox = M ? (E1 ? Math.round(M.dx * V.c) : M.dx) : 0, oy = M ? (E1 ? Math.round(M.dy + M.dx * V.s * 0.5) : M.dy) : 0, cs = Math.cos(pR), sn = Math.sin(pR), a = P[0] * pX, b = P[1] * pY;
-        u._cp = { t: B.time, x: x + sg * eK * (ox + a * cs - b * sn) - u.x, z: u.y - (y + sinkPx + eK * (oy + a * sn + b * cs)) - (u.alt || 0) - (u.z || 0) }; } }
+        u._cp = { t: B.time, x: x + sg * eK * (ox + a * cs - b * sn) - u.x, z: u.y - (y + sinkPx + eK * (oy + a * sn + b * cs)) - (u.alt || 0) - (u.z || 0) };
+        if (bf1.cast2) { const a2 = bf1.cast2[0] * pX, b2 = bf1.cast2[1] * pY; u._cp.x2 = x + sg * eK * (ox + a2 * cs - b2 * sn) - u.x; u._cp.z2 = u.y - (y + sinkPx + eK * (oy + a2 * sn + b2 * cs)) - (u.alt || 0) - (u.z || 0); } } } // (two guns: the other one's mouth)
     if (bf1.rake || u._rk) { const sg = (E ? E.sx : vf) < 0 ? -1 : 1, ox = M ? (E1 ? Math.round(M.dx * E.V.c) : M.dx) : 0, oy = M ? (E1 ? Math.round(M.dy + M.dx * E.V.s * 0.5) : M.dy) : 0, cs = Math.cos(pR), sn = Math.sin(pR); // the strokes of its claws: from where they really are, leaned and stretched with the body
-      G.drawRake(c, u, B, x, y + sinkPx, u.swing > 0 && u.alive && !P ? bf1.rake : null, (E1 ? E1.V.n : 'side') + sg, ([lx, ly]) => { const a = lx * pX, b = ly * pY; return [sg * eK * (ox + a * cs - b * sn), eK * (oy + a * sn + b * cs)]; }, () => { const src = f._src, w = E1 ? src && G.Eight.frame(src.key, src.tier, E1.V.n, Object.assign({}, G.Eight.poseOf(u, f, time), { k: 3 }), time) : u.spr.atkV && u.spr.atkV[u.atkVar] && u.spr.atkV[u.atkVar][0]; return w && w.rake; }); }
+      G.drawRake(c, u, B, x, y + sinkPx, (u.swing > 0 || (bf1.rake && bf1.rake.act)) && u.alive && !P ? bf1.rake : null, (E1 ? E1.V.n : 'side') + sg, ([lx, ly]) => { const a = lx * pX, b = ly * pY; return [sg * eK * (ox + a * cs - b * sn), eK * (oy + a * sn + b * cs)]; }, () => { const src = f._src, w = E1 ? src && G.Eight.frame(src.key, src.tier, E1.V.n, Object.assign({}, G.Eight.poseOf(u, f, time), { k: 3 }), time) : u.spr.atkV && u.spr.atkV[u.atkVar] && u.spr.atkV[u.atkVar][0]; return w && w.rake; }); }
     if (spinA != null) spinFx(c, u, fr, x, y, spinV, spinA + spinW, time, true); // the near half of the sweep, in front of the body
     if (u._pall && G.Pall) G.Pall.ring(c, u, x, y, time, true);
     if (whipP != null) whipFx(c, u, fr, x, y, (u._mo && u._mo.face) || vf, whipP, true); // the tail's lash: the near part, in front of the body

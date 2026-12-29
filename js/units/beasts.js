@@ -521,7 +521,7 @@
     P.p([B(1.1, 0.62), B(1.16, 0.82), B(1.04, 0.68)], '#b07818'); // the hook's underside
     P.l(hx + hr * 0.66, hy + hr * 0.7, hx + hr * 1.0, hy + hr * 0.68, Math.max(0.5, 0.22 * u), '#3a2408'); // the gape line, closed
     P.l(hx - hr * 0.6, hy + hr * 0.6, hx + hr * 0.2, hy + hr * 0.9, Math.max(1, 0.4 * u), fe);
-    if (T >= 3) { P.p([[hx - hr * 0.8, hy - hr * 0.7], [hx + hr * 0.6, hy - hr * 0.95], [hx + hr * 0.7, hy - hr * 0.55], [hx - hr * 0.7, hy - hr * 0.3]], STEEL); P.e(hx, hy - hr * 0.7, 0.4 * u, 0.4 * u, GOLD); }
+    if (T >= 3) { P.p([[hx + hr * 0.98, hy - hr * 0.42], [hx + hr * 0.3, hy - hr * 0.86], [hx - hr * 0.7, hy - hr * 1.02], [hx - hr * 0.1, hy - hr * 0.66]], '#c4a878'); P.l(hx - hr * 0.86, hy - hr * 0.9, hx - hr * 1.12, hy - hr * 1.7, 0.3 * u, '#d2b484'); } // (its head is bare: only the brow has gone pale; user, 29 Dec: "Remove headwear on the t3 owlbear")
     return { x: hx + hr * 0.4, y: hy, r: hr * 1.1 };
   };
   // ---- bull head: broad skull, a long heavy muzzle, ringed horns sweeping out and up, a shaggy forelock; nose ring at T2
@@ -1384,15 +1384,31 @@
     if (tier >= 2) for (const e of near(api, u, u.x, u.y, 24)) stun(e, 0.9);
     if (tier >= 3) api.mend(u, u, 0.25);
   };
+  // what flies about a mauling owlbear (user, 29 Dec: "make its ability animation look a little cooler"). For the eye only: rolled with dice of its own, never the battle's (FX.idly)
+  const MaulFx = (() => { const seen = (B) => typeof document !== 'undefined' && !B.dry, PLUME = [['#d2b484', '#94794f'], ['#e2cba6', '#ac8c5e'], ['#7a5a3c', '#4e3826']], air = (B, draw) => (B.airFx || (B.airFx = [])).push({ draw });
+    const way = (u, t) => { const x = t.x - u.x, y = t.y - u.y, l = Math.hypot(x, y) || 1; return [x / l, y / l]; };
+    // n of its feathers torn loose at x, y, z over the ground, thrown along vx, vy, vz: they brake at once, rock down through the air and lie a moment where they fall
+    const plumes = (B, n, x, y, z, vx, vy, vz) => { if (!seen(B)) return; const t0 = B.time, R = Math.random, L = []; for (let i = 0; i < (G.LOW ? Math.ceil(n / 2) : n); i++) L.push({ x: x + (R() - 0.5) * 8, y: y + (R() - 0.5) * 3, z: Math.max(3, z + (R() - 0.5) * 8), vx: vx * (0.4 + R()) + (R() - 0.5) * 60, vy: vy * (0.4 + R()) + (R() - 0.5) * 22, vz: vz * (0.5 + R()), p: R() * 6.3, s: 5 + R() * 3, l: 0.9 + R() * 0.7, c: PLUME[(R() * 3) | 0] });
+      air(B, (c) => { const e = B.time - t0; let on = false; if (e < 0) return true; for (const f of L) { if (e > f.l) continue; on = true; if (f.l - e < 0.24 && ((e * 24) | 0) & 1) continue; const b = (1 - Math.exp(-4.5 * e)) / 4.5, h = f.z + f.vz * b - 17 * Math.max(0, e - 0.12), lie = h <= 0.5, w = lie ? 0 : Math.sin(e * f.s + f.p), X = Math.round(f.x + f.vx * b + w * 2), Y = Math.round(f.y + f.vy * b - Math.max(0, h)), d = w > 0 ? 1 : -1, px = (a, q, n1, k) => { c.fillStyle = k; c.fillRect(d > 0 ? X + a : X - a - n1 + 1, Y + q, n1, 1); };
+          if (lie || Math.abs(w) < 0.5) { px(-1, 1, 1, '#f6ecd4'); px(0, 0, 3, f.c[0]); px(0, 1, 2, f.c[1]); } else { px(-1, 2, 1, '#f6ecd4'); px(0, 1, 2, f.c[1]); px(1, 0, 2, f.c[0]); px(2, -1, 1, f.c[0]); } } return on; }); };
+    // the screech: the air before its open beak shaken into broken rings, a few of them close upon each other, trembling as they go out as far as they stun
+    const screech = (B, u, t) => { if (!seen(B)) return; const t0 = B.time + 0.04, T = 0.24, N = 4; air(B, (c) => { const e = B.time - t0; if (e < 0) return u.alive; if (e > T + N * 0.045 || !u.alive) return false; const [wx, wy] = way(u, t), cx = u.x + wx * u.rad * 1.05, cy = u.y - (u.z || 0) - u.spr.h * 1.2 + wy * 5, an = Math.atan2(wy * 0.75 + 0.12, wx), a0 = c.globalAlpha, sh = ((B.time * 45) | 0) & 1 ? 1 : -1;
+        for (let i = 0; i < N; i++) { const q = (e - i * 0.045) / T; if (q <= 0 || q >= 1) continue; const r = 7 + 27 * q, w = 0.92 - 0.2 * q, n = Math.ceil(r * w * 2.6); c.globalAlpha = a0 * Math.min(1, (1 - q) * 1.7) * (i & 1 ? 0.6 : 0.95); let X = null, Y = null; for (let j = 0; j <= n; j++) { const f = j / n * 2 - 1; if (Math.abs(Math.abs(f) - 0.62) < 0.09) continue; const a = an + f * w, rr = r + (i & 1 ? sh : -sh) * 0.55, x = Math.round(cx + Math.cos(a) * rr), y = Math.round(cy + Math.sin(a) * rr); if (x === X && y === Y) continue; X = x; Y = y; const d = Math.cos(a) < 0 ? 1 : -1; c.fillStyle = '#4a3a26'; c.fillRect(x + d, y, 1, 1); c.fillStyle = Math.abs(f) > 0.7 ? '#ecdcb4' : '#fffdf0'; c.fillRect(x, y, 1, q < 0.6 && Math.abs(f) < 0.6 ? 2 : 1); } } c.globalAlpha = a0; return true; }); };
+    // clods and grass torn out of the ground there, in its own colour
+    const turf = (B, x, y, n, wx, wy) => { if (!seen(B)) return; const T = B.T, R = Math.random; if (T.isWater && T.isWater(x, y)) return; const g = T.groundRGB ? T.groundRGB(x, y) : null, d = T.dirtCol ? T.dirtCol() : [110, 80, 55], tone = (c, m) => `rgb(${c.slice(0, 3).map((v) => Math.min(255, v * m) | 0).join()})`; for (let i = 0; i < (G.LOW ? n / 2 : n) && B.parts.length < 1200; i++) { const a = R() * 6.283, v = 16 + R() * 44, c = g && i % 3 ? tone(g, 0.7 + R() * 0.5) : tone(d, 0.6 + R() * 0.5), w = R() < 0.35 ? 2 : 1; B.parts.push({ k: 'gib', x: x + Math.cos(a) * 5, y: y + Math.sin(a) * 2.5, z: 1 + R() * 3, vx: Math.cos(a) * v + wx * 26, vy: Math.sin(a) * v * 0.45 + wy * 14, vz: 46 + R() * 66, life: 0.8 + R() * 0.7, c, w, h: 1, g: 300, bounce: 1, dry: true }); } };
+    return { rear(B, u, t, tier) { if (!seen(B)) return; if (tier >= 2) screech(B, u, t); plumes(B, 2 + tier, u.x, u.y, u.spr.h * 0.9, 0, 0, 44); },
+      // the blow n (1 from its right, 2 from its left, 3 both and all its weight): what the claws tear off flies the way they went; on: they struck
+      blow(B, u, t, n, on) { if (!seen(B)) return; const [wx, wy] = way(u, t), sd = n === 1 ? 1 : -1, x = u.x + wx * (u.rad + 5), y = u.y + wy * (u.rad + 5) * 0.8; if (n < 3) { if (on) plumes(B, 3, x, y, u.spr.h * 0.6, wx * 30 + wy * sd * 50, wy * 30 - wx * sd * 50, 16); B.FX.idly(() => B.FX.dust(u.x - wx * 5, u.y - wy * 3 + 1, 2)); return; }
+        plumes(B, 7, x, y, u.spr.h * 0.4, wx * 36, wy * 30, 60); turf(B, x, y, 16, wx, wy); B.FX.idly(() => B.FX.landing({ x, y, rad: 5 })); B.shake = Math.max(B.shake, 3); } }; })();
   AB.maul = (api, u, t, tier) => {
     if (!t) return;
     if (tier >= 2) { for (const e of near(api, u, u.x, u.y, 26)) stun(e, 0.6); api.FX.ring(u.x, u.y, 26, '#f0e0b0'); api.S.play('roar'); }
-    let hits = 0; act(u, 'be_maul', 1.05, { hit: 0.525 }); // (its three blows are at 0.2, 0.5 and 0.8 s)
+    let hits = 0; act(u, 'be_maul', 1.05, { hit: 0.525, last: 0.8 }); /* (its three blows are at 0.2, 0.5 and 0.8 s) */ MaulFx.rear(api.B, u, t, tier);
     api.channel(u, 0.95, (api2, uu, dt, el) => {
       uu.face = Math.sign(t.x - uu.x) || uu.face;
       if (el > 0.2 + hits * 0.3 && hits < 3) {
-        hits++; uu.swing = 0.2;
-        if (!t.alive || api.gap(uu, t) > uu.range + uu.rad + t.rad + 10) return;
+        hits++; uu.swing = 0.2; const on = t.alive && !(api.gap(uu, t) > uu.range + uu.rad + t.rad + 10); MaulFx.blow(api.B, uu, t, hits, on);
+        if (!on) return;
         const dealt = api.damage(uu, t, uu.atk * uu.ap * 1.1, { knock: hits === 3 ? 40 : 0 }) || 0;
         if (hits === 3) stun(t, 1);
         if (tier >= 3) { api.heal(uu, dealt * 0.3); status(api, t, 'poison', 3, uu.atk * 0.15, uu); }

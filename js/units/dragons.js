@@ -1495,7 +1495,9 @@
   function hydraWarm(n, tier) { const id = n + '|' + tier; if (HYW.has(id) || typeof requestIdleCallback !== 'function') return; HYW.add(id); if (n !== HYDRA_HEADS[tier - 1]) return; // (other head counts as they come)
     const P = [], R = [], N = HW.steps(); for (let i = 0; i < N; i++) P.push({ walk: i * 4 / N, gait: 1 }); for (let i = 0; i < HY.NI; i++) (i % 2 ? R : P).push({ idle: i }); for (const c of [0.35, 0.7, 1]) P.push({ coil: c });
     for (const v of [undefined, 'odd', 'even']) for (let i = 0; i < HY.NA; i++) (v || (i > 6 && i % 2) ? R : P).push({ hit: i, atkVar: v });
-    for (const p of P) hyQ.push([p, tier, n]); for (const p of R) hyQ.push([p, tier, n]); hydraPump(); }
+    for (const m of [n + 1, n + 2, n - 1]) if (m > 0 && m < 8) hyQ.push(() => { G.Art.sprite('hydra_h' + m, tier); }); /* (its set with a head more, two more, one less: made in the middle of a fight, it held the screen up as the head grew) */
+    for (const p of P) hyQ.push([p, tier, n]);
+    for (const p of R) hyQ.push([p, tier, n]);     hydraPump(); }
   for (let n = 1; n <= 7; n++) A.register('hydra_h' + n, (pose, tier) => hydraFrame(pose, tier, n), { atkVars: ['odd', 'even'], live: hydraLive, limp: hydraLimp });
   A.register('hydra', (pose, tier) => hydraFrame(pose, tier, HYDRA_HEADS[tier - 1]), { atkVars: ['odd', 'even'], live: hydraLive, limp: hydraLimp });
 
