@@ -68,7 +68,7 @@ G.BattleScene = (kind, col = 0, keep = null) => {
   const SCENE = !SEAK && G.sceneFor ? G.sceneFor(kind, enemies, s.stage) : null; // what stands on the enemy's side: their camp, a beast den, the boss's castle (js/scenery.js)
   const ORC = G.FinalBoss && !keep ? G.FinalBoss.scene(kind, s, () => B, () => { res = null; phase = 'fight'; view = false; }) : null; // the final boss the run drew and his false victory (js/finalboss.js, js/units/miasmar.js and friends)
   G.setMusic((SEAK || kind === 'sirens') && G.Sea.tune ? G.Sea.tune(kind) : kind === 'boss' ? (s.stage >= G.BIOMES.length - 1 ? 'final' : 'boss') : 'battle' + G.world());
-  let placed = [], B = null, phase = 'deploy', speed = G.battleSpeed(), paused = false, // speed carries over from the last fight (and across sessions)
+  let overAt = 0, placed = [], B = null, phase = 'deploy', speed = G.battleSpeed(), paused = false, // speed carries over from the last fight (and across sessions)
        spellSel = null, spellDrag = null, used = new Set(), res = null, ghost = null,
        view = false; // after the fight: the result box tucked away to look over the field (survivors hoverable)
   // deploy rebuilds the battle on every change: each body keeps its wingbeat and its whips / chains in mid-swing, so nobody twitches
@@ -275,7 +275,7 @@ G.BattleScene = (kind, col = 0, keep = null) => {
   }
 
   return {
-    noEvolve: true, mark, onBack() { if (phase === 'fight' && !res) paused = true; }, // (back from the main menu: the fight waits, paused)
+    noEvolve: true, rests() { if (res) { overAt = overAt || performance.now(); return performance.now() - overAt > 7000 ? 3 : 0; } overAt = 0; return phase === 'deploy' || paused ? 2 : 0; }, mark, onBack() { if (phase === 'fight' && !res) paused = true; }, // (back from the main menu: the fight waits, paused)
     loading: 'The armies take the field', ready() { return (figs ? figs() : []).concat((c) => { this.draw(c, G.time); }).concat(ORC && ORC.ready ? ORC.ready() : []).concat(B.ahead || []).concat(G.Eight && G.Eight.load ? G.Eight.load(1200) : []); }, // (all that is made as it is first drawn, and the first pictures of both armies, while the screen is still black: js/ui.js making())
     update(dt) {
       if (phase === 'deploy') { if (TURN.length && !TURN.told) { TURN.told = true; G.Traitor.reveal(TURN); } B.update(dt); return; }
@@ -747,11 +747,18 @@ G.ShopArt = (() => {
   // the shelf the cards stand on, the posts, and the table (cloth runner under the stock, a fringe over its edge)
   function shelfAndTable(c, t, L, P) {
     { const rb = ribArt(L.TS + 2, P); put(c, rb, L.RX - 5, 0); put(c, rb, G.W - 10, 0, true); } // the bent timbers the roof is drawn over
+    // (it all stands still: painted once, in two pieces)
+    const top = L.y1 + L.ch - 1, lay = L.TS - 8, key = [L.RX, L.MX, L.TS, L.IX0, L.IX1, L.y1, L.ch, G.W, G.H, P.cloth, P.clothD, P.trim, P.fringe].join();
+    G.Kept.still(c, 'shelf', key, L.RX + 3, top, L.MX - L.RX, 24, (g) => shelf(g, L)); G.Kept.still(c, 'table', key, L.RX - 5, lay, G.W - L.RX + 6, G.H - lay + 1, (g) => table(g, L, P));
+  }
+  function shelf(c, L) {
     const sy = L.y1 + L.ch, sx0 = L.RX + 4, sx1 = L.MX - 3;
     R(c, sx0, sy - 1, sx1 - sx0, 1, '#2a1a10'); R(c, sx0, sy, sx1 - sx0, 2, '#b8844a'); R(c, sx0, sy + 2, sx1 - sx0, 4, '#7a4e2a'); R(c, sx0, sy + 6, sx1 - sx0, 1, '#2a1a10');
     // a corner brace under each end of it: one leg against the timber, one under the board, a gently hollowed edge between them
     for (const d of [1, -1]) { const x = d > 0 ? sx0 : sx1, N = 14, wd = (k) => Math.max(1, Math.round(N * Math.pow(1 - k / N, 1.35))), bar = (k, a, w, col) => R(c, d > 0 ? x + a : x - a - w, sy + 7 + k, w, 1, col);
       for (let k = 0; k < N; k++) { const w = wd(k); bar(k, 0, w + 1, '#2a1a10'); bar(k, 0, w, k % 5 === 3 ? '#643f22' : '#744a28'); bar(k, 0, 1, d > 0 ? '#8e6038' : '#5a3a20'); bar(k, w - 1, 1, d > 0 ? '#5a3a20' : '#8e6038'); } bar(N, 0, 2, '#2a1a10'); R(c, d > 0 ? x + 3 : x - 4, sy + 10, 1, 1, '#c8c8d0'); }
+  }
+  function table(c, L, P) {
     const tx0 = L.RX - 4, ty = L.TS - 7, tw = G.W - tx0;
     R(c, tx0, ty - 1, tw, 1, '#2a1a10'); R(c, tx0, ty, tw, 8, '#8a5a30'); R(c, tx0, ty, tw, 2, '#a87444');
     for (let x = tx0 + 13; x < G.W; x += 29) R(c, x, ty + 4, 9, 1, '#74482a');
@@ -875,12 +882,16 @@ G.ShopArt = (() => {
   // part 'body' draws all but his hands (before the table); 'hands' draws his hands on the table (after it).
   // Snik is painted at 1 canvas px per art pixel into a small offscreen canvas, then blown up crisply (nearest neighbour):
   // painting each art pixel straight onto a fractionally scaled screen left hairline seams between neighbouring rects.
-  const SNIK_W = 64, SNIK_H = 74, SNIK_X = 32, SNIK_Y = 66; let snikCv = null;
+  const SNIK_W = 64, SNIK_H = 74, SNIK_X = 32, SNIK_Y = 66, snikCv = {};
+  // what he is painted with: it only notes the strokes, and they go onto his canvas when they are others than the last time (he changes some ten times a second, and is on the screen up to 120 times)
+  const NOTE = { n: 0, L: [], fillStyle: '', globalAlpha: 1, fillRect(x, y, w, h) { const L = this.L; L[this.n++] = this.fillStyle; L[this.n++] = this.globalAlpha; L[this.n++] = x; L[this.n++] = y; L[this.n++] = w; L[this.n++] = h; } };
+  if (G.Mem) G.Mem.add(() => { for (const k in snikCv) snikCv[k].n = -1; });
   const JAW = [10, 10, 10, 9, 9, 8, 7, 6, 4]; // half his jaw's width, row by row down to the chin
   function snik(c, t, ox, oy, s, st, P, elite, part) {
-    if (!snikCv) snikCv = G.Art.canvas(SNIK_W, SNIK_H);
-    const [cv, g] = snikCv; g.clearRect(0, 0, SNIK_W, SNIK_H);
-    snikPaint(g, t, SNIK_X, SNIK_Y, 1, st, P, elite, part);
+    const K = snikCv[part] || (snikCv[part] = { cg: G.Art.canvas(SNIK_W, SNIK_H), n: -1, L: [] }), [cv, g] = K.cg;
+    NOTE.n = 0; NOTE.L = K.b || []; NOTE.fillStyle = ''; NOTE.globalAlpha = 1; snikPaint(NOTE, t, SNIK_X, SNIK_Y, 1, st, P, elite, part);
+    { const A = NOTE.L, B = K.L, n = NOTE.n; let same = n === K.n; for (let i = 0; same && i < n; i++) if (A[i] !== B[i]) same = false;
+      if (same) K.b = A; else { K.b = B; K.L = A; K.n = n; g.clearRect(0, 0, SNIK_W, SNIK_H); for (let i = 0; i < n; i += 6) { g.fillStyle = A[i]; g.globalAlpha = A[i + 1]; g.fillRect(A[i + 2], A[i + 3], A[i + 4], A[i + 5]); } g.globalAlpha = 1; } }
     const sm = c.imageSmoothingEnabled; c.imageSmoothingEnabled = false;
     c.drawImage(cv, Math.round(ox) - SNIK_X * s, Math.round(oy) - SNIK_Y * s, SNIK_W * s, SNIK_H * s);
     c.imageSmoothingEnabled = sm;
@@ -1100,7 +1111,7 @@ G.ShopScene = (opts = {}) => {
   const figs = G.Easel ? G.Easel.cards(shop.slots.map((o) => !o.sold && o.card).concat(s.hand)) : null;
   const me = {
     ready() { const L = layout(); return (figs ? figs() : []).concat((sh().packs || []).filter((p) => !p.sold).map((p) => (c) => { c.save(); G.PackArt.rush = true; try { G.drawPack(c, p.kind, 0, 0, L.cw, L.ch, 0, { jumbo: p.jumbo || elite, elite }); } finally { G.PackArt.rush = false; c.restore(); } }), elite ? [] : ['unit', 'spell'].map((k) => () => { const L = layout(); G.backPic(k, L.cw, L.ch); }), (c) => { if (!peek) this.draw(c, G.time); }); }, // (the figures on the cards, the packs' faces, and all that is made as it is first drawn, painted while the screen is black: js/ui.js making())
-    relWin: () => ({ y: rel.y, max: rel.max, box: rel.box.slice() }),
+    rests: 3, relWin: () => ({ y: rel.y, max: rel.max, box: rel.box.slice() }),
     wheel(dy, x, y) { if (peek) { if (peek.wheel) peek.wheel(dy, x, y); return; } if (G.over(...rel.box)) rel.y = Math.max(0, Math.min(rel.max, rel.y + dy * 0.25)); },
     talkNow: () => talk && { cat: talk.cat, text: talk.text }, // (read-only, for the test scripts)
     update(dt) { if (turns.length) turning(dt);

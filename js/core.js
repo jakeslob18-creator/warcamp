@@ -5,7 +5,8 @@ G.FONT_H = '"Camp Pixel Bold", "Cinzel", Georgia, serif';                       
 
 // ---------- canvas + crisp scaling (integer device-pixel scale, pixel art stays sharp, text stays crisp) ----------
 G.initScreen = (cv) => {
-  G.cv = cv; G.ctx = cv.getContext('2d');
+  const touch = !!(window.matchMedia && matchMedia('(pointer: coarse)').matches);
+  G.cv = cv; G.ctx = cv.getContext('2d', touch ? { alpha: false } : undefined); // (nothing shines through it: a phone then needn't blend the whole picture into the page, 120 times a second. On a computer letters could get coloured edges that way)
   let last = '', applied = null;
   const fit = (force) => {
     let dpr = window.devicePixelRatio || 1; const vw = window.innerWidth, vh = window.innerHeight, key = vw + 'x' + vh + '@' + dpr + (G.LOW ? 'L' + G.LOW : '');
@@ -75,6 +76,7 @@ G.initScreen = (cv) => {
 //   .shape(c, key, x, y, box, col, trace)       the same for any still outline: trace(g) round the origin, box [left, top, right, bottom] of it
 //   .pic(c, key, x, y, box, paint)             the same for anything still: paint(g) as it is to look round the origin
 //   .layer(c, cv)                               a picture as large as the field: only the parts of it that hold something
+//   .still(c, name, key, x, y, w, h, paint)     many strokes that stay as they are: painted once
 // (a curve costs the graphics chip many times what a picture costs, and an empty layer as much as a full one. While the view zooms, all is traced as ever)
 G.Kept = (() => {
   const M = new G.TwoGen(500, (s) => s.cv), LY = new WeakMap(); let A = 0, E = 0, F = 0, was = 0, still = 0, made = 0, tick = 0;
@@ -98,8 +100,17 @@ G.Kept = (() => {
       let sum = 0; R = R.map((b) => { const x = Math.max(0, b[0] * T - 1), y = Math.max(0, b[1] * T - 1), q = [x, y, Math.min(W, b[2] * T + 1) - x, Math.min(H, b[3] * T + 1) - y]; sum += q[2] * q[3]; return q; }); if (sum > W * H * 0.92 || R.length > 24) R = null; }
     LY.set(cv, R = R || [[0, 0, W, H]]); return R; }
   const layer = (c, cv) => { for (const [x, y, w, h] of parts(cv)) c.drawImage(cv, x, y, w, h, x, y, w, h); };
-  if (G.Mem) G.Mem.add(() => M.clear());
-  return { begin, oval, shape, pic, layer, parts, get size() { return M.size; } };
+  // what stands still on the screen and is made of many strokes (the table in Snik's shop, a stretch of the map's trail): painted once at the screen's own size and laid down dot on dot, so it looks the same to the last pixel.
+  // box: the room it takes; key: all that its looks depend on. (While it changes from picture to picture it is painted straight away)
+  const ST = new G.TwoGen(60, (s) => s.cv); let KA = 0, kF = -1;
+  function once(c, name, key, x, y, w, h, paint) {
+    const m = c.getTransform(), a = m.a; if (a !== KA) { if (G.frameNo - kF < 3) return paint(c); KA = a; kF = G.frameNo; } if (c !== G.ctx || m.b || m.c || m.d !== a || !(a > 0) || c.globalAlpha !== 1) return paint(c);
+    const X = Math.floor(x * a + m.e) - 1, Y = Math.floor(y * a + m.f) - 1, k = key + '|' + X + ',' + Y + ',' + a + ',' + m.e + ',' + m.f; let s = ST.get(name);
+    if (!s || s.k !== k) { const at = G.frameNo | 0; if (s && at - s.at < 3) { s.at = at; return paint(c); } if (!s) s = { cv: document.createElement('canvas') }; s.k = k; s.at = at; s.cv.width = Math.ceil((x + w) * a + m.e) + 1 - X; s.cv.height = Math.ceil((y + h) * a + m.f) + 1 - Y; const g = s.cv.getContext('2d'); g.setTransform(a, 0, 0, a, m.e - X, m.f - Y); g.imageSmoothingEnabled = c.imageSmoothingEnabled; paint(g); ST.set(name, s); }
+    const sm = c.imageSmoothingEnabled; c.imageSmoothingEnabled = false; c.setTransform(1, 0, 0, 1, 0, 0); c.drawImage(s.cv, X, Y); c.setTransform(m); c.imageSmoothingEnabled = sm;
+  }
+  if (G.Mem) G.Mem.add(() => { M.clear(); ST.clear(); });
+  return { begin, oval, shape, pic, layer, parts, still: once, get size() { return M.size; } };
 })();
 
 // ---------- fullscreen (needs a tap/click; some embedded viewers and iPhone Safari don't allow it) ----------
@@ -308,7 +319,8 @@ G.Sfx = (() => {
     const comp = ctx.createDynamicsCompressor(); comp.threshold.value = -16; comp.knee.value = 12; comp.ratio.value = 4; comp.attack.value = 0.002; comp.release.value = 0.15;
     const m = ctx.createGain(); m.gain.value = 0.9 * vol; m.connect(comp); comp.connect(ctx.destination); return m;
   };
-  let born = 0; G.Sound.add({ name: 'effects', ctx: () => ac, make: (c) => { ac = c; master = chain(c); ends.length = 0; born = performance.now(); } }); const unlock = () => G.Sound.wake(true); // (when it starts and what wakes it again: js/sound.js)
+  const silent = () => muted || vol <= 0; let restT = 0; const rest = () => { clearTimeout(restT); if (silent()) restT = setTimeout(() => { if (ac && silent() && ac.state === 'running') try { ac.suspend(); } catch (e) { /* then it runs on for nothing */ } }, 1500); else G.Sound.wake(true); }; // (switched off, their context goes to sleep: it costs battery even while nothing sounds)
+  let born = 0; G.Sound.add({ name: 'effects', off: silent, ctx: () => ac, make: (c) => { ac = c; master = chain(c); ends.length = 0; born = performance.now(); } }); const unlock = () => G.Sound.wake(true); // (when it starts and what wakes it again: js/sound.js)
   const NB = new WeakMap();
   const nbuf = (c) => { let b = NB.get(c); if (!b) { b = c.createBuffer(1, c.sampleRate * 2, c.sampleRate); const d = b.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1; NB.set(c, b); } return b; };
 
@@ -426,9 +438,9 @@ G.Sfx = (() => {
     p: st(o.pitch || 0) * (1 + (Math.random() - 0.5) * (UI.has(n) ? 0.015 : 0.09)) });
   return {
     unlock, get muted() { return muted; }, get ctx() { return ac; }, get lag() { const l = ac && !muted ? ac.outputLatency || ac.baseLatency || 0 : 0; return Math.max(0, Math.min(0.25, l)); }, /* (lag: seconds from a sound's start until it is heard: long on phones, longer over the air) */ get out() { return master; }, // (ctx / out: the bus js/voice.js speaks into)
-    toggle() { muted = !muted; try { localStorage.setItem('warcamp_mute', muted ? '1' : '0'); } catch (e) {} },
+    toggle() { muted = !muted; try { localStorage.setItem('warcamp_mute', muted ? '1' : '0'); } catch (e) {} rest(); },
     get volume() { return vol; },
-    set volume(v) { vol = Math.max(0, Math.min(1, v)); if (master) master.gain.value = 0.9 * vol; try { localStorage.setItem('warcamp_sfx_vol', String(vol)); } catch (e) {} },
+    set volume(v) { const was = silent(); vol = Math.max(0, Math.min(1, v)); if (was !== silent()) rest(); if (master) master.gain.value = 0.9 * vol; try { localStorage.setItem('warcamp_sfx_vol', String(vol)); } catch (e) {} },
     play(n, o = {}) {
       if (muted || vol <= 0 || G.Sfx.quiet || !ac || !SND[n]) return;
       const now = performance.now(); if (now - (last[n] || 0) < (FAST[n] || 40)) return; last[n] = now; if (ac.state !== 'running' && now - born > 1500) return; // (asleep: its clock stands still, and everything asked for meanwhile would come at once when it wakes)

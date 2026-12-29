@@ -8,7 +8,7 @@
 // G.Music.duck(on)            halve the music while something important plays
 // G.Music._renderOffline(name, seconds) -> Promise<AudioBuffer>   (testing)
 G.Music = (() => {
-  const LS = 'warcamp_music_mute', LOOK = 0.3, FADE = 1.5, CUT = 0.6;
+  const LS = 'warcamp_music_mute', LOOK = 0.35, FADE = 1.5, CUT = 0.6;
   let muted = false; try { muted = localStorage.getItem(LS) === '1'; } catch (e) {}
   let vol = 0.0875, duckF = 1, E = null, cur = null, want = null, timer = null;
   try { const v = parseFloat(localStorage.getItem('warcamp_music_vol')); if (v >= 0 && v <= 0.35) vol = v; } catch (e) {}
@@ -42,7 +42,7 @@ G.Music = (() => {
   const run = (nodes, t, end) => nodes.forEach((o) => { o.start(t); o.stop(end); });
   function noiseSrc(E) { const s = E.ctx.createBufferSource(); s.buffer = E.noise; s.loop = true; return s; }
 
-  const INST = {
+  const PLAY = {
     pluck(E, t, f, dur, v, out) { // lute / harp
       const c = E.ctx, o1 = osc(c, 'triangle', f), o2 = osc(c, 'sawtooth', f * 1.003), g2 = gain(c, 0.3), lp = filt(c, 'lowpass', 1, 0.9), g = gain(c, 0);
       const dec = Math.min(1.4, 0.35 + dur);
@@ -111,7 +111,7 @@ G.Music = (() => {
     rise(E, t, f, dur, v, out) { const c = E.ctx, n = noiseSrc(E), hp = filt(c, 'highpass', 2600), g = gain(c, 0); g.gain.setValueAtTime(0.0005, t); g.gain.exponentialRampToValueAtTime(v, t + dur); g.gain.linearRampToValueAtTime(0, t + dur + 0.06); n.connect(hp); hp.connect(g); g.connect(out); n.start(t, Math.random() * 0.5); n.stop(t + dur + 0.08); },
     crash(E, t, f, dur, v, out) { const c = E.ctx, n = noiseSrc(E), hp = filt(c, 'highpass', 4200), g = gain(c, 0); g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(v, t + 0.006); g.gain.exponentialRampToValueAtTime(0.0005, t + dur); n.connect(hp); hp.connect(g); g.connect(out); n.start(t, Math.random() * 0.5); n.stop(t + dur + 0.02); },
   };
-  const DRUM = {
+  const BEAT = {
     heart(E, t, v, out) { const c = E.ctx; for (const [d, a, f] of [[0, 1, 98], [0.26, 0.62, 84]]) { const q = t + d, o = osc(c, 'triangle', f), g = gain(c, 0); o.frequency.setValueAtTime(f, q); o.frequency.exponentialRampToValueAtTime(f * 0.46, q + 0.16); g.gain.setValueAtTime(0, q); g.gain.linearRampToValueAtTime(v * a, q + 0.008); g.gain.exponentialRampToValueAtTime(0.001, q + 0.3); o.connect(g); g.connect(out); run([o], q, q + 0.32); } },
     kick(E, t, v, out) { const c = E.ctx, o = osc(c, 'sine', 150), g = gain(c, 0); o.frequency.setValueAtTime(150, t); o.frequency.exponentialRampToValueAtTime(45, t + 0.12);
       g.gain.setValueAtTime(v, t); g.gain.exponentialRampToValueAtTime(0.001, t + 0.35); o.connect(g); g.connect(out); run([o], t, t + 0.4); },
@@ -131,6 +131,32 @@ G.Music = (() => {
     drip(E, t, v, out) { const c = E.ctx, f = 800 + Math.random() * 700, o = osc(c, 'sine', f), g = gain(c, 0); o.frequency.setValueAtTime(f, t); o.frequency.exponentialRampToValueAtTime(f * 2.1, t + 0.06);
       g.gain.setValueAtTime(v * 0.35, t); g.gain.exponentialRampToValueAtTime(0.001, t + 0.12); o.connect(g); g.connect(out); g.connect(E.send); run([o], t, t + 0.14); },
   };
+
+  // ---------- notes written down (user, 28 Dec: "See if you could reduce how much battery this game seems to drain without changing performance") ----------
+  // Every note used to be built anew each time it sounded: a few oscillators and filters working for every single sample, 3 to 20 % of a processor core for as long as the game was open, on a phone a good deal more. But of all
+  // the notes in a tune 90 to 98 of a hundred have been heard before. So a note is built live only the first time; meanwhile it is written down off stage, by the very same instrument, and from then on that recording is
+  // played: the same sound, at next to no cost. A little louder or softer (within a third of a step of 2) is the same note through a volume knob; what rustles (drums, cymbals) is written down several times (NOISY), so that hardly two
+  // strokes in a row are alike. Notes longer than LONG seconds are always live (few, and they would take the most room). CAP: how much is kept, in bytes; what was not heard for a while goes first
+  const LONG = 3.4, CAP = (() => { const m = (typeof navigator !== 'undefined' && navigator.deviceMemory) || 8; return m >= 8 ? 40e6 : m >= 4 ? 22e6 : m > 2 ? 12e6 : 0; })();
+  const TAIL = { pluck: (d) => Math.min(1.4, 0.35 + d) + 0.05, flute: (d) => d + 0.2, brass: (d) => d + 0.25, pad: (d) => d + 0.8, organ: (d) => d + 0.2, bass: (d) => d + 0.1, bell: (d, f) => 3 * Math.max(0.6, Math.min(2, 400 / f)) + 0.05, drone: (d) => d + 0.7, horn: (d) => d + 0.6, choir: (d) => d + 0.8, gong: (d) => d + 0.05, breath: (d) => d + 0.02, rise: (d) => d + 0.08, crash: (d) => d + 0.02,
+    heart: () => 0.58, kick: () => 0.4, taiko: () => 0.8, frame: () => 0.32, snare: () => 0.2, tamb: () => 0.15, hat: () => 0.06 }, NOISY = { flute: 2, breath: 2, rise: 2, crash: 3, taiko: 4, frame: 6, snare: 7, tamb: 7, hat: 8 };
+  const Book = { on: CAP > 0, notes: new Map(), sheets: [], ask: [], bytes: 0, busy: false, last: 0, live: 0, read: 0 };
+  // the note (name, f, dur, v, o) at t: from the book, or null: play it live (and it will be there the next time)
+  function fromBook(E, name, call, t, f, dur, v, out, o, more) {
+    if (!Book.on || !E.live || !(v > 0)) return false; const d = TAIL[name] ? TAIL[name](dur || 0, Array.isArray(f) ? f[0] : f || 1) : 99; if (d > LONG) return false;
+    const q = Math.round(Math.log2(v) * 3), k = name + '|' + (Array.isArray(f) ? f.map((x) => x.toFixed(1)).join('+') : f ? f.toFixed(1) : '') + '|' + (dur ? dur.toFixed(2) : '') + '|' + q + '|' + (o ? JSON.stringify(o) : '') + '|' + (more || '') + (NOISY[name] ? '#' + ((Math.random() * NOISY[name]) | 0) : ''); let n = Book.notes.get(k);
+    if (n && n.sheet) { const c = E.ctx; n.sheet.used = c.currentTime; const s = c.createBufferSource(), g = c.createGain(); s.buffer = n.sheet.buf; g.gain.value = v / n.v; s.connect(g); g.connect(out); s.start(Math.round(t * c.sampleRate) / c.sampleRate, n.at, d); /* (on a whole sample: between two, the highest tones would lose a little) */ Book.read++; return true; }
+    if (!n) { n = { k, d, v: Math.pow(2, q / 3), call, sheet: null, noisy: !!NOISY[name] }; Book.notes.set(k, n); Book.ask.push(n); } Book.live++; return false; }
+  function writeDown(E) { // a page of up to 28 notes at a time, one after the other, by an OfflineAudioContext
+    const now = E.ctx.currentTime; if (Book.busy || !Book.ask.length || (Book.ask.length < 12 && now - Book.last < 2)) return; Book.last = now; const sr = E.ctx.sampleRate, L = Book.ask.splice(0, 28); let len = 0; for (const n of L) { n.f0 = len; len += Math.ceil(n.d * sr) + 64; } const size = len * 4;
+    if (Book.bytes + size > CAP) { for (const h of Book.sheets.slice().sort((a, b) => a.used - b.used)) { if (Book.bytes + size <= CAP || now - h.used < 25) break; Book.sheets.splice(Book.sheets.indexOf(h), 1); Book.bytes -= h.size; for (const n of h.notes) Book.notes.delete(n.k); } }
+    if (Book.bytes + size > CAP) { for (const n of L) n.no = true; return; } // (no room while all of it is being played: these stay live)
+    const OAC = window.OfflineAudioContext || window.webkitOfflineAudioContext; let c; try { c = new OAC(1, len, sr); const e2 = { ctx: c, noise: E.noise, send: c.createGain(), live: false }; for (const n of L) n.call(e2, (n.f0 + (n.noisy ? Math.random() : 0)) / sr, n.v, c.destination); /* (noise as it falls when played live, anywhere between two samples: on one it would hiss brighter) */ } catch (e) { Book.on = false; return; }
+    Book.busy = true; Book.bytes += size; const fail = () => { Book.busy = false; Book.on = false; }; const ok = (buf) => { Book.busy = false; if (!buf) return fail(); const h = { buf, size, used: E.ctx.currentTime, notes: L }; for (const n of L) { n.at = n.f0 / sr; n.sheet = h; n.call = null; } Book.sheets.push(h); };
+    try { c.oncomplete = (e) => ok(e.renderedBuffer); const p = c.startRendering(); if (p && p.catch) p.catch(fail); } catch (e) { fail(); } }
+  const INST = {}, DRUM = {};
+  for (const k in PLAY) INST[k] = (E, t, f, dur, v, out, o) => { const cut = typeof o === 'number' ? o : undefined; if (!fromBook(E, k, (e2, t2, v2, out2) => PLAY[k](e2, t2, f, dur, v2, out2, o), t, f, dur, v, out, cut === undefined ? o : null, cut)) PLAY[k](E, t, f, dur, v, out, o); };
+  for (const k in BEAT) DRUM[k] = (E, t, v, out) => { if (!fromBook(E, k, (e2, t2, v2, out2) => BEAT[k](e2, t2, v2, out2), t, 0, 0, v, out)) BEAT[k](E, t, v, out); }; // (drip rings into the reverb by a way of its own: no TAIL, always live)
 
   // ---------- music theory helpers ----------
   const MODES = { major: [0, 2, 4, 5, 7, 9, 11], dorian: [0, 2, 3, 5, 7, 9, 10], aeolian: [0, 2, 3, 5, 7, 8, 10], phrygian: [0, 1, 3, 5, 7, 8, 10], harm: [0, 2, 3, 5, 7, 8, 11] };
@@ -390,7 +416,7 @@ G.Music = (() => {
     if (sp.hook) sp.hook(api);
   }
   function tick() {
-    if (!E) return; const now = E.ctx.currentTime;
+    if (!E || E.ctx.state === 'suspended') return; const now = E.ctx.currentTime; if (!muted) writeDown(E);
     for (const inst of E.insts) {
       if (inst.ev) { pump(E, inst, now + LOOK, now); continue; }
       if (muted) { inst.nextBar = Math.max(inst.nextBar, now + 0.1); continue; }
@@ -402,6 +428,8 @@ G.Music = (() => {
     }
     E.insts = E.insts.filter((i) => { if (i.fading && now > i.endAt + i.barDur + 2) { try { i.bus.disconnect(); i.sg.disconnect(); } catch (e) {} return false; } return true; });
   }
+  // (switched off, the whole context goes to sleep once it has faded out; switched on again it goes on where it was)
+  const silent = () => muted || vol <= 0; let restT = 0; const rest = () => { clearTimeout(restT); if (silent()) restT = setTimeout(() => { if (E && silent() && E.ctx.state === 'running') try { E.ctx.suspend(); } catch (e) { /* then it plays on, unheard */ } }, 700); else G.Sound.wake(true); };
   function applyMaster() { if (!E) return; const g = E.master.gain, t = E.ctx.currentTime; g.cancelScheduledValues(t); g.setValueAtTime(g.value, t); g.linearRampToValueAtTime(muted ? 0 : vol * duckF, t + 0.4); }
   function go(name) {
     if (!E) return; const t = E.ctx.currentTime;
@@ -411,10 +439,10 @@ G.Music = (() => {
     if (cur) { cur.fading = true; cur.endAt = t + out; const g = cur.bus.gain; g.cancelScheduledValues(t); g.setValueAtTime(g.value, t); g.linearRampToValueAtTime(0, t + out); }
     cur = name && (TR[name] || sc) ? startTrack(E, name, on, FADE) : null;
   }
-  if (typeof document !== 'undefined') document.addEventListener('visibilitychange', () => { if (!E) return; try { document.hidden ? E.ctx.suspend() : E.ctx.resume(); } catch (e) {} });
+  if (typeof document !== 'undefined') document.addEventListener('visibilitychange', () => { if (!E) return; try { if (document.hidden) E.ctx.suspend(); else if (!silent()) E.ctx.resume(); } catch (e) {} });
 
   // (a new context, js/sound.js: the same track goes on from the bar it was in)
-  G.Sound.add({ name: 'music', ctx: () => E && E.ctx, make: (c) => { const old = cur, t0 = old && old.ev && E ? E.ctx.currentTime - old.start : 0; E = makeEngine(c, true); cur = null; if (!timer) timer = setInterval(tick, 25); if (want) go(want); if (cur && old && old.name === cur.name) { if (old.ev) cur.start = c.currentTime + 0.03 - Math.max(0, t0 % old.len); else cur.bar = old.bar; } } });
+  G.Sound.add({ name: 'music', calm: true, off: silent, ctx: () => E && E.ctx, make: (c) => { const old = cur, t0 = old && old.ev && E ? E.ctx.currentTime - old.start : 0; E = makeEngine(c, true); cur = null; if (!timer) timer = setInterval(tick, 50); if (want) go(want); if (cur && old && old.name === cur.name) { if (old.ev) cur.start = c.currentTime + 0.03 - Math.max(0, t0 % old.len); else cur.bar = old.bar; } } });
 
   return {
     TRACKS: Object.keys(TR).concat(Object.keys(SC)),
@@ -422,9 +450,10 @@ G.Music = (() => {
     setTrack(name) { want = name || null; try { go(want); } catch (e) {} },
     get track() { return want; },
     get muted() { return muted; },
-    toggle() { muted = !muted; try { localStorage.setItem(LS, muted ? '1' : '0'); } catch (e) {} applyMaster(); G.Sound.look(); },
-    get volume() { return vol; }, set volume(v) { vol = Math.max(0, Math.min(0.35, v)); applyMaster(); G.Sound.look(); try { localStorage.setItem('warcamp_music_vol', String(vol)); } catch (e) {} }, // capped: above ~0.35 the mix can clip
+    toggle() { muted = !muted; try { localStorage.setItem(LS, muted ? '1' : '0'); } catch (e) {} applyMaster(); rest(); G.Sound.look(); },
+    get volume() { return vol; }, set volume(v) { const was = silent(); vol = Math.max(0, Math.min(0.35, v)); applyMaster(); if (was !== silent()) rest(); G.Sound.look(); try { localStorage.setItem('warcamp_music_vol', String(vol)); } catch (e) {} }, // capped: above ~0.35 the mix can clip
     duck(on) { duckF = on ? 0.5 : 1; applyMaster(); },
+    get _book() { return { notes: Book.notes.size, sheets: Book.sheets.length, mb: +(Book.bytes / 1048576).toFixed(1), live: Book.live, read: Book.read, on: Book.on }; }, _useBook(v) { Book.on = v; },
     _notes: (n) => score(SC[n]).map((e) => [+e[0].toFixed(2), ...e[2]]), // (testing)
     _renderOffline(name, seconds = 8, volume) {
       const OAC = window.OfflineAudioContext || window.webkitOfflineAudioContext; const sr = 44100;

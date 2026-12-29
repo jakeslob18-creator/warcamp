@@ -489,7 +489,7 @@
     // layout: one chest centred, or a trove of three on a heap of coins (back one up top)
     const spots = trove ? [[-150, 150], [150, 150], [0, 120]] : [[0, 140]]; // a trove: two chests on the heap, the gilded one up on top
     return {
-      band: () => !spring, update(dt) { for (let i = 0; i < n; i++) ot[i] += dt; if (spring) spring.t += dt; },
+      band: () => !spring, rests: 6, update(dt) { for (let i = 0; i < n; i++) ot[i] += dt; if (spring) spring.t += dt; },
       draw(c, tm) {
         const picking = !spring && t.prizes.some((P, i) => t.open[i] && full(P)); D = drop(picking, trove ? 280 : !picking && !spring && t.open[0] && t.prizes[0].type === 'cards' && !t.prizes[0].taken ? 302 : 270); // (302: Take stands clear of Leave.) a full hand: the strip is up, to sell a card and make room
         G.treasureBackdrop(c, tm, t.kind, DN - D); // (its own nook / hoard chamber, dressed for the land)
@@ -575,7 +575,7 @@
     let pick = null, left = false;
     const back = () => { if (left) return; left = true; delete s.treasure; RN.save(); G.go(G.MapScene()); };
     return {
-      band: true, draw(c, tm) {
+      band: true, rests: 6, draw(c, tm) {
         G.treasureBackdrop(c, tm, t.kind); // (the same place the chests stood in)
         const gr = c.createRadialGradient(G.W / 2, G.H / 2 - 40, 5, G.W / 2, G.H / 2 - 40, 300); gr.addColorStop(0, 'rgba(255,200,90,0.2)'); gr.addColorStop(1, 'rgba(0,0,0,0)'); c.fillStyle = gr; c.fillRect(0, 0, G.W, G.H);
         G.midBlock(c, () => this.body(c, tm));

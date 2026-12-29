@@ -201,7 +201,7 @@
     let pick = null, t0 = 0, left = false; G.handSel = null; const full = () => !left && cards.every((cd) => !['ok', 'merge'].includes(RN.canAdd(cd)));
     const back = () => { left = true; G.go(G.MapScene()); };
     return {
-      mark: () => ({ k: 'loot', gold, relic, gemR, cards }), band: true,
+      mark: () => ({ k: 'loot', gold, relic, gemR, cards }), band: true, rests: 6,
       update(dt) { t0 += dt; },
       draw(c, t) {
         if (G.envBackdrop) G.envBackdrop(c, t, 'mimic:' + RN.s.node); else { const B = G.BIOMES[st]; c.fillStyle = B.sky; c.fillRect(0, 0, G.W, G.H); }

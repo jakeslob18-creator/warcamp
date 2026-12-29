@@ -105,7 +105,7 @@
   const bg = (c, top, bot) => { const gr = c.createLinearGradient(0, 0, 0, G.H); gr.addColorStop(0, top); gr.addColorStop(1, bot); c.fillStyle = gr; c.fillRect(0, 0, G.W, G.H); };
   const relicIcon = (c, id, x, y, s = 24) => { const r = G.RELICS[id]; if (r && G.icons[r.icon]) c.drawImage(G.icons[r.icon], x, y, s, s); };
   const unowned = () => { const id = RN.pickRelic(); return id ? [id] : []; }; // (one relic you could find now, greater ones rarely)
-  const mkScene = (o) => Object.assign({ noQuit: false, band: true, update(dt) { if (o.tick) o.tick(dt); }, draw(c, t) { bg(c, o.top || '#1a1024', o.bot || '#0a060c'); G.midBlock(c, () => o.body(c, t)); if (o.after) o.after(c, t); } }, o.extra || {});
+  const mkScene = (o) => Object.assign({ noQuit: false, band: true, rests: 6, update(dt) { if (o.tick) o.tick(dt); }, draw(c, t) { bg(c, o.top || '#1a1024', o.bot || '#0a060c'); G.midBlock(c, () => o.body(c, t)); if (o.after) o.after(c, t); } }, o.extra || {});
 
   // =====================================================================================================================
   //  OLD GOBLIN'S COIN — a grey-bearded goblin by his campfire flips a coin. Money: you win or lose as much as you carry,
@@ -358,7 +358,7 @@
       // a full hand can sell a card to make room for the prize
       after: (c, t) => { if (phase !== 'pick' && outcome === 'win' && !kept && wonCard && !['ok', 'merge'].includes(RN.canAdd(wonCard))) G.drawHandStrip(c, t, G.H - 78, { noGems: true }); },
     };
-    const sc = mkScene(o); sc.band = () => phase === 'pick' || phase === 'reveal'; // (not while he shuffles)
+    const sc = mkScene(o); sc.rests = 0; sc.band = () => phase === 'pick' || phase === 'reveal'; // (not while he shuffles)
     sc._dbg = () => ({ phase, cards: cards.map((c0) => c0.id + ':' + G.UNITS[c0.id].rarity), chosen: chosen && chosen.id, slotOf: slotOf.slice(), outcome, plays, money: RN.s.money, kept, swaps: swaps.length });
     sc.evState = () => ({ cards, phase, swaps, guess, outcome, mood, kept, plays, chosen: cards.indexOf(chosen), reveal: cards.indexOf(revealCard), slotOf: slotOf.slice() });
     sc._pick = (i) => { chosen = cards[i]; }; sc._play = play; sc._choose = choose; sc._again = again; sc._take = takeWin; sc._slotOfChosen = () => slotOf[cards.indexOf(chosen)];
@@ -558,7 +558,9 @@
   G.addEvent({ id: 'cache', name: 'Supply Cache', weight: 26, kind: 'good', scene: (keep) => G.EventScene({ keep }) });
   G.addEvent({ id: 'goblin', name: "The Old Goblin's Coin", weight: 10, kind: 'risky', ok: () => RN.s.money > 0 || RN.s.relics.length > 0, scene: (keep) => goblinScene(null, keep) });
   G.addEvent({ id: 'trickster', name: "The Trickster's Cards", weight: 7, kind: 'risky', scene: trickScene });
-  G.addEvent({ id: 'healer', name: 'The Wandering Healer', weight: 7, kind: 'good', scene: healer });
+  // (user, 28 Dec: "Make it so the healer that buffs your team from a random event only occurs before a fortress or stage boss": where a road from here leads straight to one)
+  const strongNext = () => { const M = RN.s.map, last = RN.s.stage >= G.BIOMES.length - 1; /* (never before the final boss: user, 28 Dec) */ return !!M && M.edges.some(([a, b]) => a === RN.s.node && M.nodes.some((n) => n.id === b && (n.type === 'elite' || (n.type === 'boss' && !last)))); };
+  G.addEvent({ id: 'healer', name: 'The Wandering Healer', weight: 7, kind: 'good', ok: strongNext, scene: healer });
   G.addEvent({ id: 'shrine', name: 'The Cursed Shrine', weight: 5, kind: 'risky', ok: () => unowned().length > 0, scene: shrine });
   G.addEvent({ id: 'deserter', name: 'A Deserter on the Road', weight: 8, kind: 'good', scene: deserter });
   G.addEvent({ id: 'bridge', name: 'The Rotten Bridge', weight: 6, kind: 'bad', scene: bridge });

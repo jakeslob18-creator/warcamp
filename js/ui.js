@@ -819,7 +819,7 @@ G.TitleScene = () => {
         G.prose(c, `Your current run${info ? ` (at ${info.where}, ${info.units} unit${info.units === 1 ? '' : 's'}, $${info.money})` : ''} will be deleted. This can't be undone.`, PX + 18, PY + 45, PW - 36, { col: '#f0e4c8', h: 54 });
         G.button(c, 'Keep my run', PX + 18, PY + PH - 50, 147, 38, '#3d6bff', () => { confirmNew = false; }, { size: 15 });
         G.button(c, 'Start new', PX + PW - 165, PY + PH - 50, 147, 38, '#c0402a', startNew, { size: 15 });
-        G.txt(c, 'v0.9.199', G.W / 2, G.H - 12, '#a098b0', 10, 'center'); return;
+        G.txt(c, 'v0.9.200', G.W / 2, G.H - 12, '#a098b0', 10, 'center'); return;
       }
       if (has) { // a run in progress: Continue is the big button; New Run sits apart below it, smaller, and asks first
         G.button(c, 'Continue', G.W / 2 - 90, 182 + oy, 180, 36, '#3d6bff', () => G.continueRun(), { size: 15 }); // (js/resume.js)
@@ -832,7 +832,7 @@ G.TitleScene = () => {
       // the three saves, bottom right: small tabs like those of the records page; over them what the chosen one holds
       { const w = 62, h = 22, y = G.H - h - 9; let x = G.W - 8 - RN.slots * (w + 4) + 4; const I = RN.saveInfo(), note = I ? (I.over ? `Fallen at ${I.where}` : `${I.where} · ${I.units} unit${I.units === 1 ? '' : 's'} · $${I.money}`) : 'Empty'; G.txt(c, note, G.W - 9, y - 9, I ? '#e8dcc0' : '#a89cb4', G.bodyPx('note', 10), 'right');
         for (let k = 1; k <= RN.slots; k++, x += w + 4) { const on = k === RN.slot; G.button(c, `Save ${k}`, x, y, w, h, on ? '#b08a2a' : '#4a3e58', () => { if (!on) RN.useSlot(k); }, { size: 11 }); if (!on && RN.hasSave(k)) { c.fillStyle = '#140c10'; c.fillRect(x + w - 8, y - 2, 6, 6); c.fillStyle = '#ffd23a'; c.fillRect(x + w - 7, y - 1, 4, 4); } } } // (a gold stud: a run waits in there)
-      G.txt(c, 'v0.9.199', G.W / 2, G.H - 12, '#a098b0', 10, 'center'); if (G.Menu.slow) G.hit(G.W / 2 - 34, G.H - 22, 68, 22, { click: () => G.Menu.slow() }); // (js/slowlog.js)
+      G.txt(c, 'v0.9.200', G.W / 2, G.H - 12, '#a098b0', 10, 'center'); if (G.Menu.slow) G.hit(G.W / 2 - 34, G.H - 22, 68, 22, { click: () => G.Menu.slow() }); // (js/slowlog.js)
     },
   };
 };
@@ -942,7 +942,7 @@ G.PackScene = (kind, cards, o = {}) => {
   return {
     resize: lay, dims: () => (lay(), { cw, ch, bw, bh }),
     mark: () => (done || o.free ? null : { k: 'pack', kind, cards, jumbo: !!o.jumbo, elite: !!o.elite }), // left with a bought pack in hand: it is still there (js/resume.js)
-    noQuit: !!o.free, band: () => phase === 'reveal' && !done,
+    noQuit: !!o.free, rests: 6, band: () => phase === 'reveal' && !done,
     ready() { // everything this opening shows, painted once while the screen is still black (see making() in the main loop)
       lay(); const P = pack(), at = (f) => (c) => { c.save(); f(c); c.restore(); }, X = P.cx - P.pw / 2, Y = P.cy - P.ph / 2, k = { jumbo: o.jumbo, elite: o.elite, hover: true };
       return [() => backPic(), ...cards.map((cd, i) => (c) => (isR ? relCard(c, cd, x0 + i * (cw + gap), RY, cw, ch, 0) : G.drawCard(c, cd, x0 + i * (cw + gap), RY, cw, ch, { time: 0 }))),
@@ -1153,7 +1153,7 @@ G.MapScene = (o = {}) => {
         edges: RN.s.map.edges.map(([a, b]) => { const na = nodes.find((n) => n.id === a), nb = nodes.find((n) => n.id === b); return na && nb ? P0(na).concat(P0(nb)) : null; }).filter(Boolean) }; }
     return geoV; };
   G.WarMap.prep(RN.s.stage, MX, MY, MW, MH, mapGeo()); // (painted in slices while the last scene fades)
-  return { isMap: true,
+  return { isMap: true, rests: 2,
     resize: lay,
     draw(c, t) {
       lay();
@@ -1174,8 +1174,8 @@ G.MapScene = (o = {}) => {
         const walked = RN.s.visited.includes(a) && RN.s.visited.includes(b), live = a === RN.s.node;
         const d = Math.hypot(x2 - x1, y2 - y1);
         // a pale line on the land, and dark steps on it: seen at a glance on every one of the nine maps
-        const n = Math.max(2, Math.round((d - 26) / 6.5)); for (let pass = 0; pass < 2; pass++) for (let i = 0; i <= n; i++) { const q = (13 + (d - 26) * i / n) / d, px = Math.round(x1 + (x2 - x1) * q) - 1, py = Math.round(y1 + (y2 - y1) * q) - 1;
-          if (!pass) { c.fillStyle = live ? 'rgba(255,236,170,0.8)' : 'rgba(255,244,218,0.62)'; c.fillRect(px - 1, py - 1, 5, 5); } else { c.fillStyle = walked ? '#a81c10' : live ? '#2a1608' : '#4a2f18'; c.fillRect(px, py, 3, 3); } }
+        const n = Math.max(2, Math.round((d - 26) / 6.5)); G.Kept.still(c, 'way' + a + '-' + b, [x1, y1, x2, y2, walked, live].join(), Math.min(x1, x2) - 4, Math.min(y1, y2) - 4, Math.abs(x2 - x1) + 8, Math.abs(y2 - y1) + 8, (c) => { for (let pass = 0; pass < 2; pass++) for (let i = 0; i <= n; i++) { const q = (13 + (d - 26) * i / n) / d, px = Math.round(x1 + (x2 - x1) * q) - 1, py = Math.round(y1 + (y2 - y1) * q) - 1;
+          if (!pass) { c.fillStyle = live ? 'rgba(255,236,170,0.8)' : 'rgba(255,244,218,0.62)'; c.fillRect(px - 1, py - 1, 5, 5); } else { c.fillStyle = walked ? '#a81c10' : live ? '#2a1608' : '#4a2f18'; c.fillRect(px, py, 3, 3); } } });
       }
       const labels = [], notes = [], flags = []; G._mapLabels = []; G._mapNodes = [];
       for (const n of nodes) {
@@ -1267,7 +1267,7 @@ G.EventScene = (o = {}) => {
   const back = () => G.go(G.MapScene());
   const drop = G.sceneDrop(56); let D = 0; // (D: how far down the chest stands just now)
   return {
-    evState: () => ({ ev, open }), band: true,
+    evState: () => ({ ev, open }), band: true, rests: 6,
     update(dt) { if (open) ot += dt; if (mst && mst.open) mst.ot += dt; },
     draw(c, t) {
       D = drop(!mst && full(), !open || mst ? 262 : ev.type === 'scroll' || ev.type === 'card' ? (full() ? 236 : 352) : 280);
@@ -1328,7 +1328,7 @@ G.StageClearScene = () => {
     G.button(c, 'New Run', G.W / 2 - 70, 200, 140, 32, '#c0402a', () => { RN.clear(); G.go(G.TitleScene()); }, { size: 14 });
   } };
 };
-G.GameOverScene = (why, quip) => { G.setMusic('town' + G.world()); return { quip, mark() { return { k: 'over', why, quip: this.quip }; }, draw(c, t) { // (the run is kept until 'Try again', so leaving now comes back here)
+G.GameOverScene = (why, quip) => { G.setMusic('town' + G.world()); return { quip, rests: 8, mark() { return { k: 'over', why, quip: this.quip }; }, draw(c, t) { // (the run is kept until 'Try again', so leaving now comes back here)
   c.fillStyle = '#16080a'; c.fillRect(0, 0, G.W, G.H);
   G.midBlock(c, () => this.body(c, t));
 }, body(c, t) {
@@ -1372,8 +1372,17 @@ G.boot = () => {
     do { const job = F.jobs[0]; let more = false; safe(c, () => { more = job(c) === true && !!job.w; }); if (more) break; F.jobs.shift(); } while (F.jobs.length && performance.now() - now < 16);
     const left = F.jobs.reduce((a, j, i) => a + (j.w || 1) * (i ? 1 : 1 - (j.k || 0)), 0), done = F.all - left, e = performance.now() - F.at; F.k = Math.max(F.k, F.all ? done / F.all : 1); if (F.lit == null && performance.now() - F.t0 > LIT * 0.6 && left > 0 && (e / Math.max(0.3, done)) * left > LIT * 0.6) F.lit = performance.now(); return true; };
   const dark = (c) => { c.setTransform(G.S, 0, 0, G.S, G.OX || 0, G.OY || 0); c.fillStyle = 'rgb(8,4,10)'; c.fillRect(0, 0, G.W, G.H); const F = G.fade; if (F && F.lit != null) { const a = Math.min(1, (performance.now() - F.lit) / 110); c.globalAlpha = a; const k0 = F.k0 || 0; G.loadView(c, G.W / 2, G.H / 2, F.jobs ? k0 + (1 - k0) * (F.jobs.length ? F.k : 1) : k0 * a * 0.5, G.time, F.next && F.next.loading); c.globalAlpha = 1; } safe(c, () => G.drawBleed(c)); };
+  // SAVING THE BATTERY (user, 28 Dec: "See if you could reduce how much battery this game seems to drain without changing performance, or lag at all. I want all the animations as smooth as possible"): a fast screen asks for 120
+  // pictures a second and more. In a fight and wherever a finger, a fade, a coin or a card is on the move it gets them all. On a screen that merely waits for the player (the map, the shop, setting up ...) nothing moves faster than
+  // the figures' own drawings change, some 24 times a second: there, scene.rests seconds after the last touch, every second one is left out (60 a second, never fewer), and the first touch brings them all back with the very next picture.
+  // scene.rests: that many seconds, or a function that says so; none: always all of them
+  let period = 16.7, gaps = [], seenAt = 0, busyAt = 0, sceneWas = null; for (const k of ['pointerdown', 'pointermove', 'pointerup', 'touchstart', 'touchmove', 'wheel', 'keydown', 'resize', 'focus']) window.addEventListener(k, () => { busyAt = performance.now(); }, { capture: true, passive: true });
+  const resting = (now) => { const g = now - seenAt; seenAt = now; if (g > 2 && g < 60 && gaps.push(g) > 40) { period = gaps.sort((a, b) => a - b)[20]; gaps = []; }
+    const sc = G.scene; if (sc !== sceneWas || G.fade || (G.toasts && G.toasts.length) || G.input.down || (RN.s && G.moneyShown != null && G.moneyShown !== RN.s.money)) { sceneWas = sc; busyAt = Math.max(busyAt, now); return false; }
+    const n = Math.floor(16.7 / period + 0.15); if (n < 2) return false; const q = G.overlay ? 3 : sc && (typeof sc.rests === 'function' ? sc.rests() : sc.rests); return !!q && now - busyAt > q * 1000 && now - last < (n - 0.5) * period; };
+  G.Pace = { get hz() { return 1000 / period; }, get idle() { return performance.now() - busyAt; } };
   const frame = (now) => {
-    requestAnimationFrame(frame); const w0 = performance.now(), gap = now - last;
+    requestAnimationFrame(frame); if (resting(now)) return; const w0 = performance.now(), gap = now - last;
     const dt = Math.max(0, Math.min(0.05, (now - last) / 1000)); last = now; G.time += dt; G.dt = dt; G.frameNo = (G.frameNo | 0) + 1; // (never negative: the first frame's timestamp can predate boot on a busy machine)
     G.refit(); // catches system bars / browser chrome appearing or hiding without a resize event
     const c = G.ctx; c.setTransform(G.S, 0, 0, G.S, G.OX || 0, G.OY || 0); c.imageSmoothingEnabled = false;
@@ -1384,7 +1393,7 @@ G.boot = () => {
       if (G.fade && G.fade.next) { G.scene = G.fade.next; G.popup = null; G.input.topHit = null; G.fade = { t: -0.0001, out: 0.25 + dt }; } } // (the new screen is there from this very picture on, still in the dark: the old one used to be drawn once more and flashed up through the black, user 26 Dec)
     if (G.runTrack) G.runTrack(dt); // run time and gold earned, for the end-of-run review (js/runend.js)
     safe(c, () => { if (G.scene.update && !G.overlay && !(G.popup && G.popup.hold) && !(G.Guide && G.Guide.holds())) G.scene.update(dt); }); const w1 = performance.now();
-    c.fillStyle = '#0c070e'; c.fillRect(0, 0, G.W, G.H); // clean slate every frame (sizes can change)
+    c.setTransform(1, 0, 0, 1, 0, 0); c.fillStyle = '#0c070e'; c.fillRect(0, 0, G.cv.width, G.cv.height); c.setTransform(G.S, 0, 0, G.S, G.OX || 0, G.OY || 0); // clean slate every frame (sizes can change). The very whole canvas: the graphics chip then lets go of the last picture instead of fetching it back first
     if (!(G.overlay && G.overlay.covers)) safe(c, () => G.scene.draw(c, G.time)); safe(c, () => G.bandButton(c)); // (covers: it fills the whole screen, the encyclopedia: nobody sees the scene behind it, so it isn't drawn)
     safe(c, () => {
     if (G.popup && !(G.popup.over && G.overlay)) drawPopup(c, G.time);

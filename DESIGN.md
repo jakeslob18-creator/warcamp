@@ -1513,6 +1513,12 @@ A place just taken is greyed out under its flag on the map, a beaten boss too. G
 ## v0.9.199
 - The Orc's Dice: with $60 or more, half of your gold (rounded up) goes on the drum instead of $20.
 
+## v0.9.200
+- Easier on the battery: where the game only waits for you (map, shop, setting up a fight, events, packs) a fast screen gets 60 pictures a second instead of 120 a few seconds after your last touch, and all of them again the moment you touch it. Fights always run at full speed
+- Easier on the battery: the music is no longer built anew note by note all the time; each note is made once and used again. It sounds the same
+- Easier on the battery: every picture is lighter to draw, on every screen, and music or sound that is switched off no longer runs unheard
+- Sister Maren, the wandering healer, only appears right before a fortress or a stage boss, and never before the final boss
+
 ## Next up / ideas
 - More spells and relics, and more map events
 - Real boss fights for each stage and the demon lord
