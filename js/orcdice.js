@@ -1,7 +1,7 @@
 // ===== ROGUEWAR — "The Orc's Dice": a '?' event (user, 28 Dec: "Lets add a random event that is essentially playing craps, where 2 dice roll and if they
 // total to 7 you lose all your money you bet, but if they don't, you win 1.2x your money you put in, and then you can roll again, and again, until you want to
-// pull out. Upon losing, you must walk away. You always put in $10 to start") =====
-// The stake is $10. Every roll without a seven makes the pot 1.2 times what it was (kept exact, paid in whole dollars); a seven takes all of it.
+// pull out. Upon losing, you must walk away."; "Make the base amount of money to play $20"; "if you don't have $20, it puts in all of your money if you choose to play, and still is 1.2x rounded up on a win") =====
+// The stake is $20, or all you have if that is less. Every roll without a seven makes the pot 1.2 times what it was, rounded up; a seven takes all of it.
 // The picture: a 100 x 64 low-res canvas with 16 rows of headroom (y -16..63), like the other events. What stands still is painted once (G.EventArt.spr).
 (() => {
   const RN = G.Run, V = G._EV; if (!V || !G.EventArt) return;
@@ -11,7 +11,7 @@
   const glow = (c, x, y, r, col, a) => { const gr = c.createRadialGradient(x, y, 1, x, y, r); gr.addColorStop(0, col.replace('A', a)); gr.addColorStop(1, col.replace('A', 0)); c.fillStyle = gr; c.fillRect(x - r, y - r, r * 2, r * 2); };
 
   // ---------- the rules ----------
-  const STAKE = 10, GROW = 1.2, potOf = (n) => Math.round(STAKE * Math.pow(GROW, n)); // (n: rolls survived)
+  const STAKE = 20, GROW = 1.2, stakeNow = () => Math.min(STAKE, Math.floor(RN.s.money || 0)), more = (pot) => Math.ceil(pot * GROW - 1e-6);
   const chance = () => RN.luck(1 / 6, false); // (Loaded Dice: a seven comes less often)
   const roll = () => { const seven = Math.random() < chance(); for (;;) { const a = 1 + ((Math.random() * 6) | 0), b = 1 + ((Math.random() * 6) | 0); if ((a + b === 7) === seven) return [a, b]; } };
 
@@ -69,7 +69,7 @@
     // the eyes: small, amber, deep under it
     if (lg) { for (const [x, d] of [[41, 0], [54, 0]]) { R(g, x - 1, 1, 8, 4, O[0]); L(g, x, 4, x + 2, 2, '#0d0b0a'); L(g, x + 2, 2, x + 5, 4, '#0d0b0a'); R(g, x, 5, 6, 1, O[2]); } P(g, 39, 5, '#bfe4ff'); }
     else { const ey = sc ? 4 : 3, eh = sc ? 2 : 3; R(g, 41, ey - 1, 8, eh + 1, O[0]); R(g, 53, ey - 1, 8, eh + 1, '#121a0e'); if (bl) { R(g, 42, ey + 1, 6, 1, O[1]); R(g, 54, ey + 1, 6, 1, O[1]); } else { const lx = wa ? 1 : sc ? 0 : 2, ly = wa ? 1 : 0; R(g, 42, ey, 6, eh - 1, '#f6d47a'); R(g, 54, ey, 6, eh - 1, '#d79a3a'); R(g, 42 + lx, ey, 3, eh - 1, '#ff9a1c'); R(g, 54 + lx, ey, 3, eh - 1, '#e8701a'); R(g, 43 + lx, ey + ly, 1, Math.max(1, eh - 1 - ly), '#150a08'); R(g, 55 + lx, ey + ly, 1, Math.max(1, eh - 1 - ly), '#150a08'); P(g, 42 + lx, ey, '#fff6d8'); } R(g, 41, ey + eh, 7, 1, O[1]); }
-    L(g, 58, -5, 56, 0, '#c98f8a'); L(g, 57, 7, 59, 12, '#c98f8a'); P(g, 59, 11, O[0]); // the scar, over the eye and down the cheek
+    L(g, 58, -5, 56, 0, '#c98f8a'); // a scar over the eye (user, 28 Dec: "Get rid of the lower scar on his face, and make the right large tooth of his gold")
     // the nose: broad and broken
     Q(g, [[48, 3], [53, 3], [55, 7], [57, 10], [54, 12], [46, 12], [43, 10], [46, 7]], O[1]); Q(g, [[48, 3], [51, 3], [52, 8], [52, 11], [46, 11], [44, 10], [47, 7]], O[3]); L(g, 48, 4, 47, 8, O[4]); P(g, 45, 9, O[4]); R(g, 45, 11, 3, 1, '#17100c'); R(g, 52, 11, 3, 1, '#17100c'); L(g, 49, 5, 52, 6, O[1]);
     // the mouth
@@ -77,8 +77,8 @@
     else if (sc) { L(g, 42, 18, 46, 15, '#17100c'); R(g, 46, 15, 8, 1, '#17100c'); L(g, 54, 15, 59, 18, '#17100c'); R(g, 45, 17, 10, 2, O[3]); R(g, 45, 19, 10, 1, O[1]); }
     else if (wa) { R(g, 44, 14, 13, 3, '#1d0a0c'); R(g, 47, 16, 6, 1, '#b04a44'); for (const x of [46, 49, 52]) P(g, x, 14, BN[2]); R(g, 44, 17, 12, 2, O[3]); R(g, 45, 19, 11, 1, O[1]); }
     else { L(g, 41, 13, 44, 16, '#17100c'); R(g, 44, 16, 11, 1, '#17100c'); L(g, 55, 16, 60, nod ? 14 : 12, '#17100c'); if (!nod) { R(g, 50, 14, 7, 2, '#1d0a0c'); for (const x of [51, 53, 55]) R(g, x, 14, 1, 2, x === 53 ? '#ffd23a' : BN[2]); } R(g, 45, 17, 10, 2, O[3]); R(g, 45, 19, 10, 1, O[1]); }
-    // the tusks, up out of the lower jaw; a gold band on one
-    { const y = lg ? 21 : 17; for (const [x, s] of [[42, -1], [57, 1]]) { Q(g, [[x - 1, y], [x + 2.6, y], [x + 1.4 + s, y - 6], [x + 0.6 + s * 1.6, y - 9]], BN[s < 0 ? 2 : 1]); L(g, x - (s < 0 ? 1 : 0), y - 1, x + s, y - 8, BN[s < 0 ? 3 : 2]); P(g, x + 2, y - 1, BN[0]); } R(g, 57, y - 3, 3, 2, '#e6ae30'); P(g, 57, y - 3, '#fff0a0'); }
+    // the tusks, up out of the lower jaw; the right one is of gold
+    { const y = lg ? 21 : 17, x = 42; Q(g, [[x - 1, y], [x + 2.6, y], [x + 0.4, y - 6], [x - 1, y - 9]], BN[2]); L(g, x - 1, y - 1, x - 1, y - 8, BN[3]); P(g, x + 2, y - 1, BN[0]); R(g, 59, y - 9, 1, 9, '#e6ae30'); P(g, 59, y - 9, '#ffe07a'); P(g, 59, y - 1, '#9a6a16'); R(g, 58, y - 6, 1, 6, '#ffe07a'); P(g, 58, y - 5, '#fffbe0'); R(g, 57, y - 3, 1, 3, '#e6ae30'); P(g, 60, y - 3, '#9a6a16'); P(g, 60, y - 2, '#9a6a16'); }
     L(g, 46, 21, 54, 21, O[1]); if (!lg) { P(g, 49, 20, O[0]); P(g, 50, 20, O[0]); }
     outline(g, 54, 48, '#0c0708'); });
 
@@ -95,14 +95,14 @@
   const elbow = (sx, sy, hx, hy, a, b, side) => { const dx = hx - sx, dy = hy - sy, d = Math.min(a + b - 0.5, Math.hypot(dx, dy) || 1), k = (a * a - b * b + d * d) / (2 * d), h = Math.sqrt(Math.max(0, a * a - k * k)), ux = dx / d, uy = dy / d; return [sx + ux * k - uy * h * side, sy + uy * k + ux * h * side]; };
   const armL = (hx, hy) => spr(`od:armL:${hx}:${hy}`, 60, 56, (g) => { g.translate(4, -14); const [ex, ey] = elbow(19, 30, hx - 4, hy, 17, 17, 1); limb(g, 19, 30, 7.6, ex, ey, 5.6, F); limb(g, ex, ey, 5.4, hx - 4, hy, 4, F); E(g, 16, 27, 4, 2.4, O[4]);
     { const mx = ex + (hx - 4 - ex) * 0.62, my = ey + (hy - ey) * 0.62, nx = ex + (hx - 4 - ex) * 0.92, ny = ey + (hy - ey) * 0.92; limb(g, mx, my, 5, nx, ny, 4.6, [LE[2], LE[3], LE[1], LE[0]]); P(g, (mx + nx) / 2, (my + ny) / 2 - 3, '#f0c070'); P(g, (mx + nx) / 2, (my + ny) / 2 + 1, '#f0c070'); } // a leather bracer
-    E(g, hx + 1, hy + 0.5, 5.6, 4.4, O[1]); E(g, hx + 0.6, hy - 0.4, 5, 3.6, O[2]); E(g, hx - 0.4, hy - 1.6, 3.4, 1.8, O[3]); for (const i of [0, 1, 2]) { R(g, hx + 4 - i * 0.6, hy - 2 + i * 2, 3, 1, O[3]); R(g, hx + 3, hy - 1 + i * 2, 3, 1, O[0]); } R(g, hx + 1, hy - 1, 2, 3, '#e6ae30'); P(g, hx + 1, hy - 1, '#fff0a0'); outline(g, 60, 56, '#0c0708'); }); // the fist, a ring on it
+    E(g, hx + 1, hy + 0.5, 6.4, 5.1, O[1]); E(g, hx + 0.6, hy - 0.4, 5.8, 4.4, O[2]); E(g, hx - 0.6, hy - 2, 3.8, 2.1, O[3]); for (const i of [0, 1, 2, 3]) { R(g, hx + (i === 0 || i === 3 ? 3 : 4), hy - 3 + i * 2, 4, 1, O[3]); if (i < 3) R(g, hx + 3, hy - 2 + i * 2, 5, 1, O[0]); } R(g, hx + 1, hy - 2, 2, 3, '#e6ae30'); P(g, hx + 1, hy - 2, '#fff0a0'); /* (user, 28 Dec: "Make it so the orcs hands are evenly sized. Choose a middle ground": both about 13 by 11) */ outline(g, 60, 56, '#0c0708'); }); // the fist, a ring on it
   // the cup: boiled leather, a bone rim; a: how far it is tipped (0 upright .. 1 mouth to the drum), the hand round it
   const armR = (hx, hy, a) => spr(`od:armR:${hx}:${hy}:${a}`, 60, 64, (g) => { g.translate(-46, 2 - 0); const [ex, ey] = elbow(84, 31, hx + 5, hy, 16, 16, -1); limb(g, 84, 33, 6.4, ex, ey, 5.2, FD); limb(g, ex, ey, 5, hx + 5, hy, 3.8, FD);
     { const mx = ex + (hx + 5 - ex) * 0.5, my = ey + (hy - ey) * 0.5; limb(g, mx, my, 4.8, ex + (hx + 5 - ex) * 0.85, ey + (hy - ey) * 0.85, 4.4, [LE[1], LE[2], LE[0], LE[0]]); }
     const th = -a * 1.95, cs = Math.cos(th), sn = Math.sin(th), W = (x, y) => [hx + x * cs - y * sn, hy + x * sn + y * cs], poly = (l, col) => Q(g, l.map(([x, y]) => W(x, y)), col);
     poly([[-7.6, -13], [7.6, -13], [5.6, 8], [-5.6, 8]], LE[1]); poly([[-7.6, -13], [0.5, -13], [0, 8], [-5.6, 8]], LE[2]); poly([[-7, -12], [-4.4, -12], [-3.4, 7], [-5, 7]], LE[3]); poly([[-5.6, 6], [5.6, 6], [5.4, 8.6], [-5.4, 8.6]], LE[0]); poly([[-7, -8], [7, -8], [6.9, -6.6], [-6.9, -6.6]], '#8a5e14'); poly([[-7, -8], [0, -8], [0, -6.6], [-6.9, -6.6]], '#e6ae30');
     poly([[-8.4, -15], [8.4, -15], [8, -11.6], [-8, -11.6]], BN[1]); poly([[-8.4, -15], [1.5, -15], [1.5, -12.6], [-8.2, -12.6]], BN[3]); { const [xa, ya] = W(-6, -14), [xb, yb] = W(6, -14); L(g, xa, ya, xb, yb, '#241310'); }
-    for (const y of [-3.8, -0.8, 2.2, 5]) { const [x0, y0] = W(1.6, y), [x1, y1] = W(-5, y + 0.4); limb(g, x0 + 3 * cs, y0 + 3 * sn, 1.4, x1, y1, 1, [O[2], O[3], O[1], O[0]]); } { const [x, y] = W(5.6, 0.8); E(g, x, y, 3.4, 5, O[1]); E(g, x - 0.8, y - 1, 2.2, 3.2, O[2]); } outline(g, 60, 64, '#0c0708'); });
+    for (const y of [-2.6, 0, 2.6, 5]) { const [x0, y0] = W(1.6, y), [x1, y1] = W(-3.6, y + 0.3); limb(g, x0 + 2.4 * cs, y0 + 2.4 * sn, 1.2, x1, y1, 0.9, [O[2], O[3], O[1], O[0]]); } { const [x, y] = W(5, 1.4); E(g, x, y, 2.9, 4.4, O[1]); E(g, x - 0.7, y - 0.9, 1.9, 2.8, O[2]); } outline(g, 60, 64, '#0c0708'); });
 
   // a die: its number on top, a sliver of its front. hot: a seven (it glows red)
   const PIP = { 1: [[4, 4]], 2: [[1, 1], [7, 7]], 3: [[1, 1], [4, 4], [7, 7]], 4: [[1, 1], [7, 1], [1, 7], [7, 7]], 5: [[1, 1], [7, 1], [4, 4], [1, 7], [7, 7]], 6: [[1, 1], [1, 4], [1, 7], [7, 1], [7, 4], [7, 7]] };
@@ -139,32 +139,32 @@
   // ---------- the scene ----------
   const SAFE = ['"Hrrgh. No seven."', '"Bah! The bones like you."', '"Grrr. Lucky fingers, warlord."', '"Hah! You sweat. I smell it."', '"Hrm. My bones are sleeping."'];
   const scene = (keep) => {
-    G.townMusic(); let phase = 'offer', n = 0, d = null, ft = 0, rt = 0, gained = 0, knock = 0; // (n: the rolls you came through; d: the dice)
-    if (keep) { ({ phase, n, d, gained } = keep); rt = 9; } // (dice in the air come down as they were going to: the roll was settled when you made it)
+    G.townMusic(); let phase = 'offer', n = 0, d = null, ft = 0, rt = 0, gained = 0, knock = 0, stake = 0, pot = 0; // (n: the rolls you came through; d: the dice; pot: what lies on the drum)
+    if (keep) { ({ phase, n, d, gained } = keep); stake = keep.stake || 10; pot = keep.pot || Math.round(10 * Math.pow(1.2, n)); /* (a game begun before v0.9.195) */ rt = 9; } // (dice in the air come down as they were going to: the roll was settled when you made it)
     const again = () => { d = roll(); phase = 'rolling'; ft = 0; knock = 0; G.Sfx.play('cardPlace', { pitch: 3 }); RN.save(); };
-    const play = () => { if (phase !== 'offer' || RN.s.money < STAKE) return; RN.s.money -= STAKE; G.Sfx.play('coin'); again(); };
-    const settle = () => { rt = 0; if (d[0] + d[1] === 7) { phase = 'lost'; gained = -STAKE; G.Sfx.play('lose'); } else { n++; phase = 'safe'; G.Sfx.play('coin'); } RN.save(); };
-    const take = () => { if (phase !== 'safe') return; const p = potOf(n); phase = 'out'; rt = 0; gained = p - STAKE; RN.s.money += p; G.Sfx.play('win'); G.Sfx.play('coin'); RN.save(); };
+    const play = () => { if (phase !== 'offer' || stakeNow() < 1) return; stake = pot = stakeNow(); RN.s.money -= stake; G.Sfx.play('coin'); again(); };
+    const settle = () => { rt = 0; if (d[0] + d[1] === 7) { phase = 'lost'; gained = -stake; G.Sfx.play('lose'); } else { n++; pot = more(pot); phase = 'safe'; G.Sfx.play('coin'); } RN.save(); };
+    const take = () => { if (phase !== 'safe') return; phase = 'out'; rt = 0; gained = pot - stake; RN.s.money += pot; G.Sfx.play('win'); G.Sfx.play('coin'); RN.save(); };
     const o = { top: '#200e0c', bot: '#0a0506',
       tick(dt) { rt += dt; if (phase !== 'rolling') return; const was = ft; ft += dt; const beat = (at) => was < at && ft >= at;
         for (let q = T.scoop + 0.06; q < T.shake; q += 0.12) if (beat(q)) G.Sfx.play('cardPlace', { pitch: 6 + (knock++ % 3) }); if (beat(T.shake)) G.Sfx.play('whoosh'); for (const q of [0.27, 0.53, 0.8]) if (beat(T.thrown + q * (T.rest - T.thrown))) G.Sfx.play('cardPlace', { pitch: 2 }); if (ft > T.end) settle(); },
       body(c, t) {
-        const F0 = frame(c, "The Orc's Dice", '#ff9a5a'), e = art('orcdice', '#0d0708'), pot = potOf(n), sum = d ? d[0] + d[1] : 0; paint(e.g, t, { phase, ft, rt, d, pot, seven: phase === 'lost' }); blitArt(c, e, F0);
+        const F0 = frame(c, "The Orc's Dice", '#ff9a5a'), e = art('orcdice', '#0d0708'), sum = d ? d[0] + d[1] : 0; paint(e.g, t, { phase, ft, rt, d, pot, seven: phase === 'lost' }); blitArt(c, e, F0);
         clipArt(c, F0, () => { glow(c, F0.ax + TORCH[0] * S, F0.ay + (TORCH[1] - 5 + F0.oy) * S, 130 + Math.sin(t * 9) * 7, 'rgba(255,150,60,A)', 0.22);
           const X = (x) => F0.ax + x * S, Y = (y) => F0.ay + (y + F0.oy) * S; if (phase === 'safe' || phase === 'rolling') { const up = phase === 'safe' && rt < 0.3 ? Math.sin((rt / 0.3) * Math.PI) * 5 : 0; G.txt(c, `$${pot}`, X(20), Y(46) - up, '#ffd23a', 14, 'center', true, true); }
           if (phase === 'safe' || phase === 'lost') G.txt(c, `${sum}`, X(80), Y(57), phase === 'lost' ? '#ff6a4a' : '#fff2d0', 18, 'center', true, true); });
         const says = (l) => { if (G.Voice) G.Voice.line('orcDice', l); }, pc = Math.round(chance() * 100);
-        if (phase === 'offer') { says('"Ha! Ten gold on the drum, warlord, and we roll the bones!"');
-          say(c, F0, 'Gorzug Bonethrower', `"Ha! Ten gold on the drum, warlord, and we roll the bones! No seven, and your pot grows by a fifth. Roll again as long as you dare. But one seven, and I take it all!" (${RN.has('dice') ? 'Loaded Dice: only ' : ''}${pc}% for a seven.) You have $${RN.s.money}.`);
-          choices(c, F0, [{ label: `Play $${STAKE}`, fn: play, disabled: RN.s.money < STAKE }, { label: 'Walk away', col: '#7a4a3a', fn: () => G.go(G.MapScene()) }]);
+        if (phase === 'offer') { const st = stakeNow(), full = st >= STAKE, l = full ? '"Ha! Twenty gold on the drum, warlord, and we roll the bones!' : st > 0 ? `"Only $${st}? Hah! Then all of it goes on the drum, warlord, and we roll the bones!` : '"No gold? Then no bones, warlord.'; says(l + '"');
+          say(c, F0, 'Gorzug Bonethrower', st > 0 ? `${l} No seven, and your pot grows by a fifth. Roll again as long as you dare. But one seven, and I take it all!" (${RN.has('dice') ? 'Loaded Dice: only ' : ''}${pc}% for a seven.)${full ? ` You have $${RN.s.money}.` : ''}` : l + '"');
+          choices(c, F0, [{ label: st > 0 ? `Play $${st}` : 'Play', fn: play, disabled: st < 1 }, { label: 'Walk away', col: '#7a4a3a', fn: () => G.go(G.MapScene()) }]);
         } else if (phase === 'rolling') say(c, F0, 'Gorzug Bonethrower', n ? `The bones rattle in his cup. $${pot} is on the drum...` : 'He sweeps your gold together. The bones rattle in his cup...');
-        else if (phase === 'safe') { const l = SAFE[(n - 1) % SAFE.length]; says(l); say(c, F0, `${d[0]} + ${d[1]} = ${sum}`, `${l} Your pot is $${pot}. Roll again and it is $${potOf(n + 1)}, or lose it all to a seven (${pc}%).`);
-          choices(c, F0, [{ label: `Roll for $${potOf(n + 1)}`, col: '#b0402a', fn: again, size: 12 }, { label: `Take $${pot}`, fn: take }]);
-        } else if (phase === 'lost') { says('"HAR HAR HAR! Seven! All mine!"'); say(c, F0, 'Seven! You lose...', `${d[0]} + ${d[1]} = 7. "HAR HAR HAR! All mine!" He rakes in ${n ? `the whole pot, $${pot} of it` : `your $${STAKE}`}.`, '#ff9a8a'); onward(c, F0, 'Leave his tent'); }
-        else { says('"Hmph. Smart. Smart is boring."'); say(c, F0, `You walk off with $${gained + STAKE}`, `"Hmph. Smart. Smart is boring." He shoves the gold across the drum. ${gained > 0 ? `You are $${gained} up.` : ''}`, '#9affb0'); onward(c, F0, 'Leave his tent'); }
+        else if (phase === 'safe') { const l = SAFE[(n - 1) % SAFE.length]; says(l); say(c, F0, `${d[0]} + ${d[1]} = ${sum}`, `${l} Your pot is $${pot}. Roll again and it is $${more(pot)}, or lose it all to a seven (${pc}%).`);
+          choices(c, F0, [{ label: `Roll for $${more(pot)}`, col: '#b0402a', fn: again, size: 12 }, { label: `Take $${pot}`, fn: take }]);
+        } else if (phase === 'lost') { says('"HAR HAR HAR! Seven! All mine!"'); say(c, F0, 'Seven! You lose...', `${d[0]} + ${d[1]} = 7. "HAR HAR HAR! All mine!" He rakes in ${n ? `the whole pot, $${pot} of it` : `your $${stake}`}.`, '#ff9a8a'); onward(c, F0, 'Leave his tent'); }
+        else { says('"Hmph. Smart. Smart is boring."'); say(c, F0, `You walk off with $${pot}`, `"Hmph. Smart. Smart is boring." He shoves the gold across the drum. ${gained > 0 ? `You are $${gained} up.` : ''}`, '#9affb0'); onward(c, F0, 'Leave his tent'); }
       } };
-    const sc = mkScene(o); sc._dbg = () => ({ phase, n, d, pot: potOf(n), gained }); sc._roll = again; sc._play = play; sc._take = take; sc.evState = () => ({ phase, n, d, gained }); return sc;
+    const sc = mkScene(o); sc._dbg = () => ({ phase, n, d, pot, stake, gained }); sc._roll = again; sc._play = play; sc._take = take; sc.evState = () => ({ phase, n, d, gained, stake, pot }); return sc;
   };
   G.OrcDiceScene = scene;
-  G.addEvent({ id: 'orcdice', name: "The Orc's Dice", weight: 8, kind: 'risky', ok: () => RN.s.money >= STAKE, scene });
+  G.addEvent({ id: 'orcdice', name: "The Orc's Dice", weight: 8, kind: 'risky', ok: () => RN.s.money > 0, scene });
 })();

@@ -415,15 +415,17 @@
   };
 
   // ---- the wandering healer (good): a blessing for the next battle ----
+  // her blessing (user, 28 Dec: "gives you an extra 50% of the current stats she gives, as she isnt very appealing currently", then "Make it 25% attack": it was +15% attack and +10 armor)
+  const BLESS = { atk: 25, armor: 15 }, blessing = `+${BLESS.atk}% attack and +${BLESS.armor} armor`;
   const healer = choiceEvent({ key: 'healer', title: 'The Wandering Healer', col: '#9affb0', sky: '#5a8ac8', top: '#14202a', bot: '#080c10', who: 'Sister Maren',
-    text: () => `"Your soldiers look weary. For a few coins I'll bless them before their next fight." (+15% attack and +10 armor for your next battle) You have $${RN.s.money}.`,
+    text: () => `"Your soldiers look weary. For a few coins I'll bless them before their next fight." (${blessing} for your next battle) You have $${RN.s.money}.`,
     art: (g, t, x, res) => { if (G.ArtA) return G.ArtA.healer.art(g, t, x, res); sky(g, AW, 64, ['#5a8ac8', '#79a2d6', '#9abde0', '#c0d8e8'], 34); for (let i = 0; i < 4; i++) ell(g, 10 + i * 26, -4 + (i % 2) * 6, 7, 2, '#e8f0f8');
       pines(g, AW, 36, '#2a5a3a', 31, 12); ground(g, AW, 64, 37, '#4a7a3a', '#5e9048'); poly(g, [[30, 64], [44, 37], [56, 37], [70, 64]], '#9a8462'); poly(g, [[38, 64], [47, 37], [53, 37], [62, 64]], '#ab9470');
       if (G.EventArt) G.EventArt.healer(g, t); else person(g, 66, 58, { skin: '#f0d0b0', robe: '#e8e4d8', robeD: '#c8c2b0', hood: '#3a7a4a' });
       for (let i = 0; i < 5; i++) { const ph = (t * 0.6 + i * 0.2) % 1; px(g, 75 + Math.sin(t * 2 + i * 1.7) * 6 * ph, 15 - ph * 14, ph < 0.5 ? '#fff6c0' : '#b8f0c0'); } }, // motes rising from her lantern
     light: (c, L, t, x, res) => G.ArtA ? G.ArtA.healer.light(c, L, t, x, res) : glow(c, L.ax + 75 * S, L.ay + (16 + L.oy) * S, 60 + Math.sin(t * 4) * 4, 'rgba(255,230,150,A)', 0.25),
-    options: () => [{ label: 'Bless us  $8', disabled: RN.s.money < 8, act: () => { if (RN.s.money < 8) return null; RN.s.money -= 8; RN.s.nextBattle = { atkMul: 1.15, armorAdd: 10, why: 'Blessed! +15% attack, +10 armor' }; G.Sfx.play('heal');
-      return { head: 'Blessed', msg: 'A warm light settles over your army. Your next battle: +15% attack and +10 armor.', good: true }; } },
+    options: () => [{ label: 'Bless us  $8', disabled: RN.s.money < 8, act: () => { if (RN.s.money < 8) return null; RN.s.money -= 8; RN.s.nextBattle = { atkMul: 1 + BLESS.atk / 100, armorAdd: BLESS.armor, why: `Blessed! +${BLESS.atk}% attack, +${BLESS.armor} armor` }; G.Sfx.play('heal');
+      return { head: 'Blessed', msg: `A warm light settles over your army. Your next battle: ${blessing}.`, good: true }; } },
       { label: 'No thanks', col: '#7a4a3a', act: () => ({ head: 'You move on', msg: 'She smiles and wishes you luck on the road.' }) }] });
 
   // ---- the cursed shrine (risky): a relic, but your army starts the next battle hurt ----

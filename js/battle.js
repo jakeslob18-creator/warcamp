@@ -1078,7 +1078,8 @@ G.Battle = function (cfg) {
     }
     const melee = !rngd(u) && u.alt < 6;
     let best = null, bd = 1e9;
-    for (const v of es) { let d = dist(u, v); if (melee && flying(v)) d = d * 1.8 + 60; if (d < bd) { bd = d; best = v; } }
+    const hot = melee && wary(u); if (hot) heatMap();
+    for (const v of es) { let d = dist(u, v); if (melee && flying(v)) d = d * 1.8 + 60; if (hot && d > 40) { d += Math.min(90, heatAlong(u.x, u.y, v.x, v.y) * 0.4); if (v === u.tgt) d *= 0.75; } /* (a foe behind a fire is farther off than it looks; and on its way round one it stays with the foe it set out for) */ if (d < bd) { bd = d; best = v; } }
     return best;
   }
   // melee closing in, with hysteresis: a target that keeps backing off (a kiting archer) would otherwise make the chaser
@@ -1127,32 +1128,56 @@ G.Battle = function (cfg) {
     u.pend = null; moveTo(u, u.x + Math.cos(a) * 24, u.y + Math.sin(a) * 24, 1.08, dt); return true;
   }
   // ---------- burning ground ----------
-  // Whoever walks looks where it goes: with flames ahead it bends its way round them, the nearer side first, and keeps to that side.
-  // It never costs the fight: blade to blade nobody cares (nor with the last steps to a foe still to go), a foe standing in the flames is
-  // fought there, and one who has been walking round a fire for G.FIREWISE.patience seconds runs through. The fireproof just walk on.
-  G.FIREWISE = G.FIREWISE || { off: false, patience: 2.4, rush: 1.6, near: 14, resist: 0.65 };
+  // Whoever walks looks where it goes. With flames or lava between it and its foe it works out the whole way round once, on a coarse map of what burns, and walks it: from corner to corner in straight lines, and it stays
+  // with that way until the foe has moved off or the fire has changed. Where the way round is too long (FIRE and LAVA: what a pixel of them is worth in pixels of walking) it goes straight through, without a second thought.
+  // (user, 28 Dec: "Ensure units don't get confused when they have to try to avoid a hazard on the ground while also pursuing an enemy": until v0.9.194 it only felt its way along, a few steps ahead: it set out on one side,
+  // thought better of it and came back, and ran through in the end out of impatience.) Blade to blade nobody cares, and the fireproof just walk on.
+  G.FIREWISE = Object.assign({ off: false, near: 14, resist: 0.65, fire: 5, lava: 10, edge: 0.9, again: 0.9, turn: 11 }, G.FIREWISE);
   const hotAt = (x, y) => (T.fireAt(x, y) || (T.lava && T.isLava(x, y)) ? 1 : T.fireAt(x + 5, y) || T.fireAt(x - 5, y) || T.fireAt(x, y + 4) || T.fireAt(x, y - 4) ? 0.35 : 0); // (1: in the flames, 0.35: they lick at its feet)
   const wary = (u) => !G.FIREWISE.off && T.fireAt && T.burningCount && (T.lava || T.burningCount() > 0) && u.alt < 4 && !(u.z > 1) && !u.channel && !u.def.holeFight && resistOf(u, 'fire') < G.FIREWISE.resist;
-  const BENDS = [0.35, 0.75, 1.15, 1.55, 1.95, 2.4];
-  // the heading to take instead of (ux, uy) toward a place d away: null: straight on, 0: wait a moment, else [x, y]
-  function aroundFire(u, ux, uy, d, dt) {
-    const W = G.FIREWISE, F = u._fz || (u._fz = { off: 0, n: 0, tired: 0, go: 0, runs: 0, side: 0, st: -9 }), t = u.tgt; if (B.time < F.go) return null;
-    if (B.time >= F.n) { F.n = B.time + 0.1; F.wait = false;
-      const foe = t && t.alive && t.team !== u.team, gap = foe && !rngd(u) ? reachDist(u, t) - u.range - u.rad - t.rad : 1e9; if (gap < W.near) { F.off = 0; F.tired = 0; return null; } // (as good as at blows)
-      const L = Math.min(d + 2, Math.max(28, Math.min(52, u.speed * 0.95))), x1 = maxX(u), y0 = yTopOf(u), here = hotAt(u.x, u.y) >= 1;
-      const cost = (a) => { const ca = Math.cos(a), sa = Math.sin(a), hx = ux * ca - uy * sa, hy = ux * sa + uy * ca; let c = 0; for (let q = 4; q <= L; q += 4) { const x = u.x + hx * q, y = u.y + hy * q; if (x < X0 || x > x1 || y < y0 || y > Y1) { c += 0.8; continue; } c += hotAt(x, y) * (1.25 - 0.6 * q / L); } return c; };
-      const c0 = cost(0); if (c0 < 0.5) F.off = 0;
-      else if (d < 44 && hotAt(u.x + ux * d, u.y + uy * d) >= 1 && !here) { if (gap < 60) { F.off = 0; F.tired = 0; return null; } F.off = 0; F.wait = !rngd(u) || !foe; } // (where it wants to be is on fire: to a foe it goes in, for anything else it waits till that burns down)
-      else { let best = c0 * 3, off = 0; const keep = B.time - F.st < 1.2 ? F.side : 0, lim = u._flee ? 1.2 : 9; for (const b of BENDS) { if (b > lim) break; for (const sd of [1, -1]) { const c = cost(b * sd) * 3 + b * 1.1 + (keep && sd !== keep ? 1.6 : 0); if (c < best - 0.05) { best = c; off = b * sd; } } } F.off = off; if (off) { F.side = Math.sign(off); F.st = B.time; } } }
-    if (F.wait || Math.abs(F.off) > 0.5) { F.tired += dt; if (F.tired > W.patience / (1 + F.runs * 0.5)) { F.runs++; F.tired = 0; F.go = B.time + W.rush; F.off = 0; F.wait = false; return null; } } else F.tired = Math.max(0, F.tired - dt * 0.4);
-    if (F.wait) return 0; if (!F.off) return null; const ca = Math.cos(F.off), sa = Math.sin(F.off); return [ux * ca - uy * sa, ux * sa + uy * ca];
+  // the map of what burns: a cell of 8 px each, how hot it is (0: not at all), looked at again every 0.15 s
+  const HC = 8, HW = Math.ceil(T.W / HC), HH = Math.ceil(T.H / HC), HEAT = new Float32Array(HW * HH), HG = new Float32Array(HW * HH), HF = new Int32Array(HW * HH), HS = new Int32Array(HW * HH); let heatT = -9, routeN = 0, routeAt = -1, planned = 0;
+  function heatMap() { if (B.time - heatT < 0.15 && B.time >= heatT) return; heatT = B.time; const W = G.FIREWISE; HEAT.fill(0); let any = false;
+    for (let y = 0; y < HH; y++) for (let x = 0; x < HW; x++) { let q = 0; for (let k = 0; k < 4; k++) { const px = x * HC + 2 + (k & 1) * 4, py = y * HC + 2 + (k >> 1) * 4; if (T.lava && T.isLava(px, py)) q += W.lava; else if (T.fireAt(px, py)) q += W.fire; } if (q) { HEAT[y * HW + x] = q / 4; any = true; } }
+    if (any) for (let y = 0; y < HH; y++) for (let x = 0; x < HW; x++) { const i = y * HW + x; if (HEAT[i]) continue; if ((x && HEAT[i - 1] > 1) || (x < HW - 1 && HEAT[i + 1] > 1) || (y && HEAT[i - HW] > 1) || (y < HH - 1 && HEAT[i + HW] > 1)) HEAT[i] = W.edge; } }
+  const heatOf = (x, y) => { const cx = (x / HC) | 0, cy = (y / HC) | 0; return cx < 0 || cy < 0 || cx >= HW || cy >= HH ? 0 : HEAT[cy * HW + cx]; };
+  const heatAlong = (x0, y0, x1, y1) => { const l = Math.hypot(x1 - x0, y1 - y0), n = Math.max(1, Math.ceil(l / 5)); let h = 0; for (let k = 1; k <= n; k++) h += heatOf(x0 + (x1 - x0) * k / n, y0 + (y1 - y0) * k / n); return h * l / n; };
+  const heap = []; // (cells still to look at, the best first: [how far it would be this way, cell])
+  const heapPut = (f, c) => { let i = heap.length; heap.push([f, c]); while (i) { const p = (i - 1) >> 1; if (heap[p][0] <= heap[i][0]) break; const q = heap[p]; heap[p] = heap[i]; heap[i] = q; i = p; } };
+  const heapTake = () => { const top = heap[0], last = heap.pop(); if (heap.length) { heap[0] = last; let i = 0; for (;;) { let c = i * 2 + 1; if (c >= heap.length) break; if (c + 1 < heap.length && heap[c + 1][0] < heap[c][0]) c++; if (heap[i][0] <= heap[c][0]) break; const q = heap[i]; heap[i] = heap[c]; heap[c] = q; i = c; } } return top; };
+  // the best way for u to a place within r of (gx, gy): its corners, the last one the end. (hx, hy): the way it is walking now: turning back costs a little, so it doesn't for nothing
+  function findWay(u, gx, gy, r, hx, hy) {
+    const x1 = maxX(u), y0 = yTopOf(u), cx0 = Math.ceil((X0 - 4) / HC), cx1 = Math.min(HW - 1, Math.floor(x1 / HC)), cy0 = Math.max(0, Math.floor(y0 / HC)), cy1 = Math.min(HH - 1, Math.floor(Y1 / HC)), cl = (v, a, b) => Math.max(a, Math.min(b, v));
+    const s = cl((u.y / HC) | 0, cy0, cy1) * HW + cl((u.x / HC) | 0, Math.max(0, cx0), cx1), run = ++routeN, h = (c) => Math.max(0, Math.hypot((c % HW) * HC + 4 - gx, ((c / HW) | 0) * HC + 4 - gy) - r); heap.length = 0; HG[s] = 0; HF[s] = -1; HS[s] = run; heapPut(h(s), s); let end = -1, seen = 0;
+    while (heap.length) { const [f, c] = heapTake(), hc = h(c); if (f > HG[c] + hc + 0.01) continue; if (hc <= 0.01 || (r < HC && hc < HC * 0.75)) { end = c; break; } if (++seen > 2600) break; const x = c % HW, y = (c / HW) | 0;
+      for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) { if (!dx && !dy) continue; const nx = x + dx, ny = y + dy; if (nx < cx0 || nx > cx1 || ny < cy0 || ny > cy1) continue; const n = ny * HW + nx, l = dx && dy ? HC * 1.414 : HC; let g = HG[c] + l * (1 + (HEAT[c] + HEAT[n]) / 2); if (c === s && (hx || hy)) g += G.FIREWISE.turn * (1 - (dx * hx + dy * hy) / (dx && dy ? 1.414 : 1)); if (HS[n] !== run || g < HG[n] - 0.01) { HS[n] = run; HG[n] = g; HF[n] = c; heapPut(g + h(n), n); } } }
+    if (end < 0) return null; const P = []; for (let c = end; c !== s && c >= 0; c = HF[c]) P.push([(c % HW) * HC + 4, ((c / HW) | 0) * HC + 4]); P.reverse(); return P; }
+  const BENDS = [0.35, 0.75, 1.15, 1.55];
+  // the heading to take instead of (ux, uy) toward a place d away: null: straight on, 0: stay here, else [x, y]
+  function aroundFire(u, ux, uy, d) {
+    const W = G.FIREWISE, F = u._fz || (u._fz = { n: 0, dir: null, way: null, at: -9, gx: 0, gy: 0, ha: -9, hx: 0, hy: 0, side: 0, st: -9 }), t = u.tgt; if (B.time < F.n) return F.dir; F.n = B.time + 0.1; heatMap();
+    const px = u.x + ux * d, py = u.y + uy * d, foe = t && t.alive && t.team !== u.team, reach = foe ? u.range + u.rad + t.rad : 0, after = foe && Math.hypot(px - t.x, py - t.y) < 16, gap = foe && !rngd(u) ? reachDist(u, t) - reach : 1e9;
+    if (gap < W.near) { F.way = null; return (F.dir = null); } // (as good as at blows)
+    if (!after && d < 34) { // a few steps only (giving ground, weaving): it looks a little ahead, bends, and rather stays than step into the fire
+      F.way = null; const L = Math.max(16, Math.min(34, u.speed * 0.6)), x1 = maxX(u), y0 = yTopOf(u), cost = (a) => { const ca = Math.cos(a), sa = Math.sin(a), hx = ux * ca - uy * sa, hy = ux * sa + uy * ca; let c = 0; for (let q = 4; q <= L; q += 4) { const x = u.x + hx * q, y = u.y + hy * q; if (x < X0 || x > x1 || y < y0 || y > Y1) { c += 0.5; continue; } c += hotAt(x, y) * (1.25 - 0.6 * q / L); } return c; };
+      const c0 = cost(0); if (c0 < 0.5) return (F.dir = null); let best = c0, off = 0; const keep = B.time - F.st < 1.2 ? F.side : 0; for (const b of BENDS) for (const sd of [1, -1]) { const c = cost(b * sd) + b * 0.35 + (keep && sd !== keep ? 0.6 : 0); if (c < best - 0.05) { best = c; off = b * sd; } }
+      if (!off || best > 1.6) return (F.dir = hotAt(u.x, u.y) >= 1 ? null : 0); F.side = Math.sign(off); F.st = B.time; const ca = Math.cos(off), sa = Math.sin(off); return (F.dir = [ux * ca - uy * sa, ux * sa + uy * ca]); }
+    const r = after ? Math.max(6, reach * (rngd(u) ? 0.86 : 0.9)) : 5, to = Math.max(0, d - r), ex = u.x + ux * to, ey = u.y + uy * to; if (to < 2 || heatAlong(u.x, u.y, ex, ey) < 6) { F.way = null; return (F.dir = null); } // (nothing in the way)
+    let P = F.way; const moved = Math.hypot(px - F.gx, py - F.gy); if (routeAt !== B.time) { routeAt = B.time; planned = 0; }
+    const leg = P && P.length ? heatAlong(u.x, u.y, P[0][0], P[0][1]) : 0;
+    if (!P || !P.length || moved > 26 || (B.time - F.at > W.again && moved > 6) || leg > (F.heat || 0) + 14) { if (planned < 3) { planned++; const live = B.time - F.ha < 0.6; P = findWay(u, px, py, r, live ? F.hx : 0, live ? F.hy : 0); F.way = P; F.at = B.time; F.gx = px; F.gy = py; F.heat = 0; } else if (!P || !P.length) return (F.dir = null); }
+    if (!P || !P.length) return (F.dir = null);
+    // the farthest corner it can walk to in a straight line without its getting any hotter than the way itself
+    let k = 0, base = heatAlong(u.x, u.y, P[0][0], P[0][1]), sum = base; for (let i = 1; i < P.length; i++) { sum += heatAlong(P[i - 1][0], P[i - 1][1], P[i][0], P[i][1]); if (i < 40 && heatAlong(u.x, u.y, P[i][0], P[i][1]) <= sum + 3) { k = i; base = sum; } } if (k) P.splice(0, k); F.heat = base;
+    let dx = P[0][0] - u.x, dy = P[0][1] - u.y, l = Math.hypot(dx, dy); if (l < 5 && P.length > 1) { P.shift(); dx = P[0][0] - u.x; dy = P[0][1] - u.y; l = Math.hypot(dx, dy); } if (l < 1.5) { F.way = null; return (F.dir = null); }
+    F.hx = dx / l; F.hy = dy / l; F.ha = B.time; return (F.dir = [F.hx, F.hy]);
   }
   // standing in the flames with nobody at its throat: a few steps to the nearest ground that doesn't burn (a shooter keeps shooting as it goes)
   function leaveFire(u, t, reach, dt) {
     if (!wary(u) || u.pin) return false; let o = u._fo;
     if (!T.fireAt(u.x, u.y) && !(T.lava && T.isLava(u.x, u.y)) && !(o && B.time < o.t)) return false;
     if (!o || B.time >= o.t) { o = null; const x1 = maxX(u), y0 = yTopOf(u), a0 = t ? Math.atan2(u.y - t.y, u.x - t.x) : 0;
-      for (const q of [9, 15, 22, 30, 40]) { let best = 1e9; for (let k = 0; k < 12; k++) { const a = a0 + (k >> 1) * (k & 1 ? -1 : 1) * Math.PI / 6 + (k === 11 ? Math.PI : 0), x = u.x + Math.cos(a) * q, y = u.y + Math.sin(a) * q; if (x < X0 || x > x1 || y < y0 || y > Y1 || hotAt(x, y)) continue; const far = t ? Math.max(0, Math.hypot(t.x - x, t.y - y) - reach * 0.95) : 0, sc = far * 0.2 + k * 0.05; if (sc < best) { best = sc; o = [x, y]; } } if (o) break; }
+      for (const q of [9, 15, 22, 30, 40]) { let best = 1e9; for (let k = 0; k < 12; k++) { const a = a0 + (k >> 1) * (k & 1 ? -1 : 1) * Math.PI / 6 + (k === 11 ? Math.PI : 0), x = u.x + Math.cos(a) * q, y = u.y + Math.sin(a) * q; if (x < X0 || x > x1 || y < y0 || y > Y1 || hotAt(x, y)) continue; const far = t ? Math.max(0, Math.hypot(t.x - x, t.y - y) - reach * 0.95) : 0, sc = far * 0.6 + k * 0.05; if (sc < best) { best = sc; o = [x, y]; } } if (o) break; }
       if (!o) { u._fo = null; return false; } o = u._fo = { x: o[0], y: o[1], t: B.time + 0.6 }; }
     if (Math.hypot(o.x - u.x, o.y - u.y) < 2.5) { u._fo = null; return false; }
     moveTo(u, o.x, o.y, rngd(u) ? 0.8 : 1, dt, true); if (t) faceTo(u, t.x); return true;
@@ -1161,7 +1186,7 @@ G.Battle = function (cfg) {
     if (u.pin) { faceTo(u, px); return; } // (rooted where it stands)
     let dx = px - u.x, dy = py - u.y; const d = Math.hypot(dx, dy), dx0 = dx;
     if (d < 1) return;
-    if (!blind && d > 3 && wary(u)) { const w = aroundFire(u, dx / d, dy / d, d, dt); if (w === 0) { faceTo(u, px); return; } if (w) { dx = w[0] * d; dy = w[1] * d; } }
+    if (!blind && d > 3 && wary(u)) { const w = aroundFire(u, dx / d, dy / d, d); if (w === 0) { faceTo(u, px); return; } if (w) { dx = w[0] * d; dy = w[1] * d; } }
     const s = u.speed * mul * buff(u, 'spd') * slowed(u) * (T.isWater(u.x, u.y) && u.alt < 4 ? 0.6 : 1) * (u.alt > 6 && u.spr.fly && G.flapSurge ? G.flapSurge(u) : 1) * (u.tk && u.aloft ? 1.7 : 1) * (u._rush > B.time ? 1.5 : 1) * dt; // (_rush: its ability ready and its mark out of reach, function charged; a take-off is a leap forward as well as up); flyers surge with each downstroke
     u.x += (dx / d) * Math.min(s, d); u.y += (dy / d) * Math.min(s, d); u.moving = true;
     if (Math.abs(dx0) > 2) u.face = Math.sign(dx0);

@@ -1496,6 +1496,11 @@ A place just taken is greyed out under its flag on the map, a beaten boss too. G
 ## v0.9.194
 - The Orc's Dice: Gorzug holds his arm still and rocks the cup in his hand, and the dice are a little smaller.
 
+## v0.9.195
+- The Orc's Dice: you play for $20, or for all you have if that is less, and every win makes the pot 1.2 times what it was, rounded up. Gorzug's hands are the same size, the scar on his cheek is gone and his right tusk is of gold.
+- Units that go after a foe with fire or lava in between work out the whole way round and keep to it: no more turning back halfway or stepping to and fro.
+- The Wandering Healer's blessing is half as strong again and more: +25 % attack and +15 armor for your next battle (was +15 % and +10), for the same $8.
+
 ## Next up / ideas
 - More spells and relics, and more map events
 - Real boss fights for each stage and the demon lord
