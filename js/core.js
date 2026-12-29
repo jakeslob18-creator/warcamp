@@ -6,7 +6,7 @@ G.FONT_H = '"Camp Pixel Bold", "Cinzel", Georgia, serif';                       
 // ---------- canvas + crisp scaling (integer device-pixel scale, pixel art stays sharp, text stays crisp) ----------
 G.initScreen = (cv) => {
   const touch = !!(window.matchMedia && matchMedia('(pointer: coarse)').matches);
-  G.cv = cv; G.ctx = cv.getContext('2d', touch ? { alpha: false } : undefined); // (nothing shines through it: a phone then needn't blend the whole picture into the page, 120 times a second. On a computer letters could get coloured edges that way)
+  G.cv = cv; G.ctx = cv.getContext('2d'); // (never { alpha: false }: in light graphics the packs lie on a canvas beneath and are seen through a hole in this one, js/cards.js G.fine. Opaque, as on phones in v0.9.200 and 201, they were black)
   let last = '', applied = null;
   const fit = (force) => {
     let dpr = window.devicePixelRatio || 1; const vw = window.innerWidth, vh = window.innerHeight, key = vw + 'x' + vh + '@' + dpr + (G.LOW ? 'L' + G.LOW : '');

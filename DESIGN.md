@@ -1522,6 +1522,9 @@ A place just taken is greyed out under its flag on the map, a beaten boss too. G
 ## v0.9.201
 - New in the settings on phones and tablets: Battery saver. It is off until you switch it on; then fights and everything else run at 60 pictures a second at most, and at 30 where the game only waits for you
 
+## v0.9.202
+- Fixed: on phones and tablets with light graphics, card packs were black (since v0.9.200)
+
 ## Next up / ideas
 - More spells and relics, and more map events
 - Real boss fights for each stage and the demon lord
