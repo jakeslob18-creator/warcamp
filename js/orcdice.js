@@ -108,10 +108,20 @@
   const PIP = { 1: [[4, 4]], 2: [[1, 1], [7, 7]], 3: [[1, 1], [4, 4], [7, 7]], 4: [[1, 1], [7, 1], [1, 7], [7, 7]], 5: [[1, 1], [7, 1], [4, 4], [1, 7], [7, 7]], 6: [[1, 1], [1, 4], [1, 7], [7, 1], [7, 4], [7, 7]] };
   const die = (n, hot) => spr(`od:die:${n}:${hot ? 1 : 0}`, 12, 15, (g) => { const A = hot ? ['#7a1512', '#d23a26', '#ff7a52', '#ffd0a8'] : ['#8a7650', '#c4b084', '#f0e4c0', '#fffbe8']; R(g, 1, 0, 10, 15, '#160b0a'); R(g, 0, 1, 12, 13, '#160b0a'); R(g, 1, 1, 10, 9, A[2]); R(g, 1, 1, 10, 1, A[3]); R(g, 1, 1, 1, 9, A[3]); R(g, 1, 10, 10, 4, A[1]); R(g, 1, 10, 10, 1, A[3]); R(g, 8, 11, 3, 3, A[0]); R(g, 1, 13, 10, 1, A[0]);
     for (const [x, y] of PIP[n]) R(g, 1 + x, 1 + y, 2, 2, hot ? '#fff6d8' : '#2a1010'); }); // (user, 28 Dec: "size down the dice a small amount": 12 x 15, they were 14 x 17)
-  const tumbling = (g, x, y, a, n) => { const cs = Math.cos(a), sn = Math.sin(a), W = (u, v) => [x + (u * cs - v * sn), y + (u * sn + v * cs) * 0.9], sq = (r, dy, col) => Q(g, [[-r, -r], [r, -r], [r, r], [-r, r]].map(([u, v]) => { const p = W(u, v); return [p[0], p[1] + dy]; }), col); sq(6, 1.5, '#160b0a'); sq(6, 0, '#160b0a'); sq(5, 1.5, '#a8925e'); sq(5, 0, '#f0e4c0'); for (const [u, v] of PIP[n]) { const p = W((u - 4) * 0.9, (v - 4) * 0.9); R(g, p[0] - 1, p[1] - 1, 2, 2, '#2a1010'); } };
+  // a die on its way, (x, y) the middle of its top, turned by a: the same block as the die at rest, so it comes to rest without a jump. cut: [x, y, dx, dy] a point in the mouth of the cup and the way out of it: nothing on the inner side of that shows
+  // (user, 28 Dec: "Ensure the dice coming out of the cup doesn't look like theyre clipping through it weird at all and looks smooth")
+  const past = (pts, c) => { if (!c) return pts; const d = (p) => (p[0] - c[0]) * c[2] + (p[1] - c[1]) * c[3], out = []; pts.forEach((p, i) => { const q = pts[(i + 1) % pts.length], a = d(p), b = d(q); if (a >= 0) out.push(p); if ((a >= 0) !== (b >= 0)) { const k = a / (a - b); out.push([p[0] + (q[0] - p[0]) * k, p[1] + (q[1] - p[1]) * k]); } }); return out; };
+  const tumbling = (g, x, y, a, n, cut) => { const cs = Math.cos(a), sn = Math.sin(a), W = (u, v) => [x + (u * cs - v * sn), y + (u * sn + v * cs) * 0.92], sq = (r, dy, col) => { const l = past([[-r, -r], [r, -r], [r, r], [-r, r]].map(([u, v]) => { const q = W(u, v); return [q[0], q[1] + dy]; }), cut); if (l.length > 2) Q(g, l, col); };
+    for (let k = 5; k >= 0; k--) sq(6, k, '#160b0a'); for (let k = 4; k >= 1; k--) sq(5, k, k === 4 ? '#8a7650' : '#c4b084'); sq(5, 0, '#f0e4c0'); for (const [u, v] of PIP[n]) { const q = W((u - 3.5) * 0.95, (v - 3.5) * 0.95); if (!cut || (q[0] - cut[0]) * cut[2] + (q[1] - cut[1]) * cut[3] > 0.5) R(g, q[0] - 1, q[1] - 1, 2, 2, '#2a1010'); } };
 
   // when things happen in a roll (seconds): the dice go into the cup, he shakes it, throws, they come to rest, everybody has read them
-  const T = { scoop: 0.24, shake: 0.84, thrown: 0.94, rest: 1.56, end: 1.8 }, AT = [[45, 54], [60, 53]], REST = [83, 42];
+  const T = { scoop: 0.24, shake: 0.84, thrown: 0.98, back: 1.3, rest: 1.68, end: 1.9 }, AT = [[42, 54], [57, 53]], REST = [83, 42], POUR = [81, 34], ease = (k) => { k = Math.max(0, Math.min(1, k)); return k * k * (3 - 2 * k); };
+  const cupAt = (ft) => { // where the hand with the cup is in a roll, and how far it is tipped: up, held still while the cup rocks in it, over in one move, and back out of the way once the dice are out
+    if (ft < T.shake) { const e = ease(ft / T.scoop), q = (ft - T.scoop) / (T.shake - T.scoop), w = q > 0 ? Math.sin(q * Math.PI * 5) : 0; return [REST[0] - 7 * e, REST[1] - 8 * e + (w > 0.6 ? 1 : 0), Math.round(w * 2) * 0.045]; } /* (user, 28 Dec: "Make the orc's arm not shake so viciously, but have him shake the cup a little instead") */
+    if (ft < T.back) { const e = ease((ft - T.shake) / (T.thrown - T.shake)); return [76 + (POUR[0] - 76) * e, 34 + (POUR[1] - 34) * e, Math.round(e * 10) / 10]; }
+    const e = ease((ft - T.back) / 0.34); return [POUR[0] + (REST[0] - POUR[0]) * e, POUR[1] + (REST[1] - POUR[1]) * e, Math.round((1 - e) * 10) / 10]; };
+  const OUTWARD = [Math.sin(-1.95), -Math.cos(-1.95)], MOUTH = [POUR[0] + OUTWARD[0] * 13.4, POUR[1] + OUTWARD[1] * 13.4]; // (the mouth of the cup when it is tipped, and the way out)
+  const fall = (u) => (u < 0.4 ? 1 - (u / 0.4) ** 2 : u < 0.72 ? 0.42 * Math.sin(((u - 0.4) / 0.32) * Math.PI) : u < 0.9 ? 0.12 * Math.sin(((u - 0.72) / 0.18) * Math.PI) : 0); // how high it is over the drum: out of the cup, a hop and a little one
   const coins = (g, n, x, y) => { const m = Math.min(28, 6 + Math.round((n - 10) * 0.28)), base = Math.ceil((Math.sqrt(8 * m + 1) - 1) / 2); let left = m; // (a heap: each row stands on the one under it)
     E(g, x + 1, y + 1.4, base * 2.1 + 2, 1.6, '#7a5230'); for (let row = 0; row < base && left > 0; row++) { const w = Math.min(left, base - row); left -= w; for (let k = 0; k < w; k++) { const i = row * 11 + k, cx = Math.round(x + (k - (w - 1) / 2) * 4), cy = y - row * 2 + (hash(i + 7) > 0.6 ? 1 : 0); R(g, cx - 2, cy - 1, 5, 3, '#4a2a0c'); R(g, cx - 1, cy - 1, 3, 2, i % 4 === 3 ? '#c8861e' : '#e8ae2a'); R(g, cx - 1, cy - 1, 2, 1, hash(i) > 0.3 ? '#ffdc5a' : '#fff4bc'); } } };
   // st: { phase, ft (seconds into the roll), rt (seconds since it came out), d: [a, b], pot, seven }
@@ -119,7 +129,7 @@
     const br = Math.sin(t * 1.7) > 0.5 ? 1 : 0, ha = lost ? (Math.sin(rt * 17) > 0 ? 1 : 0) : 0, blink = (t * 0.27) % 1 > 0.965;
     put(g, tent()); flame(g, t); put(g, body(), 0, br);
     const pose = lost ? 'laugh' : rolling ? 'watch' : safe && rt < 2.6 ? 'scowl' : out ? 'nod' : 'grin';
-    g.drawImage(head(pose, blink && !lost), 23, -18 + br - ha + (rolling && ft < T.shake ? -1 : 0) + (lost ? -1 : 0));
+    g.drawImage(head(pose, blink && !lost), 23, -18 + br - ha + (rolling && ft > T.scoop && ft < T.shake ? -1 : 0) + (lost ? -1 : 0));
     put(g, drum());
     // the near arm: his fist by the pot; it hammers on the drum when he wins, pushes gold over when he must pay
     let hx = 27, hy = 48; if (lost) { const u = rt % 0.42; if (rt < 1.26) hy = 48 - Math.round(Math.sin(Math.min(1, u / 0.42) * Math.PI) * 9); else { const v = Math.min(1, (rt - 1.26) / 0.5); hx = Math.round(38 - 11 * v); hy = 51; } } else if (safe && rt < 0.7) hx = 27 + Math.round(Math.sin((rt / 0.7) * Math.PI) * 5); else if (out) hx = 27 + Math.round(Math.min(1, rt / 0.4) * 6);
@@ -128,12 +138,14 @@
     if (phase !== 'offer') { const v = lost ? Math.max(0, Math.min(1, (rt - 1.26) / 0.5)) : 0, w = out ? Math.min(1, Math.max(0, (rt - 0.1) / 0.6)) : 0; if (v < 1 && w < 1) coins(g, pot, 19 - v * 18, 59 - v * 3 + Math.round(w * w * 14)); }
     // the dice (never drawn while they are in the cup)
     const jump = lost && rt < 1.26 ? Math.max(0, Math.sin(((rt % 0.42) / 0.42) * Math.PI * 2 - 0.4)) * 3 * (rt > 0.36 ? 1 : 0) : 0;
-    if (d) d.forEach((n, i) => { const [x1, y1] = AT[i];
-      if (rolling) { if (ft < T.scoop) return; if (ft < T.thrown) return; const u = Math.min(1, (ft - T.thrown - i * 0.05) / (T.rest - T.thrown - 0.05)); if (u < 0) return; if (u < 1) { const e = 1 - (1 - u) * (1 - u), x = 71 + (x1 - 71) * e, y = 44 + (y1 - 44) * e - Math.abs(Math.sin(u * Math.PI * 2.5)) * 15 * (1 - u); E(g, x, 58, 5, 1.4, '#7a5230'); tumbling(g, x, y, (1 - e) * (i ? 9 : -11), u > 0.72 ? n : 1 + ((Math.floor(ft * 16) + i * 3) % 6)); return; } }
-      E(g, x1 + 1, y1 + 6, 7, 2, '#7a5230'); g.drawImage(die(n, lost), x1 - 6, y1 - 7 - Math.round(jump * (i ? 1 : 0.7))); });
+    const dice = (front) => { if (d) d.forEach((n, i) => { const [x1, y1] = AT[i]; // (front: those that are clear of the cup, in front of it; the others are still coming out from behind its rim)
+      if (rolling) { const t0 = T.thrown + i * 0.07, u = (ft - t0) / (T.rest - 0.07 + i * 0.07 - t0); if (u < 0) return; if (u < 1) { const e = 1 - Math.pow(1 - u, i ? 2.6 : 2), xa = MOUTH[0] - OUTWARD[0] * 7, ya = MOUTH[1] - OUTWARD[1] * 7, x = xa + (x1 - xa) * e, h = fall(u) * (y1 - 1.5 - ya), a = Math.pow(1 - u, 1.6) * (i ? 7.8 : -11), k = Math.floor((Math.abs(a) + 0.78) / 1.571), cut = u < 0.45 ? [MOUTH[0], MOUTH[1], OUTWARD[0], OUTWARD[1]] : null, y = y1 - 1.5 - h, clear = !cut || (x - MOUTH[0]) * OUTWARD[0] + (y - MOUTH[1]) * OUTWARD[1] > 9; if (clear !== front) return;
+        E(g, x + 1, y1 + 6, Math.max(3, 7 - h * 0.25), 1.6, '#8a6238'); tumbling(g, x, y, a, k ? 1 + ((n + k * 2 + i) % 6) : n, clear ? null : cut); return; } }
+      if (!front) return;
+      E(g, x1 + 1, y1 + 6, 7, 2, '#7a5230'); g.drawImage(die(n, lost), x1 - 6, y1 - 7 - Math.round(jump * (i ? 1 : 0.7))); }); };
     // the far arm and the cup
-    let cx = REST[0], cy = REST[1], a = 0; if (rolling) { if (ft < T.shake) { const k = Math.min(1, ft / T.scoop), e = k * k * (3 - 2 * k), q = (ft - T.scoop) / (T.shake - T.scoop); cx = REST[0] - Math.round(7 * e); cy = REST[1] - Math.round(8 * e); if (q > 0) { a = Math.round(Math.sin(q * Math.PI * 5) * 2) * 0.045; cy += Math.sin(q * Math.PI * 5) > 0.6 ? 1 : 0; } } /* (user, 28 Dec: "Make the orc's arm not shake so viciously, but have him shake the cup a little instead": the arm is held still, the cup rocks in his hand) */ else if (ft < T.rest) { const k = Math.min(1, (ft - T.shake) / 0.1); cx = 76 - Math.round(k * 2); cy = 34 + Math.round(k * 4); a = Math.round(k * 4) / 4; } else { cx = 79; cy = 40; a = 0.25; } }
-    g.drawImage(armR(cx, cy, a), 46, -2); };
+    const [hx2, hy2, a] = rolling ? cupAt(ft) : [REST[0], REST[1], 0], cx = Math.round(hx2), cy = Math.round(hy2);
+    dice(false); g.drawImage(armR(cx, cy, a), 46, -2); dice(true); };
   G.OrcDiceArt = { paint, T, AT };
 
   // ---------- the scene ----------
@@ -147,7 +159,7 @@
     const take = () => { if (phase !== 'safe') return; phase = 'out'; rt = 0; gained = pot - stake; RN.s.money += pot; G.Sfx.play('win'); G.Sfx.play('coin'); RN.save(); };
     const o = { top: '#200e0c', bot: '#0a0506',
       tick(dt) { rt += dt; if (phase !== 'rolling') return; const was = ft; ft += dt; const beat = (at) => was < at && ft >= at;
-        for (let q = T.scoop + 0.06; q < T.shake; q += 0.12) if (beat(q)) G.Sfx.play('cardPlace', { pitch: 6 + (knock++ % 3) }); if (beat(T.shake)) G.Sfx.play('whoosh'); for (const q of [0.27, 0.53, 0.8]) if (beat(T.thrown + q * (T.rest - T.thrown))) G.Sfx.play('cardPlace', { pitch: 2 }); if (ft > T.end) settle(); },
+        for (let q = T.scoop + 0.06; q < T.shake; q += 0.12) if (beat(q)) G.Sfx.play('cardPlace', { pitch: 6 + (knock++ % 3) }); if (beat(T.shake)) G.Sfx.play('whoosh'); for (const q of [1.23, 1.33, 1.44, 1.54]) if (beat(q)) G.Sfx.play('cardPlace', { pitch: 2 }); if (ft > T.end) settle(); },
       body(c, t) {
         const F0 = frame(c, "The Orc's Dice", '#ff9a5a'), e = art('orcdice', '#0d0708'), sum = d ? d[0] + d[1] : 0; paint(e.g, t, { phase, ft, rt, d, pot, seven: phase === 'lost' }); blitArt(c, e, F0);
         clipArt(c, F0, () => { glow(c, F0.ax + TORCH[0] * S, F0.ay + (TORCH[1] - 5 + F0.oy) * S, 130 + Math.sin(t * 9) * 7, 'rgba(255,150,60,A)', 0.22);

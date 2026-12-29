@@ -1501,6 +1501,9 @@ A place just taken is greyed out under its flag on the map, a beaten boss too. G
 - Units that go after a foe with fire or lava in between work out the whole way round and keep to it: no more turning back halfway or stepping to and fro.
 - The Wandering Healer's blessing is half as strong again and more: +25 % attack and +15 armor for your next battle (was +15 % and +10), for the same $8.
 
+## v0.9.196
+- The Orc's Dice: the dice slide out of the mouth of the cup, one behind the other, tumble and come to rest without a jump, and the cup is drawn back out of their way.
+
 ## Next up / ideas
 - More spells and relics, and more map events
 - Real boss fights for each stage and the demon lord
