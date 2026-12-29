@@ -1582,6 +1582,17 @@ A place just taken is greyed out under its flag on the map, a beaten boss too. G
 - Eagle Knight: Tier 2 a little stronger, Tier 3 a little weaker, less splash damage from its Diving Lance
 - Giant Eagle: Tier 2 a little weaker, Tier 3 (King of the Peaks) a little stronger
 
+## v0.9.211
+- The Frost Jarl, the Pallbearer of the Long Wake and the Foundry's fire giant are Tier 3 now; the other bosses of 2-2 and 2-3 are evened out with them.
+- The Night Court has a Tier 3 Pallbearer beside its Tier 3 vampire; the other bosses of 3-1 are evened out.
+- Final bosses no longer weaken teams without a bonus: they are simply stronger. Their second forms have at least 25 % more health, and all four are about equally hard.
+- Every final boss has a fixed court of its own kind: Undead for Miasmar, Constructs for Vharzul, Demons for Vexhara, dragons for Omvara, who wears the crown of bones. Miasmar counts as Undead, Vharzul as a Construct.
+- Final bosses stand in full view before the fight, speak during it again, and a few dark souls still circle round them.
+- Omvara's underbelly is clean and plated like the other dragons'.
+- Fortresses are hard, but no longer harder than their floor's boss on average; random battles of world 2 are a little easier than its fortresses.
+- Sandbox: both teams' traits are shown, before and during the battle.
+- The Brood Wyrm's bite is aimed at its foe: low at small ones, high at tall ones.
+
 ## Next up / ideas
 - More spells and relics, and more map events
 - Real boss fights for each stage and the demon lord

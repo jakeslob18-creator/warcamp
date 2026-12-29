@@ -477,15 +477,11 @@
   // ======================================================================================
   // ARMIES, THE CONTROLLER AND THE REGISTRY ENTRY
   // ======================================================================================
-  // the Chained Court: her two chain-devil wardens in front, hellhounds on their leashes, lemures shuffling ahead, an imp
-  // flitting at the back; always the same (a hand-made boss wave)
-  const COURT = [['chain_devil', 2, 388, 92], ['chain_devil', 2, 388, 200], ['hellhound', 2, 414, 146], ['lemure', 2, 362, 124], ['lemure', 2, 362, 168], ['imp', 2, 500, 146]];
+  // the Chained Court: js/finalboss.js FB.COURTS
   function army(st) {
     const s = G.Run && G.Run.s;
     if (s && s[PK] === 2) return army2(); // a reload mid-way through her last stand
-    const a = COURT.filter(([id]) => G.UNITS[id]).map(([id, tier, x, y], i) => ({ card: { id, kind: 'unit', tier, uid: 'e' + i }, x, y }));
-    a.push({ card: { id: ID, kind: 'unit', tier: 1, boss: true, uid: 'boss' }, x: G.BOSS_X, y: 146 });
-    return a;
+    return FBm().court(ID);
   }
   // phase 2 after a reload: the fight restarts in her last form, with a small escort of her bound
   function army2() {

@@ -3,7 +3,7 @@
 // must never show up there (no angels in hell, no demons before world 2's magma, no fire beasts on the ice...).
 // G.BOSS_WAVES[stage]: three fixed boss armies per stage 1-1 … 3-2 (1-1, 2-1 and 3-1 have a fourth, the plants'). A run meets one of the three (seeded by the run,
 // so a reload never rerolls it), and that wave is always the same army. 3-3 is the final boss: its army comes from the
-// final boss the run drew (G.FINAL_BOSSES, js/units/miasmar.js and friends): demons only, but for Omvara, whose brood is Dragonkind.
+// final boss the run drew (G.FINAL_BOSSES, js/units/miasmar.js and friends): four of its own people (js/finalboss.js FB.COURTS).
 (() => {
   const RN = G.Run;
   const S = (s) => new Set(s.trim().split(/\s+/));
@@ -155,19 +155,22 @@
     ],
     [ // 2-2 Rimeglass Grotto
       W("The Glacier's Heart", ['white_dragon', 2], [['ice_golem', 2], ['yeti', 1], ['ice_wolves', 2], ['ice_wolves', 1], ['wolves', 1]], 1, 0.91),
-      W('Court of the Frost Jarl', ['frost_giant', 2], [['frost_giant', 1], ['hill_giant', 2], ['ogre', 2], ['ice_wolves', 2]], 1, 1.25),
-      W('The Long Wake', ['death_knight', 2], [['draugr', 1], ['skeletons', 2], ['skeleton_archers', 2]], 1, 0.96), // (1.1 until v0.9.170: the Pallbearer reaches further now)
+      // v0.9.211 (user, 29 Dec: "I'm thinking 2-2 and 2-3 bosses that use epics should have tier 3 epics, not tier 2 for their boss. Balance bosses up and down with this in mind, evening out the other bosses at those levels"): Tier 3 now, with a lighter
+      // following (the Jarl was Tier 2 x1.25 with a second frost giant, the Pallbearer Tier 2 x.96 with a draugr and archers a tier higher). The Pallbearer has a low number: at Tier 3 his whirl heals him and the slain rise for him, worth as much health again as he has
+      W('Court of the Frost Jarl', ['frost_giant', 3], [['hill_giant', 2], ['ogre', 2], ['ice_wolves', 2]], 1, 0.95),
+      W('The Long Wake', ['death_knight', 3], [['skeletons', 2], ['skeleton_archers', 1]], 1, 0.56),
     ],
     [ // 2-3 Magma Veins
-      W('The Molten Heart', ['lava_golem', 3], [['fire_elemental', 2], ['earth_elemental', 1], ['clay_golem', 2]], 1, 0.7),
-      W('The Foundry Giants', ['fire_giant', 2], [['lava_golem', 2], ['ogre', 2], ['drake_rider', 2], ['kobold_slingers', 3]], 1, 0.76),
-      W('The Hound Master', ['cerberus', 3], [['hellhound', 3], ['hound_rider', 1], ['lemure', 3], ['imp', 3]], 1, 0.8), // (BALANCE-2: Molten Heart / Foundry Giants escorts up a tier and one Hound Master rider down one, after lava golem, fire giant and ogre T2/T3 were trimmed and the hound rider's T3 raised: 66/72/38% -> 50/47/50%)
+      W('The Molten Heart', ['lava_golem', 3], [['fire_elemental', 2], ['earth_elemental', 2], ['clay_golem', 2]], 1, 0.75), // (v0.9.211, evened out with the other two: it was the easiest)
+      W('The Foundry Giants', ['fire_giant', 3], [['lava_golem', 1], ['ogre', 2], ['drake_rider', 1], ['kobold_slingers', 3]], 1, 0.8), // (v0.9.211: Tier 3, as in 2-2; was Tier 2 x.76, his golem and his rider a tier higher)
+      W('The Hound Master', ['cerberus', 3], [['hellhound', 3], ['hound_rider', 1], ['lemure', 2], ['imp', 2]], 1, 0.95), // (v0.9.211: it was the hardest of the three: lemures and imps a tier down, the hound itself x.95 for x.8) // (BALANCE-2: Molten Heart / Foundry Giants escorts up a tier and one Hound Master rider down one, after lava golem, fire giant and ogre T2/T3 were trimmed and the hound rider's T3 raised: 66/72/38% -> 50/47/50%)
     ],
     [ // 3-1 River Styx (it was 3-2 until 24 Dec: one escort a tier down in all but the Serpent, so 3-1 is as hard as it was)
-      W('The Bone Tide', ['necromancer', 2], [['death_knight', 2], ['skeletons', 3], ['zombies', 2], ['skeleton_archers', 2], ['plague_bearer', 1]], 1, 1.05), // (v0.9.161: Tier 2: at Tier 3 he raises a dragon of bones as strong as a young one, and again and again; it stayed the hardest of all however weak he was himself. v0.9.171: zombies and plague bearer a tier down for his beam and the Pallbearer's longer reach)
-      W('The Night Court', ['vampire', 3], [['death_knight', 2], ['wraith', 2], ['skeleton_minotaur', 1], ['spectre', 2], ['skeletons', 2]], 1, 0.84),
+      W('The Bone Tide', ['necromancer', 2], [['death_knight', 2], ['skeletons', 3], ['zombies', 2], ['skeleton_archers', 2], ['plague_bearer', 1]], 1, 1.12), // (v0.9.211: 1.12 for 1.05, evened out with the Night Court) (v0.9.161: Tier 2: at Tier 3 he raises a dragon of bones as strong as a young one, and again and again; it stayed the hardest of all however weak he was himself. v0.9.171: zombies and plague bearer a tier down for his beam and the Pallbearer's longer reach)
+      // (v0.9.211, user, 29 Dec: "The pallbearer in the night court boss 3-1 should be tier 3, so that boss has a t3 vampire and t3 pallbearer. Balance other bosses at this level accordingly": he was Tier 2, with a skeleton minotaur and spectres beside him)
+      W('The Night Court', ['vampire', 3], [['death_knight', 3], ['wraith', 2], ['skeletons', 2]], 1, 0.7),
       W('The Styx Serpent', ['hydra', 3], [['skeleton_minotaur', 3], ['hydra', 3], ['spectre', 3], ['zombies', 3], ['gibbering_mouther', 2], ['plague_bearer', 1], ['skeletons', 3]]),
-      W('The Drowned Wood', ['shambling_mound', 3], [['flytrap', 2], ['bramble_lashers', 3], ['strangler_vine', 2], ['mandrake', 1], ['sporecaps', 2], ['sporecaps', 2]]), // (as in 2-1; it was 0.9)
+      W('The Drowned Wood', ['shambling_mound', 3], [['flytrap', 2], ['bramble_lashers', 3], ['strangler_vine', 2], ['mandrake', 1], ['sporecaps', 2], ['sporecaps', 2]], 1, 1.08), // (as in 2-1; it was 0.9; v0.9.211: 1.08, it was the easiest of the four)
     ],
     [ // 3-2 Avernus Wastes (it was 3-1: one escort a tier up; the Black Wings bring a hellhound more as well)
       W("The Pit's Vanguard", ['horned_devil', 3], [['chain_devil', 1], ['lemure', 3], ['glabrezu', 2], ['horned_devil', 2], ['dretch', 3], ['imp', 3]]),
@@ -194,7 +197,7 @@
     return G.partAround(army);
   };
 
-  // ---- the final boss (3-3): one of G.FINAL_BOSSES, drawn once per run; its army is demons only ----
+  // ---- the final boss (3-3): one of G.FINAL_BOSSES, drawn once per run; its army is of its own people ----
   const finals = () => (G.FINAL_BOSSES && G.FINAL_BOSSES.length ? G.FINAL_BOSSES : [{ id: 'miasmar', unit: 'miasmar', name: 'Miasmar the Plague' }]).filter((f) => G.UNITS[f.unit || f.id]);
   RN.finalBoss = () => {
     const L = finals(); if (!L.length) return null; const s = RN.s || {};
@@ -203,7 +206,7 @@
     return f;
   };
   G.finalBossArmy = (fb, st) => {
-    if (fb && fb.army) { const a = fb.army(st); return G.clearBoss(a.filter((e) => e.card && G.UNITS[e.card.id] && (e.card.boss || G.UNITS[e.card.id].race === (fb.race || 'Demons')))); }
+    if (fb && fb.army) return fb.army(st).filter((e) => e.card && G.UNITS[e.card.id] && (e.card.boss || G.UNITS[e.card.id].race === (fb.race || 'Demons'))); // (each of them is put where he hides nothing of his lord: js/finalboss.js FB.COURTS)
     // the default court: demons of the stage's budget, the boss behind them
     const EC = G.ENEMY_CURVE, d = st + 1; let budget = EC.base + d * EC.per; const army = []; let g = 0;
     const pool = Object.values(G.UNITS).filter((u) => !u.hidden && u.race === 'Demons' && u.rarity !== 'mythic' && u.rarity !== 'legendary');

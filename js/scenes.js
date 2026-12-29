@@ -14,12 +14,12 @@ G.FIELD_H = G.FIELD_H || 272; G.ZONE_X = 300; // ZONE_X is for a 640-wide field;
 
 // trait chips (left side of the battlefield): a small tile per trait with its icon, the count fielded and a pip per
 // threshold (filled when reached), two to a row. Name and bonuses show on hover / press-and-hold; a tap opens the full card
-G.drawTraits = (c, cards, x, y, t, activeOnly) => {
+G.drawTraits = (c, cards, x, y, t, activeOnly, right) => { // (right: they fill up from the right, for the side over there: js/sandbox.js)
   if (!G.activeTraits || !cards.length) return;
   const list = G.activeTraits(cards).filter((tr) => tr.count > 0 && (!activeOnly || tr.level > 0)).slice(0, 12);
   const W = 38, H = 14, GX = 2, GY = 2, COLS = 2;
   list.forEach((tr, i) => {
-    const xx = x + (i % COLS) * (W + GX), yy = y + Math.floor(i / COLS) * (H + GY), on = tr.level > 0, col = tr.color || (G.TRAITS[tr.id] || {}).color || '#ffd23a';
+    const xx = x + (right ? COLS - 1 - (i % COLS) : i % COLS) * (W + GX), yy = y + Math.floor(i / COLS) * (H + GY), on = tr.level > 0, col = tr.color || (G.TRAITS[tr.id] || {}).color || '#ffd23a';
     c.fillStyle = 'rgba(12,8,14,0.78)'; c.fillRect(xx, yy, W, H);
     if (on) { c.globalAlpha = 0.28; c.fillStyle = col; c.fillRect(xx, yy, W, H); c.globalAlpha = 1; }
     c.strokeStyle = on ? col : 'rgba(120,110,135,0.55)'; c.lineWidth = 1; c.strokeRect(xx + 0.5, yy + 0.5, W - 1, H - 1);
@@ -372,7 +372,6 @@ G.BattleScene = (kind, col = 0, keep = null) => {
     for (const p of placed) { c.strokeStyle = '#ffffff'; c.globalAlpha = 0.35 + Math.sin(t * 4) * 0.15; c.beginPath(); c.ellipse(p.x, p.y + 2, 16, 7, 0, 0, 7); c.stroke(); c.globalAlpha = 1; }
   }
   function drawDeploy(c, t) {
-    if (G.DREAD && G.FinalBoss && G.FinalBoss.isFinal(kind, s) && B.alone) { const n = B.units.filter((u) => u.team === 0 && u.alive && B.alone(u) > 0.4).length; if (n) { const w = 'Dread of the crown: units without a trait bonus are weak against the Emperor'.replace('Emperor', (G.FinalBoss.current(s) || {}).lord || 'Emperor'), z = G.fitPx(c, w, G.W - 300, G.bodyPx('note', 10)); c.font = `700 ${z}px ${G.FONT}`; const tw = c.measureText(w).width; c.fillStyle = 'rgba(16,6,26,0.7)'; c.fillRect(G.W / 2 - tw / 2 - 8, 40, tw + 16, z + 7); G.txt(c, w, G.W / 2, 44 + z / 2, '#d8a8ff', z, 'center'); } } // (js/battle.js alone())
     { const [zs] = toScreen(ZX, 0), [es] = toScreen(ZX + 40, 0); if (zs > 70) G.txt(c, 'YOUR SIDE', zs - 50, 33, '#9ac0ff', 10); if (es < G.W - 130) G.txt(c, 'ENEMY', G.W - 12, 33, '#ff9a9a', 10, 'right'); }
 
     // your units and your spells lie in the box; where the gem pouch is at Snik's stand the controls

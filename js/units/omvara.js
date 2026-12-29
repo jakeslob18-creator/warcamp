@@ -10,8 +10,6 @@
 (() => {
   const A = G.Art, AB = (G.ABILITIES = G.ABILITIES || {}), PS = (G.PASSIVES = G.PASSIVES || {});
   const ID = 'omvara', ID2 = 'omvara_unbound', PK = 'omPhase', P1K = 'omP1', SQ = 0.62, TAU = Math.PI * 2; // (SQ: how flat the ground lies)
-  // balance (work/BALANCE_NOTES.md). budget: her brood
-  const TUNE = { budget: 0.52 }; // (her numbers: G.EMPERORS, js/balance.js) // (v0.9.81: was 0.45 / 0.45 / 1.46: she was beaten for good 81% of the time, the other three 58 to 68%)
   // the numbers of her moves: px, seconds, x her attack
   const N = {
     every: [4.4, 3.4], // (first form: seconds between two heads; the second number at the end of her health)
@@ -23,7 +21,7 @@
   // ======================================================================================
   // UNIT DATA (hidden from shops and packs: only ever fought as the final boss)
   // ======================================================================================
-  const BOSS = { race: 'Dragonkind', cls: null, rarity: 'mythic', count: 1, cost: 10, big: true, heavy: true, noThrow: true, noCrown: true, hidden: true, enemyOnly: true, weapon: 'bite', body: 'quad', biomes: ['throne'], ownBreath: true, softFlash: true, tall: 124 }; // (softFlash: a body this large doesn't blink white at every scratch, js/fx.js; tall: how far from the top of the field her feet stay, js/battle.js; ownBreath: her pictures of a breath are her own, js/eight.js)
+  const BOSS = { race: 'Dragonkind', cls: null, rarity: 'mythic', count: 1, cost: 10, big: true, heavy: true, noThrow: true, hidden: true, enemyOnly: true, weapon: 'bite', body: 'quad', biomes: ['throne'], ownBreath: true, softFlash: true, tall: 124 }; // (softFlash: a body this large doesn't blink white at every scratch, js/fx.js; tall: how far from the top of the field her feet stay, js/battle.js; ownBreath: her pictures of a breath are her own, js/eight.js)
   const U = {
     omvara: Object.assign({}, BOSS, { name: 'Omvara', hp: 1490, atk: 77, armor: 38, range: 42, speed: 22, aspd: 1.65, sprite: 'omvara', rad: 27, poise: 400, foot: [9, 'claw'], resist: { fire: 0.5, poison: 0.5, lightning: 0.5, frost: 0.5 }, passive: 'omvara',
       passiveDesc: 'Three heads of three ages, and each breathes for itself: the Mother sweeps the front with embers, the Elder sends venom creeping over the back line, the Young one looses a bolt that leaps from foe to foe. At two thirds and one third of her health she lays a clutch of eggs. Break them before they hatch.',
@@ -218,7 +216,7 @@
   // THE SECOND PHASE, THE JAW, THE HUSK
   // ======================================================================================
   function revive(B, o = {}) { if (!B || !B.api) return null; const d = B.units.find((u) => u.def && u.def.id === ID), f = B.finalFall || (d ? { x: d.x, y: d.y, face: d.face } : { x: (B.T.W || 640) - 90, y: (B.T.H || 272) / 2, face: -1 }), u = B.api.summon(null, ID2, 1, f.x, f.y, { team: 1 }); if (!u) return null;
-    u.summoned = false; u.card.boss = true; u.card.uid = 'boss2'; u.face = f.face || -1; u.mana = u.manaMax * 0.3; B.finalFall = null; B.finalPhase = 2; B.over = false; B.winner = -1; B.endT = 0; B.sdShift = B.time; // (the overtime clock starts over)
+    u.summoned = false; u.card.boss = true; u.card.uid = 'boss2'; if (B.crownAgain) B.crownAgain(u); /* (she wears the crown of bones on, js/battle.js) */ u.face = f.face || -1; u.mana = u.manaMax * 0.3; B.finalFall = null; B.finalPhase = 2; B.over = false; B.winner = -1; B.endT = 0; B.sdShift = B.time; // (the overtime clock starts over)
     const api = B.api; api.FX.ring(u.x, u.y, 96, PALE[2]); api.FX.ring(u.x, u.y, 64, PALE[4]); motes(api, u.x, u.y, 6, 60, PALE, 130); /* (no crater: he got to his feet, he did not come out of the ground) */ api.text(u.x, u.y - u.spr.h - 30, 'OMVARA UNBOUND', PALE[3], 1.8); api.S.play('roar'); api.S.play('boom'); shake(api, 16);
     for (const v of api.enemies(u)) if (v.alive && Math.hypot(v.x - u.x, v.y - u.y) < 70 + v.rad && !v.big) { const q = Math.hypot(v.x - u.x, v.y - u.y) || 1; v.vx = (v.x - u.x) / q * 160; v.vy = (v.y - u.y) / q * 60; v.vz = 40; }
     if (!o.quiet && G.setMusic) G.setMusic('final'); return u; }
@@ -235,13 +233,12 @@
   // ======================================================================================
   // ARMIES, THE CONTROLLER, THE REGISTRY ENTRY
   // ======================================================================================
-  const POOL = ['kobolds', 'kobold_slingers', 'dragonfolk', 'dragonfolk', 'drakebrute', 'wyrmsworn', 'drake_rider', 'wyvern'];
-  function army(st) { const s = G.Run && G.Run.s; if (s && s[PK] === 2) return army2(); return G.FinalBoss.demonArmy(st, { race: 'Dragonkind', pool: POOL, core: [['drakebrute', 2], ['kobolds', 2]], budget: TUNE.budget, maxCost: 5, boss: ID }); }
+  function army() { const s = G.Run && G.Run.s; if (s && s[PK] === 2) return army2(); return G.FinalBoss.court(ID); } // (js/finalboss.js FB.COURTS)
   // after a reload in the second phase: her last form and a few of her brood
   function army2() { const a = [{ card: { id: ID2, kind: 'unit', tier: 1, boss: true, uid: 'boss2' }, x: G.BOSS_X, y: 146 }]; [['drakebrute', 2, 440, 146], ['dragonfolk', 2, 460, 92], ['dragonfolk', 2, 460, 200]].forEach(([id, tier, x, y], i) => { if (G.UNITS[id]) a.push({ card: { id, kind: 'unit', tier, uid: 'e' + i }, x, y }); }); return a; }
   function scene(getB, s, restart) { addWords(); const ctl = G.FinalBoss.controller(getB, s, restart, { phaseKey: PK, p1Key: P1K, revive, sprite2: 'omvara2', riseAt: 3.42, spawnAt: 2.2, col: { husk: '#0a1a20', a: PALE[2], b: PALE[1], core: '#ffffff', ring: PALE[3], tint: PALE[3] }, riseFx, cine: G.WinScenes.omvara, drawWorld }); API._ctl = ctl; return ctl; }
-  const API = { id: ID, N, tune: TUNE, army, army2, scene, revive, eggPic, _ctl: null };
-  G.FinalBoss.register({ id: ID, name: 'Omvara, the First Mother', unit: ID, unit2: ID2, race: 'Dragonkind', phaseKey: PK, p1Key: P1K, voice: 'omvara', lord: 'Empress', fallLine: 'Omvara falls, and every dragon in the world lifts its head, and looks at you.', tune: TUNE, army, army2, scene, revive, handSprite: (closed) => API.jaw(closed ? 0 : 1).c, // (js/eight/omvara.js)
+  const API = { id: ID, N, army, army2, scene, revive, eggPic, _ctl: null };
+  G.FinalBoss.register({ id: ID, name: 'Omvara, the First Mother', unit: ID, unit2: ID2, race: 'Dragonkind', phaseKey: PK, p1Key: P1K, voice: 'omvara', lord: 'Empress', fallLine: 'Omvara falls, and every dragon in the world lifts its head, and looks at you.', army, army2, scene, revive, handSprite: (closed) => API.jaw(closed ? 0 : 1).c, // (js/eight/omvara.js)
     api: API });
   G.Omvara = API;
 })();

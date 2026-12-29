@@ -169,7 +169,7 @@ G.Battle = function (cfg) {
     if (r === 'Giants' && v.Giants) { u.maxhp *= 1 + v.Giants; u.hp = u.maxhp; u.stunImm = lv.Giants >= 2; u.quake = lv.Giants >= 3 ? 0.5 : 0; u.solo = G.SOLO[Math.min(3, lv.Giants) - 1] || 0; }
     if (r === 'Beasts' && v.Beasts) { u.ls += v.Beasts; u.packWild = lv.Beasts >= 3; }
     if (r === 'Plants' && v.Plants) { u.overgrow = v.Plants; u.overgrowLv = lv.Plants; } // (where it falls, brambles spring up: G.overgrowth, js/units/plants.js)
-    if (r === 'Undead' && v.Undead) { u.undeadRise = v.Undead; if (lv.Undead >= 2) u.atk *= lv.Undead >= 3 ? 1.1 : 1.05; u.raiser = lv.Undead >= 3; }
+    if (r === 'Undead' && v.Undead) { if (!u.def.emperor) u.undeadRise = v.Undead; /* (not Miasmar: he gets up in his second form as it is. User, 29 Dec: "Make it so miasmar doesnt recieve the revive passive of undead") */ if (lv.Undead >= 2) u.atk *= lv.Undead >= 3 ? 1.1 : 1.05; u.raiser = lv.Undead >= 3; }
     if (r === 'Demons' && v.Demons) { u.burnHit = Math.max(u.burnHit, v.Demons); u.vsBurn = [0.1, 0.3, 0.45][lv.Demons - 1] || 0.45; }
     if (r === 'Angels' && v.Angels) u.angelAura = v.Angels;
     if (r === 'Aberrations' && v.Aberrations) { u.manaDrain = v.Aberrations; if (lv.Aberrations >= 2) u.apMul2 = lv.Aberrations >= 3 ? 1.5 : 1.2; u.mindBreak = lv.Aberrations >= 3; }
@@ -198,11 +198,12 @@ G.Battle = function (cfg) {
   // Elder Wyrm (the Dragonkind's bonus; user, 23 Dec): the strongest of them, by rarity, then tier, among equals the first one placed, wears the
   // crown of bones: it stands taller and has a quarter (G.ELDER) of the attack and health of every other Dragonkind on its side, at every level;
   // the levels raise all of them a little (4 / 8 / 12%)
-  function crownElder(team, all, lv) { const share = G.ELDER != null ? G.ELDER : 0.25; /* (it is set further down: not yet there in the first battle of a session) */ const L = B.units.filter((u) => u.team === team && u.alive && !u.summoned && u.def.race === 'Dragonkind' && !u.def.noCrown); const mother = B.units.some((u) => u.team === team && u.def.noCrown); if (L.length < 2 && !mother) return; if (mother) { for (const u of L) { const k = 1 + all; u.maxhp *= k; u.hp = u.maxhp; u.atk *= k; u.hpMul *= k; u.atkMul0 *= k; } return; }
+  function crownElder(team, all, lv, again) { const share = G.ELDER != null ? G.ELDER : 0.25; /* (it is set further down: not yet there in the first battle of a session) */ const L = again ? [again] : B.units.filter((u) => u.team === team && u.alive && !u.summoned && u.def.race === 'Dragonkind'), last = L.find((u) => u.def.emperor && u.card.uid === 'boss2'); if (L.length < 2 && !last) return; /* (last: Omvara in her last form. The crown is hers, with the share of the four she came with, whoever still stands: user, 29 Dec: "so she wears the bone crown and gets those buffs") */
     const rank = (u) => G.RAR[u.def.rarity].idx * 2 + (u.def.rarity === 'mythic' ? 2.5 /* a mythic has only the one tier: its highest */ : [0, 1, 2.5][(u.card.tier || 1) - 1]); /* rarity first, then tier; but a tier 3 outranks a tier 1 of the next rarity up (never one two rarities up) */ let e = L[0]; for (const u of L) if (rank(u) > rank(e)) e = u; // (L is in the order they were placed)
-    let hp = 0, atk = 0; for (const u of L) if (u !== e) { hp += u.maxhp; atk += u.atk; }
-    const h0 = e.maxhp, a0 = e.atk; e.maxhp += hp * share; e.hp = e.maxhp; e.atk += atk * share; e.hpMul *= e.maxhp / h0; e.atkMul0 *= e.atk / Math.max(0.01, a0); e.elder = lv; e.elderK = [1.1, 1.15, 1.2][lv - 1];
+    let hp = 0, atk = 0; if (last && G.FinalBoss) [hp, atk] = G.FinalBoss.courtWorth(last.def.id); else for (const u of L) if (u !== e) { hp += u.maxhp; atk += u.atk; }
+    const h0 = e.maxhp, a0 = e.atk; e.maxhp += hp * share; e.hp = e.maxhp; e.atk += atk * share; e.hpMul *= e.maxhp / h0; e.atkMul0 *= e.atk / Math.max(0.01, a0); e.elder = lv; e.elderK = e.def.emperor ? 1 : [1.1, 1.15, 1.2][lv - 1]; /* (a final boss is as large as the field allows) */
     for (const u of L) { const k = 1 + all; u.maxhp *= k; u.hp = u.maxhp; u.atk *= k; u.hpMul *= k; u.atkMul0 *= k; } }
+  B.crownAgain = (u) => { const v = B.tv[u.team] || {}; if (v.Dragonkind) crownElder(u.team, v.Dragonkind, B.tlv[u.team].Dragonkind, u); };
   if (G.activeTraits) {
     B.traits = [G.activeTraits(cfg.allies.map((c) => c.card)), cfg.tutorial ? [] : G.foeTraits(cfg.enemies.map((c) => c.card))];
     applyTraits(0, B.traits[0]); applyTraits(1, B.traits[1]);
@@ -407,13 +408,6 @@ G.Battle = function (cfg) {
   // a shroud over one that has only just got up (t.shroud { t0: since when, full: so long it keeps off all it can, over: then it thins out for so long, k: how much of every blow it takes, cap: and no blow is worth more than that share of its health }: Miasmar's flock, js/units/miasmar.js):
   // user, 27 Dec, a film of it: "Look into the revived units not immediately dying". What is left of a blow; nothing swallows it meanwhile
   const shrouded = (t, a) => { const s = t.shroud, q = B.time - s.t0 - s.full; if (q >= s.over) { t.shroud = null; return a; } return q <= 0 ? Math.min(a * (1 - s.k), t.maxhp * s.cap) : a * (1 - s.k * (1 - q / s.over)); };
-  // THE DREAD OF THE CROWN: what the emperor (a final boss, both forms: def.emperor, js/balance.js) has over those who stand alone. User, 27 Dec: "a team with 6/6 species trait / a good team comp should be able to beat the final boss with
-  // enough tier 3 epics or tier 2 and up legendary / legendaries ... A team with little to zero team comp built that also doesnt have multiple tier 3 legendaries or mythics, should NOT be able to beat the final boss, even with spells".
-  // Whoever has no trait bonus does less to him and is hurt more by him; the better its best trait (species or class, two of a kind at least), the less of that, none at its highest level. Two or more Tier 3 legendaries or mythics fear nothing.
-  // alone(u): 0 (one of a team) .. 1 (nobody's). Only the emperor himself, never his court; spells are nobody's: they do what they always do
-  const great = (v) => v.def.rarity === 'mythic' || (v.def.rarity === 'legendary' && ((v.card && v.card.tier) || 1) >= 3);
-  const alone = (u) => { if (u._al != null) return u._al; if (u.team === 1) return (u._al = 0); const d = u.def; let b = 0; if (great(u) && B.units.some((v) => v !== u && v.team === u.team && !v.summoned && v.def !== d && great(v))) b = 1; else for (const q of (B.traits && B.traits[u.team]) || []) if ((q.id === d.race || q.id === d.cls) && q.count > 1 && q.level > 0) b = Math.max(b, q.level / q.thresholds.length); return (u._al = 1 - b); };
-  B.alone = alone;
   // ONE THAT STANDS ALONE (user, 28 Dec: "Have giants do additional damage to solo units at their tier 2 and tier 3 species trait. This makes it so that the aoe damage is compensated when there's no other unit around it. Ensure there are no wierd interactions with this
   // when it comes to throwing enemies"): G.SOLO: how much more by the trait's level. lonely(t): nobody of its side where the Giants' shaken ground (quakeHit) would reach: it is the one or the other. Who has only just fallen counts for a moment, so that the last one hit by one
   // sweep isn't alone because the others died of it; somebody in the hand or in the air is as alone as he was when he was taken (o.solo), and what a thrown body lands on has it for company
@@ -446,7 +440,6 @@ G.Battle = function (cfg) {
         if (!(t._immT > B.time)) { t._immT = B.time + 0.5; B.texts.push({ x: t.x, y: t.y - (t.alt || 0) - (t.z || 0) - t.spr.h * 0.5 - 6, s: 'IMMUNE', c: '#7a7484', sz: 1, t: 0.9, vy: -22 }); }
         return 0; } }
     if (type === 'lightning' && t.alt < 4 && t.z < 3 && !o.noFire) T.ignite(t.x, t.y, 4, 0.45); // a lightning strike sets the grass alight
-    { const w = src || CREDIT || ACTOR; if (w && w.def && w.team !== t.team) { /* (w.def: a unit. The player's spells are credited to 'spells', a word: without this every one of them broke off here, v0.9.161 to v0.9.164) */ if (t.def.emperor) eff *= 1 - G.DREAD.less * alone(w); else if (w.def.emperor) eff *= 1 + G.DREAD.hurt * alone(t); } } // (the dread of the crown)
     if (t.dmgRed) eff *= 1 - t.dmgRed;
     if (t.shroud) eff = shrouded(t, eff);
     if (eff <= 0) return 0;

@@ -1,7 +1,7 @@
 // ===== WARCAMP — option B (js/eight.js): OMVARA, THE FIRST MOTHER, and Omvara Unbound (js/units/omvara.js) =====
 // The mother of all dragons. Hide like deep water, blue-black going to teal, its edges shimmering like oil; throat and belly pale as bone; eyes and
 // the light in her throats the only bright things. Three heads of three ages on one winged body: the MOTHER in the middle under a crown of antlers,
-// the ELDER at her left, gaunt, one horn broken, blind in one eye, the YOUNG one at her right, slim and quick. Under her ribs, through the pale plates, her eggs glow.
+// the ELDER at her left, gaunt, one horn broken, blind in one eye, the YOUNG one at her right, slim and quick.
 // Unbound (sprite omvara2): the old hide has split, the three necks have wound into one: a colossal wyrm on two forelegs, wings like a storm front, the crown alight with pale fire.
 // One painter each for all eight ways, in the clay of js/eight/bosses.js (E.BossKit), lit as the hydra is.
 //   p.var 'claw': the blow of a forefoot (else the mother's head strikes)
@@ -24,14 +24,12 @@
   const BONE = ['#241f2a', '#453d46', '#6b6163', '#948880', '#b7aa9a', '#d2c7b1', '#e8dfc9', '#f6f0e0', '#ffffff'], HORN = ['#1c1a20', '#35302f', '#544b45', '#786c60', '#9c8f7e', '#beb19c', '#dacfba', '#efe7d6', '#fffcf0'], DHORN = ['#141318', '#26232a', '#3b373d', '#555053', '#716b69', '#918a82', '#b3aa9d', '#d3cabb', '#f0eadc'];
   const SKIN = ['#070915', '#0e1326', '#161f3a', '#202e50', '#2c4168', '#3c5a82', '#577c9e', '#84a8bd', '#c4dbe0'], SPINE = ['#0a0e18', '#15202f', '#24384a', '#3a5667', '#587a86', '#7f9da2', '#a9bfbd', '#d2ddd4', '#f6f8ee'];
   const EMB = ['#3a0a04', '#7a1a06', '#c23c0a', '#f0701a', '#ffa030', '#ffc858', '#ffe690', '#fff6cc', '#ffffff'], VEN = ['#0c2408', '#1e480e', '#3a7614', '#62a81e', '#8fd42e', '#b8f050', '#d8ff88', '#f0ffc4', '#ffffff'], STO = ['#101a52', '#1c348c', '#2f5cd0', '#4f8cf4', '#7fb8ff', '#aed6ff', '#d4ecff', '#f0faff', '#ffffff'], PALE = ['#0f2c3c', '#1c5266', '#2f8296', '#56b4c0', '#8cdada', '#b8f0e8', '#dcfbf2', '#f4fffa', '#ffffff'], EGG = ['#4e2418', '#824024', '#ba6c30', '#e8a044', '#ffc460', '#ffda84', '#ffecac', '#fff8d6', '#ffffff'];
-  const HOTS = [EMB, VEN, STO, PALE].map((l) => l.map(CI)), EGGC = EGG.map(CI), OPAL = ['#5a4aa8', '#3a78b8', '#2ea89a', '#7ac07a', '#b07ab8', '#6a5ac0'].map(CI), BR = PR(BONE), BF = PR(BONE, 1), hotAt = (h, v) => HOTS[h][v < 0 ? 0 : v > 8 ? 8 : Math.round(v)];
-  const NEST = [[-18, 44, 6.6], [-5, 40, 7.4], [9, 45, 6.6], [-13, 32, 5.6], [4, 32, 5.8]]; // (her eggs under the ribs: how far ahead, how high, how big, on either side)
+  const HOTS = [EMB, VEN, STO, PALE].map((l) => l.map(CI)), OPAL = ['#5a4aa8', '#3a78b8', '#2ea89a', '#7ac07a', '#b07ab8', '#6a5ac0'].map(CI), BR = PR(BONE), BF = PR(BONE, 1), hotAt = (h, v) => HOTS[h][v < 0 ? 0 : v > 8 ? 8 : Math.round(v)];
   // scales in rows round the part they grow on, each with a lit rim that has colours in it, like oil on water, and its shadow under it; the belly in broad pale plates.
-  // tag: { bl: how far round from the back the plates begin, g: light in the throat 0..1.6, h: which light, s: size of the scales, eg: eggs show here, gl: light in the seams }
+  // tag: { bl: how far round from the back the plates begin, soft: quiet plates, as the other dragons' bellies have (user, 29 Dec: "Clean up the underbelly … so it looks more like the normal dragon underbellies": no eggs shining through any more), g: light in the throat 0..1.6, h: which light, s: size of the scales, eg: eggs show here, gl: light in the seams }
   const hide = (pal, sz) => (Q, t) => { const I = Q.I; Q.uv(); const F = I.fr || I.F, tg = I.tag || 0, an = Q.v / F.R, aa = an < 0 ? -an : an, bl = tg.bl || 9, sd = Q.sh ? 1 : 0;
-    if (aa > bl) { let c = fr(Q.u / 6.2 + 0.2), v = t + (I.far ? 0 : 1) - sd * 2; if (c < 0.2) v -= 2; else if (c > 0.8) v += 1; if (aa - bl < 0.16) v -= 1; v = v < 0 ? 0 : v > 8 ? 8 : v; let col = (I.far ? BF : BR)[v];
+    if (aa > bl) { let c = fr(Q.u / 6.2 + 0.2), v = t + (I.far ? 0 : 1) - sd * 2; if (tg.soft) { c = fr(Q.u / 5.2 + 0.2); if (c < 0.24) v -= 1; else if (c > 0.8) v += 0.6; v = Math.round(v + 0.7 + (aa - bl < 0.1 ? -1 : 0)); } else { if (c < 0.2) v -= 2; else if (c > 0.8) v += 1; if (aa - bl < 0.16) v -= 1; } v = v < 0 ? 0 : v > 8 ? 8 : v; let col = (I.far ? BF : BR)[v];
       if (tg.g > 0.04 && !Z.cold) { const w = 1 - Math.min(1, (PI - aa) / (PI - bl) * 0.9), p = tg.g * (0.62 + 0.38 * S0(Q.u * 0.16 - Z.t * TAU * 3)) * (0.35 + 0.65 * w) * (tg.lo ? Math.pow(clamp(Q.u / tg.lo, 0, 1), tg.g > 0.8 ? 0.5 : 1.6) : 1); if (p > 0.1) col = mixc(col, hotAt(tg.h, 2.2 + p * 5 + (c < 0.2 ? -2 : 0)), Math.min(0.95, p * 1.5)); }
-      if (tg.eg && Z.eggs > 0.05 && !Z.cold) { let b = 0; Q.body(); for (let i = 0; i < NEST.length; i++) { const e = NEST[i], x = (Q.f - tg.x - e[0]) / e[2], y = (Q.h - tg.y - e[1]) / e[2], d = 1 - x * x - y * y; if (d > b) { const pu = 0.72 + 0.28 * S0(Z.t * TAU * 2 - i * 1.3); b = d * pu; } } if (b > 0.04) col = mixc(col, EGGC[Math.min(8, Math.round(1.2 + b * 7.6 + (c < 0.2 ? -1.2 : 0)))], Math.min(0.96, (0.55 + b) * Z.eggs)); else col = mixc(col, (I.far ? BF : BR)[Math.max(0, v - 3)], 0.6 * Z.eggs); }
       return col; }
     const sc = tg.s || sz, a = Q.v / (sc * 0.86) + 60, row = Math.floor(a), d = a - row - 0.5, c = fr((Q.u + (row & 1) * sc * 0.62) / (sc * 1.24)), e = c + d * d * 1.3; let rim = 0; if (e > 0.98) { t -= 1; } else if (e > 0.7) rim = 1;
     if (tg.gl && !I.far) { const p = tg.gl * (0.5 + 0.5 * S0(Q.u * 0.055 - Z.t * TAU * 2 + (tg.ph || 0))), q = p * p * p * (1 - Math.abs(aa - 1.5) * 0.45); if (tg.sp) { const i = Math.floor(Q.u / tg.sp), x = (fr(Q.u / tg.sp) - 0.5) * tg.sp, y = (aa - 1.3) * F.R, r = Math.min(5.4, F.R * 0.36), d2 = (x * x * 0.7 + y * y) / (r * r); if (d2 < 1) { const g = tg.gl * (0.55 + 0.45 * S0(i * 1.1 - Z.t * TAU)); return mixc(hotAt(3, 2 + g * (1 - d2) * 6.4), PR(pal)[t], clamp(0.75 - g, 0, 0.8)); } } if (e > 0.98 && q > 0.1) return hotAt(3, 1.4 + q * 6.4); }
@@ -152,7 +150,7 @@
     const bax = [Dv(1, 0, 0), RT, Dv(0, 0, 1)];
 
     // ---- the trunk: haunches, a deep pale belly, a chest like a keel, the hump of her shoulders ----
-    C.g = 1; const bt = { bl: 1.5, eg: 1, s: 6.6, x: P.px + (P.rr ? sr * 6 : 0), y: P.py + sr * 34 }; C.tag = bt; C.fr = { O: B(-34, 0, 46), U: bax[0], A: bax[2], B: RT, R: 18 };
+    C.g = 1; const bt = { bl: 1.92, soft: 1, s: 6.6 }; C.tag = bt; C.fr = { O: B(-34, 0, 46), U: bax[0], A: bax[2], B: RT, R: 18 };
     C.ell(B(-34, 0, 45), [19, 16, 17.5], 1, { ax: bax }); C.ell(B(-14, 0, 44), [24, 18 * bq, 18.5 * bq], 1, { ax: bax }); C.ell(B(8, 0, 48), [23, 18.6 * bq, 20.5 * bq], 1, { ax: bax }); C.ell(B(22, 0, 53), [15, 16, 17.5], 1, { ax: bax }); C.ell(B(4, 0, 60), [20, 15, 11], 1, { ax: bax });
     C.fr = null; C.tag = undefined;
 
@@ -184,10 +182,9 @@
     for (let i = 0; i < 7; i++) { const f = 12 - i * 8.6, y = (f > -6 ? 70.5 - (f - 4) * (f - 4) * 0.012 : 62 + (f + 6) * 0.1), q = B(f, 0, y - 3); spike(C, q, norm(Dv(-0.25, 0, 1)), 13 - Math.abs(i - 1.5) * 1.1, 2.6, 9, Dv(-1, 0, 0)); }
     for (const z of [1, -1]) { C.far = far(z); barnacle(C, B(20, 15.4 * z, 60), [0.4, z, 0.5], 2.5); barnacle(C, B(-38, 15.6 * z, 54), [-0.3, z, 0.5], 2.3); barnacle(C, B(-14, 15.2 * z, 57), [0, z, 0.8], 1.9); } C.far = 0;
     shaft(C, B(-36, 7, 60), [-0.75, 0.35, 0.9], 22, 0); shaft(C, B(16, -9, 68), [-0.2, -0.6, 1], 14, 0); shaft(C, B(12, 15, 58), [-0.4, 1, 0.5], 12, '#c8b48a'); shaft(C, B(-40, 16, 52), [-0.8, 0.5, 0.6], 17, '#d8603c'); shaft(C, B(-30, 19, 42), [-1, 0.6, 0.35], 15, '#d8c49a'); shaft(C, B(21, 17, 52), [-0.5, 0.8, -0.05], 13, '#d8c49a'); shaft(C, B(-8, 12, 62), [-0.3, 0.8, 0.8], 11, '#8a9aa8');
-    if (!Z.cold && Z.eggs > 0.2) for (const z of straight ? [1, -1] : [1]) C.glow(B(-6, 17 * z, 36), 24, '#ffdf9a', 0.16 * Z.eggs * (0.8 + 0.2 * S0(tt * 2)));
 
     const f = C.hy(MAT, LOOK); if (!f) return null; const Jx = (q) => { const a = C.pt(q); return [a[0], a[1]]; }; const hp = Jx(out[0].mid);
-    f.h = 134 * k; f.face = p.card ? { x: hp[0] + 5, y: hp[1] + 3, r: 14 } : { x: hp[0], y: hp[1], r: 12 * k }; f.mouths = out.map((h) => Jx(h.mouth)); f.mouth = f.mouths[0]; f.pr = { core: Jx(B(0, 0, 40)), nest: Jx([62, 8, 0]) }; return f; };
+    f.h = 134 * k; f.face = p.card ? { x: hp[0] + 5, y: hp[1] + 3, r: 14 } : { x: hp[0], y: hp[1], r: 12 * k }; f.mouths = out.map((h) => Jx(h.mouth)); f.mouth = f.mouths[0]; f.pr = { core: Jx(B(0, 0, 40)), nest: Jx([62, 8, 0]) }; f.bone = [...Jx(out[1].Hp(3, 10)), 22]; return f; }; // (bone: where the crown of bones hangs and how wide it is, js/fx.js elderCrown: over the elder's head; the mother wears the gold one)
 
   // ==================================================================================================================
   // UNBOUND
@@ -249,7 +246,7 @@
     const h = head(C, { pos: X[N], yaw: alive || mv ? turnQ(P.A[0]) : P.A[0], pitch: alive || mv ? turnQ(P.A[1]) : P.A[1], s: 1.42, kind: 3, open: clamp(P.A[2], 0, 1), g: P.A[3] * (1 - Z.cold), bl: (I && I.bl) || down > 0.9, gr: 50, lit: down < 0.9 });
     if (P.cr > 0.25 && !Z.cold) h.tips.forEach(([q, s1], i) => { fire(C, add(q, UP, -3), (15 + 5 * s1) * P.cr * (1 + 0.2 * (P.gl - 0.7)), 5.2 * s1, CROWN, Z.t * TAU, { seed: i, n: 2 + (i % 2) }); if (i % 4 === 0) C.glow(q, 15, '#b8fff4', 0.3); });
     if (!Z.cold) { for (let i = 0; i < 9; i++) { const t = fr(Z.t + i * 0.37), u = Math.floor((0.15 + fr(i * 0.29) * 0.8) * N), q = X[u]; if (t > 0.9) continue; C.dot([q[0] + S0(i * 5 + t * 6) * 9, q[1] + C0(i * 3) * 16, q[2] + 12 + t * 34], t < 0.5 ? '#eafff8' : '#7cd0d8', 1, 1, { any: 1, b: 2 }); } }
-    const f = C.hy(MAT, LOOK); if (!f) return null; const Jx = (q) => { const a = C.pt(q); return [a[0], a[1]]; }, hp = Jx(h.mid); f.h = 134 * k; f.face = p.card ? { x: hp[0], y: hp[1] - 5, r: 14 } : { x: hp[0], y: hp[1], r: 16 * k }; f.mouths = [Jx(h.mouth)]; f.mouth = f.mouths[0]; f.pr = { core: Jx(ch), crown: Jx(h.Hp(-6, 30)) }; return f; };
+    const f = C.hy(MAT, LOOK); if (!f) return null; const Jx = (q) => { const a = C.pt(q); return [a[0], a[1]]; }, hp = Jx(h.mid); f.h = 134 * k; f.face = p.card ? { x: hp[0], y: hp[1] - 5, r: 14 } : { x: hp[0], y: hp[1], r: 16 * k }; f.mouths = [Jx(h.mouth)]; f.mouth = f.mouths[0]; f.pr = { core: Jx(ch), crown: Jx(h.Hp(-6, 30)) }; f.bone = [...Jx(h.Hp(4, 24)), 28]; return f; }; // (bone: the crown of bones, over the gold one)
 
   // ==================================================================================================================
   // SHE COMES FOR THE VICTORY BOX: the mother's head side on, as large as the other bosses' hands, its neck running off to the left. open 0 shut .. 1 wide

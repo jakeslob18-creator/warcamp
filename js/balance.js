@@ -401,9 +401,10 @@
   // ===== THE FINAL BOSSES, both forms: [health, attack] as they stand on the field. v0.9.172 (user, 27 Dec: "make their base stats what your 'balance' changes are, so they dont have a 'xxx -> xxx' in their stats (unless its due to a team
   // comp difference)"): until then these were seven factors one on top of the other (here, a boss's x1.25 / x1.15 in js/battle.js, TUNE.hp2 / atk2 in each one's own file), and the card said the one and the field the other. Now nothing is
   // added to them (js/battle.js makeUnit: def.emperor). "Balance the final bosses to be about as strong as vexhara currently is": measured with work/comp (the same teams against all four), see BALANCE_NOTES.md.
-  // G.DREAD: whoever fights for no team fares worse against the wearer of the crown (js/battle.js alone()) =====
-  G.DREAD = { less: 0.45, hurt: 0.45 };
-  G.EMPERORS = { miasmar: [1590, 54], miasmar_unmasked: [1120, 6.7], vharzul: [1430, 64], vharzul_reforged: [1020, 14.3], chain_queen: [1354, 52.3], chain_queen2: [1339, 23.1], omvara: [1790, 104], omvara_unbound: [1490, 126] };
+  // (v0.9.211, user, 29 Dec: "Remove the fear of the crown passive that the final bosses have": whoever fought for no team did less to them and was hurt more by them. Their own strength does it now) =====
+  // v0.9.211 (user, 29 Dec: "Lets make the 2nd forms of the final bosses have 25% more hp, and then balance all of them ... You can choose the hardest boss as the one to balance the others around"; then their courts, js/finalboss.js FB.COURTS): the last forms
+  // were 1120 / 1020 / 1339 / 1490 health. Omvara, with her crown and her dragons the hardest by far, has only those 25 % more; the other three were lifted to her, the same teams against all four (were 1590 / 54, 6.7; 1430 / 64, 14.3; 1354 / 52.3, 23.1)
+  G.EMPERORS = { miasmar: [2400, 104], miasmar_unmasked: [2050, 11.5], vharzul: [1800, 85], vharzul_reforged: [1500, 17], chain_queen: [1900, 78], chain_queen2: [2100, 30], omvara: [1790, 104], omvara_unbound: [1863, 126] };
   for (const id in G.EMPERORS) { const d = G.UNITS[id]; if (d) { d.emperor = true; [d.hp, d.atk] = G.EMPERORS[id]; d.tierMul = [1, 1, 1]; } }
   // ===== v0.9.91: Tier 3 skeletons, warriors and archers, no longer stand out among the Tier 3 commons (user, 24 Dec: traits/commons.js, the same teams with one card swapped: 64 and 70% won,
   // 77 and 81% with another Undead beside them; the commons' average 57) =====

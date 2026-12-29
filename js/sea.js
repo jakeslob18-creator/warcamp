@@ -1101,7 +1101,7 @@ dk(-1, -5, 6, 13); q(0, -4, 4, 11, PALE, 4); q(0, -4, 1, 11, PALE, 7); q(3, -4, 
   // [hp, atk, growth per stage] on top of the fortress match (tuned with work/sea/sim.js: later warbands chew through crews faster than through a fortress)
   const TUNE = { pirates: [1.2, 1.15, 0.1], merfolk: [1.45, 1.35, 0.1], turtle: [2.9, 0.7, 0.1] };
   function reference() { // a fortress assault of this sub-stage, averaged over a few rolls
-    let e = 0, d = 0; const n = 6; for (let i = 0; i < n; i++) { const [a, b] = power(RN().enemyArmy('elite', 1)); e += a; d += b; } return [e / n, d / n];
+    let e = 0, d = 0; const n = 6; for (let i = 0; i < n; i++) { const [a, b] = power(RN().enemyArmy('elite', 1, true)) /* (true: as it comes, without the fortresses' own cap, js/run.js G.fortFit) */; e += a; d += b; } return [e / n, d / n];
   }
   function scale(army, kind) { const [re, rd] = reference(), [me, md] = power(army), [th, ta, gr] = (G.Sea.TUNE || TUNE)[kind] || [1, 1, 0], k = 1 + (gr || 0) * (RN().s.stage - 1);
     const hk = clamp(re / Math.max(1, me) * th * k, 0.3, 20), ak = clamp(rd / Math.max(0.1, md) * ta * k, 0.3, 20);

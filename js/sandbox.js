@@ -76,6 +76,8 @@ G.SandboxScene = () => {
       // header
       { const label = 'Sandbox'; c.font = `700 12px ${G.FONT_H}`; const lw = c.measureText(label).width + 14;
         c.fillStyle = 'rgba(10,6,12,0.55)'; c.fillRect(G.W / 2 - lw / 2, 2, lw, 16); G.txt(c, label, G.W / 2, 10, '#ffd23a', 12, 'center', true, true); }
+      // what each side gains from who stands together, as in a real battle: all of them while you set it up, those at work in the fight (user, 29 Dec: "Show team traits in sandbox mode battles for both team, and ensure they work")
+      const traits = () => { for (const side of [0, 1]) G.drawTraits(c, placed.filter((p) => p.side === side).map((p) => p.card), side ? G.W - 82 : 4, side ? 50 : 38, t, st.phase === 'fight', !!side); };
       if (st.phase === 'fight') { // every fighting unit (and its status icons) shows its live details on hover / hold, as in a real battle
         const z = cam.z;
         for (const u of B.units.filter((q) => q.alive && q.spr && q.gone !== 'lurk').sort((a, b) => a.y - b.y)) {
@@ -95,6 +97,7 @@ G.SandboxScene = () => {
           G.txt(c, msg, G.W / 2, FH / 2 - 4, won ? '#7dff8a' : B.winner === 1 ? '#ff7a6a' : '#ffd23a', 18, 'center', true, true);
         }
       }
+      traits();
       G.button(c, '−', G.W - 61, 24, 28, 20, '#4a3e58', () => zoomAt(1 / 1.35, G.W / 2, FH / 2), { size: 14, disabled: cam.z <= Math.max(1, G.W / FW) + 0.01 });
       G.button(c, '+', G.W - 31, 24, 28, 20, '#4a3e58', () => zoomAt(1.35, G.W / 2, FH / 2), { size: 14, disabled: cam.z >= 2.99 });
       if (cam.z > 1.01) G.button(c, '1×', G.W - 88, 24, 25, 20, '#4a3e58', () => { cam.z = 1; clampCam(); }, { size: 10 });

@@ -15,7 +15,6 @@
   const AB = (G.ABILITIES = G.ABILITIES || {}), PS = (G.PASSIVES = G.PASSIVES || {});
   const EMBER = '#ffb040', MAGMA = '#f0701a', MAGMA_D = '#a8300a', WHITE = '#fff6d8', ASH = '#3a2c28';
   // balance (the js/finalboss.js tests: about 83% of strong late armies beat phase 1 and 50% beat him for good)
-  const TUNE = { budget: 0.36 }; // (his numbers: G.EMPERORS, js/balance.js)
   G.ART_SHRINK = G.ART_SHRINK || {};
   G.ART_SHRINK.vharzul = G.ART_SHRINK.vharzul || [0.77, 0.77, 0.77];
   G.ART_SHRINK.vharzul2 = G.ART_SHRINK.vharzul2 || [0.77, 0.77, 0.77];
@@ -24,11 +23,11 @@
   // UNIT DATA (hidden from shops and packs: only ever fought as the final boss)
   // ======================================================================================
   const U = {
-    vharzul: { name: 'Vharzul', race: 'Demons', cls: null, rarity: 'mythic', count: 1, hp: 1500, atk: 58, armor: 42,
+    vharzul: { name: 'Vharzul', race: 'Constructs', material: 'infernal', cls: null, rarity: 'mythic', count: 1, hp: 1500, atk: 58, armor: 42,
       range: 30, speed: 21, aspd: 1.6, cost: 10, sprite: 'vharzul', weapon: 'club', big: true, rad: 25, poise: 420, foot: [8, 'paw'], body: 'biped',
       hidden: true, enemyOnly: true, dmgType: 'fire', resist: { fire: 1, poison: 0.5 }, passive: 'vharzul', biomes: ['throne'],
       ability: { id: 'vharzul_forge', mana: 60, name: 'Anvil of Ruin', desc: 'The Cinder Tyrant. Every blow of his forge hammer cracks the ground in a burst of fire. In turn: hurls a glob of magma that bursts and sets everything near it burning, calls the Hounds of the Forge up out of the cracks around him, and summons Cerberus. The heat of him burns whoever stands close.' } },
-    vharzul_reforged: { name: 'Vharzul Reforged', race: 'Demons', cls: null, rarity: 'mythic', count: 1, hp: 1350, atk: 70, armor: 46,
+    vharzul_reforged: { name: 'Vharzul Reforged', race: 'Constructs', material: 'infernal', cls: null, rarity: 'mythic', count: 1, hp: 1350, atk: 70, armor: 46,
       range: 32, speed: 23, aspd: 1.35, cost: 10, sprite: 'vharzul2', weapon: 'club', big: true, rad: 28, poise: 600, foot: [9, 'paw'], body: 'biped',
       hidden: true, enemyOnly: true, dmgType: 'fire', resist: { fire: 1, poison: 0.75, frost: 0.25 }, passive: 'vharzul2', biomes: ['throne'],
       ability: { id: 'vharzul_cataclysm', mana: 48, name: 'Cataclysm', desc: 'His shell shattered, the magma laid bare. In turn: Cinder Nova (a ring of fire bursts out of him, hurling the close away and freezing the weak in terror), a volley of three magma globs, more Hounds of the Forge, and a greater Cerberus. His hammer splashes wider and the heat of him scorches all around.' } },
@@ -367,10 +366,9 @@
   }
 
   // ======================================================================================
-  // ARMIES: the Forge-host (demons only). Phase 2 after a reload: Reforged, two hound riders and a pack of hellhounds
+  // ARMIES: what he has forged (js/finalboss.js FB.COURTS; he is one of the Constructs himself: user, 29 Dec; what he bleeds stays what it was). Phase 2 after a reload: Reforged, two hound riders and a pack of hellhounds
   // ======================================================================================
-  const HOST = ['hellhound', 'hellhound', 'hellhound', 'hound_rider', 'hound_rider', 'gorehowler', 'gorehowler', 'horned_devil', 'horned_devil', 'imp', 'imp', 'cerberus', 'stormhoof', 'lemure', 'quasit']; // (the small ones: five different demons, himself counted in, for the Demons' highest bonus)
-  function army(stage) { return FB.demonArmy(stage, { pool: HOST, budget: TUNE.budget, boss: 'vharzul' }); }
+  const army = () => FB.court('vharzul');
   function army2() {
     const a = [{ card: { id: 'vharzul_reforged', kind: 'unit', tier: 1, boss: true, uid: 'boss2' }, x: G.BOSS_X, y: 146 }]; // (as strong as when he rises in the fight: revive())
     if (G.UNITS.hound_rider) a.push({ card: { id: 'hound_rider', kind: 'unit', tier: 2, uid: 'e0' }, x: 470, y: 96 }, { card: { id: 'hound_rider', kind: 'unit', tier: 2, uid: 'e1' }, x: 470, y: 196 });
@@ -381,7 +379,6 @@
 
   const handSprite = (closed) => G.WinScenes.vharzul.art[closed ? 'right' : 'left']().c;
   G.Vharzul = { isFinal, army, army2, scene, revive, handSprite };
-  FB.register({ id: 'vharzul', name: 'Vharzul, the Cinder Tyrant', unit: 'vharzul', unit2: 'vharzul_reforged', phaseKey: 'vzPhase', p1Key: 'vzP1',
-    fallLine: 'Vharzul falls. The forge goes cold. The throne does not.', voice: 'vharzul', isFinal, army, army2, scene, revive, handSprite,
-    tune: TUNE, setBudget: (b) => { TUNE.budget = b; } });
+  FB.register({ id: 'vharzul', name: 'Vharzul, the Cinder Tyrant', unit: 'vharzul', unit2: 'vharzul_reforged', race: 'Constructs', phaseKey: 'vzPhase', p1Key: 'vzP1',
+    fallLine: 'Vharzul falls. The forge goes cold. The throne does not.', voice: 'vharzul', isFinal, army, army2, scene, revive, handSprite });
 })();

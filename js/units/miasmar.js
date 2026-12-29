@@ -21,19 +21,17 @@
   // his flies lie thick over each of them as it gets up, in the middle of those it fell among (user, 27 Dec, a film: one scream of a Mandrake King's, the Thorn Mother's roots and her bells had the whole flock dead again within a
   // second): 85% of every blow is lost in them for 2.5 s, and none takes more than a tenth of its health, then they thin out
   const SHROUD = (G.SHROUD = { k: 0.85, cap: 0.1, full: 2.5, over: 1.5 });
-  // balance (work/miasmar/bal.js): budget: his court
-  const TUNE = { budget: 0.4 }; // (his numbers: G.EMPERORS, js/balance.js)
 
   // ======================================================================================
   // UNIT DATA (hidden from shops and packs: only ever fought as the final boss)
   // ======================================================================================
   const U = {
-    miasmar: { name: 'Miasmar the Plague', cardName: 'Miasmar', race: 'Demons', cls: null, rarity: 'mythic', count: 1, hp: 1000, atk: 38, armor: 38,
+    miasmar: { name: 'Miasmar the Plague', cardName: 'Miasmar', race: 'Undead', material: 'infernal', cls: null, rarity: 'mythic', count: 1, hp: 1000, atk: 38, armor: 38,
       range: 32, speed: 21, aspd: 1.6, cost: 10, sprite: 'miasmar', weapon: 'club', big: true, rad: 22, poise: 400, foot: [6, 'bare'], body: 'biped',
       hidden: true, enemyOnly: true, dmgType: 'poison', resist: { poison: 1, frost: 0.5 }, passive: 'miasmar', biomes: ['throne'],
       passiveDesc: 'Shepherd of the Dead: his flies settle on every one of your troops that falls. When his mask breaks, all of them rise again and fight for him, at 75% strength, his flies thick about them: for their first moments on their feet little hurts them.',
       ability: { id: 'miasmar_censer', mana: 60, name: 'Censer of Plague', desc: 'Demon Lord of Pestilence. In turn: leaves a cloud of plague that hangs over your troops, sends swarms of flies that sicken whoever they find, and calls the damned to his side. Beware: every one of your troops that falls while he wears his mask will rise and fight for him, at 75% strength, once it breaks.' } },
-    miasmar_unmasked: { name: 'Miasmar Unmasked', race: 'Demons', cls: null, rarity: 'mythic', count: 1, hp: 1350, atk: 70, armor: 42,
+    miasmar_unmasked: { name: 'Miasmar Unmasked', race: 'Undead', material: 'infernal', cls: null, rarity: 'mythic', count: 1, hp: 1350, atk: 70, armor: 42,
       range: 34, speed: 24, aspd: 1.35, cost: 10, sprite: 'miasmar2', weapon: 'club', big: true, rad: 25, poise: 600, foot: [7, 'bare'], body: 'biped',
       hidden: true, enemyOnly: true, dmgType: 'poison', resist: { poison: 1, frost: 0.75, fire: 0.25 }, passive: 'miasmar2', biomes: ['throne'],
       ability: { id: 'miasmar_harvest', mana: 48, name: 'The Harvest', desc: 'The mask is broken and his flock has risen: your own fallen, at 75% strength. In turn: the Last Toll (his bell shakes the ground, sickening all around him and freezing the weak in terror), a great swarm of flies, a wide cloud of plague, and the Harvest: he drinks the sickness out of every poisoned foe, hurting them and healing himself.' } },
@@ -79,14 +77,14 @@
   }
   // the damned come to his bell (more when few of his court still stand)
   function flockCall(api, u, n, tier) {
-    const mine = api.allies ? api.allies(u).length : 0, k = n + (mine <= 2 ? 2 : 0), kinds = ['lemure', 'dretch'].filter((id) => G.UNITS[id]); if (!kinds.length) return false;
+    const mine = api.allies ? api.allies(u).length : 0, k = n + (mine <= 2 ? 2 : 0), kinds = ['zombies', 'skeletons'].filter((id) => G.UNITS[id]); if (!kinds.length) return false;
     for (let i = 0; i < k; i++) { const a = (i / Math.max(1, k)) * TAU + api.R(), x = u.x + Math.cos(a) * (u.rad + 20), y = u.y + Math.sin(a) * 19, m = api.summon(u, kinds[i % kinds.length], tier, x, y, {});
       if (m) { api.FX.ring(x, y, 12, ICHOR); api.FX.dust(x, y, 5); motes(api, x, y, 2, 6, ICHOR, 20); if (api.T && api.T.crater) api.T.crater(x, y, 4); } }
     G.FinalBoss.say(api, u, 'flock'); api.text(u.x, headY(u) - 20, 'COME, MY LAMBS', ICHOR, 1.25); api.S.play('toll'); api.FX.ring(u.x, u.y, 80, ICHOR_D); { const b = bell(u); motes(api, b.x, b.y, b.z, 8, ICHOR, 60); } return true;
   }
-  // a great devil answers the bell, once in each form
+  // something greater answers the bell, once in each form (the dead, as he is one of them now: user, 29 Dec; before, lemures, dretches and a Hellfarrier)
   function herald(api, u, tier) {
-    if (!G.UNITS.glabrezu || u._herald) return false; const x = u.x + u.face * (u.rad + 34), y = u.y + (u.y < (api.T && api.T.H ? api.T.H / 2 : 140) ? 18 : -18), d = api.summon(u, 'glabrezu', tier, x, y, {}); if (!d) return false;
+    if (!G.UNITS.skeleton_minotaur || u._herald) return false; const x = u.x + u.face * (u.rad + 34), y = u.y + (u.y < (api.T && api.T.H ? api.T.H / 2 : 140) ? 18 : -18), d = api.summon(u, 'skeleton_minotaur', tier, x, y, {}); if (!d) return false;
     u._herald = d; d.maxhp *= 1.5; d.hp = d.maxhp; api.FX.ring(x, y, 40, ICHOR); api.FX.dust(x, y, 24); if (api.T && api.T.crater) api.T.crater(x, y, 11); motes(api, x, y, 4, 22, ICHOR, 50);
     G.FinalBoss.say(api, u, 'herald'); api.text(u.x, headY(u) - 20, 'THE BELL IS ANSWERED', ICHOR, 1.3); api.S.play('toll'); api.B.shake = Math.max(api.B.shake || 0, 7); return true;
   }
@@ -231,16 +229,13 @@
   function army2() {
     const s = (G.Run && G.Run.s) || {}, a = [{ card: { id: 'miasmar_unmasked', kind: 'unit', tier: 1, boss: true, uid: 'boss2' }, x: G.BOSS_X, y: 146 }], L = (s.plagueDead || []).filter((d) => G.UNITS[d.id]);
     L.forEach((d, i) => { const far = G.UNITS[d.id].ranged, m = Math.min(5, L.length); a.push({ card: { id: d.id, kind: 'unit', tier: d.tier, n: d.n, uid: 'z' + i, plague: FLOCK }, x: (far ? 500 : 400) + Math.floor(i / m) * 26, y: 50 + (((i % m) + 0.5) / m) * 190 }); });
-    if (L.length < 2 && G.UNITS.lemure) a.push({ card: { id: 'lemure', kind: 'unit', tier: 3, uid: 'e2' }, x: 430, y: 146 });
+    if (L.length < 2 && G.UNITS.zombies) a.push({ card: { id: 'zombies', kind: 'unit', tier: 3, uid: 'e2' }, x: 430, y: 146 });
     return a;
   }
-  // his court at 3-3: the damned and the devils who herd them (demons only)
-  const COURT = ['lemure', 'lemure', 'lemure', 'dretch', 'dretch', 'dretch', 'quasit', 'imp', 'glabrezu', 'glabrezu', 'chain_devil', 'horned_devil', 'gorehowler', 'cerberus'];
-  function army(stage) { return G.FinalBoss.demonArmy(stage, { pool: COURT, budget: TUNE.budget, boss: 'miasmar' }); }
+  const army = () => G.FinalBoss.court('miasmar'); // (his court at 3-3: js/finalboss.js FB.COURTS)
   function isFinal(kind, s) { return G.FinalBoss.is('miasmar', kind, s); }
 
-  G.Miasmar = { isFinal, army, army2, scene, revive, fallen, crookArt, bellArt, FLOCK, TUNE };
-  G.FinalBoss.register({ id: 'miasmar', name: 'Miasmar the Plague', unit: 'miasmar', unit2: 'miasmar_unmasked', phaseKey: 'plaguePhase', p1Key: 'plagueP1',
-    fallLine: 'Miasmar falls. The land breathes again, under new management.', voice: 'miasmar', isFinal, army, army2, scene, revive, handSprite: () => crookArt().c,
-    tune: TUNE, setBudget: (b) => { TUNE.budget = b; } });
+  G.Miasmar = { isFinal, army, army2, scene, revive, fallen, crookArt, bellArt, FLOCK };
+  G.FinalBoss.register({ id: 'miasmar', name: 'Miasmar the Plague', unit: 'miasmar', unit2: 'miasmar_unmasked', race: 'Undead', phaseKey: 'plaguePhase', p1Key: 'plagueP1',
+    fallLine: 'Miasmar falls. The land breathes again, under new management.', voice: 'miasmar', isFinal, army, army2, scene, revive, handSprite: () => crookArt().c });
 })();

@@ -10,18 +10,18 @@
 // ---------------------------------------------------------------------------------------------------------------------
 //   id         'miasmar'               saved in RN.s.finalBoss
 //   name       'Miasmar the Plague'    shown in the Hall of Fame line and the tests
-//   unit       'miasmar'               G.UNITS id of the first form (race 'Demons', hidden, enemyOnly)
+//   unit       'miasmar'               G.UNITS id of the first form (hidden, enemyOnly; its race is that of its court)
 //   unit2      'miasmar_unmasked'      G.UNITS id of the second form
 //   phaseKey   'plaguePhase'           the run-save field that is 2 while the second form is being fought (1 or 0 otherwise)
 //   p1Key      'plagueP1'              the run-save field that keeps phase 1's tallies when the game is reloaded mid-phase-2
 //   fallLine   'Miasmar falls. ...'    (optional) the Hall of Fame's first line
-//   race       'Demons'                (optional) the people her or his army is made of
+//   race       'Undead'                the people her or his army is made of, and her or his own (the unit's race as well); 'Demons' if left out
 //   voice      'miasmar'               whose voice he speaks with (js/voice.js: THE FINAL BOSSES, his lines there too)
 //   lord       'Empress'               (optional) the title on the throne: Demon Emperor or Demon Empress (js/story.js)
 //   intro      'DEMON EMPRESS · ...'   (optional) the battle header's title (default: 'DEMON EMPEROR · ' + the name up to a comma)
-//   army(stage)  -> the whole enemy army for the 3-3 boss node, boss card included, DEMONS ONLY, in RN.enemyArmy's format:
+//   army(stage)  -> the whole enemy army for the 3-3 boss node, boss card included, nobody but its own people, in RN.enemyArmy's format (FB.court(id)):
 //                   [{ card: { id, kind: 'unit', tier, boss?, uid }, x?, y? }] (the boss: boss: true, uid: 'boss', x 585, y 146)
-//   army2()      -> the army when the game is reloaded mid-phase-2 (just the second form and a small escort, demons only)
+//   army2()      -> the army when the game is reloaded mid-phase-2 (just the second form and a small escort)
 //   scene(getB, s, restart) -> the BattleScene controller (js/scenes.js). G.FinalBoss.controller(getB, s, restart, spec)
 //                   builds one; or write your own with the same methods:
 //                     fake()         true while the box on screen is the false victory (phase 1 won)
@@ -44,7 +44,7 @@
 //   G.FinalBoss.revive(B, o)                the entry's revive (tests)
 //   G.FinalBoss.fallLine(s)                 the Hall of Fame's first line
 //   G.FinalBoss.intro(s)                    the battle header's title
-// Helpers for the bosses: controller(getB, s, restart, spec), demonArmy(stage, opts), vol(PW, PH, k) (the volume renderer)
+// Helpers for the bosses: controller(getB, s, restart, spec), court(id), vol(PW, PH, k) (the volume renderer)
 G.finalPick = (seed, n) => { let h = Math.imul(seed | 0, 2654435761) >>> 0; h = Math.imul(h ^ (h >>> 15), 0x85ebca6b) >>> 0; return ((h ^ (h >>> 13)) >>> 0) % n; }; // (the run's final boss by its seed: all of them equally often)
 (() => {
   const L = (G.FINAL_BOSSES = G.FINAL_BOSSES || []);
@@ -189,7 +189,7 @@ G.finalPick = (seed, n) => { let h = Math.imul(seed | 0, 2654435761) >>> 0; h = 
     // in the world (inside the camera): his fallen husk, then the rising
     ctl.drawWorld = (c, t) => {
       const B = getB(); if (!B) return; ctl.M = c.getTransform();
-      if (B.alone && B.time < 6 && !B.over) { const k = B.time < 4.5 ? 1 : (6 - B.time) / 1.5; for (const u of B.units) if (u.team === 0 && u.alive && !u.summoned && B.alone(u) > 0.4) for (let i = 0; i < 3; i++) { const q = (t * 0.7 + i / 3 + (u.x * 0.13) % 1) % 1; c.globalAlpha = k * (1 - q) * 0.9; c.fillStyle = q < 0.4 ? '#c878ff' : '#7a2cc0'; c.fillRect(Math.round(u.x + Math.sin(q * 5 + i * 2 + u.y) * 5) - 1, Math.round(u.y - (u.alt || 0) - (u.spr ? u.spr.h : 20) * (0.55 + q * 0.6)), q < 0.4 ? 3 : 2, q < 0.4 ? 3 : 2); } c.globalAlpha = 1; } // (the dread of the crown on whoever stands alone: js/battle.js alone()) if (VF) VF.tick(voice, B, ctl.stage); // (every frame, before the fight too)
+      if (VF) VF.tick(voice, B, ctl.stage); // (every frame, before the fight too)
       // the true death: the souls that were in the emperor leave the body, float straight up and come apart in the air (js/story.js; user, 28 Dec: "Make the purple souls after the final boss fight float from out of the body straight up into the air and disperse rather than flying into our camp")
       if (ctl.stage === 2 && B.over && B.winner === 0 && G.Story && G.Story.ascend) { if (ctl.dark == null) { ctl.dark = t; const u = B.units.find((q) => q.card && q.card.uid === 'boss2') || B.units.find((q) => q.team === 1 && q.card && q.card.boss); ctl.from = u ? [u.x, u.y, 30] : [500, 160, 30]; } { const d = B.dying && B.dying.find((q) => q.u && q.u.card && q.u.card.uid === 'boss2'), R = d && d.rag; if (R && R.X && R.X.length) { let lo = 1e9, hi = -1e9; for (const x of R.X) { lo = Math.min(lo, x); hi = Math.max(hi, x); } ctl.from = [R.x0 + R.face * (lo + hi) / 2, d.y || ctl.from[1], Math.max(18, (hi - lo) * 0.4)]; } } /* (wherever the body has fallen) */ const a = t - ctl.dark - 1.4; if (a > 0) G.Story.ascend(c, a, [ctl.from[0], ctl.from[1] - 4, ctl.from[2], 14], { n: 36 }); }
       if (spec.drawWorld && spec.drawWorld(c, t, ctl, B) === true) return;
@@ -215,34 +215,20 @@ G.finalPick = (seed, n) => { let h = Math.imul(seed | 0, 2654435761) >>> 0; h = 
   };
 
   // ===================================================================================================================
-  // A DEMON COURT for the boss node: the stage's budget (the same curve as any battle) spent on the boss's own demons
-  // opts = { pool: [ids, repeat an id to weight it], core: [[id, tier], ...] (always in), budget: 1 (multiplier),
-  //          boss: unit id, bossTier: 1, maxCost: 9, race: 'Demons' (whose people they are) }
+  // THE COURTS: who stands with a final boss, always the same four, all of its own people. User, 29 Dec: "I want the bosses to have fitting armies that give them buffs based on their archetypes. Omvara for example should have at least 4 dragon so
+  // she wears the bone crown and gets those buffs. She could have a tier 3 wyrmfiend, a tier 2 red dragon, and 2 tier 3 scalehulks, with her counting as the last dragon. I understand this will give her great strength, but that is the point ...
+  // Vharzul can have constructs beside him, Vexhara demons, and miasmar undead. Give them the same layout of rarity and tiers": an epic at Tier 3, a legendary at Tier 2, one uncommon twice at Tier 3. The boss is the fifth of them (G.foeTraits, js/data.js).
+  // "Ensure army layouts don't cover up the final bosses before the fight": two above, two below, a step before the boss, and nothing of the boss behind any of them (x, y: by hand, measured with work/dens/bossroom.js; nobody moves them afterwards)
   // ===================================================================================================================
-  FB.demonArmy = (st, o = {}) => {
-    const RN = G.Run, EC = G.ENEMY_CURVE || { base: 1.5, per: 2.1, t2: 0.35, t3: 0.15, t3from: 3 }, d = st + 1;
-    const R = (RN && RN.rnd) || Math.random, pick = (a) => a[Math.floor(R() * a.length)];
-    const isDemon = (id) => G.UNITS[id] && G.UNITS[id].race === (o.race || 'Demons');
-    const tierAt = () => Math.min(3, 1 + (R() < d * EC.t2 ? 1 : 0) + (R() < (d - EC.t3from) * EC.t3 ? 1 : 0));
-    let budget = (EC.base + d * EC.per) * (o.budget || 1);
-    const army = [];
-    for (const [id, tier] of o.core || []) if (isDemon(id)) { army.push({ card: { id, kind: 'unit', tier: tier || tierAt(), uid: 'e' + army.length } }); budget -= G.UNITS[id].cost || 1; }
-    const pool = (o.pool || ['imp', 'lemure', 'quasit', 'dretch', 'hellhound', 'gorehowler', 'glabrezu', 'hound_rider', 'stormhoof', 'chain_devil', 'horned_devil', 'cerberus']).filter(isDemon);
-    const TR = G.TRAITS && G.TRAITS[o.race || 'Demons'], full = TR ? TR.thresholds[TR.thresholds.length - 1] - (o.boss ? 1 : 0) : 0, low = Math.min(...pool.map((id) => G.UNITS[id].cost || 1)); let guard = 0;
-    while (budget > 0.5 && guard++ < 60) {
-      // (as many different ones as its people's bonus asks for at its highest level, the boss counted in; then whatever comes)
-      const have = new Set(army.map((e) => e.card.id)), miss = Math.max(0, full - have.size), left = miss > 1 ? (miss - 1) * low : 0;
-      const opts = pool.filter((id) => (G.UNITS[id].cost || 1) <= Math.min(o.maxCost || 9, budget + 0.5 - left)), fresh = miss ? (opts.length ? opts : pool.filter((id) => (G.UNITS[id].cost || 1) <= budget + 0.5)).filter((id) => !have.has(id)) : []; if (!opts.length && !fresh.length) break;
-      const id = pick(fresh.length ? fresh : opts); budget -= G.UNITS[id].cost || 1;
-      army.push({ card: { id, kind: 'unit', tier: tierAt(), uid: 'e' + army.length } });
-    }
-    // place: melee in front, ranged behind (as the ordinary armies)
-    const melee = army.filter((a) => !G.UNITS[a.card.id].ranged), ranged = army.filter((a) => G.UNITS[a.card.id].ranged);
-    melee.forEach((a, i) => { a.x = 380 + (i % 2) * 24 + R() * 10; a.y = 50 + ((i + 0.5) / melee.length) * 190; });
-    ranged.forEach((a, i) => { a.x = 500 + R() * 30; a.y = 60 + ((i + 0.5) / ranged.length) * 170; });
-    if (o.boss && G.UNITS[o.boss]) army.push({ card: { id: o.boss, kind: 'unit', tier: o.bossTier || 1, boss: true, uid: 'boss' }, x: G.BOSS_X, y: 146 });
-    return army;
+  FB.COURTS = {
+    miasmar: [['death_knight', 3, 416, 104], ['bone_colossus', 2, 428, 226], ['plague_bearer', 3, 362, 120], ['plague_bearer', 3, 356, 194]],
+    vharzul: [['steel_construct', 3, 400, 104], ['primordial', 2, 440, 226], ['clay_golem', 3, 338, 118], ['clay_golem', 3, 366, 196]],
+    chain_queen: [['chain_devil', 3, 436, 100], ['pit_fiend', 2, 408, 226], ['hellhound', 3, 372, 118], ['hellhound', 3, 344, 190]],
+    omvara: [['wyrmfiend', 3, 317, 198], ['red_dragon', 2, 392, 238], ['drakebrute', 3, 330, 58], ['drakebrute', 3, 318, 104]],
   };
+  FB.court = (id) => FB.COURTS[id].filter(([k]) => G.UNITS[k]).map(([k, tier, x, y], i) => ({ card: { id: k, kind: 'unit', tier, uid: 'e' + i }, x, y })).concat([{ card: { id, kind: 'unit', tier: 1, boss: true, uid: 'boss' }, x: G.BOSS_X, y: 146 }]);
+  // what the four are worth together, [health, attack]: the share of it that Omvara's crown of bones gives her stays with her in her last form, whoever of them still stands (js/battle.js crownElder)
+  FB.courtWorth = (unit) => { const f = L.find((e) => e.unit === unit || e.unit2 === unit), o = [0, 0]; for (const [k, tier] of (f && FB.COURTS[f.unit]) || []) if (G.UNITS[k]) { const s = G.tierStats(G.UNITS[k], tier); o[0] += s.hp * s.count; o[1] += s.atk * s.count; } return o; };
 
   // ===================================================================================================================
   // THE VOLUME RENDERER: capsules and ellipsoids with a depth and a normal; shade() lights each pixel through
