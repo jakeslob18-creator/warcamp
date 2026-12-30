@@ -532,4 +532,7 @@
   { const M = { goblin_shamans: [[1.06, 1.12, 1.12]], goblin_chieftain: [[0.97, 1.12, 1.12]], goblin_slingers: [[0.96, 0.93, 0.95], [1, 1, 1.12]] };
     for (const id in M) { const d = G.UNITS[id], [m, h] = M[id]; if (!d) continue; d.tierMul = (d.tierMul || [1, 1.6, 2.5]).map((v, i) => Math.round(v * m[i] * 1000) / 1000); if (h) d.tierHp = (d.tierHp || [1, 1, 1]).map((v, i) => Math.round(v * h[i] * 1000) / 1000); }
     G.HEAL_MAX.goblin_shamans = [36, 40, 60]; G.UNITS.goblin_shamans.ability.mana = 52; }
+  // ===== Stomper and Gyrocopter (user, 30 Dec: "Buff stomper and gyrocopter"; they won 14 / 16 / 11 and 13 / 15 / 19 % of their duels, 43 / 48 / 39 and 20 / 38 / 52 % in mirrored armies). The Stomper's slam hits harder too (1.4 -> 1.6, the second 1.1 -> 1.6), the Gyrocopter's bolts add up in one target (js/units/goblins.js G.STRAFE): more of the latter in its stats would have made it too strong in armies long before it was even in a duel. By tier: health and attack, then health alone =====
+  { const M = { goblin_stomper: [[1.08, 1.09, 1.16], [1, 1, 1.05]], goblin_gyrocopter: [[1.1, 1, 0.96], [1.15, 1.1, 1.05]] };
+    for (const id in M) { const d = G.UNITS[id], [m, h] = M[id]; if (!d) continue; d.tierMul = (d.tierMul || [1, 1.6, 2.5]).map((v, i) => Math.round(v * m[i] * 1000) / 1000); d.tierHp = (d.tierHp || [1, 1, 1]).map((v, i) => Math.round(v * h[i] * 1000) / 1000); d.ability.mana = 50; } }
 })();

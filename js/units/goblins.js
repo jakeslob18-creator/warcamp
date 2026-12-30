@@ -1569,7 +1569,7 @@
         up: ['T2: 5 shells with bigger blasts.', 'T3: Twin cannons: 8 incendiary shells.'] } },
     goblin_gyrocopter: { name: 'Goblin Gyrocopter', tierNames: ['Goblin Gyrocopter', 'Goblin Whirlybird', 'Goblin Sky-Reaver'], race: 'Goblins', cls: 'marksman', rarity: 'epic', count: 1, hp: 88, atk: 8.4, armor: 15,
       range: 115, speed: 40, aspd: 0.9, cost: 4, sprite: 'goblin_copter', tierMul: [1, 1.5, 2.25], ranged: true, kite: true, proj: 'arrow', weapon: 'fists', fly: true, hover: true, poise: 40, rad: 11, body: 'construct', material: 'metal',
-      ability: { id: 'gob_strafe', mana: 55, name: 'Strafing Run', desc: 'A goblin flying machine with a nose crossbow. Strafing Run: sweeps the enemy line with a burst of 6 crossbow bolts.',
+      ability: { id: 'gob_strafe', mana: 55, name: 'Strafing Run', desc: 'A goblin flying machine with a nose crossbow. Strafing Run: sweeps the enemy line with a burst of 6 crossbow bolts; each further bolt in the same target deals 30% more.',
         up: ['T2: 8 bolts that set their targets alight.', 'T3: Twin repeaters: 10 bolts, and the rotor wash throws nearby enemies back.'] } },
     // --- legendary ---
     goblin_blimp: { name: 'Goblin War-Blimp', tierNames: ['Goblin War-Blimp', 'Goblin Sky-Barge', 'Goblin Dread-Zeppelin'], race: 'Goblins', cls: 'summoner', rarity: 'legendary', count: 1, hp: 480, atk: 26, armor: 30,
@@ -1578,8 +1578,8 @@
         up: ['T2: 4 goblins drop, one of them a bomber, and the bombs burst wider.', 'T3: 6 goblins (two bombers) and a cluster of fire bombs.'] } },
     goblin_king: { name: 'Goblin King', race: 'Goblins', cls: 'summoner', rarity: 'legendary', count: 1, hp: 330, atk: 24, armor: 25,
       range: 14, speed: 24, aspd: 1.3, cost: 6, sprite: 'goblin_king', weapon: 'staff', passive: 'gob_court', rad: 12, big: true, foot: [5, 'bare'],
-      ability: { id: 'gob_royal', mana: 42, name: 'Royal Summons', desc: 'Calls 3 goblins. For 6s his court gains +50% attack speed and +60% damage, all other goblins +30% of both; everyone else strikes 30% faster. Two guards start at his side.',
-        up: ['T2: Calls 4 goblins and a royal archer. His court +60% attack speed and +75% damage, all other goblins +40% of both, everyone else 40% faster.', 'T3: Musters a battle line: 4 goblins and a Hobgoblin captain in front, a royal archer behind.'] } },
+      ability: { id: 'gob_royal', mana: 42, name: 'Royal Summons', desc: 'Calls 3 goblins. For 6s his court gains +50% attack speed and +60% damage, all other goblins +20% of both; everyone else strikes 30% faster. Two guards start at his side.',
+        up: ['T2: Calls 4 goblins and a royal archer. His court +60% attack speed and +75% damage, all other goblins +25% of both, everyone else 40% faster.', 'T3: Musters a battle line: 4 goblins and a Hobgoblin captain in front, a royal archer behind.'] } },
     // --- mythic ---
     goblin_mech: { name: 'Goblin Siege Mech', tierNames: ['Goblin Siege Mech', 'Goblin War Colossus', 'Goblin Doom-Mech'], race: 'Goblins', cls: 'tank', rarity: 'mythic', count: 1, hp: 1280, atk: 74, armor: 50,
       range: 150, speed: 20, aspd: 1.5, cost: 9, sprite: 'goblin_mech', ranged: true, proj: 'boulder', weapon: 'fists', heavy: true, big: true, rad: 22, poise: 240, foot: [8, 'boot'], body: 'construct', material: 'metal',
@@ -1624,8 +1624,10 @@
     onDeath(api, u) { bomberBlast(api, u); } };
   AB.gob_fuse = (api, u) => { api.buff(u, 'spd', 1.7, 2.2); api.label(u, 'Short fuse!'); if (G.Moves) G.Moves.act(u, 'gob_fuse', 2.2, { loop: [0.3, 0.7, 0.36], hit: 0.2, out: 0.2 }); };
   // ---- Goblin Gyrocopter: a burst of crossbow bolts ----
+  G.STRAFE = 0.3;
   AB.gob_strafe = (api, u, t, T) => { const es = foes(api, u); if (!es.length) return; const n = T >= 3 ? 10 : T >= 2 ? 8 : 6;
-    for (let i = 0; i < n; i++) { const v = es[(api.R() * es.length) | 0]; api.shoot(u, v, { kind: 'arrow', dmg: AP(u) * 0.75, speed: 250 + i * 8, type: T >= 2 ? 'fire' : undefined }); }
+    const hits = new Map(); // (each further bolt in the same foe does G.STRAFE more: strong against a few, as it was already against many. User, 30 Dec: "Buff stomper and gyrocopter")
+    for (let i = 0; i < n; i++) { const v = es[(api.R() * es.length) | 0], q = hits.get(v) || 0; hits.set(v, q + 1); api.shoot(u, v, { kind: 'arrow', dmg: AP(u) * (T >= 3 ? 0.6 : 0.75) * (1 + G.STRAFE * q), speed: 250 + i * 8, type: T >= 2 ? 'fire' : undefined }); }
     if (T >= 3) for (const v of es) if (api.gap(u, v) < 48 + v.rad && !api.flying(v)) fling(api, u, v, 0.6);
     if (G.Moves) G.Moves.act(u, 'cp_strafe', 1.15, { hit: 0.12 });
     api.S.play('bow'); };
@@ -1724,8 +1726,8 @@
     api.T.crater(u.x + u.face * 10, u.y, 9 * power); api.T.trample(u.x, u.y, r * 0.7, 0.7); api.FX.dust(u.x, u.y, 18 * power); api.FX.ring(u.x, u.y, r, '#d8b070'); api.B.shake = Math.max(api.B.shake, 7 * power); api.S.play('boom');
     for (const v of foes(api, u)) if (!api.flying(v) && api.gap(u, v) < r + v.rad) { api.damage(u, v, AP(u) * mul, {}); if (v.alive) { api.stun && api.stun(v, 0.8); if (power > 1) fling(api, u, v, 0.8); } } };
   AB.gob_pistonslam = (api, u, t, T) => {
-    slam(api, u, T >= 2 ? 58 : 48, 1.4, T >= 2 ? 1.2 : 1);
-    if (T >= 3) { api.T.ignite(u.x, u.y, 26, 0.7); let done = false; api.channel(u, 0.75, (api2, uu, dt, el) => { if (!uu._slam2 && el >= 0.32) { uu._slam2 = 1; if (api2.aoe) api2.aoe(uu, 'slam', 0.6 - el); } if (!done && el >= 0.6) { done = true; uu._slam2 = 0; if (api2.aoeLand) api2.aoeLand(uu, 'slam'); slam(api2, uu, 62, 1.1, 1.2); } }); } };
+    slam(api, u, T >= 2 ? 58 : 48, 1.6, T >= 2 ? 1.2 : 1);
+    if (T >= 3) { api.T.ignite(u.x, u.y, 26, 0.7); let done = false; api.channel(u, 0.75, (api2, uu, dt, el) => { if (!uu._slam2 && el >= 0.32) { uu._slam2 = 1; if (api2.aoe) api2.aoe(uu, 'slam', 0.6 - el); } if (!done && el >= 0.6) { done = true; uu._slam2 = 0; if (api2.aoeLand) api2.aoeLand(uu, 'slam'); slam(api2, uu, 62, 1.6, 1.2); } }); } };
 
   AB.gob_barrage = (api, u, t, T) => {
     const es = foes(api, u); if (!es.length) return;
@@ -1740,7 +1742,7 @@
   PS.gob_court = { onStart(api, u) { if (!(api.B.time > 1)) u.mana = Math.max(u.mana || 0, u.manaMax * 0.5); royal(api, u, G.GOBCOURT.guards[(u.tier || 1) - 1]); } }; // (until v0.9.149 each of his goblins that fell gave him 8 mana for the next call, and the one who felled it 8 as well: whoever strikes many at once cast without end, everyone else drowned in goblins)
   const rank = (api, u, id, T, n, dx) => { const out = []; for (let i = 0; i < n; i++) { const m = api.summon(u, id, T, u.x + u.face * dx + (api.R() - 0.5) * 4, u.y + (i - (n - 1) / 2) * 13); if (m) out.push(m); } return out; };
   // (v0.9.127b, user 26 Dec: "Goblin king's units are too strong. They're goblins after all": his goblins have the numbers of the goblins one can buy, js/balance.js LIKE; he himself as before, and only one more a call: user, 26 Dec; never above COURT.most at a time)
-  const COURT = G.GOBCOURT = { guards: [2, 2, 2], calls: [3, 4, 4], bows: [0, 1, 1], most: [5, 7, 8], zeal: [[1.5, 1.6], [1.6, 1.75], [1.6, 1.75]], horde: [[1.3, 1.3], [1.4, 1.4], [1.4, 1.4]], rest: [1.3, 1.4, 1.4] }; // (v0.9.154, user, 27 Dec: "The goblin king also spawns too many units in general"; before 2 / 2 / 3 guards, 4 / 5 / 5 a call, 0 / 1 / 3 archers and never above 9 / 11 / 14, at 38 mana, each goblin +45-55% attack speed and +30-35% damage. Fewer goblins, but his horn does more, and for everyone: rest, the attack speed of all others on his side. zeal: his own court; horde: every other goblin on his side, until 30 Dec as much as his court, which made a goblin team as strong as he alone was: that strength is the Goblins' bonus now, js/data.js)
+  const COURT = G.GOBCOURT = { guards: [2, 2, 2], calls: [3, 4, 4], bows: [0, 1, 1], most: [5, 7, 8], zeal: [[1.5, 1.6], [1.6, 1.75], [1.6, 1.75]], horde: [[1.2, 1.2], [1.25, 1.25], [1.25, 1.25]], rest: [1.3, 1.4, 1.4] }; // (v0.9.154, user, 27 Dec: "The goblin king also spawns too many units in general"; before 2 / 2 / 3 guards, 4 / 5 / 5 a call, 0 / 1 / 3 archers and never above 9 / 11 / 14, at 38 mana, each goblin +45-55% attack speed and +30-35% damage. Fewer goblins, but his horn does more, and for everyone: rest, the attack speed of all others on his side. zeal: his own court; horde: every other goblin on his side, until 30 Dec as much as his court, which made a goblin team as strong as he alone was: that strength is the Goblins' bonus now, js/data.js)
   AB.gob_royal = (api, u, t, T) => {
     const K = COURT, k = Math.max(1, Math.min(3, T)) - 1; let room = K.most[k] - api.allies(u).filter((v) => v.summoned && v.owner === u && v.alive).length; const some = (n) => { const m = Math.max(0, Math.min(n, room)); room -= m; return m; };
     if (T >= 3) { // a battle line: warriors and a Hobgoblin captain in front, royal archers behind

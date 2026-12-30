@@ -1663,6 +1663,13 @@ A place just taken is greyed out under its flag on the map, a beaten boss too. G
 - The Goblin King's call gives your other goblins less than his own court; the Chieftain's rally and the Shamans' healing give the team less, but both are tougher at Tier 2 and 3.
 - Dragon Turtle: a smaller head, a proper anchor stuck in its shell at Tier 3, and a stronger steam breath as a tamed unit.
 
+## v0.9.221
+- Goblins now reach their trait's levels with 2 / 4 / 6 units (was 2 / 3 / 5), and it gives more: +15 / 22 / 30% attack speed, with frenzy from 4 on and bombs at 6. The Goblin King's call gives other goblins less in return.
+- Goblin Stomper: more health and attack at every tier, a harder Piston Slam and less mana for it.
+- Goblin Gyrocopter: tougher and stronger at Tier 1 and 2, less mana for its Strafing Run, and every further bolt in the same target deals 30% more.
+- The Orc's Dice: Gorzug has a matching pair of tusks, a real smile and better teeth when he laughs.
+- Goblin Stomper, Tier 3: the furnace vent in its side is a slim slot low on the wall now, clear of the shoulder.
+
 ## Next up / ideas
 - More spells and relics, and more map events
 - Real boss fights for each stage and the demon lord

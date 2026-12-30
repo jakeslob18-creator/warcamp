@@ -133,7 +133,7 @@
   // theirs): 1-1 .60, 1-2 .48, 1-3 .43, 2-1 .43, 2-2 .37, 2-3 .29, 3-1 .25, 3-2 .15, the final bosses 0; the waves of one stage within about .05 of each other
   G.BOSS_WAVES = [
     [ // 1-1 Whisperwood
-      W('The Goblin Warband', ['goblin_chieftain', 1], [['goblin_stabbers', 1], ['goblin_slingers', 1], ['wolves', 1]], 1, 0.7), // (v0.9.57: a second pack of stabbers; it was nearly a free win)
+      W('The Goblin Warband', ['goblin_chieftain', 1], [['goblin_stabbers', 1], ['goblin_slingers', 1], ['wolves', 1]], 1, 0.77), // (.7 until 30 Dec: three goblins are only on the first level of their bonus now) (v0.9.57: a second pack of stabbers; it was nearly a free win)
       W('Under the Troll Bridge', ['forest_troll', 1], [['wolves', 1], ['wild_boars', 1], ['wolves', 1]], 1, 1.2), // (v0.9.56: one wolf pack less; it beat twice as many as the other three)
       W('The Glade Wardens', ['elf_druid', 1], [['glade_sentinels', 1], ['elf_scouts', 1]], 1, 0.93), // (v0.9.57: wolves for the bear, one team size less; the four now beat 4-6% of sensible bots each)
       W('The Overgrown Garden', ['flytrap', 1], [['sproutlings', 1], ['gourd_guards', 1], ['thistle_darts', 1]]),
@@ -150,7 +150,7 @@
     ],
     [ // 2-1 Hollow Caves
       W('The Many-Eyed Court', ['beholder', 1], [['mind_flayer', 1], ['intellect_devourer', 1], ['gibbering_mouther', 1]], 1, 1), // (v0.9.216: the Aberrations' bonus does far more now: a tier and a devourer less) (v0.9.141: it was the hardest of the four, 70 % beaten; now 80)
-      W("The Goblin King's Hall", ['goblin_king', 1], [['goblin_stabbers', 2], ['hobgoblins', 1], ['goblin_slingers', 1], ['goblin_shamans', 1]], 1, 0.9), // (1.08 until 30 Dec: his five goblins have the stronger bonus now; nearly as hard as before with it, .64 left for .67. 1.12 until v0.9.153: he calls fewer goblins now)
+      W("The Goblin King's Hall", ['goblin_king', 1], [['goblin_stabbers', 2], ['hobgoblins', 1], ['goblin_slingers', 1], ['goblin_shamans', 1]], 1, 1), // (1.08 until 30 Dec, .9 for a morning: his five goblins stand on the second level of their bonus now that the third asks for six. 1.12 until v0.9.153: he calls fewer goblins now)
       W('Brood of the Deep', ['spider_queen', 2], [['giant_scorpion', 2], ['giant_spiders', 1], ['giant_spiders', 1], ['giant_rats', 2]], 1, 0.9),
       W('The Rotting Garden', ['shambling_mound', 2], [['strangler_vine', 2], ['sproutlings', 2], ['sporecaps', 2], ['gourd_guards', 2], ['sproutlings', 2]], 1, 0.88), // (v0.9.141: the Mound heals half as much, G.OVERGROWTH.boss; for it 7 % stronger)
     ],

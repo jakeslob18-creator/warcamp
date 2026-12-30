@@ -317,7 +317,7 @@ G.TRAIT_X = {
 G.TRAITS = {
   // (v0.9.127: each bonus measured with and without in 3,600 fights of one-species armies: Undead +64 points of margin, Goblins 46, Plants 43, Aberrations 42, Dragonkind 37, Elves 36, Angels 33, Giants 33, Beasts 32, Humans 31, Orcs 28, Constructs 27, Demons 25; brought closer together)
   // --- species: unique effects --- (every level goes for enemy armies too: user, 28 Dec: "Ensure all team trait buffs work for the enemy as well"; the third was the player's alone till then)
-  Goblins:    { name: 'Goblins', kind: 'species', thresholds: [2, 3, 5], vals: [0.1, 0.16, 0.22], icon: 'coin', color: '#7cc24a',
+  Goblins:    { name: 'Goblins', kind: 'species', thresholds: [2, 4, 6], vals: [0.15, 0.22, 0.3], icon: 'coin', color: '#7cc24a', // (user, 30 Dec: "Lets have goblin go 2 - 4 - 6 instead of capping at 5"; 2 / 3 / 5 before, 10 / 16 / 22 %)
     levels: ['Goblins +15% attack speed.', 'Goblins +25% attack speed, and frenzy when an ally falls nearby.', 'Goblins +31% attack speed, frenzy, and every Goblin that falls drops a lit bomb.'] },
   Orcs:       { name: 'Orcs', kind: 'species', thresholds: [2, 3, 5], vals: [0.42, 0.8, 1], icon: 'drum', color: '#5e8f3a',
     levels: ['Bloodrage: Orcs below 50% HP deal +40% damage.', 'Bloodrage: Orcs below 55% HP deal +75% damage.', 'Bloodrage: Orcs below 70% HP deal +95% damage, and every kill heals them 10% HP.'] },

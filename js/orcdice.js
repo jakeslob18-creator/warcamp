@@ -72,13 +72,17 @@
     L(g, 58, -5, 56, 0, '#c98f8a'); // a scar over the eye (user, 28 Dec: "Get rid of the lower scar on his face, and make the right large tooth of his gold")
     // the nose: broad and broken
     Q(g, [[48, 3], [53, 3], [55, 7], [57, 10], [54, 12], [46, 12], [43, 10], [46, 7]], O[1]); Q(g, [[48, 3], [51, 3], [52, 8], [52, 11], [46, 11], [44, 10], [47, 7]], O[3]); L(g, 48, 4, 47, 8, O[4]); P(g, 45, 9, O[4]); R(g, 45, 11, 3, 1, '#17100c'); R(g, 52, 11, 3, 1, '#17100c'); L(g, 49, 5, 52, 6, O[1]);
-    // the mouth
-    if (lg) { Q(g, [[41, 14], [46, 13], [54, 13], [59, 14], [58, 20], [54, 24], [46, 24], [42, 20]], '#1d0a0c'); Q(g, [[45, 21], [50, 19], [55, 21], [53, 24], [47, 24]], '#b04a44'); R(g, 46, 20, 5, 1, '#d8746a'); for (const x of [45, 48, 51, 54]) { R(g, x, 13, 2, 2, BN[2]); P(g, x + 1, 14, BN[1]); } Q(g, [[41, 21], [59, 21], [57, 25], [52, 26], [48, 26], [43, 25]], O[2]); Q(g, [[45, 21], [55, 21], [53, 23], [47, 23]], '#b04a44'); L(g, 42, 21, 44, 23, O[3]); }
-    else if (sc) { L(g, 42, 18, 46, 15, '#17100c'); R(g, 46, 15, 8, 1, '#17100c'); L(g, 54, 15, 59, 18, '#17100c'); R(g, 45, 17, 10, 2, O[3]); R(g, 45, 19, 10, 1, O[1]); }
-    else if (wa) { R(g, 44, 14, 13, 3, '#1d0a0c'); R(g, 47, 16, 6, 1, '#b04a44'); R(g, 44, 17, 12, 2, O[3]); R(g, 45, 19, 11, 1, O[1]); }
-    else { L(g, 41, 13, 44, 16, '#17100c'); R(g, 44, 16, 11, 1, '#17100c'); L(g, 55, 16, 60, nod ? 14 : 12, '#17100c'); if (!nod) L(g, 57, 14, 58, 13, O[0]); /* (a crooked smile, no small teeth in it: user, 28 Dec: "Get rid of the other 3 smaller teeth looking things") */ R(g, 45, 17, 10, 2, O[3]); R(g, 45, 19, 10, 1, O[1]); }
-    // the tusks, up out of the lower jaw; the right one is of gold
-    { const y = lg ? 21 : 17, x = 42; Q(g, [[x - 1, y], [x + 2.6, y], [x + 0.4, y - 6], [x - 1, y - 9]], BN[2]); L(g, x - 1, y - 1, x - 1, y - 8, BN[3]); P(g, x + 2, y - 1, BN[0]); R(g, 59, y - 9, 1, 9, '#e6ae30'); P(g, 59, y - 9, '#ffe07a'); P(g, 59, y - 1, '#9a6a16'); R(g, 58, y - 6, 1, 6, '#ffe07a'); P(g, 58, y - 5, '#fffbe0'); R(g, 57, y - 3, 1, 3, '#e6ae30'); P(g, 60, y - 3, '#9a6a16'); P(g, 60, y - 2, '#9a6a16'); }
+    // the mouth, one line from corner to corner, even on both sides of the nose, and the tusks standing on it: up out of the lower jaw, just inside the corners, both of one shape, bent a little outward; the right one is of gold
+    // (user, 30 Dec: "Ensure the dice game orc's teeth look good and make sense with his mouth. His right tooth looks awkward compared to his smile"; 28 Dec: "Get rid of the other 3 smaller teeth looking things", "make the right large tooth of his gold")
+    const K = '#17100c', line = (pts) => { for (const [x, y] of pts) { P(g, x, y, K); P(g, 100 - x, y, K); } }, mid = (x, y) => R(g, x, y, 101 - 2 * x, 1, K);
+    if (lg) { Q(g, [[40, 13], [46, 13], [54, 13], [60, 13], [59, 20], [54, 24], [46, 24], [41, 20]], '#1d0a0c'); R(g, 45, 13, 11, 2, BN[2]); R(g, 46, 15, 9, 1, BN[1]); for (const x of [47, 50, 53]) R(g, x, 13, 1, 3, BN[0]); Q(g, [[45, 21], [50, 18], [55, 21], [53, 24], [47, 24]], '#b04a44'); R(g, 47, 20, 6, 1, '#d8746a'); Q(g, [[41, 21], [59, 21], [57, 25], [52, 26], [48, 26], [43, 25]], O[2]); L(g, 45, 22, 55, 22, O[3]); L(g, 42, 22, 44, 24, O[3]); }
+    else if (sc) { line([[40, 18], [41, 18], [42, 17], [43, 17], [44, 16], [45, 16]]); mid(46, 15); R(g, 45, 18, 11, 1, O[3]); R(g, 46, 17, 9, 1, O[3]); R(g, 45, 19, 11, 1, O[1]); }
+    else if (wa) { line([[40, 13], [41, 14]]); R(g, 42, 14, 17, 2, '#1d0a0c'); R(g, 44, 16, 13, 1, '#1d0a0c'); R(g, 47, 16, 7, 1, '#b04a44'); R(g, 45, 17, 11, 2, O[3]); R(g, 45, 19, 11, 1, O[1]); }
+    else if (nod) { line([[40, 14], [41, 15], [42, 15], [43, 15], [44, 16]]); mid(45, 16); R(g, 45, 17, 11, 2, O[3]); R(g, 45, 19, 11, 1, O[1]); }
+    else { line([[38, 11], [39, 12], [40, 13], [41, 14], [42, 15], [43, 15], [44, 16], [45, 16], [46, 16]]); mid(47, 17); L(g, 38, 12, 40, 14, O[1]); R(g, 46, 18, 9, 1, O[3]); R(g, 45, 17, 2, 1, O[3]); R(g, 54, 17, 2, 1, O[3]); R(g, 45, 19, 11, 1, O[1]); }
+    { const y = lg ? 13 : sc ? 9 : nod ? 8 : 7, T = ['a....', 'ab...', 'ab...', 'abc..', '.abc.', '.abc.', '.abbc', '..abc'];
+      for (const [m, c, e] of [[0, [BN[3], BN[2], BN[1]], O[1]], [1, ['#ffe07a', '#e6ae30', '#a8741c'], O[0]]]) T.forEach((r, i) => { const n = r.length, a = [...r].map((q) => 'abc'.indexOf(q)), l = a.findIndex((q) => q >= 0), h = n - 1 - [...a].reverse().findIndex((q) => q >= 0), at = (x) => (m ? 60 - x : 40 + x); // (lit from the left, both of them)
+        for (let x = l; x <= h; x++) { const q = m ? h - x : x - l, w = h - l; P(g, at(x), y + i, w === 0 ? c[0] : c[Math.min(2, w > 2 && q > 0 && q < w ? 1 : q === 0 ? 0 : w === 1 ? 1 : q === w ? 2 : 1)]); } P(g, at(h + 1), y + i, e); }); if (!lg) P(g, 59, y + 2, '#fffbe0'); }
     L(g, 46, 21, 54, 21, O[1]); if (!lg) { P(g, 49, 20, O[0]); P(g, 50, 20, O[0]); }
     outline(g, 54, 48, '#0c0708'); });
 
