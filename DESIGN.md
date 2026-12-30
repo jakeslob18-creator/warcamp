@@ -1733,6 +1733,11 @@ A place just taken is greyed out under its flag on the map, a beaten boss too. G
 - The ending: our knight sits down in his own size and grows into the emperor year by year, plume to horns, steel to iron, blue to crimson, instead of being as big as him at once. His cloak is new: soft folds that swing as he climbs the steps, and once he sits it hangs over the arm rest and down the steps.
 - New faces, as the Elf Rangers got them: all other elves, the Militia Archers, Pyromancers, Tempest Mages, Shadowblades, Clerics, Hobbits, Torchbearers, the young Hedge Witch, the Druid and the Werewolf in his human form. Both eyes, a clean hairline, proper ears, and nothing that looks like a second cheek. The Coin Baron's and the old Druid's beards stand out from their faces.
 
+## v0.9.232
+- The ending: the cloak falls apart with the years. The gold frays off its hem first, then it tears from below, holes open in it, and it hangs in rags of crimson by the time he is the emperor; scraps of it come loose and drift down the steps. The piece of it that lay over the arm of the throne is gone.
+- Orcs: new legs and feet for all of them. A shin, an ankle, and a foot that stands flat on its sole, both of them the same size; bare, booted or plated by tier.
+- Ironhide Warlord: taller, with longer legs, a neck and a waist. A rope belt at Tier 1, a harness and a belt of skulls at Tier 2, a proper breastplate, spiked shoulders and a red loincloth at Tier 3.
+
 ## Next up / ideas
 - More spells and relics, and more map events
 - Real boss fights for each stage and the demon lord
