@@ -1167,7 +1167,7 @@ G.ShopScene = (opts = {}) => {
       G.drawTeamPlate(c, 12, 77, 128, 37, { max: RN.teamMax(), need: G.teamNeed() }); G.hit(12, 77, 128, 37, { info: { status: G.TEAM_TIP } }); // (js/teamsize.js)
       // your relics: six to a row in a window that ends above what sits below it (the elite merchant's note, or Reroll).
       // More rows than fit scroll: the wheel, or a drag up and down; a half-shown row and the bar say there is more
-      const leaveY = TOP - 41, nfit = elite ? G.proseFit(c, 'Epic and better cards are 3× as likely. No rerolls.', 118, { role: 'note', lh: 1.2 }) : null, noteY = elite ? Math.round(leaveY - 5 - nfit.h + nfit.lh / 2) : 0, wy = 121, wh = Math.max(20, (elite ? noteY - 11 : leaveY - 43) - wy), full = Math.ceil(s.relics.length / 6) * 20 - 1;
+      const leaveY = TOP - 48 /* (clear of the frame: user, 29 Dec "make the reroll and next round button moved up a little bit so they don't touch the box UI"; until v0.9.212 7 px lower) */, nfit = elite ? G.proseFit(c, 'Epic and better cards are 3× as likely. No rerolls.', 118, { role: 'note', lh: 1.2 }) : null, noteY = elite ? Math.round(leaveY - 5 - nfit.h + nfit.lh / 2) : 0, wy = 121, wh = Math.max(20, (elite ? noteY - 11 : leaveY - 43) - wy), full = Math.ceil(s.relics.length / 6) * 20 - 1;
       rel.max = Math.max(0, full - wh); rel.box = [12, wy, 128, wh];
       if (rel.n !== s.relics.length) { if (rel.n >= 0 && s.relics.length > rel.n) rel.y = rel.max; rel.n = s.relics.length; } // (a new one: scroll to it)
       rel.y = Math.max(0, Math.min(rel.max, rel.y));

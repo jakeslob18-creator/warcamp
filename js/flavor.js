@@ -45,7 +45,7 @@ G.FLAVOR = {
     hawk_riders: 'Fly first, shoot second, land eventually.',
     eagle_knight: 'Dives from the clouds with a lance and no fear of heights.',
     elf_outrider: 'Brushes her mane every morning. Has not lost a race, or an arrow, since.',
-    roc: 'Lifts cattle for fun. Lifts your soldiers for war.',
+    roc: 'The bird lifts cattle for fun. The elf brought two swords in case it drops one.',
     // ---- plants ----
     sproutlings: 'Pulled up by a farmer once. Only once.',
     thistle_darts: 'Never walk past one barefoot. Never walk past one at all.',
@@ -78,6 +78,7 @@ G.FLAVOR = {
     hawk_rider_foot: 'Grounded, but the arrows still fly.',
     elf_outrider_foot: 'That was a very good horse. You will hear about it, one arrow at a time.',
     eagle_knight_foot: 'Fell a long way. Landed lance-first. Still fighting.',
+    roc_rider_foot: 'Lost the bird. Kept both swords, and not one hair out of place.',
     // ---- dragonkind ----
     kobolds: 'Pointy end goes toward the enemy. Usually.',
     kobold_slingers: 'Tiny rocks, tiny arms, enormous enthusiasm.',

@@ -213,7 +213,7 @@ War Horn (+25% damage for the first 8s), Ironbark Salve (+6 armor), Field Medic 
 
 **New**
 - Sea voyages between levels: sail on, fish (treasure, stinky boots, gems, or hook a Dragon Turtle: legendary, tier = the world number), fight a pirate raid on the deck, or hold off a kraken's tentacles until the merfolk surrender. Loot screens; saving mid-voyage resumes it. Kraken tentacles sink away when killed (a `'vanish'` death).
-- Elf sky riders: Hawk Riders (uncommon pair of kiting archers), Eagle Knight (rare diving lancer), and the Roc (epic): Sky Snatch carries a smaller enemy up, helpless, and drops it for fall damage.
+- Elf sky riders: Hawk Riders (uncommon pair of kiting archers), Eagle Knight (rare diving lancer), and the Roc Rider (epic, a high elf with twin shortswords on a roc; he fights on when it falls): Sky Snatch carries a smaller enemy up, helpless, and drops it for fall damage.
 - Units go back to the spots they held when FIGHT! was last pressed (sold cards skipped, evolved cards keep their spot, team-size cap respected; fractions of the deploy zone, so other fields fit).
 - Corpses treat the palisade and the castle wall as solid: they slide down the face and anything landing on top is shed back onto the field.
 
@@ -1603,6 +1603,11 @@ A place just taken is greyed out under its flag on the map, a beaten boss too. G
 - The Balor flies a little faster and no longer picks anybody up.
 - Fixed: pausing in the very moment a battle ended stopped it for good.
 - A mythic's card no longer says that mythics are unique.
+
+## v0.9.213
+- The Roc is the Roc Rider now (Roc Rider, Roc Captain, Storm Rider): a high elf in silver and gold rides it with twin shortswords and strikes along with the bird. When the roc falls, he drops to the ground and fights on with both blades.
+- Shop: the Reroll and Next Round buttons stand clear of the frame.
+- A Tier 2 or 3 dragon turtle takes as much of your team as other legendaries do.
 
 ## Next up / ideas
 - More spells and relics, and more map events

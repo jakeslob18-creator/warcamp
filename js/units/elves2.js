@@ -1,4 +1,4 @@
-// ===== WARCAMP — elves of the high eyries: Hawk Riders (uncommon), the Eagle Knight (rare) and the Roc (epic) =====
+// ===== WARCAMP — elves of the high eyries: Hawk Riders (uncommon), the Eagle Knight (rare) and the Roc Rider (epic) =====
 // Unit data, sprite generators and abilities. The Roc's Sky Snatch uses the battle's carry grab (js/battle.js: snatch /
 // carryTick / fallLand): it swoops on a small enemy, climbs with it helpless in its talons, then drops it.
 (() => {
@@ -247,6 +247,13 @@
     { skin: '#efcfa8', hair: '#ffffff', cloth: '#f4f0e2', cloak: '#1e4a8a', pants: '#2a4a7a', boots: '#2e2216', belt: GOLD_D, metal: '#f2e4aa', pennant: '#ffffff' },
   ];
 
+  // (the roc's rider: silver and gold; painted for every side in js/eight/plumage8.js blademan and js/eight/folk3.js, here only for his size)
+  const SWORDS = [
+    { skin: '#f0cba2', hair: '#f1e4b8', cloth: '#e9e4d6', cloak: '#1f6f86', pants: '#d8d2c2', boots: '#4a3422', belt: GOLD, metal: '#cfd8e4' },
+    { skin: '#f0cba2', hair: '#f4e9c2', cloth: '#efeadd', cloak: '#1f5c92', pants: '#dcd8cc', boots: '#3e2c1e', belt: GOLD, metal: '#d8e1ec' },
+    { skin: '#f2d0aa', hair: '#f8efcc', cloth: '#f6f2e6', cloak: '#2a4694', pants: '#e4e2da', boots: '#3a2c22', belt: GOLD, metal: '#e8eef6' },
+  ];
+
   // ---------- generators ----------
   function rideGen(kind) {
     return (pose, T) => {
@@ -271,13 +278,13 @@
   // a rider on foot (hidden units): thrown from a dead hawk / eagle, the same elf, bow or lance, striding on the ground
   function footGen(kind) {
     return (pose, T) => {
-      const knight = kind === 'eagle', r = knight ? 1.12 : 1.04, W = 50 * r, H = 44 * r, [c, g, P] = cv(W, H);
+      const knight = kind === 'eagle', roc = kind === 'roc', r = roc ? 1.2 : knight ? 1.12 : 1.04, W = 50 * r, H = 44 * r, [c, g, P] = cv(W, H);
       const atk = pose.atk || 0, ph = pose.walk || 0, st = atk ? (atk === 2 ? 1.2 : -0.4) * r : Math.sin(ph * Math.PI / 2) * 1.7 * r;
       const GA = G.Gait && G.Gait.two(pose, { k: K, A: 4.8 * r, up: 2.4 * r, leg: 7.6 * r, bob: 0.9 * r, n: 0.2 * r, f: 0.6 * r, L: 3.4 * r, fc: 0.7 * r, kind: 'boot' }), cx = W * 0.36, fy = H - 3 * r, X = cx, Y = fy - 8.6 * r + (GA ? 0.6 * r - GA.bob : atk ? 0 : Math.abs(Math.cos(ph * Math.PI / 2)) * 0.4 * r);
-      const cols = (knight ? KNIGHT : ELF)[T - 1];
+      const cols = (roc ? SWORDS : knight ? KNIGHT : ELF)[T - 1];
       const leg = (o, q, near) => { const V = P.B, pc = near ? cols.pants : sh(cols.pants, -0.28), bc = near ? cols.boots : sh(cols.boots, -0.25), lift = atk ? 0 : Math.max(0, near ? Math.cos(ph * Math.PI / 2) : -Math.cos(ph * Math.PI / 2)) * 0.7 * r, F = GA && (near ? GA.n : GA.f), fX = F && cx + F.X, h0 = [X + o * r, Y - 0.2 * r], an = F ? G.Gait.ankle(F, fX, fy + F.y - 1.4 * r, fX + 2.2 * r, fX - 0.9 * r, fy + F.y) : [X + o * r + q, fy - 1.4 * r - lift], kn = V.ik(h0, an, 4 * r, 3.9 * r, 1);
         if (near) { V.cap(h0, kn, 1.75 * r, 1.45 * r, sh(pc, -0.62)); V.cap(kn, an, 1.45 * r, 1.25 * r, sh(pc, -0.62)); } V.seg(h0, kn, 1.4 * r, 1.1 * r, pc, near); V.seg(kn, an, 1.1 * r, 0.9 * r, bc, near); G.Gait.put(g, F, fX + 2.2 * r, fX - 0.9 * r, fy, () => V.vol((F ? fX : an[0]) + 0.7 * r, fy - 0.9 * r - (F ? 0 : lift), 1.7 * r, 0.85 * r, 0, bc, { lo: -0.35, hi: near ? 0.2 : 0 })); if (T >= 2) V.vol(kn[0], kn[1], 1.1 * r, 1 * r, 0, near ? cols.metal : sh(cols.metal, -0.3), { lo: -0.35, hi: 0.3 }); };
-      const rd = rider(P, X, Y, { farLeg: () => { P.m('legF', { z: -0.01, zp: 1.5 * r * K }); leg(-0.5, -0.4 * r - st, false); }, under: () => { P.m('legN', { z: 0.01, zp: 1.5 * r * K }); leg(0.6, 0.5 * r + st, true); }, empty: pose.unarmed, r, T, fly: false, foot: true, atk, ph, weapon: knight ? 'lance' : 'bow', cols });
+      const rd = rider(P, X, Y, { farLeg: () => { P.m('legF', { z: -0.01, zp: 1.5 * r * K }); leg(-0.5, -0.4 * r - st, false); }, under: () => { P.m('legN', { z: 0.01, zp: 1.5 * r * K }); leg(0.6, 0.5 * r + st, true); }, empty: pose.unarmed || roc, r, T, fly: false, foot: true, atk, ph, weapon: knight ? 'lance' : 'bow', cols });
       G._H.seal(c); A.finish(c, { seed: (knight ? 531 : 431) + T * 7 + ph * 3 + atk * 11, noise: 0.06, outline: '#140c10' });
       if (rd) eye2(c, rd.eye[0], rd.eye[1]);
       const topY = rd ? rd.top : Y - 14 * r;
@@ -313,7 +320,7 @@
   A.register('elf_eagleknight', rideGen('eagle'), { fly: true });
   A.register('elf_hawkrider_foot', footGen('hawk'), {});
   A.register('elf_eagleknight_foot', footGen('eagle'), {});
-  A.register('elf_roc', rocGen, { fly: true });
+  A.register('elf_roc', rocGen, { fly: true }); A.register('elf_rocrider_foot', footGen('roc'), {});
   // the giant eagle: the mount of the riders without a rider, a good deal bigger (user, 27 Dec: "essentialy what the elves ride on as they shoot but slightly bigger")
   A.register('beast_eagle', (pose, T) => { const s = [1.3, 1.45, 1.62][T - 1] * G.artScale('beast_eagle', T), W = 80 * s, H = 70 * s, [c, g, P] = cv(W, H), fly = !!pose.wing, mode = fly ? pose.wing : 0, atk = pose.atk || 0, ph = pose.walk || 0, cx = W * 0.52, fy = H - 12 * s, by = fly ? fy - 14 * s - (mode === 1 ? 1.2 : -0.8) * s : fy - 9.4 * s, pal = EAGLE[T - 1];
     const b = bird(P, { s, cx, by, fy, fly, mode, atk, ph, pal, span: [18, 19.5, 21][T - 1], gear: 0, crest: T >= 2 ? T : 0, bars: T >= 3 ? '#ffffff' : null, screech: true }); G._H.seal(c); A.finish(c, { seed: 711 + T * 9 + ph * 3 + mode * 5 + atk * 11, noise: 0.07, outline: '#140c10' }); eye2(c, b.eye[0], b.eye[1], '#f4d040', '#140c10');
@@ -335,9 +342,13 @@
     eagle_knight_foot: { name: 'Grounded Eagle Knight', tierNames: ['Grounded Eagle Knight', 'Grounded Eagle Lord', 'Grounded Sky Marshal'], race: 'Elves', cls: 'brawler', rarity: 'rare', hidden: true, count: 1, hp: 15, atk: 5.2, armor: 15,
       range: 16, speed: 36, aspd: 1.15, cost: 3, tierMul: [1, 1.74, 2.92], sprite: 'elf_eagleknight_foot', weapon: 'spear', hover: false, foot: [2, 'boot'], passive: 'dismounted',
       fromMount: { sprite: 'elf_eagleknight', unarmed: true, race: 'Beasts', body: 'quad', rad: 11, off: 5 } },
-    roc: { name: 'Roc', tierNames: ['Young Roc', 'Roc', 'Storm Roc'], race: 'Elves', cls: 'brawler', rarity: 'epic', count: 1, hp: 250, atk: 20, armor: 28,
+    roc: { name: 'Roc Rider', tierNames: ['Roc Rider', 'Roc Captain', 'Storm Rider'], race: 'Elves', cls: 'brawler', rarity: 'epic', count: 1, hp: 250, atk: 20, armor: 28,
       range: 20, speed: 40, aspd: 1.25, cost: 5, tierMul: [1, 1.66, 2.85], sprite: 'elf_roc', weapon: 'bite', fly: true, hover: true, poise: 70, rad: [15, 16, 17], body: 'quad', foot: [5, 'claw'], biomes: ['forest', 'tundra'],
-      ability: { id: 'elf_skysnatch', mana: 60, name: 'Sky Snatch', desc: 'Swoops on a smaller enemy, carries it high into the sky — helpless — and drops it for heavy fall damage.', up: ['T2: Climbs higher and drops it onto its friends, crushing them too.', 'T3: Lifts bigger prey, and snatches a second victim straight after.'] } },
+      transform: { at: 0, into: 'roc_rider_foot', heal: 1 },
+      ability: { id: 'elf_skysnatch', mana: 60, name: 'Sky Snatch', desc: 'Swoops on a smaller enemy, carries it high into the sky — helpless — and drops it for heavy fall damage. When the roc falls, its rider drops to the ground and fights on with both blades.', up: ['T2: Climbs higher and drops it onto its friends, crushing them too.', 'T3: Lifts bigger prey, and snatches a second victim straight after.'] } },
+    roc_rider_foot: { name: 'Grounded Roc Rider', tierNames: ['Grounded Roc Rider', 'Grounded Roc Captain', 'Grounded Storm Rider'], race: 'Elves', cls: 'brawler', rarity: 'epic', hidden: true, count: 1, hp: 54, atk: 8, armor: 28,
+      range: 14, speed: 40, aspd: 1, cost: 5, tierMul: [0.9, 1.4, 2.45], sprite: 'elf_rocrider_foot', weapon: 'twinblades', hover: false, foot: [2, 'boot'], passive: 'dismounted',
+      fromMount: { sprite: 'elf_roc', unarmed: true, race: 'Beasts', body: 'quad', rad: 16, off: 6, big: true } },
     giant_eagle: { name: 'Giant Eagle', tierNames: ['Giant Eagle', 'Mountain Eagle', 'King of the Peaks'], race: 'Beasts', cls: 'brawler', rarity: 'rare', count: 1, hp: 77, atk: 11.2, armor: 10,
       range: 18, speed: 45, aspd: 1.15, cost: 3, tierMul: [1, 1.74, 2.8], sprite: 'beast_eagle', weapon: 'bite', fly: true, hover: true, poise: 30, rad: [12, 12.5, 13], body: 'quad', foot: [4, 'claw'], grabP: 0.08, tameable: true, biomes: ['forest', 'tundra'],
       ability: { id: 'eagle_drop', mana: 60, name: 'Talon Drop', desc: 'Seizes an enemy no bigger than a man, carries it up into the sky, helpless, and drops it onto its friends: heavy damage to the one that falls and to everyone it lands on. With nothing it can lift, it rakes its target with its talons.', up: ['T2: Climbs higher: a harder fall.', 'T3: Higher still, and it wheels round for a second victim at once.'] } },

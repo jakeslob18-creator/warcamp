@@ -517,4 +517,6 @@
   // ===== v0.9.212 (user, 29 Dec: "look into hawk rider balance. They dont do much damage"). They did the least damage of all two-cost units (4 / 6.6 / 10.4 a second by tier; Elf Rangers 5.5 / 9.3 / 15.5) and won their share by staying out of reach alone (69 % of duels, 51 % in even armies).
   // Now they shoot 40 % harder (54 % at Tier 3), from a little nearer, and a hawk falls sooner: 5.6 / 9.2 / 16 a second, duels 63 / 59 / 59 %, armies 57 / 54 / 53 %
   { const H = { hawk_riders: [1.4, 0.6], hawk_rider_foot: [1.1, 0.7] }; for (const id in H) { const d = G.UNITS[id]; if (d) { d.atk = Math.round(d.atk * H[id][0] * 100) / 100; d.hp = Math.round(d.hp * H[id][1] * 10) / 10; } } const d = G.UNITS.hawk_riders; if (d) { d.range = 105; d.tierMul = d.tierMul.map((v, i) => (i === 2 ? Math.round(v * 1.1 * 1000) / 1000 : v)); } }
+  // ===== the roc has a rider now (user, 29 Dec: "Give the roc an elven rider ... they use their weapons upon roc death"; "I still want 1v1's to be balanced similarly after the changes to any units"): what he adds on foot (js/units/elves2.js roc_rider_foot) is taken from the bird, tier by tier: duels against the epics as before =====
+  { const d = G.UNITS.roc, M = [0.957, 0.947, 0.936]; if (d) d.tierMul = d.tierMul.map((v, i) => Math.round(v * M[i] * 1000) / 1000); }
 })();

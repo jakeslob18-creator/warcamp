@@ -79,7 +79,7 @@
         return; }
       if (src && src.team === 0) {
         if (src.sr === 'pack' && E.pack < KILLS) { E.pack++; for (const v of B.units) if (v.alive && v.team === 0 && v.def.race === 'Beasts') { const k = 1 + 0.05 * (E.pack - 1); v.atk *= (k + 0.05) / k; if (E.pack % 2) api.FX.text(v.x, v.y - v.alt - v.spr.h - 8, 'PACK!', '#ffb060', 0.8); } }
-        if (src.sr === 'candle' && E.candle > 0 && !t.eaten && !t.summoned && !['Constructs', 'Undead', 'Angels', 'Plants'].includes(t.def.race) && !t.def.hidden && (!t.def.enemyOnly || t.def.race === 'Humans') && !t.big) { E.candle--; B.rises.push({ t: 1.2, x: t.x, y: t.y, id: t.def.id, tier: t.tier, team: 0, uid: (src.card && src.card.uid) || 'z', u: t, by: 'candle' }); api.FX.text(t.x, t.y - t.spr.h - 8, 'RISE', '#8affb0', 1); }
+        if (src.sr === 'candle' && E.candle > 0 && !t.eaten && !t.summoned && !['Constructs', 'Undead', 'Angels', 'Plants'].includes(t.def.race) && (!t.def.hidden || t.def.seaTame) && (!t.def.enemyOnly || t.def.seaTame || t.def.race === 'Humans') && !t.big) { E.candle--; B.rises.push({ t: 1.2, x: t.x, y: t.y, id: t.def.id, tier: t.tier, team: 0, uid: (src.card && src.card.uid) || 'z', u: t, by: 'candle' }); api.FX.text(t.x, t.y - t.spr.h - 8, 'RISE', '#8affb0', 1); }
       }
     },
   };

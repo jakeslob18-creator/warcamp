@@ -689,6 +689,7 @@ G.tierStar = (c, x, y, r, rarity) => { const R2 = r * 0.46, col = G.CBC ? (G.RAR
   const CARD_ZOOM = {
     elf_horserider: { z: 1.3, x: 7, y: 5 },
     // (whoever rides: the rider and the face of what he rides, both. User, 25 Dec)
+    elf_roc: { z: [1.5, 1.45, 1.35], x: [1, 1, 0], y: [-1, -3, -3] },
     drake_rider: { z: [1.4, 1.36, 1.3], x: [8, 9, 11], y: [6, 7, 7] },
     wyvern_rider: { z: [1.5, 1.5, 1.3], x: [7, 10, 11], y: [8, 7, 6] },
     worg_rider: { z: [1.5, 1.5, 1.4], x: [3, 8, 10], y: [6, 6, 6] },
@@ -713,6 +714,7 @@ G.tierStar = (c, x, y, r, rarity) => { const R2 = r * 0.46, col = G.CBC ? (G.RAR
     cel_beholder: { z: [1.9, 1.5, 1.35], x: [0, 0, 0], y: [2, 3, 5] }, // (hood, great eye and mouth, the first of its arms)
     elf_hawkrider_foot: { z: 3 },
     elf_eagleknight_foot: { z: 3 },
+    elf_rocrider_foot: { z: 3 },
     wyvern_rider_orc: { z: 2.5 },
     kraken_tentacle: { x: -6, y: -8 },
     miasmar: { z: 1.5, x: 9, y: 0 }, miasmar2: { z: 1.4, x: 5, y: 2 }, // (the whole beak; the maw with the crown of thorns)
