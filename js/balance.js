@@ -527,4 +527,9 @@
   // the Spectre (user, 30 Dec: "look at spectre balance"): duels were fine (47 / 60 / 46 %), armies were not (36 / 43 / 42 %): its wail reaches whoever it feeds on now (js/units/undead.js AB.u_wail), for a little less health and attack
   { const d = G.UNITS.spectre, M = [0.94, 0.87, 0.92]; if (d) d.tierMul = d.tierMul.map((v, i) => Math.round(v * M[i] * 1000) / 1000); }
   { const d = G.UNITS.giant_spiders, M = [0.93, 1.1, 1.05]; if (d) { d.hp = 14; d.range = 70; d.ability.mana = 75; Object.assign(d.hybrid, { shot: 0.8, melee: 1 }); G.GIANT_SPIDERS.slow = 0.85; d.tierMul = d.tierMul.map((v, i) => Math.round(v * M[i] * 1000) / 1000); } }
+  // ===== the Goblins (user, 30 Dec: "rebalance the goblins to have a little bit more strength in their trait, rather than the units themselves"). The outlier was the King's call (js/units/goblins.js COURT.horde), then the Chieftain's rally and the Shamans' fog, all stronger in a team than one to one:
+  // what they give the others is less (rally 30 / 20 -> 25 / 15 %, its heal 20 -> 10 %; fog 23 / 24 / 32 -> 20 / 20 / 26 %, its ceiling 36 / 48 / 76 -> 36 / 40 / 60, 45 -> 52 mana), they themselves are a little stronger for it. The Slingers shoot a little less hard. By tier: health and attack, then health alone =====
+  { const M = { goblin_shamans: [[1.06, 1.12, 1.12]], goblin_chieftain: [[0.97, 1.12, 1.12]], goblin_slingers: [[0.96, 0.93, 0.95], [1, 1, 1.12]] };
+    for (const id in M) { const d = G.UNITS[id], [m, h] = M[id]; if (!d) continue; d.tierMul = (d.tierMul || [1, 1.6, 2.5]).map((v, i) => Math.round(v * m[i] * 1000) / 1000); if (h) d.tierHp = (d.tierHp || [1, 1, 1]).map((v, i) => Math.round(v * h[i] * 1000) / 1000); }
+    G.HEAL_MAX.goblin_shamans = [36, 40, 60]; G.UNITS.goblin_shamans.ability.mana = 52; }
 })();

@@ -1538,8 +1538,8 @@
     goblin_shamans: { name: 'Goblin Shamans', race: 'Goblins', cls: 'support', rarity: 'uncommon', count: 1, hp: 20, atk: 4, armor: 0,
       range: 105, speed: 28, aspd: 1.4, cost: 2, sprite: 'goblin_shaman', ranged: true, kite: true, proj: 'poison', dmgType: 'poison', projColor: '#7dff6a', weapon: 'staff', foot: [2, 'bare'], passive: 'gob_healer',
       tierNames: ['Goblin Shaman', 'Goblin Hexer', 'Goblin Witch-Doctor'],
-      ability: { id: 'gob_mend', mana: 45, name: 'Swamp Mend', desc: 'Brews a healing fog over the most wounded allies: heals 23% HP and cleanses poison, burns and acid.',
-        up: ['T2: Heals 24%, and the fog curses nearby enemies with poison.', 'T3: Heals 32%, then keeps mending 2% HP/s for 4s; the curse becomes a lingering plague.'] } },
+      ability: { id: 'gob_mend', mana: 45, name: 'Swamp Mend', desc: 'Brews a healing fog over the most wounded allies: heals 20% HP and cleanses poison, burns and acid.',
+        up: ['T2: The fog also curses nearby enemies with poison.', 'T3: Heals 26%, then keeps mending 2% HP/s for 4s; the curse becomes a lingering plague.'] } },
     orc_shamans: { name: 'Orc Shaman', race: 'Orcs', cls: 'support', rarity: 'rare', count: 1, hp: 70, atk: 7, armor: 10,
       range: 100, speed: 26, aspd: 1.3, cost: 3, sprite: 'orc_shaman', ranged: true, kite: true, proj: 'bolt', projColor: '#7af0e0', weapon: 'staff', foot: [3, 'bare'], passive: 'gob_healer',
       tierNames: ['Orc Shaman', 'Orc Spirit-Talker', 'Orc Spirit-Caller'],
@@ -1548,8 +1548,8 @@
     // --- rare ---
     goblin_chieftain: { name: 'Goblin Chieftain', race: 'Goblins', cls: 'support', rarity: 'rare', count: 1, hp: 60, atk: 8, armor: 15,
       range: 12, speed: 30, aspd: 1.0, cost: 3, sprite: 'goblin_chief', weapon: 'staff', foot: [2, 'bare'],
-      ability: { id: 'gob_rally', mana: 50, name: 'Rally the Horde', desc: 'Your whole team gains +30% attack speed and +20% damage for 5s.',
-        up: ['T2: The rally also heals everyone 20%.', 'T3: Two goblin warriors rush in to join the fight.'] } },
+      ability: { id: 'gob_rally', mana: 50, name: 'Rally the Horde', desc: 'Your whole team gains +25% attack speed and +15% damage for 5s.',
+        up: ['T2: The rally also heals everyone 10%.', 'T3: Two goblin warriors rush in to join the fight.'] } },
     worg_riders: { name: 'Worg Rider', race: 'Goblins', cls: 'brawler', rarity: 'rare', count: 1, hp: 55, atk: 10, armor: 15,
       range: 16, speed: 52, aspd: 1.0, cost: 3, sprite: 'worg_rider', weapon: 'spear', rad: 9, foot: [3, 'paw'],
       transform: { at: 0, into: 'worg_rider_foot', heal: 1 },
@@ -1578,8 +1578,8 @@
         up: ['T2: 4 goblins drop, one of them a bomber, and the bombs burst wider.', 'T3: 6 goblins (two bombers) and a cluster of fire bombs.'] } },
     goblin_king: { name: 'Goblin King', race: 'Goblins', cls: 'summoner', rarity: 'legendary', count: 1, hp: 330, atk: 24, armor: 25,
       range: 14, speed: 24, aspd: 1.3, cost: 6, sprite: 'goblin_king', weapon: 'staff', passive: 'gob_court', rad: 12, big: true, foot: [5, 'bare'],
-      ability: { id: 'gob_royal', mana: 42, name: 'Royal Summons', desc: 'Calls 3 goblins. At his call every goblin on your side fights for the King for 6s: +50% attack speed, +60% damage; all others strike 30% faster. Two guards start at his side.',
-        up: ['T2: Calls 4 goblins and a royal archer; goblins +60% attack speed, +75% damage, all others 40% faster.', 'T3: Musters a battle line: 4 goblins and a Hobgoblin captain in front, a royal archer behind.'] } },
+      ability: { id: 'gob_royal', mana: 42, name: 'Royal Summons', desc: 'Calls 3 goblins. For 6s his court gains +50% attack speed and +60% damage, all other goblins +30% of both; everyone else strikes 30% faster. Two guards start at his side.',
+        up: ['T2: Calls 4 goblins and a royal archer. His court +60% attack speed and +75% damage, all other goblins +40% of both, everyone else 40% faster.', 'T3: Musters a battle line: 4 goblins and a Hobgoblin captain in front, a royal archer behind.'] } },
     // --- mythic ---
     goblin_mech: { name: 'Goblin Siege Mech', tierNames: ['Goblin Siege Mech', 'Goblin War Colossus', 'Goblin Doom-Mech'], race: 'Goblins', cls: 'tank', rarity: 'mythic', count: 1, hp: 1280, atk: 74, armor: 50,
       range: 150, speed: 20, aspd: 1.5, cost: 9, sprite: 'goblin_mech', ranged: true, proj: 'boulder', weapon: 'fists', heavy: true, big: true, rad: 22, poise: 240, foot: [8, 'boot'], body: 'construct', material: 'metal',
@@ -1677,7 +1677,7 @@
     let best = null, bs = -1;
     for (const c of al) { let sc = 0; for (const v of al) if (Math.hypot(v.x - c.x, v.y - c.y) < r) sc += hurt(v) * (v.def.big ? 1.3 : 1); if (sc > bs) { bs = sc; best = c; } }
     return best ? { x: best.x, y: best.y } : { x: u.x, y: u.y }; };
-  const plague = (api, u, x, y, r, T) => { const dur = T >= 3 ? 6 : 4, pw = AP(u) * (T >= 3 ? 0.7 : 0.4); let n = 0;
+  const plague = (api, u, x, y, r, T) => { const dur = T >= 3 ? 6 : 2.5, pw = AP(u) * (T >= 3 ? 0.7 : 0.4); let n = 0;
     for (const v of foes(api, u)) if (Math.hypot(v.x - x, v.y - y) < r + v.rad) { api.status(v, 'poison', dur, pw, u); n++; }
     for (let k = 0; k < (T >= 3 ? 8 : 4); k++) api.FX.smoke(x + (api.R() - 0.5) * r, y + (api.R() - 0.5) * r * 0.5);
     return n; };
@@ -1687,12 +1687,12 @@
       if (u._hT <= 0) { u._hT = 0.5; let miss = 0, n = 0; for (const v of api.allies(u)) if (!v.gone && api.dist(u, v) < 150) { miss += hurt(v); n++; } u._hNeed = n ? miss / n : 0; }
       u.mana = Math.min(u.manaMax, u.mana + dt * (1 + 6 * (u._hNeed || 0))); } };
   AB.gob_mend = (api, u, t, T) => {
-    const r = T >= 3 ? 58 : T >= 2 ? 50 : 42, pct = T >= 3 ? 0.32 : T >= 2 ? 0.24 : 0.23, sp = healSpot(api, u, 150, r); if (G.Moves) G.Moves.act(u, 'gob_brew', 1, { hit: 0.14 });
+    const r = T >= 3 ? 58 : T >= 2 ? 50 : 42, pct = T >= 3 ? 0.26 : 0.2, sp = healSpot(api, u, 150, r); if (G.Moves) G.Moves.act(u, 'gob_brew', 1, { hit: 0.14 });
     api.castTo(u, sp.x, sp.y - 6, '#7dff6a', { r: 8 }); api.FX.ring(sp.x, sp.y, r, '#7dff6a'); api.FX.ring(sp.x, sp.y, r * 0.55, '#c8ffb0'); api.S.play('heal');
     for (let k = 0; k < 6; k++) api.FX.smoke(sp.x + (api.R() - 0.5) * r, sp.y + (api.R() - 0.5) * r * 0.5);
     for (const v of api.allies(u)) if (!v.gone && Math.hypot(v.x - sp.x, v.y - sp.y) < r + v.rad) { api.mend(u, v, pct); cleanse(v); if (T >= 3) api.mendOver(u, v, 0.02, 4); }
     if (T >= 2) { const e = foes(api, u).filter((v) => api.dist(u, v) < 170).sort((a, b) => api.dist(u, a) - api.dist(u, b))[0];
-      if (e) { plague(api, u, e.x, e.y, T >= 3 ? 46 : 34, T); api.FX.ring(e.x, e.y, T >= 3 ? 46 : 34, '#5ac83a'); } } };
+      if (e) { plague(api, u, e.x, e.y, T >= 3 ? 46 : 28, T); api.FX.ring(e.x, e.y, T >= 3 ? 46 : 28, '#5ac83a'); } } };
   // the old Plague Hex stays registered for any saved card or enemy that still points at it
   AB.gob_hex = (api, u, t, T) => { if (!t) return; const r = T >= 3 ? 50 : T >= 2 ? 40 : 30; plague(api, u, t.x, t.y, r, T); api.FX.ring(t.x, t.y, r, '#7dff6a'); api.S.play('zap'); };
 
@@ -1707,7 +1707,7 @@
     api.text(u.x, u.y - u.spr.h - 10, 'BLOODLUST', '#ff8a5a', 0.9); api.S.play('horn'); };
 
   AB.gob_rally = (api, u, t, T) => {
-    for (const v of api.allies(u)) { api.buff(v, 'aspd', 1.3, 5); api.buff(v, 'atk', 1.2, 5); if (T >= 2) api.mend(u, v, 0.2); }
+    for (const v of api.allies(u)) { api.buff(v, 'aspd', 1.25, 5); api.buff(v, 'atk', 1.15, 5); if (T >= 2) api.mend(u, v, 0.1); }
     api.castFlash(u, '#7dff6a', 10); api.FX.ring(u.x, u.y, 90, '#7dff6a'); api.S.play('roar');
     if (T >= 3) summonAround(api, u, 'goblin_minion', 2, 2); };
 
@@ -1740,14 +1740,14 @@
   PS.gob_court = { onStart(api, u) { if (!(api.B.time > 1)) u.mana = Math.max(u.mana || 0, u.manaMax * 0.5); royal(api, u, G.GOBCOURT.guards[(u.tier || 1) - 1]); } }; // (until v0.9.149 each of his goblins that fell gave him 8 mana for the next call, and the one who felled it 8 as well: whoever strikes many at once cast without end, everyone else drowned in goblins)
   const rank = (api, u, id, T, n, dx) => { const out = []; for (let i = 0; i < n; i++) { const m = api.summon(u, id, T, u.x + u.face * dx + (api.R() - 0.5) * 4, u.y + (i - (n - 1) / 2) * 13); if (m) out.push(m); } return out; };
   // (v0.9.127b, user 26 Dec: "Goblin king's units are too strong. They're goblins after all": his goblins have the numbers of the goblins one can buy, js/balance.js LIKE; he himself as before, and only one more a call: user, 26 Dec; never above COURT.most at a time)
-  const COURT = G.GOBCOURT = { guards: [2, 2, 2], calls: [3, 4, 4], bows: [0, 1, 1], most: [5, 7, 8], zeal: [[1.5, 1.6], [1.6, 1.75], [1.6, 1.75]], rest: [1.3, 1.4, 1.4] }; // (v0.9.154, user, 27 Dec: "The goblin king also spawns too many units in general"; before 2 / 2 / 3 guards, 4 / 5 / 5 a call, 0 / 1 / 3 archers and never above 9 / 11 / 14, at 38 mana, each goblin +45-55% attack speed and +30-35% damage. Fewer goblins, but his horn does more, and for everyone: rest, the attack speed of all others on his side)
+  const COURT = G.GOBCOURT = { guards: [2, 2, 2], calls: [3, 4, 4], bows: [0, 1, 1], most: [5, 7, 8], zeal: [[1.5, 1.6], [1.6, 1.75], [1.6, 1.75]], horde: [[1.3, 1.3], [1.4, 1.4], [1.4, 1.4]], rest: [1.3, 1.4, 1.4] }; // (v0.9.154, user, 27 Dec: "The goblin king also spawns too many units in general"; before 2 / 2 / 3 guards, 4 / 5 / 5 a call, 0 / 1 / 3 archers and never above 9 / 11 / 14, at 38 mana, each goblin +45-55% attack speed and +30-35% damage. Fewer goblins, but his horn does more, and for everyone: rest, the attack speed of all others on his side. zeal: his own court; horde: every other goblin on his side, until 30 Dec as much as his court, which made a goblin team as strong as he alone was: that strength is the Goblins' bonus now, js/data.js)
   AB.gob_royal = (api, u, t, T) => {
     const K = COURT, k = Math.max(1, Math.min(3, T)) - 1; let room = K.most[k] - api.allies(u).filter((v) => v.summoned && v.owner === u && v.alive).length; const some = (n) => { const m = Math.max(0, Math.min(n, room)); room -= m; return m; };
     if (T >= 3) { // a battle line: warriors and a Hobgoblin captain in front, royal archers behind
       if (G.UNITS.hobgoblins) rank(api, u, 'hobgoblins', 3, some(1), 30);
       rank(api, u, 'goblin_minion', T, some(K.calls[k]), 20); rank(api, u, 'goblin_archer', T, some(K.bows[k]), -16);
     } else { royal(api, u, some(K.calls[k])); if (T >= 2) summonAround(api, u, 'goblin_archer', T, some(K.bows[k])); }
-    for (const v of api.allies(u)) if (v !== u && v.def.race === 'Goblins') { api.buff(v, 'aspd', K.zeal[k][0], 6); api.buff(v, 'atk', K.zeal[k][1], 6); } else if (v !== u) api.buff(v, 'aspd', K.rest[k], 6); // (for the King: every goblin on his side; the others strike faster to his horn)
+    for (const v of api.allies(u)) if (v !== u && v.def.race === 'Goblins') { const z = (v.summoned && v.owner === u ? K.zeal : K.horde)[k]; api.buff(v, 'aspd', z[0], 6); api.buff(v, 'atk', z[1], 6); } else if (v !== u) api.buff(v, 'aspd', K.rest[k], 6); // (for the King: his own court most of all, every other goblin on his side too; the others strike faster to his horn)
     if (G.Moves) G.Moves.act(u, 'king_call', 1.05, { hit: 0.16 });
     api.castFlash(u, '#ffd860', 13); api.FX.ring(u.x, u.y, 40, '#f2c23a'); api.S.play('horn'); };
 })();

@@ -298,7 +298,7 @@ for (const k in G.UNITS) { const a = G.UNITS[k].ability; if (a) a.up = G.ABILITY
 // ===== TRAITS (TFT-style). Count = DISTINCT card types fielded with that trait. =====
 // vals[i] is the effect strength at level i+1 (read by battle.js).
 G.MAGE_MANA = [0.2, 0.3, 0.4]; G.WEAVE = 0.05; G.SUPPORT_MANA = 0.15; G.HOLD_FAST = 0.2; G.CROWN2 = 0.5; // (HOLD_FAST: how much less a Tank of the third level is hurt below half its health. SUPPORT_MANA: how much more mana everyone near a Support gains, from their third level on. How full of mana Mages begin, by the level of their bonus; how much of its mana every other Mage gains when one of them casts, from their third level on)
-G.T3 = { bomb: 1, frenzy: 0.2, quakeR: 20, raise: 3, burst: 0.1, burstCap: 40 }; // (numbers of the species bonuses' third level: a Goblin's bomb = its attack x bomb; frenzy: how much faster the Goblins near a fallen one strike for 3 s, from their second level on; the Giants' shaken ground; the Undead's risen; the share of its health with which a burning enemy bursts)
+G.T3 = { bomb: 2, frenzy: 0.3, quakeR: 20, raise: 3, burst: 0.1, burstCap: 40 }; // (numbers of the species bonuses' third level: a Goblin's bomb = its attack x bomb; frenzy: how much faster the Goblins near a fallen one strike for 3 s, from their second level on; the Giants' shaken ground; the Undead's risen; the share of its health with which a burning enemy bursts)
 G.SOLO = [0, 0.25, 0.5]; // (what Giants do more to an enemy that stands alone, by the level of their bonus)
 // what a species' bonus gives beside its main number (vals below), level by level: read by js/battle.js traitUnit. atk, hp, aspd, ap: shares; armor, regen (a share of its health a second): as they are; the rest are the species' own (rage: below which share of its health the
 // Orcs rage; feast: what a kill heals; burn: more damage to whoever burns). The first level of the species that have one with a single unit (Giants, Angels, Aberrations) is part of every duel: it stays as it was
@@ -317,7 +317,7 @@ G.TRAIT_X = {
 G.TRAITS = {
   // (v0.9.127: each bonus measured with and without in 3,600 fights of one-species armies: Undead +64 points of margin, Goblins 46, Plants 43, Aberrations 42, Dragonkind 37, Elves 36, Angels 33, Giants 33, Beasts 32, Humans 31, Orcs 28, Constructs 27, Demons 25; brought closer together)
   // --- species: unique effects --- (every level goes for enemy armies too: user, 28 Dec: "Ensure all team trait buffs work for the enemy as well"; the third was the player's alone till then)
-  Goblins:    { name: 'Goblins', kind: 'species', thresholds: [2, 3, 5], vals: [0.08, 0.09, 0.1], icon: 'coin', color: '#7cc24a',
+  Goblins:    { name: 'Goblins', kind: 'species', thresholds: [2, 3, 5], vals: [0.1, 0.16, 0.22], icon: 'coin', color: '#7cc24a',
     levels: ['Goblins +15% attack speed.', 'Goblins +25% attack speed, and frenzy when an ally falls nearby.', 'Goblins +31% attack speed, frenzy, and every Goblin that falls drops a lit bomb.'] },
   Orcs:       { name: 'Orcs', kind: 'species', thresholds: [2, 3, 5], vals: [0.42, 0.8, 1], icon: 'drum', color: '#5e8f3a',
     levels: ['Bloodrage: Orcs below 50% HP deal +40% damage.', 'Bloodrage: Orcs below 55% HP deal +75% damage.', 'Bloodrage: Orcs below 70% HP deal +95% damage, and every kill heals them 10% HP.'] },

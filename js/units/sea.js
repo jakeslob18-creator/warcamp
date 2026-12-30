@@ -506,9 +506,9 @@
       sprite: 'merfolk_tidecaller', weapon: 'staff', ranged: true, proj: 'bolt', projColor: '#5ac8ff', dmgType: 'frost', body: 'biped', foot: [3, 'paw'], ability: { id: 'tide_wave', mana: 60, name: 'Tidal Surge', desc: 'Calls a wave across the deck: it batters everything in its path, knocks it back and leaves it drenched and slowed.', up: ['T2: A wider wave.', 'T3: The wave also heals nearby merfolk.'] } }, eo),
     kraken_tentacle: Object.assign({ name: 'Kraken Tentacle', tierNames: ['Kraken Tentacle', 'Kraken Arm', 'Elder Kraken Arm'], race: 'Aberrations', cls: 'brawler', rarity: 'epic', count: 1, hp: 120, atk: 12, armor: 10, range: 30, speed: 0, aspd: 1.7, cost: 3,
       sprite: 'kraken_tentacle', weapon: 'club', body: 'serpent', noTurn: true, heavy: true, rad: [11, 12, 13], foot: [3, 'bare'], passive: 'tentacle', swats: 0.6, ability: { id: 'kraken_squeeze', mana: 55, name: 'Crushing Coil', desc: 'Wraps around a foe and squeezes, holding it helpless, then slams it to the planks (big foes just get the slam).', up: ['T2: Squeezes harder.', 'T3: Slams down hard enough to stun everyone nearby.'] } }, eo),
-    dragon_turtle: Object.assign({ name: 'Dragon Turtle', tierNames: ['Dragon Turtle', 'Elder Dragon Turtle', 'Ancient Dragon Turtle'], race: 'Dragonkind', cls: 'tank', rarity: 'legendary', count: 1, hp: 494, atk: 37.5, armor: 42, range: 22, speed: 16, aspd: 1.8, cost: 6,
-      tierMul: [1, 1.86, 3.52], sprite: 'dragon_turtle', weapon: 'bite', body: 'quad', heavy: true, big: true, rad: [18, 21, 24], foot: [8, 'claw'], resist: { fire: 0.5, frost: 0.3 }, passive: 'turtle_crush', seaTame: true /* (it can be tamed after the fight, and is then on sale like any card: js/sea.js, js/run.js G.onSale) */,
-      ability: { id: 'steam_breath', mana: 45, name: 'Scalding Steam', desc: 'Breathes a long cone of scalding steam that sears everything in front of it.', up: ['T2: Longer, hotter cone.', 'T3: The steam blinds: struck foes are stunned briefly.'] } }, eo),
+    dragon_turtle: Object.assign({ name: 'Dragon Turtle', tierNames: ['Dragon Turtle', 'Elder Dragon Turtle', 'Ancient Dragon Turtle'], race: 'Dragonkind', cls: 'tank', rarity: 'legendary', count: 1, hp: 475, atk: 38, armor: 42, range: 22, speed: 16, aspd: 1.8, cost: 6,
+      tierMul: [1, 1.82, 3.7], tierHp: [1, 1.01, 0.9], sprite: 'dragon_turtle', weapon: 'bite', body: 'quad', heavy: true, big: true, rad: [18, 21, 24], foot: [8, 'claw'], resist: { fire: 0.5, frost: 0.3 }, passive: 'turtle_crush', seaTame: true /* (it can be tamed after the fight, and is then on sale like any card: js/sea.js, js/run.js G.onSale) */,
+      ability: { id: 'steam_breath', mana: 45, name: 'Scalding Steam', desc: 'Breathes a long cone of scalding steam that sears everything in front of it.', up: ['T2: Longer, wider, hotter cone.', 'T3: Wider still, and it blinds: struck foes are stunned briefly.'] } }, eo),
   });
   for (const id of ['pirate_deckhand', 'pirate_musketeer', 'pirate_bosun', 'pirate_captain', 'merfolk_warrior', 'merfolk_tidecaller', 'kraken_tentacle', 'dragon_turtle']) G.UNITS[id].id = id;
 
@@ -598,7 +598,7 @@
 
   // scalding steam: the dragon turtle breathes a long cone of steam
   G.ABILITIES.steam_breath = (api, u, t, tier) => {
-    const B = api.B, len = tier >= 2 ? 100 : 82, half = 0.46, dps = u.atk * (u.ap || 1) * (tier >= 2 ? 1.22 : 1.04); if (!t) return;
+    const B = api.B, wild = u.card && u.card.boss /* (the beast at sea breathes as it always did; the one you have tamed hotter, and with every tier farther and wider: in an army it lives by that) */, len = wild ? (tier >= 2 ? 100 : 82) : [82, 110, 125][tier - 1], half = wild ? 0.46 : [0.46, 0.62, 0.8][tier - 1], dps = u.atk * (u.ap || 1) * (wild ? (tier >= 2 ? 1.22 : 1.04) : [1.5, 2, 2.3][tier - 1]); if (!t) return;
     u.face = Math.sign(t.x - u.x) || u.face; const ang = Math.atan2((t.y - u.y) * 1.6, t.x - u.x), hit = new Set(), IN = 0.24, OUT = 1.24; let tick = 0;
     api.channel(u, 1.3, (a, uu, dt, el) => {
       uu.swing = Math.max(uu.swing, 0.12); uu._stm = B.time; uu._stE = el; if (el < IN || el > OUT) return; // (its head goes back and its jaws open first: js/eight/oddities.js)

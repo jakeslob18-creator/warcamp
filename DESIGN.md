@@ -1658,6 +1658,11 @@ A place just taken is greyed out under its flag on the map, a beaten boss too. G
 - The team size bar in the shop and warband shows how much of your team your units take, in the bar itself; the bar before a battle is thicker as well.
 - The glowing eyes of Vharzul, Vexhara and Omvara keep their shape and only move with the head.
 
+## v0.9.220
+- Goblins: more of their strength is in the trait now. Attack speed +10 / 16 / 22% (was 8 / 9 / 10), a stronger frenzy, and bombs that hit twice as hard.
+- The Goblin King's call gives your other goblins less than his own court; the Chieftain's rally and the Shamans' healing give the team less, but both are tougher at Tier 2 and 3.
+- Dragon Turtle: a smaller head, a proper anchor stuck in its shell at Tier 3, and a stronger steam breath as a tamed unit.
+
 ## Next up / ideas
 - More spells and relics, and more map events
 - Real boss fights for each stage and the demon lord
