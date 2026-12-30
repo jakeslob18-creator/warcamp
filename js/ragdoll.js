@@ -998,7 +998,9 @@ G.Ragdoll = (() => {
         if (!rig.horiz && p.role === 'head') vx += rnd() * 6; // break the symmetry so even an unpushed body folds somewhere
         if (rig.broken && !rig.split) { const sc = o.body === 'construct' ? 0.4 : 1; vx += rnd() * 50 * sc; vz += Math.random() * 35 * sc; va += rnd() * 6 * sc; } // pieces scatter and spin on their own
       }
-      PX[k] = X[k] - vx * H; PZ[k] = Z[k] - vz * H; PA[k] = -va * H;
+      if (o.fl) { // killed by the hand that throws it: the body goes on the way it was flung, turning over, from just as it was turned in the hand (js/battle.js grabThrow)
+        const r = -o.fl.dir * face * (o.fl.a0 || 0), c = Math.cos(r), s = Math.sin(r), dx = X[k] - cx, dz = Z[k] - lift - cz, w = -o.fl.dir * face * 9 / sq; X[k] = cx + dx * c - dz * s; Z[k] = lift + Math.max(cz, 4) + dx * s + dz * c; A[k] = r; vx = o.flv[0] * face - w * (dx * s + dz * c); vz = o.flv[1] + w * (dx * c - dz * s); va = w; }
+      PX[k] = X[k] - vx * H; PZ[k] = Z[k] - vz * H; PA[k] = A[k] - va * H;
     }
     const toneT = air ? 0.05 : o.body === 'spider' ? 0.1 : rig.horiz ? 0.28 + 0.07 * (m - 0.7) : 0.16 + 0.05 * (m - 0.7), x0 = o.x;
     const SL = { knee: -160, hip: 90, neck: -40 }, crum = style === 'crumple' ? 2 : 1; // (angular push, rad/s², in each joint's folding direction)

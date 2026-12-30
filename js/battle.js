@@ -1441,6 +1441,7 @@ G.Battle = function (cfg) {
   // raised high and SPIKED into the dirt, blowing it apart. Otherwise it is thrown only at someone worth hitting with it (an
   // archer or caster out of the brute's reach, or a knot of its friends: throwTarget), and with nobody like that about, it is
   // slammed down just in front of the brute. Thrown or slammed, it lies stunned where it lands (G.THROWN_STUN).
+  const BYBLOW = new Map([['war_elephant', null], ['skeleton_dragon', null], ['purple_wurm', null], ['primordial', 'left']]); // (seize with a hand, a trunk or a mouth that is painted for its blows only: the blow that throws)
   const GRABBERS = new Set(['ogre', 'hill_giant', 'frost_giant', 'fire_giant', 'storm_giant', 'forest_troll', 'cyclops', 'yeti', 'minotaur', 'skeleton_minotaur', 'ent', 'colossus',
     'red_dragon', 'white_dragon', 'green_dragon', 'blue_dragon', 'black_dragon', 'wyvern', 'wyvern_rider', 'chimera', 'owlbear', 'werewolf_beast', 'black_orc', 'war_elephant', 'goblin_king', 'goblin_mech', 'roc', 'giant_eagle']);
   const FULL = new Set(['balor']); // whose hands are full: he never picks anybody up (user, 29 Dec: "Balor doesn't need to pick up units, as it is dual wielding")
@@ -1546,16 +1547,27 @@ G.Battle = function (cfg) {
     if (v.alt + v.z > 6) { g.air = 1; g.z0 = g.z = v.alt + v.z; v.z = g.z0; v.alt = 0; v.aloft = false; v.sw = v.tk = null; v.grounded = Math.max(v.grounded || 0, G.PLUCK.lie); } // (out of the air: it stays down a moment once let go)
     g.spike = grabSpikes(u, v, g.dmg, g.crit); if (!g.jaws && v.def.fly && winged(v) && (g.spike || tears(u, v))) { if (!g.spike) g.dmg *= G.TEAR.mul; g.tear = 1; g.spike = true; g.hold = G.TEAR.hold; u._tearOff = B.time + G.TEAR.every + R(); }
     g.vx = v.x; g.vy = v.y; g.yo = v.y - u.y - 0.6; u.grab = g; v.held = g; v.pend = null; v.channel = null; v.swing = 0; v.vx = v.vy = v.vz = 0;
-    if (!g.jaws && G.Hold && G.Hold.ahead) G.Hold.ahead(u);
+    if (!g.jaws && G.Hold && G.Hold.ahead) { G.Hold.ahead(u); const to = g.spike || g.tear ? null : g.swarm || throwTarget(u, v); if (to && G.Hold.throwAhead) G.Hold.throwAhead(u, g.w == null && !handTab(u) ? null : wayTo(u, to)); } // (he will most likely be thrown: those pictures, too)
     u.grabCD = G.GRAB_DEBUG ? 1.5 : (u.def.grabCd || 6) + R() * 4; u.face = g.face; S.play(g.jaws ? 'roar' : 'hit'); FX.text(u.x, u.y - (u.alt || 0) - u.spr.h - 16, g.jaws ? 'SNATCHED!' : 'GRABBED!', '#ffb070', 0.9);
   }
+  // THROWN (user, 30 Dec: "Ensure that when units are thrown, there is some sort of animation that matches. I saw the fire giant kind of just lightly lob a unit rather than throw it"): back over the shoulder with him, the longer the
+  // bigger the one who throws (G.FLING.wind), and round with the whole body (whip): js/props.js POSE.fling, H.trail. What the wind-up takes is made up for in the air: he flies flat and fast, and is there about when he always was; he hits as hard as he did
+  G.FLING = G.FLING || { wind: [0.21, 0.0026, 0.26, 0.46], whip: [0.075, 0.0005, 0.09, 0.13], less: 0.11, fast: 430, least: 0.28, down: -70, lie: 0.26, up: 0.3 }; // (wind, whip: seconds, + per px of his height, at least, at most; less: how much sooner he is down than he used to be; fast: px a second, at most; down: no steeper than this, px a second; lie, up: how long he lies where he fell, and takes to get up: js/motion.js)
+  const wayTo = (u, p) => ((Math.round(Math.atan2((p.y - u.y) * 1.5, Math.abs(p.x - u.x) < 1 ? u.face : p.x - u.x) / HTURN) % 8) + 8) % 8;
+  function windUp(u, g) { // it has made up its mind: he is to be thrown at g.at (or g.swarm); g.zo: how high he was let go of when he was only lobbed
+    const F = G.FLING, H = u.spr.h, to = g.swarm || g.at, k = g.jaws || u.def.id === 'war_elephant' ? 0.8 : 1; g.W = clamp1(F.wind[0] + H * F.wind[1], F.wind[2], F.wind[3]) * k; g.K = clamp1(F.whip[0] + H * F.whip[1], F.whip[2], F.whip[3]); g.fx = g.x; g.fz = g.z; g.fy = g.yo || 0;
+    if (g.w != null && to) { const w = wayTo(u, to); if (HROW[w][1] !== HROW[g.w][1]) g.hx = -g.hx; g.w = w; } if (to) g.face = u.face = Math.sign(to.x - u.x) || g.face; if (!u.def.rooted && u.alt < 4) S.play('swish', { pitch: -6, vol: 0.35 }); }
+  // where he is meanwhile, t seconds into it: round the shoulder at the end of an arm, a = 0 straight ahead, over the top, and as far as 2.3 behind; -> set in g
+  function armRound(u, g) { const H = u.spr.h, v = g.v, t = g.t, b = clamp1((t - g.W) / g.K, 0, 1), back = ease2(clamp1(t / (g.W * 0.8), 0, 1)); if (u.def.id === 'war_elephant') { const th = g.w * HTURN, k = ease2(clamp1(t / (g.W * 0.45), 0, 1)), f = H * (0.44 + 0.14 * b); g.x = g.fx + (Math.cos(th) * f - g.fx) * k; g.yo = g.fy + (Math.sin(th) * f * 0.34 - 0.6 - g.fy) * k; g.z = g.fz + (H * (1 - 0.06 * b) - g.up * v.spr.h - g.fz) * k; return; } // (its trunk goes straight up with him, and comes down forward: he leaves it at the top)
+    const a = 2.3 * (b > 0 ? 1 - b * b * 0.72 : back), sh = b > 0 ? -0.1 + 0.26 * b : -0.1 * back, f = H * (sh + 0.42 * Math.cos(a)), z = H * (0.74 - 0.05 * back + 0.42 * Math.sin(a)), th = g.w != null ? g.w * HTURN : g.face > 0 ? 0 : Math.PI, k = clamp1(t / 0.1, 0, 1);
+    g.x = g.fx + (Math.cos(th) * f - (g.hx || 0) - g.fx) * k; g.yo = g.fy + (Math.sin(th) * f * 0.34 - 0.6 - g.fy) * k; g.z = Math.max(0, g.fz + ((u.alt || 0) + z - (g.up == null ? 0.6 : g.up) * v.spr.h - g.fz) * k); }
   function dropHeld(v) { const g = v.held; if (!g) return; if (g.many) g.many.lose(g); else if (g.by && g.by.grab === g) g.by.grab = null; v.held = null; v.z = Math.max(v.z, 1); v.vz = 30; v.vx = 0; v.stun = Math.max(v.stun, 0.4);
     if (g.carry) { v.status.helpless = 0; if (v.z > 8) { v.vz = 0; v.fall = { by: g.by, h: v.z, mul: (g.carry.mul || 1) * 0.8, splash: false }; v.stun = Math.max(v.stun, 0.8); } } } // a carried victim let go early still falls
   function heldTick(v, dt) { // the victim dangles from the grabber's hand (or jaws), kicking; it drops if the grabber is stopped
     const g = v.held, u = g.by;
     if (!u || !u.alive || u.grab !== (g.many || g) || u.stun > 0 || u.status.frozen > 0 || u.charm || u.swallowed || u.gone || u.grounded > 0 || u.z > 3) { dropHeld(v); return true; }
     if (g.many) g.many.at(g); /* (one of several: js/units/fourarm.js) */ v.x = u.x + g.x; v.y = u.y + 0.6 + (g.yo != null ? g.yo : g.air && g.ph === 'lift' && g.t < G.PLUCK.up0 ? g.y0 : 0); v.z = Math.max(0, g.z); v.alt = 0; v.vx = v.vy = v.vz = 0; clampU(v);
-    v.moving = true; v.anim += dt * 9; if (v._anR != null) v._anR += dt * 9; v.face = -g.face; v.swing = 0; v.pend = null;
+    v.moving = true; v.flash = Math.max(0, v.flash - dt); v.anim += dt * 9; if (v._anR != null) v._anR += dt * 9; v.face = -g.face; v.swing = 0; v.pend = null;
     return false;
   }
   const jawsAt = (u) => { if (MAWS.has(u.def.id)) return [u.spr.h * 0.42, u.spr.h * 0.97]; /* (the head it holds things with, drawn back: hydraLive grip) */ const f = u.spr.atk && u.spr.atk[1], k = f && f.face; return k ? [k.x - f.ax + (k.r || 5) * 0.78, f.ay - k.y - (k.r || 5) * 0.42] : null; }; // where the bite is, from the sprite: ahead of the feet, up from the ground
@@ -1612,11 +1624,15 @@ G.Battle = function (cfg) {
       if (u.def.fly && u.alt > 3) u.alt += dt * 14;
       if (R() < dt * 6) FX.blood(v.x, v.y, v.z + v.spr.h * 0.4, 2, g.face, v);
       if (g.tear && !g.open && g.t > 0.015) { g.open = 1; tearTurn(u, g, dt); tearFx(u, g); } if (g.tear && g.t >= g.hold) { g.ph = 'tear'; g.t = 0; S.play('roar'); return; }
-      if (g.t >= g.hold) { if (!g.spike && !g.swarm) { g.at = throwTarget(u, v); if (g.at) { const f0 = g.face; g.face = u.face = Math.sign(g.at.x - u.x) || g.face; if (g.w != null && g.face !== f0) { g.w = (12 - g.w) % 8; g.hx = -g.hx; } } } g.ph = g.spike || !(g.swarm || g.at) ? 'raise' : 'throw'; g.t = 0; }
+      if (g.t >= g.hold) { if (!g.spike && !g.swarm) { g.at = throwTarget(u, v); if (g.at) { const f0 = g.face; g.face = u.face = Math.sign(g.at.x - u.x) || g.face; if (g.w != null && g.face !== f0) { g.w = (12 - g.w) % 8; g.hx = -g.hx; } } } g.ph = g.spike || !(g.swarm || g.at) ? 'raise' : 'throw'; g.t = 0; if (g.ph === 'throw') { g.zo = Math.max(1, bz + (hd ? up * 0.8 : 0)); windUp(u, g); } }
     } else if (g.ph === 'tear') { g.x = bx * 0.8; g.z = bz; u.swing = 0; if (g.t >= G.TEAR.rip) { rip(u, g); return; }
     } else if (g.ph === 'raise') { const k = Math.min(1, g.t / 0.16); g.x = bx * (1 - 0.3 * k); g.z = bz + up * k; u.swing = g.jaws ? 0.1 : 0.2; if (g.t >= 0.16) { g.ph = 'slam'; g.t = 0; S.play('swish'); } }
     else if (g.ph === 'slam') { const k = Math.min(1, g.t / 0.09); g.x = g.sx != null ? g.sx + (bx * 1.05 - g.sx) * k : bx * (0.7 + (hd ? 0.35 : 0.55) * k); g.z = (bz + up) * (1 - k); u.swing = 0.08; if (g.t >= 0.09) grabSlam(u, g); }
-    else if (g.ph === 'throw') { if (hd && g.t < 0.1) { const k = g.t / 0.1; g.x = bx * (1 - 0.35 * k); g.z = bz + up * 0.8 * k; u.swing = 0.2; } else grabThrow(u, g); } // (a hand swings him back first)
+    else if (g.ph === 'throw') { // wound up, and round with it
+      const b = clamp1((g.t - g.W) / g.K, 0, 1), a = ease2(clamp1(g.t / (g.W * 0.7), 0, 1)); if (hd) { armRound(u, g); u.swing = 0.2; } else { g.x = bx * (b > 0 ? 0.7 + 0.45 * b : 1 - 0.3 * a); g.z = Math.max(0, bz + (b > 0 ? 5 * (1 - b) + 4 * b : 5 * a)); }
+      if (!hd || BYBLOW.has(u.def.id)) { const bw = u._blw != null ? u._blw : u.def.blow ? u.def.blow[1] : 0.13, s = b > 0 ? 0.36 + (u.def.id === 'war_elephant' ? 0.09 : 0.14) * b : 0.36 * a; u.swing = bw + (0.42 - bw) * (1 - 2 * s) + 1e-3; u.atkVar = BYBLOW.get(u.def.id) || null; if (u._mo) { u._mo.swing = u.swing; u._mo.sw0 = 0.42; } } // (jaws, and hands whose painter doesn't know a grab: head and neck drawn back, and thrown forward, as for a blow that lands when he goes)
+      if (!g.stp && g.t > g.W) { g.stp = 1; if (u.alt < 4 && u.big) { const y = u.y, x = u.x + g.face * u.rad * 0.6; FX.quiet(() => FX.dust(x, y, 6)); B.shake = Math.max(B.shake || 0, 2); } } // (the foot he throws his weight on)
+      if (g.t >= g.W + g.K) grabThrow(u, g); }
   }
   function grabSlam(u, g) { // driven into the ground just in front; SPIKED (g.spike), it is blown apart on impact, otherwise it lies there stunned
     const v = g.v, x = u.x + g.x, y = u.y + 1 + (g.yo || 0); u.grab = null; v.held = null; v.x = x; v.y = y; v.z = 0; v.alt = 0; clampU(v);
@@ -1659,7 +1675,7 @@ G.Battle = function (cfg) {
     if (R() < dt * 3) FX.text(v.x, v.y - v.z - v.spr.h - 6, '!', '#ffd0a0', 0.8);
     if (k >= 1) { // let go
       u.grab = null; v.held = null; v.status.helpless = 0; v.x = u.x + g.x; v.z = Math.max(1, g.z); v.vz = -15; v.vx = (u.mvx || 0) * 0.2; v.vy = 0; clampU(v);
-      v.fall = { by: u, h: Math.min(v.z, H), mul: o.mul || 1, splash: !!o.splash }; // damage keyed to the climb height
+      v._imp = 0; if (!g.jaws) v._fg = G.tumble(B, v, u, { face: u.face, ma: 0.1 }, 0, 1); /* (over he goes on the way down, and lands on his face) */ v.fall = { by: u, h: Math.min(v.z, H), mul: o.mul || 1, splash: !!o.splash }; // damage keyed to the climb height
       v.stun = Math.max(v.stun, 0.8); // helpless all the way down (the fall itself), then dazed for a moment after landing
       FX.text(v.x, v.y - v.z - v.spr.h - 8, 'DROPPED!', '#ffd23a', 1.1); S.play('swish'); u.grabCD = Math.max(u.grabCD || 0, 1);
       if (o.again) u.snatchNext = { t: 0.45, o: Object.assign({}, o, { again: false }) }; // T3: wheels round for a second one
@@ -1681,12 +1697,15 @@ G.Battle = function (cfg) {
     for (const w of B.units) if (w !== v && w.alive && !w.gone && w.team === v.team && !flying(w) && w.z < 6 && dist(v, w) < R0 + w.rad) {
       damage(src, w, dmg, { knock: 30, solo: false }); if (w.alive) stunU(w, 0.35); }
   }
+  // flatter and faster than the lob it was (vz: with what he used to go up), there as much sooner as it took to wind up, and G.FLING.less; v._imp: he comes down as hard as he did then
+  function flat(v, x, y, vz, g) { const F = G.FLING, d = Math.hypot(x - v.x, y - v.y), z0 = (g && g.zo) || v.z, t0 = (vz + Math.sqrt(vz * vz + 640 * z0)) / 320, t = Math.max(Math.min(t0, F.least), d / F.fast, t0 - (g ? (g.W || 0) + (g.K || 0) - (g.jaws ? 0 : 0.1) : 0) - F.less, (F.down + Math.sqrt(F.down * F.down + 640 * v.z)) / 320); v._imp = Math.sqrt(vz * vz + 640 * z0); v.vz = 160 * t - v.z / t; v.vx = (x - v.x) / t; v.vy = (y - v.y) / t; return t; }
   function grabThrow(u, g) { // hurled at someone: takes the blow, sails, crashes into them and lies stunned (or dies in the air and falls limp)
     const v = g.v; u.grab = null; v.held = null; v.x = u.x + g.x; v.z = Math.max(1, g.z); v.vx = g.face * (85 + u.rad * 2); v.vz = 85; v.vy = (R() - 0.5) * 20; clampU(v); v.tossBy = u;
-    if (g.swarm) { const vz = 60, tf = (vz + Math.sqrt(vz * vz + 640 * v.z)) / 320; v.vz = vz; v.vx = (g.swarm.x - v.x) / tf; v.vy = (g.swarm.y - v.y) / tf; } // a swarm throw: hurled down into the thick of its friends
-    else if (g.at) { const w = g.at.u && g.at.u.alive ? g.at.u : g.at, d = Math.hypot(w.x - v.x, w.y - v.y), vz = 70 + Math.min(50, d * 0.3), tf = (vz + Math.sqrt(vz * vz + 640 * v.z)) / 320; v.vz = vz; v.vx = (w.x - v.x) / tf; v.vy = (w.y - v.y) / tf; }
-    v.stun = Math.max(v.stun, G.THROWN_STUN); S.play('swish'); u.swing = 0.12;
-    const eff = damage(u, v, g.dmg, { crit: g.crit, type: u.def.dmgType, solo: g.lone && !g.swarm && !g.at }); onBasicHit(u, v, eff); // (hurled at another: that one is hurt, too)
+    if (g.swarm) { const vz = 60, tf = (vz + Math.sqrt(vz * vz + 640 * v.z)) / 320; v.vz = vz; v.vx = (g.swarm.x - v.x) / tf; v.vy = (g.swarm.y - v.y) / tf; flat(v, g.swarm.x, g.swarm.y, vz, g); } // a swarm throw: hurled down into the thick of its friends
+    else if (g.at) { const w = g.at.u && g.at.u.alive ? g.at.u : g.at, d = Math.hypot(w.x - v.x, w.y - v.y), vz = 70 + Math.min(50, d * 0.3), tf = (vz + Math.sqrt(vz * vz + 640 * v.z)) / 320; v.vz = vz; v.vx = (w.x - v.x) / tf; v.vy = (w.y - v.y) / tf; flat(v, w.x, w.y, vz, g); }
+    if (g.W) { u.atkT = Math.max(0.3, u.atkT - g.W - g.K + (g.jaws ? 0 : 0.1)); v._fg = G.tumble(B, v, u, g); if (u._look) { u._thr = u._eyes = B.time + 0.24; } } /* (the wind-up costs him no strength: it goes off his rest) */
+    v.stun = Math.max(v.stun, G.THROWN_STUN); S.play('swish'); if (!g.W || !(g.jaws || BYBLOW.has(u.def.id))) u.swing = 0.12;
+    const eff = damage(u, v, g.dmg, { crit: g.crit, type: u.def.dmgType, solo: g.lone && !g.swarm && !g.at }); onBasicHit(u, v, eff); if (g.W && v.alive) v.hitStop = 0; // (hurled at another: that one is hurt, too)
   }
   // ---------- what a blow that hits all around looks like ----------
   // u.aoe says how the body does it, for as long as it lasts: 'sweep' (a wide flat cut right across the front) | 'swipe' (claws raking across) |
@@ -1796,7 +1815,7 @@ G.ELDER = 0.25; // the Elder Wyrm's share of the other Dragonkind's attack and h
     return false;
   }
   function step(u, dt) {
-    if (u.rch && (u.stun > 0 || u.held || u.gone || u.swallowed || u.channel || u.charm || u.z > 2 || u.vz > 0 || u.alt > 6 || u.status.frozen > 0)) u.rch = null; if (u._look && u._look.grab && !u.grab && !u.rch) u._look = null; // (stopped with its hand out)
+    if (u.rch && (u.stun > 0 || u.held || u.gone || u.swallowed || u.channel || u.charm || u.z > 2 || u.vz > 0 || u.alt > 6 || u.status.frozen > 0)) u.rch = null; if (u._look && u._look.grab && !u.grab && !u.rch && !(u._thr > B.time)) u._look = null; // (stopped with its hand out)
     if (u.pullA && (u.stun > 0 || u.held || u.grab || u.gone || u.swallowed || u.channel || u.z > 2 || u.vz > 0 || u.status.frozen > 0)) { if (u.pullA.w) u.pullA.w.out = 0; u.pullA = null; } // (it lets go of the hilt)
     if (u.gone === 'lurk') return; // an ambusher still hiding in the foliage (js/ambush.js springs it)
     const ox = u.x, oy = u.y;
@@ -1868,8 +1887,9 @@ G.ELDER = 0.25; // the Elder Wyrm's share of the other Dragonkind's attack and h
     if (u.z > 0 || u.vz > 0) {
       if (u.alt < 1) { u.aloft = false; u.sw = u.tk = null; } // (knocked out of the air)
       if (u.throwA && !u.throwA.done) u.throwA = null; // knocked off its feet mid-throw
+      if (u._fg) { u.moving = true; u.anim += dt * 9; if (u._anR != null) u._anR += dt * 9; } // (thrown: he kicks and flails on the way)
       u.z += u.vz * dt; u.vz -= 320 * dt; u.x += u.vx * dt; u.y += u.vy * dt; clampU(u);
-      if (u.z <= 0) { const hard = u.vz < -140, imp = -u.vz; u.z = 0; u.vz = 0; u.vx *= 0.3; u.vy *= 0.3; FX.dust(u.x, u.y, hard ? 10 : 3);
+      if (u.z <= 0) { const imp = u._imp || -u.vz, hard = imp > 140; u._imp = 0; if (u._fg) { if (u.tossBy || u._fg.lie) u._fg.l = B.time; else u._fg = null; } u.z = 0; u.vz = 0; u.vx *= 0.3; u.vy *= 0.3; FX.dust(u.x, u.y, hard ? 10 : 3);
         if (u.tossBy) { const by = u.tossBy; u.tossBy = null; stunU(u, G.THROWN_STUN); tossLand(u, by, imp); } // thrown: it lands on its friends, and lies there stunned
         if (hard) { damageTick(u, u.maxhp * 0.12); B.shake = Math.max(B.shake, u.big ? 8 : 2); if (u.heavy) T.crater(u.x, u.y, u.rad * 0.6); }
         if (u.fall) fallLand(u); // dropped from a great height by a Roc
@@ -2347,7 +2367,8 @@ G.ELDER = 0.25; // the Elder Wyrm's share of the other Dragonkind's attack and h
     channel: (u, dur, fn) => { u.channel = { id: 'custom', t: dur, tick: 0, fn, el: 0 }; },
     buff: (u, k, v, t, src) => addBuff(u, k === 'hot' ? { k, v, t, by: CREDIT || ACTOR || undefined } : { k, v, t }, src === undefined ? abilSrc() : src), // heal-over-time remembers its healer (stats); the same ability's buff refreshes rather than stacks
     charm, swallow, burrow, sapMana, fear, hug, skyPrey, skyLeap,
-    toss: (src, v, vx, vy, vz) => { if (!v || !v.alive || v.pin) return; v.vx = vx; v.vy = vy; v.vz = vz; v.z = Math.max(v.z, 1); v.tossBy = src || null; }, // hurl a unit: it crashes into its friends where it lands
+    toss: (src, v, vx, vy, vz) => { if (!v || !v.alive || v.pin) return; v.vx = vx; v.vy = vy; v.vz = vz; v.z = Math.max(v.z, 1); v.tossBy = src || null; v._imp = 0; if (v.spr && Math.hypot(vx, vy) + Math.abs(vz) * 0.5 > 100) v._fg = G.tumble(B, v, src && src.spr ? src : null, null); }, // hurl a unit: it crashes into its friends where it lands
+    flat: (u, v, x, y, vz, sooner) => { flat(v, x, y, vz, { W: sooner, K: 0, jaws: 1 }); v._fg = G.tumble(B, v, u, { face: u.face }, null, 1); }, // (thrown at x, y, flat and hard, there `sooner` than with a lob that goes up with vz: js/units/fourarm.js)
     enemies: enemiesOf, allies: alliesOf, dist, gap: reachDist, flying, // (gap: how far apart for a blow. Two large bodies are kept apart by their length, not by their rad: whoever asks 'is it in my reach?' asks this, or a whirl beside a hydra cuts nothing, user 26 Dec)
     nearest: (u, list) => (list || []).reduce((b, v) => (!b || dist(u, v) < dist(u, b) ? v : b), null),
     text: (x, y, s, c, z) => FX.text(x, y, s, c || '#fff', z || 1),

@@ -302,10 +302,22 @@
   const bankOf = (u, B) => { const bv = u.bankV; return bv && u.alive !== false && (!B || B.time == null || Math.abs(B.time - bv.at) < 0.1) ? bv : null; };
   // ---------- pose: a pure read of the state ----------
   const O = { dx: 0, dy: 0, rot: 0, sx: 1, sy: 1, q: 0, mir: 0, mirY: 0, mirS: 0, rollS: null, hc: 0 }; // mir: how strongly a mirrored twin shows (a body seen front-on mid-turn); mirY/rollS/hc: a death roll
+  // THROWN (js/battle.js grabThrow, api.toss): over and over he goes, head first the way he was flung, from just as he was seen in the hand; he comes down flat, lies there, and picks himself up while he is still dazed.
+  // u._fg: { t0, T: how long the flight takes, dir, a0, a1: turned so far (rad, + head ahead) as he leaves and as he lands, ox, oy: how far from his place he is seen as he leaves, l: when he landed }
+  // n: how many turns (else by how long he is in the air), lie: 1: he comes down flat, whoever threw him (else only if u.tossBy says so; the others come down on their feet)
+  G.tumble = (B, v, u, g, n, lie) => { const hc = (v.spr.h || 20) * 0.45, z = Math.max(1, v.z), T = Math.max(0.12, (v.vz + Math.sqrt(v.vz * v.vz + 640 * z)) / 320), a0 = g && g.ma != null ? g.ma : g ? 1.1 : 0, ox = g && g.mx != null ? g.mx - v.x : 0, oy = g && g.my != null ? g.my - (v.y - z - hc) : 0, far = Math.abs(ox) + Math.abs(oy) > (u && u.spr ? u.spr.h : 40);
+    return { t0: B.time, T, dir: Math.sign(v.vx) || (g && g.face) || 1, a0, a1: Math.PI * (n != null ? n * 2 + 0.5 : T < 0.26 ? 0.5 : T > 0.75 && v.spr.h < 26 ? 4.5 : 2.5), lie: lie ? 1 : 0, S: 0, ox: far ? 0 : ox, oy: far ? 0 : oy, l: null }; };
+  function tumbling(u, F, bt, B) { // -> true: it is all of his pose
+    const t = bt - F.t0, hc = (u.spr.h || 20) * 0.45, w = Math.min(hc, (u.rad || 6) * 0.55); let a, py, ox = 0, oy = 0;
+    if (F.l != null && !u.stun && bt - F.l > 0.03) { u._fg = null; return false; }
+    if (F.l == null) { if (t > F.T + 0.6 || t < -0.1) { u._fg = null; return false; } const e = clamp(t / F.T, 0, 1), flat = u.tossBy || F.lie, a1 = flat ? F.a1 : F.a1 - Math.PI / 2, k = 1 - smooth(clamp(t / Math.min(0.16, F.T * 0.45), 0, 1)); a = F.a0 + (a1 - F.a0) * e; py = flat ? w + (hc - w) * clamp(u.z / hc, 0, 1) : hc; ox = F.ox * k; oy = F.oy * k; }
+    else { const L = G.FLING, q = bt - F.l; if (!F.S && (u.stun > 0.05 || q > 0.05)) F.S = clamp((u.stun || 0) * 0.9 / (L.lie + L.up), 0.2, 1); const r = (q / (F.S || 1) - L.lie) / L.up; if (r >= 1 || (F.S && !(u.stun > 0)) || u.z > 3 || q < 0) /* (S: up again within the time he is dazed) */ { u._fg = null; return false; } const s = smooth(clamp(r, 0, 1)); a = Math.PI / 2 * (1 - s); py = w + (hc - w) * s + (q < 0.13 ? 2.4 * Math.sin(Math.PI * q / 0.13) : 0); }
+    const sx = headOf(u, B)[0], rr = a * F.dir * sx; O.rot = rr; O.dx = Math.round(ox * sx - hc * Math.sin(rr)); O.dy = Math.round(oy - py + hc * Math.cos(rr)); O.tum = 1; return true; }
   function pose(u, time, B) {
     const m = u._mo; if (!m || !u.spr || m.spr !== u.spr) return Z; const PC = G.stillPic(u); if (PC) return PC.M; // (frozen solid or of stone: it holds its pose, js/fx.js G.still)
     const P = m.P, st = u.status || {}, bt = (B && B.time) || time || 0;
-    O.dx = 0; O.dy = 0; O.rot = 0; O.sx = 1; O.sy = 1; O.mirY = 0; O.rollS = null; O.br = 0;
+    O.dx = 0; O.dy = 0; O.rot = 0; O.sx = 1; O.sy = 1; O.mirY = 0; O.rollS = null; O.br = 0; O.tum = 0;
+    if (u._fg) { if (u.held || !u.alive || st.frozen > 0) u._fg = null; else if (tumbling(u, u._fg, bt, B)) return O; }
     if (st.frozen > 0 || u.def.rooted) return O; // frozen before it was ever seen: no motion at all (nor for what is rooted to the ground: its pictures move by themselves)
     const alt = u.alt + u.z, flying = (u.alt > 6 || u.z > 6 || u.aloft) && u.spr.fly, a = u.anim || 0;
     const mv = m.mv, idle = 1 - Math.max(mv, u.swing > 0 ? 1 : 0, m.ant);

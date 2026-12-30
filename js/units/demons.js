@@ -1139,7 +1139,7 @@
         const q = Math.max(0, Math.min(1, (s - 0.5) / 0.22)), up = q * q * (3 - 2 * q), g = (up * 44 - 6) * Math.PI / 180, r = 15 - up * 3.5 + Math.cos(g) * 25, k = Math.min(1, el / 0.08); // (where the tines are: r out from it, and how high)
         t.z = Math.max(0, Math.min(30, (u2.alt || 0) - (t.alt || 0) + 21 + up * 3.4 + Math.sin(g) * 25 - hh)) * k; t.vz = 0; t.vx = 0; t.vy = 0; t.x += (u2.x + ux * r - t.x) * k; t.y += (u2.y + uy * r * 0.36 + (uy > -0.3 ? 1 : -1) - t.y) * k;
         if (el > 0.5) { flung = true;
-          api2.damage(u2, t, u2.atk * u2.ap * 2.4, { type: 'fire', fire: true }); if (t.alive) { stat(api2, t, 'burn', 3, 2 * u2.ap * api2.atkUp(u2), u2); t.vx = u2.face * 190; t.vz = 12; }
+          api2.damage(u2, t, u2.atk * u2.ap * 2.4, { type: 'fire', fire: true }); if (t.alive) { stat(api2, t, 'burn', 3, 2 * u2.ap * api2.atkUp(u2), u2); t.vx = u2.face * 190; t.vz = 12; if (G.tumble) { t._fg = G.tumble(api2.B, t, u2, { face: u2.face, ma: 0.5 }, 1, 1); t.hitStop = 0; } } // (over and over off the fork)
           if (tier >= 2) for (const v of api2.enemies(u2)) if (v !== t && v.alive && !api2.flying(v) && Math.hypot(v.x - (t.x + u2.face * 30), v.y - t.y) < 22 + v.rad) { api2.damage(u2, v, u2.atk * u2.ap * 0.8, { knock: 50 }); if (v.alive) api2.stun(v, 0.5); }
           api2.S.play('whoosh'); }
       }); if (u.grounded > 0) u.channel.foot = true; // (grounded, it does this standing: js/eight.js, js/fx.js)
@@ -1166,8 +1166,8 @@
       if (!thrown && el > 0.87) { thrown = true; u2._pinch = 0; api2.S.play('whoosh'); if (SH) SH.loose(api2.B, u2);
         held.forEach((v, i) => { if (!v.alive) return; v.stun = Math.max(v.stun || 0, 0.7);
           // into the thickest of its friends ahead of him, or just far away
-          let aim = null, best = -1; const T0 = 0.62; for (const w of api2.enemies(u2)) { const dx = (w.x - v.x) * u2.face; if (w === v || !w.alive || held.includes(w) || api2.flying(w) || dx < 24 || dx > (tier >= 2 ? 130 : 90) || Math.abs(w.y - v.y) > 60) continue; let n = 0; for (const q of api2.enemies(u2)) if (q !== v && q.alive && Math.hypot(q.x - w.x, q.y - w.y) < 24) n++; if (n > best) { best = n; aim = w; } }
-          const vx = aim ? (aim.x - v.x) / T0 : u2.face * (tier >= 2 ? 150 : 110) * (i ? 0.75 : 1), vy = aim ? (aim.y - v.y) / T0 : (i ? -1 : 1) * 24; api2.toss(u2, v, vx, vy, 75); }); }
+          let aim = null, best = -1; const T0 = 0.5; /* (.62 and a lob till v0.9.222) */ for (const w of api2.enemies(u2)) { const dx = (w.x - v.x) * u2.face; if (w === v || !w.alive || held.includes(w) || api2.flying(w) || dx < 24 || dx > (tier >= 2 ? 130 : 90) || Math.abs(w.y - v.y) > 60) continue; let n = 0; for (const q of api2.enemies(u2)) if (q !== v && q.alive && Math.hypot(q.x - w.x, q.y - w.y) < 24) n++; if (n > best) { best = n; aim = w; } }
+          const vx = aim ? (aim.x - v.x) / T0 : u2.face * (tier >= 2 ? 186 : 136) * (i ? 0.75 : 1), vy = aim ? (aim.y - v.y) / T0 : (i ? -1 : 1) * 30, z = Math.max(1, v.z); api2.toss(u2, v, vx, vy, 160 * T0 - z / T0); v._imp = Math.sqrt(75 * 75 + 640 * z); }); } // (flat and hard; _imp: he comes down no harder than he did)
     });
   };
 

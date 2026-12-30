@@ -99,7 +99,7 @@ G.FX = function (B, R1) {
       if (G.Ragdoll && G.Ragdoll.ok(rb) && ragRoom()) { // limp physics: the body buckles, topples or is thrown, then settles into a corpse
         const Sh = !u.altPose && (u.unarmed || u.oneLeft) && G.hasUnarmed(S) ? G.barePick(S, u.unarmed ? 'unarmed' : 'one') : S, rf = rb === 'wurm' ? S.walk[0] : (G.Ragdoll.pick && G.Ragdoll.pick(Sh, body, u)) || Sh.walk[0]; // (its weapon thrown: it falls with empty hands) // (upright bodies die from the stride frame: each leg shows whole) even a flyer killed in the air goes limp: wings fold, legs dangle, and it tumbles down
         d.rag = G.Ragdoll.make({ f: rf, src: G.woundOf(rf.c, mat, 3, G.bloodOf(u.def)), body: rb, mat, x: u.x, y: u.y, face: u.face, alt: air && rb !== 'wurm' ? u.alt + u.z : 0,
-          kd: dir * u.face, over: how.over || 0, heavy: !!how.heavy, ranged: !!how.ranged, mvx: u.mvx || 0, wl: 4, wr: (T.W || 640) - 4, walls: T.solidsAt ? T.solidsAt(u.y) : null, big });
+          kd: dir * u.face, over: how.over || 0, heavy: !!how.heavy, ranged: !!how.ranged, mvx: u.mvx || 0, wl: 4, wr: (T.W || 640) - 4, walls: T.solidsAt ? T.solidsAt(u.y) : null, big, fl: air && u._fg && u._fg.l == null ? u._fg : null, flv: [u.vx, u.vz] });
       }
       if (d.rag) { d.rag.stain = G.stainOf(u.def); d.rag.veil = u.def.veil; }
       if (d.rag && u.stuckW && G.Ragdoll.stick(d.rag, u)) u.stuckW = null; // the weapons in it stay in the corpse
@@ -1423,7 +1423,7 @@ G.drawBattle = (ctx, B, time, opts = {}) => { if (B.started && !B.over) G.fightA
   }
   // Prey in the jaws: held crosswise at the bite, its middle between the teeth, limbs hanging out on both sides. The grabber draws
   // it: over its own lower jaw, then its upper jaw (everything of the head above the bite) comes down over it again
-  function inJaws(v) { const g = v.held, u = g && g.by; return !!(g && g.jaws && !g.carry && u && u.alive && u.grab === g && (g.ph === 'hold' || g.ph === 'raise' || (g.ph === 'lift' && g.t > 0.11))); };
+  function inJaws(v) { const g = v.held, u = g && g.by; return !!(g && g.jaws && !g.carry && u && u.alive && u.grab === g && (g.ph === 'hold' || g.ph === 'raise' || g.ph === 'throw' || (g.ph === 'lift' && g.t > 0.11))); };
   function drawPrey(c, u, F, put, time) {
     const v = u.grab.v, fc = F.face; if (!fc) return; if (u.grab.draw) { u.grab.draw(c, u, F, put, time); return; } /* (its own way of holding it: the flytrap, js/units/plants2.js) */ const air = u.grab.air, vf = air ? v.spr.walk[(v.anim | 0) % 4] : G.unitFrame(v, time), /* (a flyer's wings fold in the bite) */ lv = G.hurtLvl(v), body = lv ? G.woundOf(vf.c, G.matOf(v.def), lv, G.bloodOf(v.def)) : vf.c, R = fc.r || 5;
     const mx = fc.x - F.ax + R * 0.78, my = fc.y - F.ay + R * (air ? -0.12 : 0.42), g = u.grab, h = vf.ay, wob = Math.sin((g.t || 0) * (air ? 28 : 38)) * (air ? 0.2 : 0.14), ga = c.globalAlpha;
@@ -1478,14 +1478,14 @@ G.drawBattle = (ctx, B, time, opts = {}) => { if (B.started && !B.over) G.fightA
     // its picture painted for the way it faces (js/eight.js); E.V: that view
     const hd8 = G.Motion ? G.Motion.headOf(u, B)[2] : null, E = hd8 != null ? G.Eight.of(u, f, hd8, time, B) : null, E1 = E && E.f !== f ? E : null;
     c.save(); c.translate(x, y + sinkPx); if ((E ? E.sx : vf) < 0) c.scale(-1, 1); const eK = u.elderK || 1; if (eK !== 1) c.scale(eK, eK); // (the Elder Wyrm stands taller: battle.js crownElder)
-    if (M && (M.dx || M.dy)) { if (E1) c.translate(Math.round(M.dx * E.V.c), Math.round(M.dy + M.dx * E.V.s * 0.5)); else c.translate(M.dx, M.dy); }
+    if (M && (M.dx || M.dy)) { if (E1 && !M.tum) c.translate(Math.round(M.dx * E.V.c), Math.round(M.dy + M.dx * E.V.s * 0.5)); else c.translate(M.dx, M.dy); }
     // its lean and stretch: the body is posed in whole pixels (G.pixPose, in put() below); what it holds or has stuck in it goes along on the canvas
-    let pR = 0, pX = 1, pY = 1, jx = 0; const T0 = c.getTransform(); if (M) { pR = M.rot * (E1 ? E.V.c : 1); pX = M.sx; pY = M.sy; }
+    let pR = 0, pX = 1, pY = 1, jx = 0; const T0 = c.getTransform(); if (M) { pR = M.rot * (E1 && !M.tum ? E.V.c : 1); pX = M.sx; pY = M.sy; }
     const p0 = pR; if (P) pR += P.lean; if (DG) pR += DG[2] * ((E ? E.sx : vf) < 0 ? -1 : 1) * (E1 ? Math.abs(E.V.c) : 1); // (leaning away from it)
     if (lvl >= 2 && walkV && grounded && !u.big && !P) pR += lvl >= 3 ? 0.07 : 0.04; // hunched forward when badly hurt
     if (!P) { PC.spr = u.spr; PC.f = f; PC.E = E; PC.t = tm; PC.ax = DG ? DG[0] : 0; PC.ay = bob + (DG ? DG[1] : 0); PC.bx = lg ? lg[0] : 0; PC.by = limp + (lg ? lg[1] : 0); PC.lean = pR - p0; PC.fl = fl; PC.hit = u.flinch > 0 && !u.big ? Math.min(1, u.flinch / 0.1) : 0; PC.air = !u.def.fly && !u.hover ? 0 : !G.Wings.has(u.spr) ? 2 : u.alt > 6 || u.z > 6 || u.aloft ? 1 : 0; /* (1: on the wing, 2: a machine or a ghost) */ if (M) { const q = PC.M; q.dx = M.dx; q.dy = M.dy; q.rot = M.rot; q.sx = M.sx; q.sy = M.sy; q.br = M.br || 0; q.mirY = M.mirY; q.rollS = M.rollS; q.hc = M.hc; } } // (how it looks at this moment, in case it is frozen in the next: G.still)
     if (PC.hit) { const k = PC.hit; pX *= 1 - 0.05 * k; pY *= 1 + 0.04 * k; }
-    if (pR) c.rotate(pR); if (pX !== 1 || pY !== 1) c.scale(pX, pY); const whole = Math.abs(pR) < 0.7 && pX > 0.7 && pX < 1.4 && pY > 0.7 && pY < 1.4 && !(M && M.rollS != null);
+    if (pR) c.rotate(pR); if (pX !== 1 || pY !== 1) c.scale(pX, pY); const whole = Math.abs(pR) < 0.7 && pX > 0.7 && pX < 1.4 && pY > 0.7 && pY < 1.4 && !(M && (M.rollS != null || M.tum));
     if (u.invis > 0) c.globalAlpha = u.def.creeps ? 0.62 + Math.sin(tm * 5) * 0.08 : 0.25 + Math.sin(tm * 20) * 0.08; // (creeps: it hides by lying flat, it isn't see-through: the strangler vine)
     else if (u.soulOf && G.Souls) c.globalAlpha = G.Souls.alpha(u, tm, B); // (js/units/soulmonger.js)
     else if (mat === 'spirit' && lvl >= 1) c.globalAlpha = u.def.calmSpirit ? [1, 1, 0.92, 0.82 + 0.08 * Math.sin(tm * 3)][lvl] /* (so large a one only thins a little: js/units/moonstag.js) */ : lvl === 1 ? 0.86 : lvl === 2 ? 0.5 + 0.42 * Math.abs(Math.sin(tm * 9 + u.anim)) : (0.28 + 0.55 * Math.abs(Math.sin(tm * 17 + u.anim))) * (((tm * 5 + u.anim) % 1) < 0.1 ? 0.35 : 1); // a spirit thins and flickers as it weakens

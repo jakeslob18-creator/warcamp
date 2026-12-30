@@ -1688,6 +1688,11 @@ A place just taken is greyed out under its flag on the map, a beaten boss too. G
 - Pallbearer: two glowing green eyes with wisps rising from them, no white left in his face.
 - Chain Devil: the glowing red eyes of Tier 3 in every tier.
 
+## v0.9.224
+- Throws look like throws: whoever grabs a foe swings it back over the shoulder, whips round with the whole body and hurls it flat across the field. The thrown one tumbles through the air, lands flat and gets up again. That goes for giants, trolls, ogres, yetis, apes, the owlbear's jaws, the war elephant's trunk and every other thrower.
+- Units blown or knocked into the air tumble too.
+- A foe killed by the throw flies on as a limp body instead of dropping at the thrower's feet.
+
 ## Next up / ideas
 - More spells and relics, and more map events
 - Real boss fights for each stage and the demon lord
