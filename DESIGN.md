@@ -1631,6 +1631,10 @@ A place just taken is greyed out under its flag on the map, a beaten boss too. G
 - Riders show a plus on their card like shapeshifters: tap it for their numbers on foot.
 - The health bar of a rider who has lost his mount fits his size.
 
+## v0.9.217
+- With a mouse, the plus on the details of a shapeshifter or a rider can be reached and clicked while you hover over the card: it shows the stats of its other form, and the plus goes back. On a phone the plus is easier to hit with a finger.
+- Spectre: its Banshee Wail now also strikes its target and everyone beside it (seven wails in ten used to hit nobody). A little less health and attack in return: its duels stay even, and it holds its own in armies.
+
 ## Next up / ideas
 - More spells and relics, and more map events
 - Real boss fights for each stage and the demon lord

@@ -233,6 +233,9 @@ G.HOLD_MS = 230; // press-and-hold time before the details pin (was 380, plus th
 // the pointer can go to the trait chips. Moving on to a neighbouring card shows that one's at once, even from under the panel.
 const isCardTip = (i) => !!i && !i.trait && !i.relic && !i.item && !i.pack && !i.status;
 const inR = (r) => { const I = G.input; return I.x >= r.x && I.x <= r.x + r.w && I.y >= r.y && I.y <= r.y + r.h; };
+// on its way to the plus of the details that are up (nearer to it than a moment ago): true for a fifth of a second after each step, so that the cards the way leads over don't take the details' place
+let aimAt = 0, aimD = 1e9; function toPlus(I) { const r = G.tip.info && (G.tip.lastHits || []).find((q) => q.flip), now = performance.now(); if (!r) { aimD = 1e9; return false; }
+  const d = Math.hypot(I.x - r.x - r.w / 2, I.y - r.y - r.h / 2); if (d < aimD - 0.5) { if (aimD < 1e8) aimAt = now; aimD = d; } else if (d > aimD + 0.5) { aimD = d; aimAt = 0; } return now - aimAt < 200; }
 function updateTip(dt) {
   const I = G.input; let target = null;
   const popTips = !!(G.popup && G.popup.tips); // a popup can take part in hover / hold details (the Warband's cards and relics)
@@ -249,9 +252,10 @@ function updateTip(dt) {
     if (mouse && !I.down && !I.drag) {
       const lh = G.tip.lastHits && G.tip.info ? G.tip.lastHits.slice().reverse().find(inR) : null;
       // on the tooltip: keep it up; a hovered trait chip opens that trait's bonuses beside it (G.tip.sub) without closing it
-      const hv = G.findHit(), other = lh && !lh.info.trait && isCardTip(G.tip.info) && hv && hv.info && !hv.info.trait && !sameTip(hv.info, G.tip.info); // (a card's panel never blocks the cards it lies over)
-      if (lh && !other) { target = G.tip.info; G.tip.sub = lh.info.trait ? lh.info : lh.keepSub ? G.tip.sub : null; }
+      const aim = toPlus(I), hv = G.findHit(), other = lh && !lh.flip && !lh.info.trait && isCardTip(G.tip.info) && hv && hv.info && !hv.info.trait && !sameTip(hv.info, G.tip.info) && !aim; // (a card's panel never blocks the cards it lies over; but its plus can be reached and pressed across them)
+      if ((lh && !other) || (!lh && aim)) { target = G.tip.info; G.tip.sub = !lh ? null : lh.info.trait ? lh.info : lh.keepSub ? G.tip.sub : null; }
       else { G.tip.sub = null; if (hv && hv.info) { if (sameTip(hv.info, G.tip.hush)) { /* just clicked: its Buy button is what matters now */ } else { target = hv.info; G.tip.hush = null; G.tip.at = hv; } } else G.tip.hush = null; } }
+    else if (mouse && I.down && I.consumed && G.tip.info && (G.tip.lastHits || []).some(inR)) target = G.tip.info; // (the button held on its plus: it stays)
     else if (mouse && I.down && !I.moved && !I.consumed && I.pressHit && I.pressHit.info && (I.held += dt * 1000) > 450) { // (click and hold with the mouse does what a right click does: it pins the details)
       target = I.pressHit.info; if (!I.holdShown) { I.holdShown = true; G.tip.at = I.pressHit; G.tip.sticky = target; G.tip.pos = null; G.tip.hush = null; G.Sfx.play('cardSelect'); if (I.drag) { const d = I.drag; I.drag = null; if (d.keep) I.kept = d; else if (d.cancel) d.cancel(); } } }
     else if (mouse && I.down && !I.consumed && I.pressHit && I.pressHit.info && isCardTip(I.pressHit.info)) G.tip.hush = I.pressHit.info; // (a click puts the panel away until the pointer has been elsewhere)
@@ -351,7 +355,7 @@ function drawTip(c, t) {
     if (fl) G.flavorText(c, fl, x + 8 + cw / 2, y + 8 + ch + 8 + G.bodyPx('body', 9.5) * 0.6, cw + 4, FO);
     if (G.tip.sticky) G.txt(c, touch ? 'tap a trait for its bonuses · tap elsewhere to close' : 'hover a trait for its bonuses · click elsewhere to close', x + W - 8, y + H - 6, '#8a8098', 8, 'right');
     else if (chipRects.length) G.txt(c, 'hover a trait for its bonuses', x + W - 8, y + H - 6, '#8a8098', 8, 'right');
-    const plus = twin ? { x: x + 3, y: y + H - 29, w: 28, h: 28, info: info0, flip: true } : null; if (plus) { G.shapeButton(c, x + 17, y + H - 16); const nm = G.unitName(G.UNITS[twin[flip ? 0 : 1]], (flip && info0.live && info0.live.asT) || info0.tier || 1); c.font = `700 8.5px ${G.FONT}`; const nw = c.measureText(nm).width; if (nw < 74) G.txt(c, nm, x + 29, y + H - 15.5, '#c8b8e0', 8.5, 'left'); }
+    const plus = twin ? (touch ? { x: x - 8, y: y + H - 40, w: 48, h: 48, info: info0, flip: true } : { x: x + 1, y: y + H - 32, w: 32, h: 32, info: info0, flip: true }) : null; /* (a finger gets more room) */ if (plus) { G.shapeButton(c, x + 17, y + H - 16); const nm = G.unitName(G.UNITS[twin[flip ? 0 : 1]], (flip && info0.live && info0.live.asT) || info0.tier || 1); c.font = `700 8.5px ${G.FONT}`; const nw = c.measureText(nm).width, D2 = G.UNITS[twin[flip ? 0 : 1]], as = nw < 74 ? nm : D2.cls === 'shapeshifter' ? '' : D2.transform ? 'Mounted' : 'On foot'; if (as) G.txt(c, as, x + 29, y + H - 15.5, '#c8b8e0', 8.5, 'left'); }
     // the tooltip (with a margin bridging the gap from the card) keeps itself up while the pointer is on it; its trait chips are live
     G.tip.lastHits = [{ x: x - 22, y: y - 8, w: W + 44, h: H + 16, info: info0 }, ...chipRects]; if (plus) G.tip.lastHits.push(plus);
     for (const r of chipRects) { if (G.tip.sub && sameTip(G.tip.sub, r.info)) { c.strokeStyle = '#ffd23a'; c.lineWidth = 1; c.strokeRect(r.x - 0.5, r.y - 0.5, r.w + 1, r.h + 1); } }
@@ -821,7 +825,7 @@ G.TitleScene = () => {
         G.prose(c, `Your current run${info ? ` (at ${info.where}, ${info.units} unit${info.units === 1 ? '' : 's'}, $${info.money})` : ''} will be deleted. This can't be undone.`, PX + 18, PY + 45, PW - 36, { col: '#f0e4c8', h: 54 });
         G.button(c, 'Keep my run', PX + 18, PY + PH - 50, 147, 38, '#3d6bff', () => { confirmNew = false; }, { size: 15 });
         G.button(c, 'Start new', PX + PW - 165, PY + PH - 50, 147, 38, '#c0402a', startNew, { size: 15 });
-        G.txt(c, 'v0.9.216', G.W / 2, G.H - 12, '#a098b0', 10, 'center'); return;
+        G.txt(c, 'v0.9.217', G.W / 2, G.H - 12, '#a098b0', 10, 'center'); return;
       }
       if (has) { // a run in progress: Continue is the big button; New Run sits apart below it, smaller, and asks first
         G.button(c, 'Continue', G.W / 2 - 90, 182 + oy, 180, 36, '#3d6bff', () => G.continueRun(), { size: 15 }); // (js/resume.js)
@@ -834,7 +838,7 @@ G.TitleScene = () => {
       // the three saves, bottom right: small tabs like those of the records page; over them what the chosen one holds
       { const w = 62, h = 22, y = G.H - h - 9; let x = G.W - 8 - RN.slots * (w + 4) + 4; const I = RN.saveInfo(), note = I ? (I.over ? `Fallen at ${I.where}` : `${I.where} · ${I.units} unit${I.units === 1 ? '' : 's'} · $${I.money}`) : 'Empty'; G.txt(c, note, G.W - 9, y - 9, I ? '#e8dcc0' : '#a89cb4', G.bodyPx('note', 10), 'right');
         for (let k = 1; k <= RN.slots; k++, x += w + 4) { const on = k === RN.slot; G.button(c, `Save ${k}`, x, y, w, h, on ? '#b08a2a' : '#4a3e58', () => { if (!on) RN.useSlot(k); }, { size: 11 }); if (!on && RN.hasSave(k)) { c.fillStyle = '#140c10'; c.fillRect(x + w - 8, y - 2, 6, 6); c.fillStyle = '#ffd23a'; c.fillRect(x + w - 7, y - 1, 4, 4); } } } // (a gold stud: a run waits in there)
-      G.txt(c, 'v0.9.216', G.W / 2, G.H - 12, '#a098b0', 10, 'center'); if (G.Menu.slow) G.hit(G.W / 2 - 34, G.H - 22, 68, 22, { click: () => G.Menu.slow() }); // (js/slowlog.js)
+      G.txt(c, 'v0.9.217', G.W / 2, G.H - 12, '#a098b0', 10, 'center'); if (G.Menu.slow) G.hit(G.W / 2 - 34, G.H - 22, 68, 22, { click: () => G.Menu.slow() }); // (js/slowlog.js)
     },
   };
 };

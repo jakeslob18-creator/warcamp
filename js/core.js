@@ -185,6 +185,8 @@ G.initInput = (cv) => {
         else G.tip.sub = same ? null : chipHit.info;
         G.Sfx && G.Sfx.play('cardSelect'); return; }
       G.tip.sticky = null; G.tip.info = null; G.tip.sub = null; G.tip.subPin = false; return; } // any other tap closes the pinned tip, and does nothing else
+    // the plus on the details that a mouse is merely hovering over: the other shape, and the details stay up (js/ui.js updateTip); what lies under them isn't touched
+    if (G.tip && G.tip.info && G.tipFlip && (e.pointerType || 'mouse') === 'mouse') { pos(e); if (!(G.Guide && G.Guide.covers(I.x, I.y)) && (G.tip.lastHits || []).some((r) => r.flip && I.x >= r.x && I.x <= r.x + r.w && I.y >= r.y && I.y <= r.y + r.h)) { I.ptype = 'mouse'; I.down = true; I.consumed = true; I.pressHit = null; G.tipFlip(); return; } }
     pos(e); I.down = true; I.pid = e.pointerId; I.kept = null; I.sx = I.x; I.sy = I.y; I.moved = false; I.ptype = e.pointerType || 'mouse'; I.held = 0; I.holdShown = false;
     const h = find(); I.pressHit = h; if (h && h.down) h.down(I.x, I.y);
   });

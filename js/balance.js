@@ -524,5 +524,7 @@
   { const d = G.UNITS.wyvern_rider_orc; if (d) { d.hp = Math.round(d.hp * 1.12); d.atk = Math.round(d.atk * 1.12 * 10) / 10; } }
   // ===== the Giant Spiders shoot webs from afar now and bite up close (user, 29 Dec: "Giant spiders are now hybrids that act similarly to the spider queen"). They had been among the weakest commons one to one (27 / 17 / 34 % by tier): brought to about half.
   // (shot and melee have to stay as near to each other as the Spider Queen's: with a bite much harder than the shot they choose to walk in, js/battle.js hyChoice, and hardly ever shoot) =====
+  // the Spectre (user, 30 Dec: "look at spectre balance"): duels were fine (47 / 60 / 46 %), armies were not (36 / 43 / 42 %): its wail reaches whoever it feeds on now (js/units/undead.js AB.u_wail), for a little less health and attack
+  { const d = G.UNITS.spectre, M = [0.94, 0.87, 0.92]; if (d) d.tierMul = d.tierMul.map((v, i) => Math.round(v * M[i] * 1000) / 1000); }
   { const d = G.UNITS.giant_spiders, M = [0.93, 1.1, 1.05]; if (d) { d.hp = 14; d.range = 70; d.ability.mana = 75; Object.assign(d.hybrid, { shot: 0.8, melee: 1 }); G.GIANT_SPIDERS.slow = 0.85; d.tierMul = d.tierMul.map((v, i) => Math.round(v * M[i] * 1000) / 1000); } }
 })();

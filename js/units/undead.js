@@ -950,7 +950,7 @@
     spectre: { name: 'Spectre', race: 'Undead', cls: 'mage', rarity: 'rare', count: 1, hp: 55, atk: 9, armor: 0,
       range: 95, speed: 32, aspd: 1.3, cost: 3, sprite: 'u_spectre', ranged: true, kite: true, proj: 'bolt', projColor: '#d4c4ff', fly: true, hover: true, poise: 30, lifesteal: 0.2,
       dmgType: 'frost', resist: { poison: 1, frost: 1 }, passive: 'u_ghostly', biomes: ['styx', 'grotto', 'tundra'],
-      ability: { id: 'u_wail', mana: 60, name: 'Banshee Wail', desc: 'A soul-rending wail that damages and chills every enemy close by.',
+      ability: { id: 'u_wail', mana: 60, name: 'Banshee Wail', desc: 'A soul-rending wail that damages and chills its target, everyone beside it and every enemy close to the Spectre.',
         up: ['T2: Wider wail, more damage.', 'T3: The wail also stuns.'] } },
     necromancer: { name: 'King of the Undead', tierNames: ['King of the Undead', 'Emperor of the Undead', 'Tyrant of the Undead'], material: 'bone', race: 'Undead', cls: 'summoner', rarity: 'legendary', count: 1, hp: 300, atk: 24, armor: 10,
       range: 120, speed: 26, aspd: 1.4, cost: 6, sprite: 'u_necro', ranged: true, kite: true, proj: 'arcane', projColor: '#8aff6a', ray: true, weapon: 'staff', foot: [2, 'boot'], resist: { poison: 1 }, passive: 'u_necro', biomes: ['styx', 'throne', 'caves'],
@@ -1079,14 +1079,16 @@
     }
     api.FX.ring(u.x, u.y, r, FROST); parts(api, 16, u.x, u.y - 6, '#d8f4ff', 0, 0, r * 2); api.S.play('swish');
   };
+  G.WAIL = [34, 42, 46]; // (how far round its target the Spectre's wail reaches, by tier)
   AB.u_wail = (api, u, t, tier) => { act(u, 'ud_swail', 1.2, { hit: 0.1 });
-    const r = tier >= 2 ? 74 : 60;
-    for (const v of near(api, u, api.enemies(u), r)) {
+    // it rolls out to whoever it is feeding on and bursts among those beside it, too (user, 30 Dec: "look at spectre balance": it keeps its distance, and seven wails in ten had nobody within its reach)
+    const r = tier >= 2 ? 74 : 60, w = t && t.alive ? t : u.tgt && u.tgt.alive ? u.tgt : null, r2 = G.WAIL[tier - 1], L = near(api, u, api.enemies(u), r); if (w) for (const v of near(api, w, api.enemies(u), r2)) if (!L.includes(v)) L.push(v);
+    for (const v of L) {
       dmg(api, u, v, u.atk * (tier >= 2 ? 1.8 : 1.4) * (u.ap || 1), { type: 'frost', pierce: true });
       st(api, v, 'frost', 3, 1, u);
       if (tier >= 3) stun(v, 1);
     }
-    api.FX.ring(u.x, u.y, r, VIOLET); api.FX.ring(u.x, u.y, r * 0.6, '#ffffff'); api.text(u.x, head(u) - 10, 'WAIL', '#d0b8ff', 1.1); api.S.play('roar');
+    api.FX.ring(u.x, u.y, r, VIOLET); api.FX.ring(u.x, u.y, r * 0.6, '#ffffff'); if (w) { api.FX.ring(w.x, w.y, r2, VIOLET); api.FX.ring(w.x, w.y, r2 * 0.55, '#ffffff'); } api.text(u.x, head(u) - 10, 'WAIL', '#d0b8ff', 1.1); api.S.play('roar');
   };
   AB.u_raise = (api, u, t, tier) => {
     u._minions = (u._minions || []).filter((m) => m && m.alive);
