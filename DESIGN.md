@@ -1729,6 +1729,10 @@ A place just taken is greyed out under its flag on the map, a beaten boss too. G
 ## v0.9.230
 - Ironhide Warlord: he holds his two cleavers low and wide, the blades out to both sides, as the Tier 3 Minotaur holds his axes.
 
+## v0.9.231
+- The ending: our knight sits down in his own size and grows into the emperor year by year, plume to horns, steel to iron, blue to crimson, instead of being as big as him at once. His cloak is new: soft folds that swing as he climbs the steps, and once he sits it hangs over the arm rest and down the steps.
+- New faces, as the Elf Rangers got them: all other elves, the Militia Archers, Pyromancers, Tempest Mages, Shadowblades, Clerics, Hobbits, Torchbearers, the young Hedge Witch, the Druid and the Werewolf in his human form. Both eyes, a clean hairline, proper ears, and nothing that looks like a second cheek. The Coin Baron's and the old Druid's beards stand out from their faces.
+
 ## Next up / ideas
 - More spells and relics, and more map events
 - Real boss fights for each stage and the demon lord
