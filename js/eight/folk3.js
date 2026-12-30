@@ -568,7 +568,7 @@
     if (s.warpaint) for (const z of [-0.8, 0.8]) { const q = at(0.6, z, 0); if (q[2] > 0.1) { dot(F, q[0], Y0 + 1, s.warpaint, { own: 1, z: 2 }); dot(F, q[0] - (z > 0 ? 1 : -1), Y0 + 1, s.warpaint, { own: 1, z: 2 }); } } }
   function beard(F, at, sway, ca, sa, L0) { const { S, V, B, s, u } = F, r = F.hr, bl = s.beardLen || 1.6, m = mat(s.beard, 'fur', { u: 1.2, v: 0.6 }); if (V.back) { if (bl < 2 || V.n === 'n') return; } const a = at(0.42, 0, -0.28), n = 4, w = Math.hypot(0.5 * ca, 0.8 * sa) * r, rows = [], c = V.c; S.part('beard', { z: V.back ? -2 * LAY : L0 + 2.5, kin: ['head'] }); for (let i = 0; i <= n; i++) { const t = i / n; rows.push([a[0] + (ca * 0.32 * (1 - t * 0.35) - sway * c * 0.22 * t * t + (c ? 0 : B.hb.hz * 0.12 * t)) * r, a[1] + t * (bl - 0.2) * r, w * (i === 0 ? 0.92 : 1.02 - Math.pow(t, 1.6) * 0.72), 0.62 * r]); } loft(S, rows, m, { round: 0.85, mk: 1 });
     if (bl > 1.4) S.line(rows[1][0] - w * 0.3, rows[1][1], rows[3][0] - w * 0.1, rows[3][1], 1, s.beard, { own: 1, tone: 6 }); if (bl > 1.4) S.line(rows[1][0] + w * 0.45, rows[1][1], rows[3][0] + w * 0.15, rows[3][1], 1, s.beard, { own: 1, tone: 3 }); if (s.beardBraid) { const e = rows[n]; dot(F, e[0], e[1] - 1, s.beardBraid, { z: 3 }); dot(F, e[0] - 1, e[1] - 1, s.beardBraid, { z: 3 }); }
-    if (Math.abs(ca) < 0.95 || V.side) { const q = at(0.9, 0, -0.32); if (q[2] > -0.2 && !s.mustache) dot(F, q[0] - (ca > 0.3 ? 1 : 0), q[1], sh(F.skin, -0.42), { own: 1, z: 3 }); } }
+    if (Math.abs(ca) < 0.95 || V.side) { const q = at(0.9, 0, -0.32); if (q[2] > -0.2 && !s.mustache && !s.noMouth) dot(F, q[0] - (ca > 0.3 ? 1 : 0), q[1], sh(F.skin, -0.42), { own: 1, z: 3 }); } }
 
   function skullPx(F, X, Y1) { const o = { z: 8 }; X = Math.floor(X); Y1 = Math.floor(Y1); for (const [a, b] of [[-1, -1], [0, -1], [1, -1], [-1, 0], [1, 0], [0, 1]]) dot(F, X + a, Y1 + b, '#f0ece0', o); dot(F, X, Y1, '#141010', o); }
   function hats(F, at, dir, sway, ca, sa, L0) {
@@ -739,7 +739,7 @@
   const own = (key) => (T) => H.look(key, T, H.SP[key](T)), kit = (o) => (T, s) => { const q = typeof o === 'function' ? o(T) : Object.assign({}, o); return q; };
   for (const [key, more] of Object.entries({
     farmer: null, footman: null, archer: { burst: 'dart' },
-    hobbit: null, pyro: { burst: 'fire' }, archmage: { burst: 'spark', glide: true, hair: '#dcdce2', hairStyle: 'nape' }, crossbow: { burst: 'dart' }, torch: { burst: 'fire' }, witch: { burst: 'venom' }, hdruid: { burst: 'leaf' }, cleric: { burst: 'holy' },
+    hobbit: null, pyro: { burst: 'fire' }, archmage: { burst: 'spark', glide: true, hair: '#b4b7c2', hairStyle: 'nape', noMouth: true }, crossbow: { burst: 'dart' }, torch: { burst: 'fire' }, witch: { burst: 'venom' }, hdruid: { burst: 'leaf' }, cleric: { burst: 'holy' },
     elf: { burst: 'dart' }, elf_ranger: { burst: 'dart' }, shadowblade: null, sentinel: null, weaver: { burst: 'ice', after: ring }, edruid: { burst: 'leaf', after: mote('#f4ffd0', '#8ad85a') }, lifebinder: (T) => ({ burst: T > 1 ? 'petal' : 'leaf', after: T > 1 ? mote('#ffffff', '#ff9ac8') : mote('#f4ffd0', '#8ad85a') }), tempest_mage: { burst: 'gust', after: windy }, elf_archmage: (T) => Object.assign({ burst: 'arcane', glide: true, after: sigil, sweep: true, head: 1.16, hair: '#a9b8ee', brow: '#5a62a8' }, T > 2 ? { crown: null, circlet: GOLD, circletGem: '#9af0ff', glowEyes: '#3fc4ff' } : null), // (an elf's face first of all: hair swept back behind long ears, a thin circlet high on the brow)
   })) reg(key, own(key), more && kit(more));
 

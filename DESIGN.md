@@ -1670,6 +1670,14 @@ A place just taken is greyed out under its flag on the map, a beaten boss too. G
 - The Orc's Dice: Gorzug has a matching pair of tusks, a real smile and better teeth when he laughs.
 - Goblin Stomper, Tier 3: the furnace vent in its side is a slim slot low on the wall now, clear of the shoulder.
 
+## v0.9.222
+- Orcs: no dark pixel in front of their eyes any more, and their tusks stand on the lower lip and end well below the eyes.
+- Pit Champion, all tiers: a face that is easy to read, with two clean eyes, two short tusks and a grey beard under the jaw.
+- Goblins from Slingers to Chieftain, and the Worg Rider: all have the Stabbers' ears, green along the whole upper edge.
+- The Orc's Dice: Gorzug's tusks stand in his mouth, and he smirks instead of smiling.
+- Sky Mage: a greyer beard and no brown pixel under his eye, so the eye stands out.
+- Omvara's intro picture: the two eyes of her right-hand head are mirror images now.
+
 ## Next up / ideas
 - More spells and relics, and more map events
 - Real boss fights for each stage and the demon lord

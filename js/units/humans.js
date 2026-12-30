@@ -582,7 +582,7 @@
       T === 1 ? { weapon: { kind: 'staff', head: 'ember' } }
       : T === 2 ? { robeTrim: '#e8a030', runes: 4, runeCol: '#ffb040', weapon: { kind: 'staff', head: 'gem', gemCol: '#ff3a1a' }, embers: 3, bracer: '#5a1a10' }
       : { robeTrim: GOLD, runes: 8, runeCol: '#ffd040', headgear: 'hornhood', cape: '#4a0a08', capeTatter: true, weapon: { kind: 'staff', head: 'orbit', gemCol: '#ff7a1a', shaft: '#3a1a10' }, embers: 9, glowEyes: '#ffc040' }),
-    archmage: (T) => Object.assign({ h: 17, skin: '#e0a07a', robe: true, top: '#3a3ab0', headgear: 'wizard', beard: '#e8e8e8', seed: 6 },
+    archmage: (T) => Object.assign({ h: 17, skin: '#e0a07a', robe: true, top: '#3a3ab0', headgear: 'wizard', beard: '#b9bcc6', seed: 6 }, // (user, 30 Dec: "Remove the brown pixel right below the sky mage's eye, and slightly Grey his beard so his eye doesn't blend in as much": noMouth in js/eight/folk3.js; before #e8e8e8)
       T === 1 ? { weapon: { kind: 'staff', head: 'crystal' } }
       : T === 2 ? { stars: 6, hatStars: true, hatBand: '#d0d0dc', robeTrim: '#d0d0dc', weapon: { kind: 'staff', head: 'crystal', gemCol: '#aaffff' }, offhand: { kind: 'book', col: '#2a2a7a', glyph: '#8af0ff' }, beardLen: 2 }
       : { stars: 12, hatStars: true, hatBand: GOLD, hatGem: '#8af0ff', robeTrim: GOLD, weapon: { kind: 'staff', head: 'orbit', shaft: '#e8dcc0' }, orbs: 3, glowEyes: '#9af8ff', cape: '#1e1e6a', beardLen: 2.7 }),
