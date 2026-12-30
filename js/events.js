@@ -39,7 +39,7 @@
     if (nb.node && nb.node !== here) { RN.s.nextBattle = null; RN.save(); return; } // it was used up by an earlier battle
     nb.node = here; RN.save();
     for (const u of B.units) if (u.team === 0) {
-      if (nb.atkMul) u.atk *= nb.atkMul;
+      if (nb.atkMul) { u.atk *= nb.atkMul; u.atkMul0 *= nb.atkMul; } // (atkMul0: kept when it changes its shape or loses its mount)
       if (nb.armorAdd) u.armor = Math.min(90, u.armor + nb.armorAdd);
       if (nb.hpFrac) u.hp = Math.max(1, Math.round(u.maxhp * nb.hpFrac));
     }

@@ -89,7 +89,7 @@ G.liveExtras = (u, B) => {
   { const ap = (u.ap || 1) / (u.def && u.def.pow || 1); if (ap > 1.01) out.push(`Ability power +${pc(ap - 1)}`); } if (pre && u.manaMax && u.mana > 0.5) out.push(`Starts with ${Math.round(100 * Math.min(1, u.mana / u.manaMax))}% mana`);
   if (u.bloodrage) out.push(`+${pc(u.bloodrage)} damage below ${Math.round((u.rageAt || 0.5) * 100)}% HP`); if (u.undeadRise && !u.risen) out.push(`Rises once at ${pc(u.undeadRise)} HP`);
   if (u.burnHit) out.push(`Hits burn for ${u.burnHit}s`); if (u.vsBurn) out.push(`+${pc(u.vsBurn)} damage to the burning`); if (u.manaDrain) out.push(`Hits drain ${u.manaDrain} mana`); if (u.quake) out.push('Blows shake the ground'); if (u.solo) out.push(`+${pc(u.solo)} damage to an enemy that stands alone`);
-  if (u.rangerK) out.push(`Up to +${pc(u.rangerK)} damage from afar`); if (u.farPierce) out.push('Shots from afar ignore half the armor'); if (u.shot4 != null) out.push('Every fourth shot is a critical hit'); if (u.auraMana > 1) out.push(`+${pc(u.auraMana - 1)} mana from everything`); { const rg = u.rangeB != null ? u.rangeB : u.range; if (!u.transformed && rg > d.range * K * 1.02) out.push(`Range +${Math.round((rg / (d.range * K) - 1) * 100)}%`); } /* (from relics and bonuses only: the longer arms of a large body, u.reachX, go without saying) */ if (nb && nb.hpFrac) out.push(`Starts at ${Math.round(nb.hpFrac * 100)}% health`);
+  if (u.rangerK) out.push(`Up to +${pc(u.rangerK)} damage from afar`); if (u.farPierce) out.push('Shots from afar ignore half the armor'); if (u.shot4 != null) out.push('Every fourth shot is a critical hit'); if (u.holdFast) out.push(`Below half health ${pc(u.holdFast)} less damage`); if (u.stabOn) out.push('A backstab after every kill'); if (u.auraMana > 1) out.push(`+${pc(u.auraMana - 1)} mana from everything`); { const rg = u.rangeB != null ? u.rangeB : u.range; if (!u.transformed && rg > d.range * K * 1.02) out.push(`Range +${Math.round((rg / (d.range * K) - 1) * 100)}%`); } /* (from relics and bonuses only: the longer arms of a large body, u.reachX, go without saying) */ if (nb && nb.hpFrac) out.push(`Starts at ${Math.round(nb.hpFrac * 100)}% health`);
   return out;
 };
 // a card's own numbers replaced by what its unit has (G.drawCard's o.st); null for a card that isn't on a field
@@ -102,7 +102,13 @@ G.liveFace = (card) => { const u = card && card.live; return u && u.alive !== fa
 G.shapeMate = (id) => { const d = G.UNITS[id]; if (!G.twoForms(d)) return null; if (d.transform) return G.UNITS[d.transform.into] ? d.transform.into : null; for (const k in G.UNITS) { const q = G.UNITS[k]; if (q.transform && q.transform.into === id && G.twoForms(q)) return k; } return null; };
 { const SHAPES = new WeakMap(), pair = (card) => { if (!card || card.kind === 'spell' || !card.id) return null; const d = G.UNITS[card.id]; if (!G.twoForms(d)) return null; const u = card.live, now = u && u.def ? u.def.id : card.id; if (now !== card.id && G.UNITS[now]) return [now, card.id]; const m = G.shapeMate(card.id); return m ? [card.id, m] : null; };
   G.shapes = pair; G.shapeCard = (card, other) => { const p = pair(card); if (!p || (!other && p[0] === card.id)) return card; const id = p[other ? 1 : 0], u = card.live, t = !other && u && u.asT ? u.asT : card.tier || 1; let M = SHAPES.get(card); if (!M) SHAPES.set(card, (M = new Map())); const key = id + (other ? '+' : '-') + t; let q = M.get(key);
-    if (!q) M.set(key, (q = Object.assign({}, card, { id, tier: t, noEv: true, live: other ? null : u, liveB: other ? null : card.liveB }))); return q; };
+    if (!q) M.set(key, (q = Object.assign({}, card, { id, tier: t, noEv: true, live: other ? null : u, liveB: other ? null : card.liveB }))); if (other) { q.live = G.shapeLive(u, id); q.liveB = q.live ? (card.liveB && !card.liveB.started ? card.liveB : ASIDE) : null; } return q; };
+  // the shape it does not stand in, with all that its team's bonuses, your relics and whatever lies on it give it there: the numbers js/battle.js doTransform would give it this moment, unhurt (user, 30 Dec: "Ensure that shapeshifts and rider's stat buffs from team comp traits
+  // shows when you look at the description throgh the (+)"). Everything else is the unit's own. ASIDE: read as before a fight: no bar of its present health, nothing the fight would still add
+  const ASIDE = { started: false, over: false, dry: true, units: [] };
+  G.shapeLive = (u, id) => { const d = G.UNITS[id]; if (!u || !u.def || !d || u.alive === false) return null; const t = Math.max(1, Math.min(3, (u.card && u.card.tier) || u.tier || 1)), st = G.tierStats(d, t), m = u.shape0 && u.shape0.id === id ? u.shape0 : u, second = u.def.cls === 'shapeshifter' && u.def.transform && u.def.transform.into === id && !d.fromMount;
+    const o = Object.create(u); o.def = d; o.tier = t; o.maxhp = o.hp = st.hp * (m.hpMul || 1); o.atk = st.atk * (m.atkMul0 || 1) * (1 + (second ? u.shiftDmg || 0 : 0)); { const cr = u.crown && G.crowned; if (cr) { o.maxhp = o.hp = cr(u, o.maxhp, 'hp'); o.atk = cr(u, o.atk, 'atk'); } } o.armor = st.armor + (u.armorAdd || 0); o.range = o.rangeB = d.range * G.SCALE; o.aspd = d.aspd; o.manaMax = d.ability ? d.ability.mana : 0; o.mana = 0; o.resist = d.resist || u.resist;
+    o.ls = Math.max(u.ls || 0, d.lifesteal || 0); o.regen = Math.max(u.regen || 0, d.regen || 0); o.transformed = true; return o; };
   // the button itself: a small round plus, its middle at (x, y)
   G.shapeButton = (c, x, y, r = 8) => { const I = G.input, hot = (I.ptype === 'mouse' || !I.ptype) && Math.hypot(I.x - x, I.y - y) < r + 3; c.beginPath(); c.arc(x, y, r + 1.2, 0, 7); c.fillStyle = '#100a0e'; c.fill(); c.beginPath(); c.arc(x, y, r, 0, 7); c.fillStyle = hot ? '#7a5ab0' : '#54407c'; c.fill(); c.strokeStyle = '#ffd23a'; c.lineWidth = 1.1; c.beginPath(); c.arc(x, y, r - 0.6, 0, 7); c.stroke();
     const a = r * 0.52, b = r * 0.17; c.fillStyle = '#fff4d8'; c.fillRect(x - a, y - b, a * 2, b * 2); c.fillRect(x - b, y - a, b * 2, a * 2); }; }
@@ -825,7 +831,7 @@ G.TitleScene = () => {
         G.prose(c, `Your current run${info ? ` (at ${info.where}, ${info.units} unit${info.units === 1 ? '' : 's'}, $${info.money})` : ''} will be deleted. This can't be undone.`, PX + 18, PY + 45, PW - 36, { col: '#f0e4c8', h: 54 });
         G.button(c, 'Keep my run', PX + 18, PY + PH - 50, 147, 38, '#3d6bff', () => { confirmNew = false; }, { size: 15 });
         G.button(c, 'Start new', PX + PW - 165, PY + PH - 50, 147, 38, '#c0402a', startNew, { size: 15 });
-        G.txt(c, 'v0.9.217', G.W / 2, G.H - 12, '#a098b0', 10, 'center'); return;
+        G.txt(c, 'v0.9.218', G.W / 2, G.H - 12, '#a098b0', 10, 'center'); return;
       }
       if (has) { // a run in progress: Continue is the big button; New Run sits apart below it, smaller, and asks first
         G.button(c, 'Continue', G.W / 2 - 90, 182 + oy, 180, 36, '#3d6bff', () => G.continueRun(), { size: 15 }); // (js/resume.js)
@@ -838,7 +844,7 @@ G.TitleScene = () => {
       // the three saves, bottom right: small tabs like those of the records page; over them what the chosen one holds
       { const w = 62, h = 22, y = G.H - h - 9; let x = G.W - 8 - RN.slots * (w + 4) + 4; const I = RN.saveInfo(), note = I ? (I.over ? `Fallen at ${I.where}` : `${I.where} · ${I.units} unit${I.units === 1 ? '' : 's'} · $${I.money}`) : 'Empty'; G.txt(c, note, G.W - 9, y - 9, I ? '#e8dcc0' : '#a89cb4', G.bodyPx('note', 10), 'right');
         for (let k = 1; k <= RN.slots; k++, x += w + 4) { const on = k === RN.slot; G.button(c, `Save ${k}`, x, y, w, h, on ? '#b08a2a' : '#4a3e58', () => { if (!on) RN.useSlot(k); }, { size: 11 }); if (!on && RN.hasSave(k)) { c.fillStyle = '#140c10'; c.fillRect(x + w - 8, y - 2, 6, 6); c.fillStyle = '#ffd23a'; c.fillRect(x + w - 7, y - 1, 4, 4); } } } // (a gold stud: a run waits in there)
-      G.txt(c, 'v0.9.217', G.W / 2, G.H - 12, '#a098b0', 10, 'center'); if (G.Menu.slow) G.hit(G.W / 2 - 34, G.H - 22, 68, 22, { click: () => G.Menu.slow() }); // (js/slowlog.js)
+      G.txt(c, 'v0.9.218', G.W / 2, G.H - 12, '#a098b0', 10, 'center'); if (G.Menu.slow) G.hit(G.W / 2 - 34, G.H - 22, 68, 22, { click: () => G.Menu.slow() }); // (js/slowlog.js)
     },
   };
 };

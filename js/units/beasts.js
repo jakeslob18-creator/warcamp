@@ -1357,8 +1357,8 @@
     leapTo(api, u, v, () => {
       if (!v.alive) return;
       api.damage(u, v, u.atk * u.ap * 1.5, {});
-      status(api, v, 'poison', tier >= 2 ? 4 : 3, (tier >= 2 ? 1.6 : 1) * u.ap, u);
-      if (tier >= 3) for (const e of near(api, u, v.x, v.y, 40).filter((e) => e !== v).slice(0, 2)) status(api, e, 'poison', 4, 1.6 * u.ap, u);
+      status(api, v, 'poison', tier >= 2 ? 4 : 3, (tier >= 2 ? 1.6 : 1) * u.ap * api.atkUp(u), u);
+      if (tier >= 3) for (const e of near(api, u, v.x, v.y, 40).filter((e) => e !== v).slice(0, 2)) status(api, e, 'poison', 4, 1.6 * u.ap * api.atkUp(u), u);
       api.FX.sparkle(v.x, v.y - 6, '#9acc40', 5);
     }, 70, u.def.sprite === 'beast_rat' ? 'fo_scurry' : 'be_leap'); // (js/moves/foes.js, js/moves/beasts.js)
   };
@@ -1373,14 +1373,14 @@
   AB.web = (api, u, t, tier) => {
     if (!t) return;
     act(u, 'sp_web', 0.7, { hit: 0.18 }); api.channel(u, 0.35, () => {}); // (it stands still while it spins)
-    api.shoot(u, t, { kind: 'web', size: 3.6, lead: 0.18, dmg: u.atk * 0.5, speed: 200, arc: 10, onLand: (a, p) => { // a big wad of it: whoever it comes down on is wrapped up and held fast
+    api.shoot(u, t, { kind: 'web', size: 3.6, lead: 0.18, dmg: u.atk * u.ap * 0.5, speed: 200, arc: 10, onLand: (a, p) => { // a big wad of it: whoever it comes down on is wrapped up and held fast
       const here = t.alive && !t.gone && Math.hypot(t.x - p.tx, t.y - p.ty) < t.rad + 16, L = tier >= 2 ? near(a, u, p.tx, p.ty, 22) : []; if (here && !L.includes(t)) L.push(t);
-      for (const v of L) { const s = tier >= 3 ? 2 : 1.5; stun(v, s); a.text(v.x, v.y - v.spr.h - 8, 'WEBBED', '#f0f0f0', 0.8); a.FX.sparkle(v.x, v.y - 4, '#f4f4f4', 6); if (G.SpiderQueen) G.SpiderQueen.webOn(a, v, s, true); if (tier >= 3) status(a, v, 'poison', 3, 1.5 * u.ap, u); } } });
+      for (const v of L) { const s = tier >= 3 ? 2 : 1.5; stun(v, s); a.text(v.x, v.y - v.spr.h - 8, 'WEBBED', '#f0f0f0', 0.8); a.FX.sparkle(v.x, v.y - 4, '#f4f4f4', 6); if (G.SpiderQueen) G.SpiderQueen.webOn(a, v, s, true); if (tier >= 3) status(a, v, 'poison', 3, 1.5 * u.ap * api.atkUp(u), u); } } });
   };
   // the Giant Spiders' own two ways: a small web from afar (slow: how fast its foe still is, for so long; down: how long it keeps a flyer on the ground, half as long a big one, and not again for `rest` seconds), the bite up close (venom: chance, how long, how strong)
   const SPIN = (G.GIANT_SPIDERS = { slow: 0.75, dur: 1.2, down: [0.7, 0.8, 0.9], big: 0.5, rest: 7, venom: [0.5, 2, 1] });
   (G.PASSIVES = G.PASSIVES || {}).giant_spiders = { onHit: (api, u, t) => { if (!t || !t.alive) return;
-    if (u.meleeMode) { if (api.R() < SPIN.venom[0]) status(api, t, 'poison', SPIN.venom[1], SPIN.venom[2], u); return; }
+    if (u.meleeMode) { if (api.R() < SPIN.venom[0]) status(api, t, 'poison', SPIN.venom[1], SPIN.venom[2] * api.atkUp(u), u); return; }
     const Q = G.SpiderQueen; api.buff(t, 'spd', SPIN.slow, SPIN.dur, 'sp_web'); if (!Q) return; Q.webOn(api, t, SPIN.dur, false); if (!t.stunImm && !t.def.finalBoss) Q.webDown(api, t, SPIN.down[Math.min(3, u.tier || 1) - 1] * (t.big ? SPIN.big : 1), SPIN.rest); } };
   AB.ferocious_roar = (api, u, t, tier) => {
     api.buff(u, 'armor', 25, 4); api.buff(u, 'atk', 1.4, 4); api.FX.ring(u.x, u.y, 26, '#ff9a4a'); api.S.play('roar'); u.swing = 0.4; act(u, 'be_roar', 0.95, { hit: 0.2 });
@@ -1532,7 +1532,7 @@
           if (!wet) api.FX.dust(c.x, c.y, 5); a2.S && a2.S.play && a2.S.play('thud'); }
         if (el >= (n + 0.5) * dur / ticks && n < ticks) { n++; c.swing = 0.14;
           dealt += api.damage(c, v, c.atk * c.ap * mul, { pierce: tier >= 3 }) || 0;
-          if (n === ticks) { if (tier >= 2 && v.alive) status(api, v, 'poison', 4, c.atk * 0.3, c); // the wounds bleed
+          if (n === ticks) { if (tier >= 2 && v.alive) status(api, v, 'poison', 4, c.atk * (c.ap || 1) * 0.3, c); // the wounds bleed
             if (tier >= 3) { if (v.alive) api.buff(v, 'armor', -20, 5); api.heal(c, dealt * 0.5); } } }
       });
     };
@@ -1581,9 +1581,9 @@
       c.atkVar = 'tail'; c.swing = 0.26; c.face = Math.sign(v.x - c.x) || c.face; api.S.play('swish');
       if (!v.alive) return;
       api.damage(c, v, c.atk * c.ap * mul, { pierce: true });
-      status(api, v, 'poison', 5, c.atk * (tier >= 3 ? 0.4 : 0.32), c); api.FX.sparkle(v.x, v.y - v.spr.h * 0.5, '#9adf40', 6);
+      status(api, v, 'poison', 5, c.atk * (c.ap || 1) * (tier >= 3 ? 0.4 : 0.32), c); api.FX.sparkle(v.x, v.y - v.spr.h * 0.5, '#9adf40', 6);
       if (last) { stun(v, tier >= 3 ? 0.4 : 0.7);
-        if (tier >= 2) { api.FX.ring(v.x, v.y, 28, '#8acc40'); for (const e of near(api, c, v.x, v.y, 28)) if (e !== v) status(api, e, 'poison', 4, c.atk * 0.22, c); } }
+        if (tier >= 2) { api.FX.ring(v.x, v.y, 28, '#8acc40'); for (const e of near(api, c, v.x, v.y, 28)) if (e !== v) status(api, e, 'poison', 4, c.atk * (c.ap || 1) * 0.22, c); } }
     };
     if (tier < 3) { sting(u, 2, true); act(u, api.flying(v) ? 'sc_high' : 'sc_venom', 0.62, { hit: 0.1 }); return; } // (at what flies: straight up)
     stun(v, 1.5); api.text(v.x, v.y - v.spr.h - 8, 'SEIZED', '#e8d8a0', 0.9); u.swing = 0.2; u.atkVar = null;

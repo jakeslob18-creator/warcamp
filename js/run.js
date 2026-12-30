@@ -223,7 +223,10 @@ G.Run = (() => {
     fieldable(card) { const d = card && card.kind !== 'spell' && G.UNITS[card.id]; return !!d && RN.costIn(card) <= RN.teamMax(); },
     // what a card takes of the team right now. A legendary that has outgrown the whole team (evolved in the first stage) fills it
     // instead of sitting out, so an upgrade can never leave you with nobody to field
-    costIn(card) { const d = card && G.UNITS[card.id]; if (!d) return 0; const c = G.costOf(card), m = RN.teamMax(); return c > m && G.costAt(d, 1) <= m ? m : c; },
+    costIn(card) { const d = card && G.UNITS[card.id]; if (!d) return 0; const c = G.costOf(card), m = RN.teamMax(); return c > m && (G.costAt(d, 1) <= m || RN.onlyBig(card)) ? m : c; },
+    // nobody in your hand fits the team, at any tier (your one unit has become too large for it, or a mythic is all you have left): then whichever of them you send fills it, so that you are never left with nobody to field
+    // (user, 30 Dec: "if you run into the random event that upgrades your unit, and upgrading your only unit puts you past the team size max early on, you are allowed to play that unit anyway" / "As not to soft lock")
+    onlyBig(card) { const U = (RN.s.hand || []).filter((o) => o.kind !== 'spell' && G.UNITS[o.id]); return U.includes(card) && !U.some(RN.fitsTeam); }, fitsTeam: (o) => o.kind !== 'spell' && !!G.UNITS[o.id] && (G.costAt(G.UNITS[o.id], 1) <= RN.teamMax() || G.costOf(o) <= RN.teamMax()),
     // …unless you are at a merchant who stocks a unit that fits your team that you could buy now, or with the money the sale
     // brings (extra): then your last one may go (the shop then holds you until you've bought one: ShopScene keepOne)
     shopRescue(extra = 0) { const sh = RN.s.shop; if (!sh || !RN.s.resumeShop) return null; let best = null;
@@ -232,7 +235,7 @@ G.Run = (() => {
     canLose(card) { if (!card || card.kind === 'spell' || !RN.fieldable(card)) return true; if (RN.s.hand.some((o) => o !== card && RN.fieldable(o))) return true; return !!RN.shopRescue(G.sellPrice(card)); },
     // may an event (or treason) take it? Never your only unit, nor the last one that could fight for you: what stays has to be able to take the field, and money folk alone don't count
     canTake(card) { const d = card && G.UNITS[card.id]; return !!d && RN.s.hand.some((o) => o !== card && RN.fieldable(o) && (d.econ || !G.UNITS[o.id].econ)); },
-    sell(card) { if (!RN.canLose(card)) return false; const L = card.kind === 'spell' ? RN.s.spells : RN.s.hand; const i = L.indexOf(card); if (i >= 0) { L.splice(i, 1); RN.s.money += G.sellPrice(card); } return true; },
+    sell(card) { if (!RN.canLose(card)) return false; const L = card.kind === 'spell' ? RN.s.spells : RN.s.hand; const i = L.indexOf(card); const last = card.kind !== 'spell' && RN.fitsTeam(card); if (i >= 0) { L.splice(i, 1); RN.s.money += G.sellPrice(card); } if (last && RN.s.shop && !RN.s.hand.some(RN.fitsTeam)) RN.s.shop.owes = 1; /* (the last that fitted was sold here: the merchant holds you till you have bought another, too large a one won't do) */ return true; },
 
     // ---- random cards with the rarity weights ----
     // the odds of each rarity, in percent. Base 50.05 / 28.5 / 15.55 / 4.5 / 1.25 / 0.15 for every pack and shop. The special

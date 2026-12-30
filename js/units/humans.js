@@ -989,7 +989,7 @@
       }
       if (!done && el >= dur - dt * 0.5) {
         done = true; api.FX.dust(u.x, u.y, 14); api.FX.ring(u.x, u.y, 30, '#d8c8a0'); api.S.play('thud'); api.B.shake = Math.max(api.B.shake || 0, 6);
-        if (T >= 2) { const foes = byNear(api, u, api.enemies(u)).slice(0, 6); for (let i = 0; i < (T >= 3 ? 6 : 4) && foes.length; i++) api.shoot(u, foes[i % foes.length], { kind: 'arrow', dmg: u.atk * 0.35, speed: 240 }); }
+        if (T >= 2) { const foes = byNear(api, u, api.enemies(u)).slice(0, 6); for (let i = 0; i < (T >= 3 ? 6 : 4) && foes.length; i++) api.shoot(u, foes[i % foes.length], { kind: 'arrow', dmg: u.atk * (u.ap || 1) * 0.35, speed: 240 }); }
       }
     }); if (G.Moves) G.Moves.act(u, 'el_trample', dur, { loop: [0.24, 0.4, 0.5], hit: 0.12, out: 0.6 }); // (js/moves/beasts.js)
   };

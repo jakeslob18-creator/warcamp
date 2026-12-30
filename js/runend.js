@@ -69,6 +69,23 @@
     'Blessed are the generous, for they deploy {u}. You are not blessed.',
     '{u}, saved for a rainy day. Behold: it rained.',
   ];
+  // lost with a spell that was never cast ({s}: those spells; that: 'that ' before a single one). User, 30 Dec: "When losing with spells to use, say something similar ... like 'I see that (spell name) glistening in your possession'"
+  const HOARD = [
+    'I see {that}{s} glistening in your possession.',
+    '{s}: still sealed, still shiny, still not helping.',
+    'Good news: {s} came through the battle without a scratch.',
+    'You do know {s} can be cast during the fight, right?',
+    'Somewhere, a wizard weeps for {s}.',
+    'Saving {s} for a special occasion? That was it.',
+    'Your enemies would like to thank you for not using {s}.',
+    'The scribes list {s} among the survivors.',
+    '{s} would have looked lovely on that battlefield.',
+    'A mint-condition {s}. Collectors will be thrilled.',
+  ];
+  const listOf = (names) => (names.length === 1 ? names[0] : names.length === 2 ? `${names[0]} and ${names[1]}` : `${names[0]}, ${names[1]} and ${names.length - 2} more`);
+  G.hoardQuip = (names) => { const one = names.length === 1, L = one ? HOARD : HOARD.slice(0, -1); return L[(Math.random() * L.length) | 0].replace('{that}', one ? 'that ' : '').replace('{s}', listOf(names)); };
+  // what a lost battle has to say of what was held back: units, spells, or (both) one of the two
+  G.heldQuip = (units, spells) => { const u = units && units.length, s = spells && spells.length; return u && (!s || Math.random() < 0.5) ? G.greedQuip(units) : s ? G.hoardQuip(spells) : null; };
   G.greedQuip = (names) => { const u = names.length === 1 ? names[0] : names.length === 2 ? `${names[0]} and ${names[1]}` : `${names[0]}, ${names[1]} and ${names.length - 2} more`;
     return GREED[(Math.random() * GREED.length) | 0].replace('{u}', u); };
   G.quip = (pool) => { const P = G.QUIPS[pool] || G.QUIPS.win; let i = (Math.random() * P.length) | 0; if (P.length > 1 && i === lastQ[pool]) i = (i + 1) % P.length; lastQ[pool] = i; return P[i]; };
@@ -155,7 +172,7 @@
   // ---------- the fallen camp (a lost run) ----------
   G.drawRunLoss = (c, t, sc, why) => {
     const s = RN.s || {}, st = s.stats || {};
-    if (!sc.init) { sc.init = true; sc.t0 = t; s.over = true; sc.quip = sc.quip || (G.lastGreed && G.greedQuip ? G.greedQuip(G.lastGreed) : /so did every last one of yours/.test(why || '') && G.DRAW_LINE ? G.DRAW_LINE : G.quip('runLoss')); G.lastGreed = null; sc.mvp = G.runMVP(); sc.worlds = G.runMVPs().slice(0, Math.floor((s.stage || 0) / 3) + 1); sc.rec = settle(s, 'lost'); sc.news = G.Records ? G.Records.news(sc.rec).length : 0; G.Sfx.play('lose'); }
+    if (!sc.init) { sc.init = true; sc.t0 = t; s.over = true; sc.quip = sc.quip || (G.lastGreed || G.lastHoard ? G.heldQuip(G.lastGreed, G.lastHoard) : /so did every last one of yours/.test(why || '') && G.DRAW_LINE ? G.DRAW_LINE : G.quip('runLoss')); G.lastGreed = G.lastHoard = null; sc.mvp = G.runMVP(); sc.worlds = G.runMVPs().slice(0, Math.floor((s.stage || 0) / 3) + 1); sc.rec = settle(s, 'lost'); sc.news = G.Records ? G.Records.news(sc.rec).length : 0; G.Sfx.play('lose'); }
     const W = G.W, cx = W / 2;
     G.txt(c, 'YOUR CAMP HAS FALLEN', cx, 44, '#ff4a4a', 28, 'center', true, true);
     const B = G.bodyPx('body', 12); G.txt(c, why || '', cx, 72, '#e8d0d0', G.fitPx(c, why || '', W - 40, B), 'center');

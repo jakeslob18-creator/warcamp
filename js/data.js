@@ -297,7 +297,7 @@ for (const k in G.UNITS) { const a = G.UNITS[k].ability; if (a) a.up = G.ABILITY
 
 // ===== TRAITS (TFT-style). Count = DISTINCT card types fielded with that trait. =====
 // vals[i] is the effect strength at level i+1 (read by battle.js).
-G.MAGE_MANA = [0.2, 0.3, 0.4]; G.WEAVE = 0.05; G.SUPPORT_MANA = 0.15; // (SUPPORT_MANA: how much more mana everyone near a Support gains, from their third level on. How full of mana Mages begin, by the level of their bonus; how much of its mana every other Mage gains when one of them casts, from their third level on)
+G.MAGE_MANA = [0.2, 0.3, 0.4]; G.WEAVE = 0.05; G.SUPPORT_MANA = 0.15; G.HOLD_FAST = 0.2; G.CROWN2 = 0.5; // (HOLD_FAST: how much less a Tank of the third level is hurt below half its health. SUPPORT_MANA: how much more mana everyone near a Support gains, from their third level on. How full of mana Mages begin, by the level of their bonus; how much of its mana every other Mage gains when one of them casts, from their third level on)
 G.T3 = { bomb: 1, frenzy: 0.2, quakeR: 20, raise: 3, burst: 0.1, burstCap: 40 }; // (numbers of the species bonuses' third level: a Goblin's bomb = its attack x bomb; frenzy: how much faster the Goblins near a fallen one strike for 3 s, from their second level on; the Giants' shaken ground; the Undead's risen; the share of its health with which a burning enemy bursts)
 G.SOLO = [0, 0.25, 0.5]; // (what Giants do more to an enemy that stands alone, by the level of their bonus)
 // what a species' bonus gives beside its main number (vals below), level by level: read by js/battle.js traitUnit. atk, hp, aspd, ap: shares; armor, regen (a share of its health a second): as they are; the rest are the species' own (rage: below which share of its health the
@@ -349,17 +349,17 @@ G.TRAITS = {
   Mythic:     { name: 'Mythic', kind: 'species', thresholds: [1], vals: [0.2], icon: 'crown', color: '#ff3d5e',
     levels: ['Mythic might: unaligned Mythics +20% HP and damage.'] },
   // --- classes: simple stat bonuses ---
-  tank:     { name: 'Tank', kind: 'class', thresholds: [2, 4], vals: [15, 30], icon: 'shield', color: '#6a9aff',
-    levels: ['Tanks +15 armor.', 'Tanks +30 armor.'] },
+  tank:     { name: 'Tank', kind: 'class', thresholds: [2, 3, 4], vals: [15, 22, 30], icon: 'shield', color: '#6a9aff', // (three levels: user, 30 Dec: "3rd tier of tank, going 2, 3, 4"; before 15 with two and 30 with four)
+    levels: ['Tanks +15 armor.', 'Tanks +22 armor.', 'Tanks +30 armor, and below half health they take 20% less damage.'] },
   brawler:  { name: 'Brawler', kind: 'class', thresholds: [2, 4, 6], vals: [0.1, 0.22, 0.35], icon: 'heart', color: '#e8384a',
     levels: ['Brawlers +10% max HP and attack.', 'Brawlers +22% max HP and attack.', 'Brawlers +35% max HP and attack.'] }, // (was health alone, 20 / 45 / 80%: user, 23 Dec)
   ranger:   { name: 'Ranger', kind: 'class', thresholds: [2, 3, 4], vals: [0.5, 0.65, 0.8], icon: 'bolt', color: '#4cc05a', // (three levels, like the Mage's: user, 29 Dec: "Rangers and marksman now have 3 trait tiers like mage does. Adjust accordingly, sitting at 2 - 3 - 4 units like mage"; before 60% with two, and that was all)
     levels: ['Rangers deal up to +50% damage the farther the target is.', 'Rangers deal up to +65% damage the farther the target is.', 'Rangers deal up to +80% damage the farther the target is, and shots from beyond half their range ignore half of its armor.'] },
   marksman: { name: 'Marksman', kind: 'class', thresholds: [2, 3, 4], vals: [0.3, 0.42, 0.54], icon: 'belt', color: '#e8c860', // (before 40% with two)
     levels: ['Marksmen +30% attack speed.', 'Marksmen +42% attack speed.', 'Marksmen +54% attack speed, and every fourth shot of each is a critical hit (\u00d71.8).'] },
-  assassin: { name: 'Assassin', kind: 'class', thresholds: [2, 3], vals: [0.2, 0.35], icon: 'skull', color: '#b04dff',
+  assassin: { name: 'Assassin', kind: 'class', thresholds: [2, 3, 4], vals: [0.2, 0.3, 0.4], icon: 'skull', color: '#b04dff', // (the third: user, 30 Dec: "Lets make a 3rd tier of assassin as well"; before 20 and 35%)
     about: 'Every assassin slips around the enemy line to its back rank, and its first blow from behind is a backstab (×3).',
-    levels: ['Assassins 20% crit chance (×1.8).', 'Assassins 35% crit chance and backstabs hit ×4.'] },
+    levels: ['Assassins 20% crit chance (×1.8).', 'Assassins 30% crit chance and backstabs hit ×4.', 'Assassins 40% crit chance, backstabs hit ×4, and after every kill the next blow is a backstab too.'] },
   mage:     { name: 'Mage', kind: 'class', thresholds: [2, 3, 4], vals: [0.2, 0.25, 0.3], icon: 'scroll', color: '#3d8bff', // (user, 28 Dec: "Lets give some more love to mage, giving them a trait starting at 2 instead of 1, and it going 2 - 3 - 4": what one alone had is in the mages themselves now, js/balance.js)
     levels: ['Mages: abilities +20% power, start with 20% mana.', 'Mages: abilities +25% power, start with 30% mana.', 'Mages: abilities +30% power, start with 40% mana. Each time a Mage casts, all other Mages gain 5% mana.'] },
   summoner: { name: 'Summoner', kind: 'class', thresholds: [2, 3], /* (from two on, not one: user, 26 Dec) */ vals: [0.3, 0.6], icon: 'scroll', color: '#8a6ad8',

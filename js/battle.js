@@ -143,7 +143,7 @@ G.Battle = function (cfg) {
       blocker: G.shieldBlocks(def, tier), blockT: 0, blockK: 0, blockDir: 1, blocks: 0, fighting: false, // shield block: raise time left, impact recoil, side the shot came from
       status: {}, resist: def.resist || {}, revives: def.revive ? def.revive.slice() : null, gone: null, burrowCd: 2 + R() * 2,
       // trait-driven stats (filled by applyTraits)
-      aspdMul: 1, ap: def.pow || 1, critC: 0, backMul: 3, backBonus: 0, dodge: 0, fireRes: 0, burnHit: 0, ls: def.lifesteal || 0, bloodrage: 0, regen: def.regen || 0, stunImm: false, rangerK: 0, gobFrenzy: false,
+      aspdMul: 1, ap: def.pow || 1, pow0: def.pow || 1, critC: 0, backMul: 3, backBonus: 0, dodge: 0, fireRes: 0, burnHit: 0, ls: def.lifesteal || 0, bloodrage: 0, regen: def.regen || 0, stunImm: false, rangerK: 0, gobFrenzy: false,
     };
   }
   function spawnCard(c, team, idx) {
@@ -181,11 +181,11 @@ G.Battle = function (cfg) {
     // what comes with the species' own number (js/data.js G.TRAIT_X)
     if (X.hp && !u.def.emperor) { u.maxhp *= 1 + X.hp; u.hp = u.maxhp; } if (X.atk && !u.def.emperor) u.atk *= 1 + X.atk; /* (the four final bosses have their health and attack from G.EMPERORS alone, js/balance.js: a change of a species' bonus reaches their courts, not them) */ if (X.aspd) u.aspdMul *= 1 + X.aspd; if (X.ap) u.ap *= 1 + X.ap; if (X.armor) { u.armor += X.armor; u.armorAdd += X.armor; } if (X.regen) u.regen = Math.max(u.regen, X.regen); if (X.ls) u.ls += X.ls;
     if (r === 'Mythic' && v.Mythic) { u.maxhp *= 1 + v.Mythic; u.hp = u.maxhp; u.atk *= 1 + v.Mythic; }
-    if (c === 'tank' && v.tank) { u.armor += v.tank; u.armorAdd += v.tank; }
+    if (c === 'tank' && v.tank) { u.armor += v.tank; u.armorAdd += v.tank; u.holdFast = lv.tank >= 3 ? G.HOLD_FAST : 0; }
     if (c === 'brawler' && v.brawler) { u.maxhp *= 1 + v.brawler; u.hp = u.maxhp; u.atk *= 1 + v.brawler; }
     if (c === 'ranger' && v.ranger) { u.rangerK = v.ranger; u.farPierce = lv.ranger >= 3; }
     if (c === 'marksman' && v.marksman) { u.aspdMul *= 1 + v.marksman; if (lv.marksman >= 3) u.shot4 = B.units.indexOf(u) % 4; } // (shot4: counts its shots; the fourth is a sure critical hit. A squad's don't all fall together)
-    if (c === 'assassin' && v.assassin) { u.critC = v.assassin; if (lv.assassin >= 2) u.backMul = 4; }
+    if (c === 'assassin' && v.assassin) { u.critC = v.assassin; if (lv.assassin >= 2) u.backMul = 4; u.stabOn = lv.assassin >= 3; } // (stabOn: a kill readies another backstab, stabNext)
     if (c === 'mage' && v.mage) { u.ap *= 1 + v.mage; u.mana = u.manaMax * G.MAGE_MANA[Math.min(3, lv.mage) - 1]; u.weave = lv.mage >= 3 ? G.WEAVE : 0; } // (weave: a spell of one of them feeds the others, castU)
     if (c === 'summoner' && lv.summoner >= 2) u.mana = Math.max(u.mana, u.manaMax * 0.3);
     if (c === 'shapeshifter' && v.shapeshifter) { u.shiftEarly = v.shapeshifter; { const i = Math.min(3, lv.shapeshifter) - 1, k = u.def.druid || u.def.id === 'facetaker' ? 0.5 : 1; u.shiftHeal = [0.12, 0.2, 0.25][i] * k; u.shiftDmg = [0.12, 0.18, 0.24][i] * k; } /* (druids, Facetakers: half. Half of the health they had from it, 25 / 40 / 50 %, is harder blows in the new shape now: user, 26 Dec) */ if (u.def.id === 'facetaker') u.mana = u.manaMax * 2 * v.shapeshifter; /* (it turns by its mana, not by its health) */ u.shiftBack = lv.shapeshifter >= 3 ? 1 : 0; }
@@ -206,7 +206,7 @@ G.Battle = function (cfg) {
   function crownElder(team, all, lv, again) { const share = G.ELDER != null ? G.ELDER : 0.25; /* (it is set further down: not yet there in the first battle of a session) */ const L = again ? [again] : B.units.filter((u) => u.team === team && u.alive && !u.summoned && u.def.race === 'Dragonkind'), last = L.find((u) => u.def.emperor && u.card.uid === 'boss2'); if (L.length < 2 && !last) return; /* (last: Omvara in her last form. The crown is hers, with the share of the four she came with, whoever still stands: user, 29 Dec: "so she wears the bone crown and gets those buffs") */
     const rank = (u) => G.RAR[u.def.rarity].idx * 2 + (u.def.rarity === 'mythic' ? 2.5 /* a mythic has only the one tier: its highest */ : [0, 1, 2.5][(u.card.tier || 1) - 1]); /* rarity first, then tier; but a tier 3 outranks a tier 1 of the next rarity up (never one two rarities up) */ let e = L[0]; for (const u of L) if (rank(u) > rank(e)) e = u; // (L is in the order they were placed)
     let hp = 0, atk = 0; if (last && G.FinalBoss) [hp, atk] = G.FinalBoss.courtWorth(last.def.id); else for (const u of L) if (u !== e) { hp += u.maxhp; atk += u.atk; }
-    const h0 = e.maxhp, a0 = e.atk; e.maxhp += hp * share; e.hp = e.maxhp; e.atk += atk * share; e.hpMul *= e.maxhp / h0; e.atkMul0 *= e.atk / Math.max(0.01, a0); e.elder = lv; e.elderK = e.def.emperor ? 1 : [1.1, 1.15, 1.2][lv - 1]; /* (a final boss is as large as the field allows) */
+    const h0 = e.maxhp, a0 = e.atk; e.maxhp += hp * share; e.hp = e.maxhp; e.atk += atk * share; e.hpMul *= e.maxhp / h0; e.atkMul0 *= e.atk / Math.max(0.01, a0); e.crown = { hp: hp * share, atk: atk * share, rh: e.maxhp / h0, ra: e.atk / Math.max(0.01, a0), k: e.def.emperor ? 1 : 1 + all }; e.elder = lv; e.elderK = e.def.emperor ? 1 : [1.1, 1.15, 1.2][lv - 1]; /* (a final boss is as large as the field allows) */
     for (const u of L) { const k = u.def.emperor ? 1 : 1 + all; u.maxhp *= k; u.hp = u.maxhp; u.atk *= k; u.hpMul *= k; u.atkMul0 *= k; } }
   B.crownAgain = (u) => { const v = B.tv[u.team] || {}; if (v.Dragonkind) crownElder(u.team, v.Dragonkind, B.tlv[u.team].Dragonkind, u); };
   if (G.activeTraits) {
@@ -349,6 +349,11 @@ G.Battle = function (cfg) {
   G.ABSORB = G.ABSORB || { heal: 0.6, hurt: 0.5, full: 1.1 }; // (js/battle.js damage(): heal, hurt: shares of a blow; full: how much of it, in its own healths, turns the one wholly into the other)
   function clearStatus(u) { u.status = {}; u.burn = 0; u.burnDps = 0; }
   const joltU = (u, s) => { const st = u.status; if (st.joltT > B.time) return; st.joltT = B.time + STATUS.joltEvery; st.jolt = s + 0.05; stunU(u, s); };
+  // how much harder than its kind and tier u strikes at this moment (species, class, relics, crown...; what comes and goes, war drums and the like, is counted where the harm is done): for what an ability leaves behind in set numbers, a venom of so much
+  // a second. (user, 30 Dec: "Ensure that all units recieve ability damage increases properly when they receive any damage increase in general"). powUp: the same for the strength of its abilities, beyond what it was born with (def.pow)
+  const atkUp = (u) => { if (!u || !u.def || !(u.atk > 0) || !u.card) return 1; const a = G.tierStats(u.def, u.asT || u.card.tier || 1).atk; return a > 0 ? Math.max(1, u.atk / a) : 1; /* (never less: a weaker copy, a Facetaker's or one risen from the plague, keeps its venom) */ }, powUp = (u) => (u && u.def && u.ap ? u.ap / (u.pow0 || 1) : 1);
+  // what raises all it does to t just now, besides its attack and its timed buffs: bloodrage, the war horn, the Demons' hold over those who burn
+  const fervour = (src, t) => (src.bloodrage && src.hp < src.maxhp * (src.rageAt || 0.5) ? 1 + src.bloodrage : 1) * (src.team === 0 && REL.has('warhorn') && B.time < 8 ? 1.25 : 1) * (src.vsBurn && t.burn > 0 ? 1 + src.vsBurn : 1);
   function applyStatus(u, type, dur, power, src) {
     if (!u || !u.alive || u.gone) return;
     type = normType(type);
@@ -356,7 +361,7 @@ G.Battle = function (cfg) {
     dur = (dur || 2) * (1 - r * 0.5); power = (power || 0) * (1 - r);
     const st = u.status;
     src = src || CREDIT || ACTOR || null;
-    if (power && src && src.buffs && src.team !== u.team && type !== 'lightning') power *= buff(src, 'atk'); // (what raises or lowers its attack, War Drums above all, goes for its poison, acid and fire too; a blow's own damage takes it in damage())
+    if (power && src && src.buffs && src.team !== u.team && type !== 'lightning') power *= buff(src, 'atk') * fervour(src, u); // (what raises or lowers its attack, War Drums above all, goes for its poison, acid and fire too; a blow's own damage takes it in damage())
     if (type === 'poison') power = (power || 1) * STATUS.poisonDps; else if (type === 'acid') power = (power || 1) * STATUS.acidDps;
     if (type === 'burn') { u.burn = Math.max(u.burn, dur); if (power) u.burnDps = Math.max(u.burnDps || 0, power); if (src) u.burnSrc = src; }
     else if (type === 'poison') { const p = st.poison || (st.poison = { t: 0, dps: 0, n: 0 }); p.t = Math.max(p.t, dur); p.dps = Math.max(p.dps, power || 1); p.n = Math.min(3, p.n + 1); p.src = src || p.src; }
@@ -377,12 +382,12 @@ G.Battle = function (cfg) {
   // the elemental statuses, each one effect bundle (see STATUS below / G.statusInfo): burning = the strongest damage over time;
   // poisoned = damage over time + slowed; acid = damage over time + armor eaten; shocked = a jolt + slow mana; frost = slowed, freezes at 3 stacks
   const DEF_ST = { burn: [2, 0.15], poison: [3, 0.25], frost: [2, 0], lightning: [3, 0.3], acid: [3, 0.2] };
-  function hitStatus(src, t, type, dmg) { const ty = normType(type), d = DEF_ST[ty]; if (!d || !t || !t.alive) return; applyStatus(t, ty, d[0], (src && src.atk ? src.atk : dmg || 4) * d[1], src); }
+  function hitStatus(src, t, type, dmg, k = 1) { const ty = normType(type), d = DEF_ST[ty]; if (!d || !t || !t.alive) return; applyStatus(t, ty, d[0], (src && src.atk ? src.atk : dmg || 4) * d[1] * k, src); }
   function onBasicHit(u, t, eff) {
     if (!u || !t || !t.alive) return;
     const d = u.def;
     if (d.dmgType) hitStatus(u, t, d.dmgType);
-    if (d.onHit && R() < (d.onHit.chance == null ? 1 : d.onHit.chance)) applyStatus(t, d.onHit.status, d.onHit.dur, d.onHit.power != null ? d.onHit.power : u.atk * 0.2, u);
+    if (d.onHit && R() < (d.onHit.chance == null ? 1 : d.onHit.chance)) applyStatus(t, d.onHit.status, d.onHit.dur, d.onHit.power != null ? d.onHit.power * atkUp(u) : u.atk * 0.2, u);
     runPassive(u, 'onHit', t, eff || 0);
   }
   // enemies near the segment a→b (extended by ext px)
@@ -426,11 +431,9 @@ G.Battle = function (cfg) {
     if (B.onHit) B.onHit(t, src, o); // (js/critters.js: anything small caught in the blow; reads only)
     const type = o.type ? normType(o.type) : o.fire ? 'burn' : null;
     const arm = G.armorPct(armNow(t)) * (o.pierce ? 0.5 : 1); // pierce halves what the armor blocks
-    let eff = amt * (src ? buff(src, 'atk') : 1) * (1 - arm / 100);
-    if (src && src.bloodrage && src.hp < src.maxhp * (src.rageAt || 0.5)) eff *= 1 + src.bloodrage;
-    if (src && src.team === 0 && REL.has('warhorn') && B.time < 8) eff *= 1.25;
-    if (src && src.vsBurn && t.burn > 0) eff *= 1 + src.vsBurn;
-    if (src && src.solo && !o.fire) eff *= soloMul(src, t, o.solo);
+    let eff = amt * (src && !o.sr ? buff(src, 'atk') : 1) * (1 - arm / 100); // (o.sr: a share of a blow that has landed, which had all of this in it: not twice)
+    if (src && !o.sr) eff *= fervour(src, t);
+    if (src && src.solo && !o.fire && !o.sr) eff *= soloMul(src, t, o.solo);
     if (t.status.frozen > 0) eff *= t.status.stone > 0 && G.Stone ? G.Stone.hurt(src, o) : o.saved ? 1.2 : 1.5; // frozen solid: frail, every blow hits half again as hard (one saved up on the wing: a fifth) (turned to stone: js/units/basilisk.js)
     if (o.crit) eff *= o.crit;
     if (t.hawkT > B.time) eff *= 1 + t.hawkK; // (marked by a ranger's hawk: js/units/rangerhawk.js)
@@ -446,6 +449,7 @@ G.Battle = function (cfg) {
         return 0; } }
     if (type === 'lightning' && t.alt < 4 && t.z < 3 && !o.noFire) T.ignite(t.x, t.y, 4, 0.45); // a lightning strike sets the grass alight
     if (t.dmgRed) eff *= 1 - t.dmgRed;
+    if (t.holdFast && t.hp < t.maxhp * 0.5) eff *= 1 - t.holdFast; // (the Tanks' third level)
     if (t.shroud) eff = shrouded(t, eff);
     if (eff <= 0) return 0;
     if (t.ward > 0 && G.Dawnlight && (eff = G.Dawnlight.take(B, t, eff)) <= 0) return 0; // (its shield of light takes the blow)
@@ -518,6 +522,7 @@ G.Battle = function (cfg) {
       B.rises.push({ t: 1.2, x: t.x, y: t.y, id: t.def.id, tier: t.tier, team: src.team, uid: (src.card && src.card.uid) || 'z', u: t, k: src.def.infect ? src.def.infectK && Object.assign({}, G.INFECT, src.def.infectK) : src.infK });
     if (t.overgrow && G.overgrowth && pd !== 'vanish') G.overgrowth(B.api, t); // the Plants' trait: brambles where it fell
     if (src && src.alive && src.team !== t.team) { // the third level of the species bonuses
+      if (src.stabOn) src.stabNext = true;
       if (src.bloodFeast) { healQ(src, src.maxhp * src.bloodFeast, src); FX.sparkle(src.x, src.y - src.spr.h * 0.5, '#ff6a5a', 5); }
       if (src.packWild) { FX.text(src.x, src.y - src.spr.h - 10, 'WILD!', '#ffb060', 1); for (const v of B.units) if (v.alive && v.packWild && v.team === src.team) { const w = v.buffs.find((x) => x.src === 'packWild'); if (w) w.t = 4; else v.buffs.push({ k: 'aspd', v: 1.3, t: 4, src: 'packWild' }); } }
       if (src.raiser && !infects && !eaten && !t.summoned && ((B._raised || (B._raised = [0, 0]))[src.team] || 0) < G.T3.raise && !['Constructs', 'Undead', 'Angels', 'Plants'].includes(t.def.race)) { B._raised[src.team] = (B._raised[src.team] || 0) + 1; B.bones.push({ t: 0.9, x: t.x, y: t.y, tier: t.tier, by: src, team: src.team }); }
@@ -563,6 +568,9 @@ G.Battle = function (cfg) {
     FX.text(t.x, t.y - t.z - t.spr.h - 6, 'GROUNDED!', '#ffd23a', 1.4); S.play('thud');
   }
 
+  // the crown of bones in another shape: what it gives there is never more than it gave in the first one. (It is a share of the others' health and attack; carried over as a multiple, the little old Dragon Hermit who wore it became a dragon with
+  // more than twice his health and attack. User, 30 Dec: "Ensure shapechanger isn't too powerful as an opponent")
+  const crowned = G.crowned = (u, v, w) => { const C = u.crown, r = w === 'hp' ? C.rh : C.ra, b = v / Math.max(1, r); return b + Math.min(v - b, C[w] * C.k * G.CROWN2); };
   function doTransform(u, id, o = {}) {
     const d2 = G.UNITS[id]; if (!d2 || !u.alive) { if (!d2) warnOnce('transform:' + id); return false; }
     const tier = u.asT || u.card.tier || 1, st = G.tierStats(d2, tier); // (asT: the tier of whoever a Facetaker has copied)
@@ -571,6 +579,7 @@ G.Battle = function (cfg) {
     if (!u.shape0 && u.def.cls === 'shapeshifter' && !d2.fromMount) u.shape0 = { id: u.def.id, hpMul: u.hpMul, atkMul0: u.atkMul0 }; // (fallBack)
     u.transformed = true; u.def = d2; u.spr = safeSprite(d2.sprite, tier);
     u.maxhp = st.hp * (u.hpMul || 1); u.atk = st.atk * (u.atkMul0 || 1) * (1 + (u.shape0 && !d2.fromMount ? u.shiftDmg || 0 : 0)); u.armor = st.armor + (u.armorAdd || 0); // (shiftDmg: the Shapeshifter bonus, for its second shape)
+    if (u.crown) { u.maxhp = crowned(u, u.maxhp, 'hp'); u.atk = crowned(u, u.atk, 'atk'); }
     u.range = d2.range * G.SCALE; u.speed = d2.speed * G.SCALE; u.aspd = d2.aspd;
     u.manaMax = d2.ability ? d2.ability.mana : 0; u.mana = Math.min(u.mana, u.manaMax);
     { const sk = d2.rad != null && G.artScale ? G.artScale(d2.sprite, tier) : 1; const own = Math.max(3, u.spr.h * 0.28), foot = /dismount/.test(d2.passive || '') || !!d2.fromMount; /* (thrown from the saddle he is as wide as he is himself, not as his mount was: that made his health bar long and thin and kept everybody a horse's length away from him. User, 29 Dec: "Ensure that rider's healthbars don't look unusually large and lanky, but fit in with others across all riders") */ u.rad = (d2.rad != null ? tierVal(d2.rad, tier) : foot ? own : Math.max(u.rad, own)) * sk; u.wrad = u.rad / sk; }
@@ -603,7 +612,7 @@ G.Battle = function (cfg) {
     u.speed = n.speed; u.alt = n.alt; u.z = Math.max(0, u.z); u.aloft = false; u.tk = u.sw = u.fm = null; u.grounded = 0; u.poiseD = 0; u.blockT = u.blockK = 0; u.invis = 0; u.stalk = 0; u.meleeMode = false; u.shotMul = 1; u.leapMul = 0; u.after = 0; u.aoe = null; u.fighting = false; }
   function mimic(u, v, k, o = {}) {
     const id = FIRST[v.def.id] || v.def.id, d = G.UNITS[id]; if (!d || !u.alive) return false; const T1 = Math.max(1, Math.min(3, v.asT || (v.card && v.card.tier) || v.tier || 1)), st = G.tierStats(d, T1);
-    const less = (G.RAR[v.def.rarity] || {}).idx >= G.RAR.legendary.idx && noneBut(u, v) ? 0 : 1, own = { hp: u.maxhp * less, now: u.hp * less, dps: u.atk / u.aspd * less }, /* (less: one against one with a legend: js/battle.js faceOff) */ whole = Math.max(0.05, Math.min(1, v.hp / v.maxhp)), hp0 = v.maxhp, atk0 = v.atk * d.aspd / v.def.aspd, ar = Math.min(st.armor, 90) + Math.max(0, v.armor - (v.armorAdd || 0) - G.tierStats(v.def, T1).armor); // (of a boss in its last form: the look and the gifts of the first, the numbers of what stands there)
+    const less = (G.RAR[v.def.rarity] || {}).idx >= G.RAR.legendary.idx && noneBut(u, v) ? 0 : 1, my = v.def.rarity === 'mythic' && !v.def.emperor ? G.FACE.mythic : 1, /* (a mythic's gifts are worth so much that its copy has less of its own health and blows) */ own = { hp: u.maxhp * less * my, now: u.hp * less * my, dps: u.atk / u.aspd * less * my }, /* (less: one against one with a legend: js/battle.js faceOff) */ whole = Math.max(0.05, Math.min(1, v.hp / v.maxhp)), hp0 = v.maxhp, atk0 = v.atk * d.aspd / v.def.aspd, ar = Math.min(st.armor, 90) + Math.max(0, v.armor - (v.armorAdd || 0) - G.tierStats(v.def, T1).armor); // (of a boss in its last form: the look and the gifts of the first, the numbers of what stands there)
     const hp = less ? own.hp : hp0 * k * (u.hpMul || 1), atk = less ? own.dps * d.aspd : atk0 * k * (u.atkMul0 || 1);
     const old = { def: u.def, spr: u.spr, hpMul: u.hpMul, atkMul0: u.atkMul0 }; reshape(u, id, T1);
     u.asT = T1; u.copy = { of: id, by: old, k, v, duel: !less }; if (less && o.back && !u.shed) { u.shed = 1; u.shiftBack = (u.shiftBack || 0) + 1; } B.faces = B.faces || { t: 0 }; u.transformed = !!v.transformed; u.maxhp = hp * (1 + (u.shiftHeal || 0)); u.hp = Math.min(u.maxhp, less ? own.now + u.maxhp * (o.mend || 0) : u.maxhp * whole); u.atk = atk * (1 + (u.shiftDmg || 0)); u.armor = ar + (u.armorAdd || 0); u.hpMul = u.maxhp / Math.max(1, st.hp); u.atkMul0 = atk / Math.max(0.01, st.atk);
@@ -629,7 +638,7 @@ G.Battle = function (cfg) {
     u.summoned = true; u.owner = owner || null; if (o.life) u.life = o.life; if (owner && owner.soulOf) { u.soulOf = owner.soulOf; u.soul2 = 1; } /* (whom a soul calls is one as well) */
     traitUnit(u);
     const sm = (B.tv[team] && B.tv[team].summoner) || 0, sc = (o.scale || 1) * (1 + sm);
-    if (sc !== 1) { u.maxhp *= sc; u.hp = u.maxhp; u.atk *= sc; }
+    if (sc !== 1) { u.maxhp *= sc; u.hp = u.maxhp; u.atk *= sc; u.hpMul *= sc; u.atkMul0 *= sc; } // (kept when it changes its shape)
     if (owner && owner.buffs) for (const b of owner.buffs) if (b.k === 'atk' && b.v > 1 && !b.aura) u.buffs.push({ k: 'atk', v: b.v, t: b.t, sp: b.sp }); // (called up while the drums beat for the one who calls: they come out striking as hard, for as long)
     u.face = owner ? owner.face : u.face;
     clampU(u); B.units.push(u);
@@ -844,7 +853,7 @@ G.Battle = function (cfg) {
       const eff = damage(p.src, t, p.dmg * keep * (t.def.bag ? (p.chance != null ? t.def.bag.hurled : t.def.bag.shot) : 1), { /* (the War-Blimp: js/units/goblins.js) */ poise: p.poise && p.poise * keep, knock: blocked ? 0 : p.knock, crit: p.crit, type: p.type, blocked, dr: p._dr, blow: p.basic, pierce: p.far });
       if (p._dr === 1 && (p.kind === 'arrow' || p.kind === 'needle')) { const l = Math.hypot(p.tx - p.sx, p.ty - p.sy) || 1, w = 13 + R() * 9; B.decals.push({ k: 'arrow', needle: p.kind === 'needle', x: p.tx + (p.tx - p.sx) / l * w, y: p.ty + (p.ty - p.sy) / l * w + (R() - 0.5) * 4, a: Math.atan2(p.ty - p.sy, p.tx - p.sx) }); } // (it went past the Elf)
       if (p.kind === 'firebolt' && !blocked) applyStatus(t, 'burn', 1.5, 0, p.src);
-      if (p.type && !p.basic && p.status !== false) hitStatus(p.src, t, p.type, p.dmg * keep);
+      if (p.type && !p.basic && p.status !== false) hitStatus(p.src, t, p.type, p.dmg * keep, powUp(p.src));
       if (p.stun && t.alive && !blocked) { stunU(t, p.stun); FX.text(t.x, t.y - t.spr.h - 14, 'STUNNED', '#ffd23a', 0.9); }
       if (p.basic) onBasicHit(p.src, t, eff);
       if (p.onHit) { try { p.onHit(B.api, t); } catch (e) { warnOnce('proj.onHit', e); } }
@@ -875,7 +884,7 @@ G.Battle = function (cfg) {
     for (const v of B.units) if (v.alive && !v.gone && (src ? v.team !== src.team : v.team === 1) && Math.hypot((v.rad >= G.GIRTH.rad ? nearX(v, x) : v.x) - x, v.y - y) < r + v.rad) {
       damage(src, v, dmg, { explode: true, fire: !!o.ignite, knock: o.knock != null ? o.knock : 60, type: ty || undefined });
       if (o.ignite && v.alive) applyStatus(v, 'burn', 3, 0, src);
-      if (ty && v.alive) hitStatus(src, v, ty, dmg);
+      if (ty && v.alive) hitStatus(src, v, ty, dmg, o.basic ? 1 : powUp(src));
       if (o.onHit && v.alive) { try { o.onHit(B.api, v); } catch (e) { warnOnce('explode.onHit', e); } }
     }
   }
@@ -1991,7 +2000,7 @@ G.ELDER = 0.25; // the Elder Wyrm's share of the other Dragonkind's attack and h
           knock: u.shotKnock || (u.shotMul > 1 ? 50 : 0), stun: u.shotStun || 0, pierceLine: !!u.shotPierce });
         u.shotMul = 1; u.shotStun = 0; u.shotKnock = 0; u.shotPierce = false;
       } else {
-        const back = stalking(u) && (behindOf(u, t) || !sneakRoom(u, t)); u.swingKind = 'melee';
+        const back = u.stabNext || stalking(u) && (behindOf(u, t) || !sneakRoom(u, t)); u.stabNext = false; u.swingKind = 'melee';
         u.pend = { t: u._lash ? 0.2 : BL ? BL[0] : 0.1, tgt: t, dmg: u.atk * wait * (onto ? FLT.kinds[diveKind(t)].meet : 1) * u.shotMul * (hy ? hy.melee || 1 : 1) * (u.club && G.Props ? G.Props.dmgMul(u) : 1) * (u.unarmed && !u.club ? G.THROW.fist : u.oneLeft && !u.club ? G.THROW.one : 1), back, crit: back ? u.backMul + u.backBonus : critRoll, knock: u.heavy ? 70 : u.shotMul > 1 ? 40 : 0, club: !!u.club, saved: wait > 1.12 };
         if (back) { u.invis = 0; u.backBonus = 0; } u.stalk = 0; u.shotMul = 1; // (its first swing ends a stalk, from behind or not)
         const mv = !back && G.Blows && G.Blows[u.def.id]; if (mv && mv(B.api, u, t, aspd)) { /* it has moves of its own, and picks one: js/eight/siegemech.js */ }
@@ -2330,7 +2339,7 @@ G.ELDER = 0.25; // the Elder Wyrm's share of the other Dragonkind's attack and h
     manaHit: (u, k) => manaHit(u, k), // (a blow of its own, for those who pick their own moves)
     damage: (src, t, amt, o) => damage(src, t, amt, o || {}), kill: (u, src, o) => { if (u && u.alive) kill(u, src && src.alive ? src : null, u.maxhp * 0.1, o || {}); }, // (kill: its time is up: js/units/undefeated.js)
     heal: (u, amt) => heal(u, amt), mend, mendOver, mendRoom, // (mend(healer, who, share): capped by G.HEAL_MAX)
-    status: applyStatus, downStill, // (downStill(u, seconds, how fast): frozen solid or of stone, it falls out of the sky)
+    status: applyStatus, atkUp, powUp, might: (u, t) => (u ? buff(u, 'atk') * fervour(u, t) : 1), /* (might: what damage() would multiply its blow on t with, for harm that doesn't go through there: digesting) */ downStill, // (downStill(u, seconds, how fast): frozen solid or of stone, it falls out of the sky)
     shoot: (u, t, o) => shoot(u, t, Object.assign({ kind: 'bolt', dmg: u ? u.atk : 5 }, o || {})),
     explode: (x, y, r, dmg, src, o) => explode(x, y, r, dmg, src, o || {}),
     release: (t) => { if (t && t.alive) kill(t, null, 0, { vanish: 1 }); }, // (it is gone, and leaves nothing)

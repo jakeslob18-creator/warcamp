@@ -75,11 +75,11 @@
     if (!t || !t.alive) return;
     const dmg = u.atk * u.ap * (tier >= 3 ? 2.6 : tier >= 2 ? 2.2 : 1.8); if (G.Moves) G.Moves.act(u, 'd_dive', 0.6, { hit: 0.13 });
     api.damage(u, t, dmg, { type: 'poison' });
-    stat(api, t, 'poison', 4, (tier >= 2 ? 2.4 : 1.6) * u.ap, u);
+    stat(api, t, 'poison', 4, (tier >= 2 ? 2.4 : 1.6) * u.ap * api.atkUp(u), u);
     sparks(api, t.x, headY(t), '#7dff5a', 8); api.FX.ring(t.x, t.y, 10, '#7dff5a');
     if (tier >= 2) {
       const o = api.nearest(t, api.enemies(u).filter((v) => v !== t && api.dist(v, t) < 42));
-      if (o) { stat(api, o, 'poison', 3, 1.6 * u.ap, u); sparks(api, o.x, headY(o), '#7dff5a', 5); }
+      if (o) { stat(api, o, 'poison', 3, 1.6 * u.ap * api.atkUp(u), u); sparks(api, o.x, headY(o), '#7dff5a', 5); }
     }
     if (tier >= 3) api.mend(u, u, 0.3);
     api.S.play('slash');
@@ -100,7 +100,7 @@
     if (!t || !t.alive) return;
     if (G.Moves) G.Moves.act(u, 'd_boo', 0.8, { hit: 0.13 }); fear(api, t, 1.2, u);
     api.damage(u, t, u.atk * u.ap * 1.6, { type: 'poison' });
-    stat(api, t, 'poison', 3, 1.2 * u.ap, u);
+    stat(api, t, 'poison', 3, 1.2 * u.ap * api.atkUp(u), u);
     if (tier >= 2) api.enemies(u).filter((v) => v !== t && api.dist(v, t) < 46).slice(0, 2).forEach((v) => fear(api, v, 1, u));
     if (tier >= 3) { u.invis = 2.5; u.tgt = null; api.FX.smoke(u.x, u.y - 6); }
     api.S.play('crit');
@@ -136,8 +136,8 @@
         const back = o.perHead ? 24 : 0, cx0 = mx - Math.cos(ang) * back, cy0 = my - Math.sin(ang) * back;
         for (const v of inCone(api, u, cx0, cy0, ang, o.len + back, o.half)) {
           api.damage(u, v, u.atk * u.ap * o.mul, { type: h.type === 'fire' ? 'fire' : h.type, fire: h.type === 'fire', pierce: true });
-          if (h.type === 'fire') { if (v.alive) { v.burn = Math.max(v.burn || 0, o.burn); stat(api, v, 'burn', o.burn, 2 * u.ap, u); } }
-          else if (due(v, h.type, h.type === 'lightning' ? 0.6 : 0.5)) stat(api, v, h.type, h.type === 'lightning' ? 0.4 : 3, 2 * u.ap, u);
+          if (h.type === 'fire') { if (v.alive) { v.burn = Math.max(v.burn || 0, o.burn); stat(api, v, 'burn', o.burn, 2 * u.ap * api.atkUp(u), u); } }
+          else if (due(v, h.type, h.type === 'lightning' ? 0.6 : 0.5)) stat(api, v, h.type, h.type === 'lightning' ? 0.4 : 3, 2 * u.ap * api.atkUp(u), u);
         }
       });
     });
@@ -162,7 +162,7 @@
     });
     for (const v of hitList) {
       api.damage(u, v, u.atk * u.ap * (tier >= 2 ? 2.6 : 2), { type: 'fire', fire: true, knock: tier >= 2 ? 70 : 30 });
-      if (v.alive) { v.burn = Math.max(v.burn || 0, 2.5); stat(api, v, 'burn', 2.5, 2 * u.ap, u); }
+      if (v.alive) { v.burn = Math.max(v.burn || 0, 2.5); stat(api, v, 'burn', 2.5, 2 * u.ap * api.atkUp(u), u); }
     }
     if (tier >= 3) for (let s = 0; s <= 1; s += 0.15) api.T.ignite(x0 + nx * len * s, y0 + ny * len * s, 7, 0.9);
   };
@@ -247,8 +247,8 @@
         struck = true; let back = behind(u), cur = back[0] || tgt, d0 = Math.max(HF.hop, Math.min(0.3, api.dist(u, cur) / 900)), at = 0.6 + d0; const hit = new Set(); let from = [u.x + u.face * 18, u.y + 2];
         for (let k = 0; k < (tier >= 2 ? 7 : 5) && cur; k++) { hit.add(cur); hell.L.push({ v: cur, at, k, from, d: k ? HF.hop : d0 }); from = [cur.x, cur.y]; at += HF.hop; const near = (L) => L.filter((v) => !hit.has(v)).sort((a, b) => api.dist(a, cur) - api.dist(b, cur))[0]; cur = near(back) || near(api.enemies(u).filter((v) => api.dist(v, cur) < 90)); } // (from one of them to the next; then to whoever is near)
         api.S.play('boom'); api.B.shake = Math.max(api.B.shake || 0, 6); }
-      while (hell.i < hell.L.length) { const q = hell.L[hell.i], v = q.v; runs(api, q.from, [v.x, v.y], 1 - Math.max(0, q.at - el) / q.d); if (el < q.at) break; hell.i++; if (!v.alive || v.gone) continue; const big = !!(v.big || v.rad > 14); pillar(api, v.x, v.y, big); if (q.k % 2) api.S.play('whoosh'); api.damage(u, v, u.atk * u.ap * 1.6 * Math.pow(0.85, q.k), { type: 'fire', fire: true }); if (v.alive) { v.burn = Math.max(v.burn || 0, 2.5); stat(api, v, 'burn', 2.5, 3 * u.ap, u); if (!v.stunImm) api.stun(v, 0.25); } }
-      const sear = (v, k) => { api.damage(u, v, u.atk * u.ap * k, { type: 'fire', fire: true }); if (v.alive) { v.burn = Math.max(v.burn || 0, 2.5); stat(api, v, 'burn', 2.5, 3 * u.ap, u); } };
+      while (hell.i < hell.L.length) { const q = hell.L[hell.i], v = q.v; runs(api, q.from, [v.x, v.y], 1 - Math.max(0, q.at - el) / q.d); if (el < q.at) break; hell.i++; if (!v.alive || v.gone) continue; const big = !!(v.big || v.rad > 14); pillar(api, v.x, v.y, big); if (q.k % 2) api.S.play('whoosh'); api.damage(u, v, u.atk * u.ap * 1.6 * Math.pow(0.85, q.k), { type: 'fire', fire: true }); if (v.alive) { v.burn = Math.max(v.burn || 0, 2.5); stat(api, v, 'burn', 2.5, 3 * u.ap * api.atkUp(u), u); if (!v.stunImm) api.stun(v, 0.25); } }
+      const sear = (v, k) => { api.damage(u, v, u.atk * u.ap * k, { type: 'fire', fire: true }); if (v.alive) { v.burn = Math.max(v.burn || 0, 2.5); stat(api, v, 'burn', 2.5, 3 * u.ap * api.atkUp(u), u); } };
       if (hell.far.length) hell.far = hell.far.filter(([v, at]) => { if (el < at) return true; if (v.alive && !v.gone) sear(v, 0.55 * WAVE.far); return false; }); // (those further off, as the wave gets there)
       // the storm of blades: four cuts, and off each of them a crescent of fire goes out over all it reaches
       if (el > 1.1 && el < 2.1) {
@@ -278,7 +278,7 @@
       if (!G.still(u) && api.R() < dt * 10) api.FX.fireBit(u.x + (api.R() - 0.5) * u.rad * 2.2, u.y - (u.alt || 0) - api.R() * u.spr.h * 0.9, 0, 2);
       if (!u.channel) u.hover = !!(u.tgt && u.tgt.alive && api.flying(u.tgt));
       if (u._auraT > 0) return; u._auraT = 1;
-      for (const v of api.enemies(u)) if (api.gap(u, v) < 38 + v.rad) { api.damage(u, v, u.atk * 0.12, { type: 'fire', fire: true }); if (v.alive) stat(api, v, 'burn', 1.5, 2, u); }
+      for (const v of api.enemies(u)) if (api.gap(u, v) < 38 + v.rad) { api.damage(u, v, u.atk * 0.12, { type: 'fire', fire: true }); if (v.alive) stat(api, v, 'burn', 1.5, 2 * api.atkUp(u), u); }
     },
   };
 
@@ -1121,14 +1121,14 @@
   // ---- their abilities and passives ----
   const fireBurst = (api, u, x, y, r, dmg, t) => { // a small burst on the struck foe: the others around it take part of the hit
     api.FX.explosion(x, y, r);
-    for (const v of api.enemies(u)) if (v !== t && v.alive && !api.flying(v) && Math.hypot(v.x - x, v.y - y) < r + v.rad) { api.damage(u, v, dmg, { type: 'fire', fire: true, knock: 18 }); if (v.alive) stat(api, v, 'burn', 1.5, 1.5 * u.ap, u); }
+    for (const v of api.enemies(u)) if (v !== t && v.alive && !api.flying(v) && Math.hypot(v.x - x, v.y - y) < r + v.rad) { api.damage(u, v, dmg, { type: 'fire', fire: true, knock: 18 }); if (v.alive) stat(api, v, 'burn', 1.5, 1.5 * u.ap * api.atkUp(u), u); }
   };
   PS.horned_devil = { onTick(api, u) { if (u._hoist && !u.channel) { u._hoist = u.flyAlt = 0; u.atkVar = null; } }, // (its foe is off the fork)
     onHit(api, u, t) { if (t && u.def.ranged && !u.meleeMode && api.dist(u, t) > 34) fireBurst(api, u, t.x, t.y, 13, u.atk * 0.35, t); } };
   AB.hellfork = (api, u, t, tier) => {
     if (!t || !t.alive) return;
     if (u.meleeMode || api.dist(u, t) < 40) { // impale: hoist the foe on the fork, then fling it burning
-      if (t.stunImm || t.big || (t.rad || 8) > 14) { if (G.Moves) G.Moves.act(u, 'd_stoop', 0.55, { hit: 0.13 }); api.damage(u, t, u.atk * u.ap * 2.6, { type: 'fire', fire: true, knock: 50 }); if (t.alive) stat(api, t, 'burn', 3, 2 * u.ap, u); api.S.play('slash'); return; }
+      if (t.stunImm || t.big || (t.rad || 8) > 14) { if (G.Moves) G.Moves.act(u, 'd_stoop', 0.55, { hit: 0.13 }); api.damage(u, t, u.atk * u.ap * 2.6, { type: 'fire', fire: true, knock: 50 }); if (t.alive) stat(api, t, 'burn', 3, 2 * u.ap * api.atkUp(u), u); api.S.play('slash'); return; }
       api.S.play('slash'); api.stun(t, tier >= 3 ? 1.5 : 0.9); api.text(t.x, headY(t) - 6, 'IMPALED', '#ff6a3a', 0.9);
       let flung = false; const dx = t.x - u.x, dy = (t.y - u.y) * 1.5, dl = Math.hypot(dx, dy) || 1, ux = Math.abs(dx) < 1 && Math.abs(dy) < 1 ? u.face : dx / dl, uy = Math.abs(dx) < 1 && Math.abs(dy) < 1 ? 0 : dy / dl, hh = (t.spr && t.spr.h || 18) * 0.5;
       u.swingKind = 'melee'; u.atkVar = 'hoist'; u._hoist = 1; u.flyAlt = api.flying(t) ? Math.max(4, t.alt - 8) : 4; // (on the wing it hangs low on hard beats while the foe is on its fork)
@@ -1139,7 +1139,7 @@
         const q = Math.max(0, Math.min(1, (s - 0.5) / 0.22)), up = q * q * (3 - 2 * q), g = (up * 44 - 6) * Math.PI / 180, r = 15 - up * 3.5 + Math.cos(g) * 25, k = Math.min(1, el / 0.08); // (where the tines are: r out from it, and how high)
         t.z = Math.max(0, Math.min(30, (u2.alt || 0) - (t.alt || 0) + 21 + up * 3.4 + Math.sin(g) * 25 - hh)) * k; t.vz = 0; t.vx = 0; t.vy = 0; t.x += (u2.x + ux * r - t.x) * k; t.y += (u2.y + uy * r * 0.36 + (uy > -0.3 ? 1 : -1) - t.y) * k;
         if (el > 0.5) { flung = true;
-          api2.damage(u2, t, u2.atk * u2.ap * 2.4, { type: 'fire', fire: true }); if (t.alive) { stat(api2, t, 'burn', 3, 2 * u2.ap, u2); t.vx = u2.face * 190; t.vz = 12; }
+          api2.damage(u2, t, u2.atk * u2.ap * 2.4, { type: 'fire', fire: true }); if (t.alive) { stat(api2, t, 'burn', 3, 2 * u2.ap * api2.atkUp(u2), u2); t.vx = u2.face * 190; t.vz = 12; }
           if (tier >= 2) for (const v of api2.enemies(u2)) if (v !== t && v.alive && !api2.flying(v) && Math.hypot(v.x - (t.x + u2.face * 30), v.y - t.y) < 22 + v.rad) { api2.damage(u2, v, u2.atk * u2.ap * 0.8, { knock: 50 }); if (v.alive) api2.stun(v, 0.5); }
           api2.S.play('whoosh'); }
       }); if (u.grounded > 0) u.channel.foot = true; // (grounded, it does this standing: js/eight.js, js/fx.js)

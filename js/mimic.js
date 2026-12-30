@@ -105,9 +105,9 @@
     const v = t && t.alive && !t.gone ? t : null; if (!v) return;
     const d = api.dist(u, v), reach = u.range + u.rad + v.rad + 10;
     if (G.Moves) G.Moves.act(u, d <= reach ? 'mi_gulp' : 'mi_lick', d <= reach ? 1.3 : 0.9, { hit: 0.1 }); // (js/moves/aberrations.js)
-    if (d <= reach) { u.swing = 0.3; if (api.swallow) api.swallow(u, v); else api.damage(u, v, u.atk * (tier >= 2 ? 2.4 : 2), { knock: 30 }); return; }
+    if (d <= reach) { u.swing = 0.3; if (api.swallow) api.swallow(u, v); else api.damage(u, v, u.atk * (u.ap || 1) * (tier >= 2 ? 2.4 : 2), { knock: 30 }); return; }
     // out of reach: the tongue lashes out (and at T3 drags the prey in)
-    api.damage(u, v, u.atk * 1.3, {}); api.text(v.x, v.y - 18, 'lick!', '#ff8aa0', 0.9);
+    api.damage(u, v, u.atk * (u.ap || 1) * 1.3, {}); api.text(v.x, v.y - 18, 'lick!', '#ff8aa0', 0.9);
     if (tier >= 3 && !v.big && !v.heavy) { v.vx += Math.sign(u.x - v.x) * 140; }
   };
 

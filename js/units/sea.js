@@ -532,7 +532,7 @@
         c.strokeStyle = '#b8986a'; c.lineWidth = 0.8; c.stroke(); c.fillStyle = '#8a8a96'; c.fillRect(Math.round(ex) - 1, Math.round(ey) - 2, 3, 3); c.fillStyle = '#d0d4de'; c.fillRect(Math.round(ex), Math.round(ey) - 2, 1, 1); } });
       tick(B, (dt) => { h.t += dt; if (!u.alive || !v.alive) return h.t < 1;
         if (!h.hit && h.t >= h.T) { h.hit = true;
-          api.damage(u, v, u.atk * (tier >= 2 ? 1.6 : 1.2), {}); api.stun(v, 0.8); api.text(v.x, v.y - v.spr.h - 8, 'HOOKED!', '#ffd080', 1);
+          api.damage(u, v, u.atk * (u.ap || 1) * (tier >= 2 ? 1.6 : 1.2), {}); api.stun(v, 0.8); api.text(v.x, v.y - v.spr.h - 8, 'HOOKED!', '#ffd080', 1);
           if (!v.big && !v.heavy) { const dx = u.x + u.face * (u.rad + v.rad + 4) - v.x, dy = u.y - v.y; v.z = 1; v.vz = 70; v.vx = dx / 0.42; v.vy = dy / 0.42; }
           api.S.play('swish'); }
         return h.t < 1; });
@@ -566,7 +566,7 @@
     tick(B, (dt) => { w.t += dt; if (w.t >= len / 140) { w.x += dir * 50 * dt; return w.t < END; } /* (spent: it only runs on a little and sinks away) */ w.x += dir * 140 * dt; if (Math.random() < 0.8) splash(B, w.x, w.y + (Math.random() - 0.5) * wid, 2, false);
       if (B.T.wet) B.T.wet(w.x, w.y, wid * 0.5);
       for (const v of api.enemies(u)) if (!w.hit.has(v) && !v.gone && !api.flying(v) && Math.abs(v.x - w.x) < 10 && Math.abs(v.y - w.y) < wid / 2 + v.rad) {
-        w.hit.add(v); api.damage(u, v, u.atk * 1.6 * (tier >= 2 ? 1.15 : 1), { knock: 0, type: 'frost' }); api.buff(v, 'spd', 0.55, 3);
+        w.hit.add(v); api.damage(u, v, u.atk * api.powUp(u) * 1.6 * (tier >= 2 ? 1.15 : 1), { knock: 0, type: 'frost' }); api.buff(v, 'spd', 0.55, 3);
         if (!v.big && !v.heavy && v.z < 1) { v.z = 1; v.vz = 50; v.vx = dir * 110; v.vy = 0; } }
       if (tier >= 3) for (const v of api.allies(u)) if (!w.hit.has(v) && Math.abs(v.x - w.x) < 10 && Math.abs(v.y - w.y) < wid / 2 + v.rad) { w.hit.add(v); api.mend(u, v, 0.15); }
       return true; });
@@ -576,7 +576,7 @@
   G.ABILITIES.kraken_squeeze = (api, u, t, tier) => {
     const B = api.B, reach = u.range + u.rad + 14, v = api.enemies(u).filter((q) => !q.gone && !api.flying(q) && api.gap(u, q) < reach + q.rad).sort((a, b) => api.dist(u, a) - api.dist(u, b))[0] || null; if (!v) return;
     u.swing = 0.3; api.label(u, 'Crushing Coil');
-    const slam = () => { api.damage(u, v, u.atk * (tier >= 2 ? 1.7 : 1.4), { knock: 50 }); api.B.shake = Math.max(api.B.shake || 0, 4); api.FX.dust(v.x, v.y, 12); if (B.T.crack) B.T.crack(v.x, v.y);
+    const slam = () => { api.damage(u, v, u.atk * (u.ap || 1) * (tier >= 2 ? 1.7 : 1.4), { knock: 50 }); api.B.shake = Math.max(api.B.shake || 0, 4); api.FX.dust(v.x, v.y, 12); if (B.T.crack) B.T.crack(v.x, v.y);
       if (tier >= 3) for (const q of api.enemies(u)) if (q !== v && api.dist(q, v) < 30 && !api.flying(q)) api.stun(q, 0.6); };
     if (v.big || v.heavy || (v.card && v.card.boss)) { u.swing = 0.3; slam(); return; }
     const hold = { t: 0, T: 2.2, n: 0 }, BEAT = 0.55; // (it squeezes four times, once a beat, and that is when it hurts. It used to hurt anew with every picture, sixty times a second: a buzzing clank on anyone in armour, sparks and flinching all the while. User, 26 Dec: "when a kraken grabs something there is an aggressive vibrating sound and visual match")
@@ -592,13 +592,13 @@
     tick(B, (dt) => { hold.t += dt; if (!u.alive || !v.alive || v.gone || v.held || v.team === u.team || api.gap(u, v) > reach + v.rad + 40) { if (v.coiled === u) v.coiled = null; if (u._act && u._act.v === 'kr_coil') u._act = null; hold.t = hold.T; /* (cut, dead, or its prey is out of its reach: swallowed, carried off, on its side now) */ if (v.alive) v.stun = Math.min(v.stun, 0.2); return false; }
       v.grounded = Math.max(v.grounded || 0, 0.12); if (v.z > 0) { v.z = Math.max(0, v.z - dt * 90); v.vz = Math.min(0, v.vz || 0); } v.vx = v.vy = 0; // (wound up tight, it is held down on the planks)
       v.stun = Math.max(v.stun, 0.15);
-      if (hold.n < Math.floor(hold.t / BEAT + 1e-6)) { hold.n++; api.damage(u, v, u.atk * (tier >= 2 ? 1.25 : 1.0) * BEAT, { knock: 0, dot: true }); api.S.play('creak', { pitch: -3 + hold.n, vol: 0.5 }); if (v.alive) api.FX.blood(v.x, v.y, v.spr.h * 0.5, 3, 0, v); if (!v.alive) return true; }
+      if (hold.n < Math.floor(hold.t / BEAT + 1e-6)) { hold.n++; api.damage(u, v, u.atk * (u.ap || 1) * (tier >= 2 ? 1.25 : 1.0) * BEAT, { knock: 0, dot: true }); api.S.play('creak', { pitch: -3 + hold.n, vol: 0.5 }); if (v.alive) api.FX.blood(v.x, v.y, v.spr.h * 0.5, 3, 0, v); if (!v.alive) return true; }
       if (hold.t >= hold.T) { v.coiled = null; slam(); return false; } return true; });
   };
 
   // scalding steam: the dragon turtle breathes a long cone of steam
   G.ABILITIES.steam_breath = (api, u, t, tier) => {
-    const B = api.B, len = tier >= 2 ? 100 : 82, half = 0.46, dps = u.atk * (tier >= 2 ? 1.22 : 1.04); if (!t) return;
+    const B = api.B, len = tier >= 2 ? 100 : 82, half = 0.46, dps = u.atk * (u.ap || 1) * (tier >= 2 ? 1.22 : 1.04); if (!t) return;
     u.face = Math.sign(t.x - u.x) || u.face; const ang = Math.atan2((t.y - u.y) * 1.6, t.x - u.x), hit = new Set(), IN = 0.24, OUT = 1.24; let tick = 0;
     api.channel(u, 1.3, (a, uu, dt, el) => {
       uu.swing = Math.max(uu.swing, 0.12); uu._stm = B.time; uu._stE = el; if (el < IN || el > OUT) return; // (its head goes back and its jaws open first: js/eight/oddities.js)

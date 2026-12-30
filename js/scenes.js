@@ -241,7 +241,8 @@ G.BattleScene = (kind, col = 0, keep = null) => {
     res = { won, lines: [], total: 0, shown: 0, t: 0, tame: null, draw: !won && !!B.draw }; // draw: both armies fell together
     // greed: you lost while holding fieldable units back with team size to spare for them (the loss quips call it out)
     if (!won && kind !== 'tutorial') { const left = RN.teamMax() - cost(), idle = s.hand.filter((cd) => cd.kind !== 'spell' && G.UNITS[cd.id] && (!RN.fieldable || RN.fieldable(cd)) && !placed.some((p) => p.card === cd) && RN.costIn(cd) <= left);
-      if (idle.length) { res.greed = idle.map((cd) => G.unitName(G.UNITS[cd.id], cd.tier)); G.lastGreed = res.greed; } else G.lastGreed = null; }
+      if (idle.length) { res.greed = idle.map((cd) => G.unitName(G.UNITS[cd.id], cd.tier)); G.lastGreed = res.greed; } else G.lastGreed = null;
+      const kept = s.spells.filter((sp) => !used.has(sp.uid) && G.SPELLS[sp.id] && !(B && B._echo === sp.uid)); /* (and spells you never cast) */ if (kept.length) { res.hoard = kept.map((sp) => G.SPELLS[sp.id].name); G.lastHoard = res.hoard; } else G.lastHoard = null; }
     if (!fake) s.stats.kills += B.units.filter((u) => u.team === 1 && !u.alive).length;
     if (G.runTally && kind !== 'tutorial' && !fake) G.runTally(B, won, kind); // run-long damage / tanking per card (the MVP), our losses (js/runend.js)
     if (ORC) ORC.onFinish(won);
@@ -260,7 +261,7 @@ G.BattleScene = (kind, col = 0, keep = null) => {
   function mark() {
     if (kind === 'tutorial' && !res) return null; if (!res || (ORC && ORC.fake())) return { k: 'fight', kind, col };
     const by = (team) => { const m = new Map(); for (const u of B.units) if (u.alive && u.team === team && u.card && !u.summoned && !u.gone) { const e = m.get(u.card.uid) || { card: u.card, x: 0, y: 0, n: 0 }; e.x += u.x; e.y += u.y; e.n++; m.set(u.card.uid, e); } return [...m.values()].map((e) => ({ card: e.card, x: e.x / e.n / FW, y: e.y / e.n / FH, n: e.n })); };
-    const { won, lines, total, tame, draw, greed, quip } = res; return { k: 'result', kind, col, st: { res: { won, lines, total, tame, draw, greed, quip }, ours: by(0), foes: by(1) } };
+    const { won, lines, total, tame, draw, greed, hoard, quip } = res; return { k: 'result', kind, col, st: { res: { won, lines, total, tame, draw, greed, hoard, quip }, ours: by(0), foes: by(1) } };
   }
   let left = false; // (one tap: a second one while the screen fades must not take the beast twice)
   function cont() {
@@ -437,7 +438,7 @@ G.BattleScene = (kind, col = 0, keep = null) => {
     portraits.set(k, cv); return cv;
   }
   // on the result screen the panel takes the room right of the result box (which slides left to make that room)
-  function statsPW() { return res && !view ? Math.max(170, Math.min(250, G.W - 360 - 22)) : Math.min(250, Math.round(G.W * 0.42)); } // (a function: this part of the scene sits after its return, so consts here never initialise)
+  function statsPW() { return res && !view ? Math.max(170, Math.min(268, G.W - 360 - 22)) : Math.min(268, Math.round(G.W * 0.42)); } // (a function: this part of the scene sits after its return, so consts here never initialise)
   function drawStats(c, t) {
     const fdt = Math.min(0.1, Math.max(0, G.time - (ST.lt == null ? G.time : ST.lt))); ST.lt = G.time;
     ST.slide += ((ST.open ? 1 : 0) - ST.slide) * Math.min(1, fdt * 14);
@@ -449,30 +450,31 @@ G.BattleScene = (kind, col = 0, keep = null) => {
       for (let i = 0; i < 3; i++) { const h2 = [5, 9, 7][i]; c.fillStyle = '#140c10'; c.fillRect(bx + 6 + i * 4, by + 14 - h2, 4, h2 + 1); c.fillStyle = ['#ff8a4a', '#7dff8a', '#7ab0ff'][i]; c.fillRect(bx + 6 + i * 4, by + 14 - h2, 3, h2); }
       G.btnTxt(c, ST.open ? 'Hide' : 'Stats', bx + 20 + (bw - 24) / 2, by + bh / 2, '#fff', 10, 40); }
     if (ST.slide < 0.02) return;
-    G.panel(c, px, y0, PW + 6, y1 - y0, '#1c1422', '#0c080e', '#c9a050');
+    // (everything stands clear of the frame, which is whole on all four sides: user, 30 Dec: "In battle stats, lets move the text at the top ... We can move everything down because of the room. ... Just ensure nothing is touching the UI box and it looks good")
+    G.panel(c, px, y0, PW - 3, y1 - y0, '#1c1422', '#0c080e', '#c9a050');
     G.hit(px, y0, PW + 6, y1 - y0, { click: () => {} }); // taps on the panel don't fall through to the field
-    const X = px + 8, W = PW - 12;
-    G.txt(c, 'BATTLE STATS', X, y0 + 11, '#ffd23a', 11, 'left', true, true);
-    /* (both as wide as the longer word needs, so that both stand in letters of one size: user, 28 Dec) */ G.button(c, 'Yours', X + W - 110, y0 + 3, 54, 16, ST.team === 0 ? '#3d6bbf' : '#3a3040', () => { ST.team = 0; ST.at = -9; }, { size: 9 });
-    G.button(c, 'Enemy', X + W - 54, y0 + 3, 54, 16, ST.team === 1 ? '#bf3d3d' : '#3a3040', () => { ST.team = 1; ST.at = -9; }, { size: 9 });
+    const X = px + 14, W = PW - 3 - 28, T0 = y0 + 9; // (T0: where the first row begins)
+    G.txt(c, 'BATTLE STATS', X, T0 + 8.5, '#ffd23a', 11, 'left', true, true);
+    /* (both as wide as the longer word needs, so that both stand in letters of one size: user, 28 Dec) */ G.button(c, 'Yours', X + W - 123, T0, 60, 17, ST.team === 0 ? '#3d6bbf' : '#3a3040', () => { ST.team = 0; ST.at = -9; }, { size: 9 });
+    G.button(c, 'Enemy', X + W - 60, T0, 60, 17, ST.team === 1 ? '#bf3d3d' : '#3a3040', () => { ST.team = 1; ST.at = -9; }, { size: 9 });
     const TABS = [['dmg', 'Damage', '#ff8a4a'], ['heal', 'Healing', '#7dff8a'], ['tank', 'Tanked', '#7ab0ff']], bw = (W - 8) / 3;
-    TABS.forEach(([k, lbl, col], i) => G.button(c, lbl, X + i * (bw + 4), y0 + 22, bw, 18, ST.tab === k ? '#6a5a2a' : '#3a3040', () => { ST.tab = k; ST.at = -9; }, { size: 10 }));
+    TABS.forEach(([k, lbl, col], i) => G.button(c, lbl, X + i * (bw + 4), T0 + 22, bw, 18, ST.tab === k ? '#6a5a2a' : '#3a3040', () => { ST.tab = k; ST.at = -9; }, { size: 10 }));
     const col = TABS.find((q) => q[0] === ST.tab)[2];
     if (!ST.rows || G.time - ST.at > 0.25) { // refreshed a few times a second
       ST.at = G.time;
       ST.rows = (B.statRows ? B.statRows() : []).filter((r) => r.team === ST.team && (!r.spell || r.dmg + r.heal + r.tank > 0)).sort((a, b) => b[ST.tab] - a[ST.tab] || (a.summoned - b.summoned));
     }
     const rows = ST.rows, total = rows.reduce((a, r) => a + r[ST.tab], 0), top = Math.max(1, ...rows.map((r) => r[ST.tab]));
-    G.txt(c, ST.tab === 'tank' ? 'Raw damage taken, before armor' : ST.tab === 'heal' ? 'Health restored' : 'Health removed from enemies', X, y0 + 49, '#a098b0', 9);
-    G.txt(c, `Total ${Math.round(total)}`, X + W, y0 + 49, '#fff', 10, 'right', true);
+    G.txt(c, ST.tab === 'tank' ? 'Raw damage taken, before armor' : ST.tab === 'heal' ? 'Health restored' : 'Health removed from enemies', X, T0 + 50, '#a098b0', 9);
+    G.txt(c, `Total ${Math.round(total)}`, X + W, T0 + 50, '#fff', 10, 'right', true);
     // damage in the colours of its kinds, one after the other in the bar; what they mean stands at the foot of the panel (user, 29 Dec: "Make it so the stats screen shows damage type by color, so fire damage is orange, physical is grey, etc. Blended damage can be seen this way as well")
     const KN = { phys: ['Physical', '#b0aeb8'], fire: ['Fire', '#ff8a2a'], frost: ['Frost', '#8adcff'], lightning: ['Lightning', '#ffe64a'], poison: ['Poison', '#5fd05a'], acid: ['Acid', '#c6e03a'], holy: ['Holy', '#fff4c0'], magic: ['Magic', '#b980ff'] }, KO = Object.keys(KN), sum = {};
-    if (ST.tab !== 'heal') for (const r of rows) for (const k in r.by[ST.tab]) sum[k] = (sum[k] || 0) + r.by[ST.tab][k]; const seen = KO.filter((k) => Math.round(sum[k] || 0) > 0).sort((a, b) => sum[b] - sum[a]), LEG = [[]]; { const z = 9; c.font = `700 ${z}px ${G.FONT}`; let x = 0; for (const k of seen) { const w = c.measureText(KN[k][0]).width + 17; if (x + w > W + 6 && x) { LEG.push([]); x = 0; } LEG[LEG.length - 1].push([k, x, z]); x += w; } }
-    const legH = seen.length ? LEG.length * 11 + 2 : 0; LEG.forEach((L, j) => { for (const [k, x, z] of L) { const yy = y1 - 5 - legH + j * 11 + 6; c.fillStyle = '#140c10'; c.fillRect(X + x, yy - 4, 8, 8); c.fillStyle = KN[k][1]; c.fillRect(X + x + 1, yy - 3, 6, 6); G.txt(c, KN[k][0], X + x + 11, yy, '#d8d0e4', z, 'left', true); } });
-    const RH = 19, ry0 = y0 + 58, fit = Math.max(1, Math.floor((y1 - 6 - legH - ry0) / RH)), shown = rows.slice(0, rows.length > fit ? fit - 1 : fit);
+    if (ST.tab !== 'heal') for (const r of rows) for (const k in r.by[ST.tab]) sum[k] = (sum[k] || 0) + r.by[ST.tab][k]; const seen = KO.filter((k) => Math.round(sum[k] || 0) > 0).sort((a, b) => sum[b] - sum[a]), LEG = [[]]; { const z = 9; c.font = `700 ${z}px ${G.FONT}`; let x = 0; for (const k of seen) { const w = c.measureText(KN[k][0]).width + 17; if (x + w > W + 9 && x) { LEG.push([]); x = 0; } LEG[LEG.length - 1].push([k, x, z]); x += w; } }
+    const legH = seen.length ? LEG.length * 12 + 4 : 0, y2 = y1 - 11; if (seen.length) { c.fillStyle = 'rgba(216,204,224,0.16)'; c.fillRect(X, y2 - legH, W, 1); } /* (y2: the foot of what is in it; a fine line above the colours) */ LEG.forEach((L, j) => { for (const [k, x, z] of L) { const yy = y2 - legH + 4 + j * 12 + 6; c.fillStyle = '#140c10'; c.fillRect(X + x, yy - 4, 8, 8); c.fillStyle = KN[k][1]; c.fillRect(X + x + 1, yy - 3, 6, 6); G.txt(c, KN[k][0], X + x + 11, yy, '#d8d0e4', z, 'left', true); } });
+    const RH = 19, ry0 = T0 + 60, room = y2 - legH - 2 - ry0, fit = Math.max(1, Math.floor(room / RH)), shown = rows.slice(0, rows.length > fit && room - fit * RH < 11 ? fit - 1 : fit); // (11: the line that says how many more there are)
     shown.forEach((r, i) => {
       const ry = ry0 + i * RH, v = r[ST.tab];
-      c.fillStyle = i % 2 ? 'rgba(255,255,255,0.03)' : 'rgba(255,255,255,0.06)'; c.fillRect(X - 2, ry - 1, W + 4, RH - 1);
+      c.fillStyle = i % 2 ? 'rgba(255,255,255,0.03)' : 'rgba(255,255,255,0.06)'; c.fillRect(X - 3, ry - 1, W + 6, RH - 1);
       if (r.spell) { if (G.icons.scroll) c.drawImage(G.icons.scroll, X, ry, 16, 16); }
       else { const pc = portrait(r.id, r.tier); c.fillStyle = '#140c10'; c.fillRect(X, ry, 16, 16); if (pc) c.drawImage(pc, X, ry, 16, 16); }
       const d = r.spell ? null : G.UNITS[r.id], nm = r.spell ? 'Spells' : (G.unitName ? G.unitName(d, r.tier) : d.name);
@@ -533,7 +535,7 @@ G.BattleScene = (kind, col = 0, keep = null) => {
     // laid out from the top: the money lines, their total, the taming line, a quip; the box grows so none of them ever meet
     // (its sentences all in one size, js/pixfont.js G.bodyPx: the quip and the taming line take two lines if they need them)
     const soft = kind === 'tame' || kind === 'mimic' || kind === 'ambush' || !!SEAK, B = G.bodyPx('body', 12), w = Math.min(G.W - 8, Math.round(360 * Math.max(1, Math.min(1.17, B / 12))));
-    if (G.quip && !res.quip) res.quip = res.won ? G.quip('win') : res.greed && G.greedQuip ? G.greedQuip(res.greed) : res.draw && !soft ? G.DRAW_LINE : G.quip(soft ? 'soft' : 'loss'); // (a draw has its own line: you won the fight and lost the war)
+    if (G.quip && !res.quip) res.quip = res.won ? G.quip('win') : res.greed || res.hoard ? G.heldQuip(res.greed, res.hoard) : res.draw && !soft ? G.DRAW_LINE : G.quip(soft ? 'soft' : 'loss'); // (a draw has its own line: you won the fight and lost the war)
     const qf = res.quip ? G.proseFit(c, `"${res.quip}"`, w - 40, { lines: 2 }) : { h: 0, lh: 0, L: [], z: B }, quipAt = (yy) => G.prose(c, '', x + w / 2, yy, 0, { fit: qf, align: 'center', col: '#ffcf8a' });
     const tl = !res.tame ? '' : res.tame.ok ? `Tamed! ${G.unitName ? G.unitName(G.UNITS[res.tame.card.id], res.tame.card.tier || 1) : G.UNITS[res.tame.card.id].name} (${G.RAR[G.UNITS[res.tame.card.id].rarity].name}, Tier ${res.tame.card.tier || 1}) ${RN.canAdd(res.tame.card) === 'ok' ? 'joins your army' : RN.canAdd(res.tame.card) === 'merge' ? 'joins the one you have' : 'is yours: make room next'}` : `It broke free and fled (${Math.round(res.tame.chance * 100)}% chance)`, tf = tl ? G.proseFit(c, tl, w - 40, { was: 12, lines: 2 }) : { h: 0 };
     const lostSub = res.won ? '' : res.draw ? (soft ? 'Both sides fell together. No reward, but your camp stands.' : 'Both armies fell together. The run is over.') : SEAK ? G.Sea.kinds[SEAK].lostSub : soft ? 'No reward this time, but your camp stands.' : 'Your camp has fallen. The run is over.', sf = res.won ? { h: 0 } : G.proseFit(c, lostSub, w - 40, { was: 12, lines: 2 });
@@ -1075,7 +1077,7 @@ G.ShopScene = (opts = {}) => {
   const deny = (m, cat) => { G.toast(m, '#ff7a7a'); G.Sfx.play('deny'); if (cat) say(cat); };
   // you sold your last unit that fits the team (allowed only while a fitting unit here is affordable: RN.canLose): until you
   // buy one, everything else waits (leaving, rerolling, other wares), so you never walk out with nobody to field
-  const keepOne = () => { if (s.hand.some((cd) => RN.fieldable(cd))) return false; deny(`Buy a unit that fits your team (${RN.teamMax()}) first`); return true; };
+  const keepOne = () => { if (s.hand.some((cd) => (s.shop && s.shop.owes ? RN.fitsTeam(cd) : RN.fieldable(cd)))) return false; deny(`Buy a unit that fits your team (${RN.teamMax()}) first`); return true; };
   const buyCard = (slot) => {
     if (s.money < slot.price) return deny('Not enough gold', 'broke');
     if (!(slot.card && slot.card.kind !== 'spell' && RN.fieldable(slot.card)) && keepOne()) return;
@@ -1210,8 +1212,8 @@ G.ShopScene = (opts = {}) => {
           const pr = a < 1 ? T.old.price : sl.price; if (pr != null && !(a < 1 && T.old.sold)) ART.priceTag(c, x, plateY(y), cw, pr, s.money >= pr, y + ch); return; }
         if (sl.sold) { soldOut(x, y); return; }
         const on = pick === sl, nm = nameOf(sl.card), pk = () => { pick = sl; G.Sfx.play('cardSelect'); picked(sl.price, nm); };
-        // EVOLVES (or why it can't be bought) rides on the card itself, at the foot of its art, inside the frame (js/cards.js)
-        const stt = RN.canAdd(sl.card), label = stt === 'merge' ? 'EVOLVES' : on && stt !== 'ok' ? stt : null, labelCol = stt === 'merge' ? '#7dff8a' : '#ff9a8a';
+        // EVOLVES rides on the card itself, at the foot of its art, inside the frame (js/cards.js)
+        const stt = RN.canAdd(sl.card), label = stt === 'merge' ? 'EVOLVES' : null, labelCol = '#7dff8a'; // (why it can't be bought is said when you try to: the words didn't fit a card. User, 29 and 30 Dec: "Mythics are unique doesn't have to appear on the card", "Remove the 'slots are full' text from cards themselves")
         shadow(x, y);
         G.drawCardFx(c, sl.card, x, y, cw, ch, { time: t, sel: on, key: sl, liftPx: 8, label, labelCol });
         G.hit(x, y, cw, ch, { info: sl.card, click: toggle(on, pk) });

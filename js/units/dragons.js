@@ -1943,7 +1943,7 @@
             u.swing = 0.2; const a = Math.atan2(tgt.y - u.y, tgt.x - u.x), mx = u.x + u.face * u.rad * 1.1;
             for (let i = 0; i < 2; i++) api.FX.flame(mx, u.y, 10, a + (api.R() - 0.5) * 0.6, 50);
             if ((tk -= dt2) > 0) return; tk = 0.15;
-            for (const v of inCone(api, u, mx, u.y, a, 50, 0.45)) { api.damage(u, v, u.atk * u.ap * 0.3, { fire: true, type: 'fire' }); if (v.alive) stat(api, v, 'burn', 2.5, u.atk * 0.1, u); }
+            for (const v of inCone(api, u, mx, u.y, a, 50, 0.45)) { api.damage(u, v, u.atk * u.ap * 0.3, { fire: true, type: 'fire' }); if (v.alive) stat(api, v, 'burn', 2.5, u.atk * u.ap * 0.1, u); }
           }); if (G.Moves) G.Moves.act(u, 'dk_fire', 0.8, { loop: [0.5, 0.65, 0.28], hit: 0.05, out: 0.3 });
         } else if (u.channel) u.channel.t = 0;
       }
@@ -1960,7 +1960,7 @@
       const m = mouth(u, u.spr.atk[1]), a = api.fwdAng ? api.fwdAng(u, m.x, u.y, tgt.x, tgt.y, 1.0) : Math.atan2(tgt.y - u.y, tgt.x - m.x); // (never back over its shoulder at a foe pressed against it)
       const vm = (G.mouthOf && G.mouthOf(u, api.B, 0, a)) || m; for (let i = 0; i < 2; i++) api.FX.flame(vm.x, u.y, vm.z, a + (api.R() - 0.5) * 0.7, len);
       if ((tk -= dt) > 0) return; tk = 0.15;
-      for (const v of inCone(api, u, m.x - Math.cos(a) * 10, u.y - Math.sin(a) * 10, a, len + 10, 0.42)) { api.damage(u, v, u.atk * u.ap * 0.35, { fire: true, type: 'fire' }); if (v.alive) stat(api, v, 'burn', 2.5, u.atk * 0.1, u); }
+      for (const v of inCone(api, u, m.x - Math.cos(a) * 10, u.y - Math.sin(a) * 10, a, len + 10, 0.42)) { api.damage(u, v, u.atk * u.ap * 0.35, { fire: true, type: 'fire' }); if (v.alive) stat(api, v, 'burn', 2.5, u.atk * u.ap * 0.1, u); }
       if (tier >= 3) api.T.ignite(m.x + Math.cos(a) * len * 0.7, u.y + Math.sin(a) * len * 0.7, 6, 0.8);
       if (tier >= 3 && el > 1.05 && !u._fury) { u._fury = 1; api.buff(u, 'aspd', 1.4, 4); api.label(u, 'Fury'); }
     });
@@ -1973,7 +1973,7 @@
     for (let i = 0; i < n && foes.length; i++) {
       const v = i === 0 && t && t.alive ? t : pick(api, foes);
       api.shoot(u, v, { kind: 'rock', dmg: u.atk * u.ap * 1.1, speed: 190 + i * 15, arc: 10 + i * 3,
-        onHit: tier >= 3 ? (api, h) => stat(api, h, 'burn', 2, u.atk * 0.3, u) : null });
+        onHit: tier >= 3 ? (api, h) => stat(api, h, 'burn', 2, u.atk * u.ap * 0.3, u) : null });
     }
   };
 

@@ -1031,7 +1031,7 @@
     if (!t || !t.alive) return; act(u, 'ud_zfeast', 0.95, { hit: 0.1 });
     const d = dmg(api, u, t, u.atk * (tier >= 3 ? 3 : 2) * (u.ap || 1), { knock: 10 });
     api.heal(u, d * (tier >= 3 ? 1 : 0.6));
-    if (tier >= 2) st(api, t, 'poison', 3, u.atk * 0.5, u);
+    if (tier >= 2) st(api, t, 'poison', 3, u.atk * 0.5 * (u.ap || 1), u);
     api.FX.blood(t.x, t.y, t.spr.h * 0.5, 8, Math.sign(t.x - u.x) || 1, t); api.S.play('splat');
   };
   AB.u_reassemble = (api, u, t, tier) => { act(u, 'ud_smend', 1, { hit: 0.13 });
@@ -1044,11 +1044,11 @@
     const pool = api.enemies(u).filter((v) => !(v.invis > 0));
     const targets = tier >= 3 ? pool.sort(() => api.R() - 0.5).slice(0, 3) : [t];
     for (const v of targets) if (v && v.alive) api.shoot(u, v, { kind: 'arrow', dmg: u.atk * (tier >= 2 ? 3 : 2.5) * (u.ap || 1), speed: 270, type: 'poison', crit: 1,
-      onHit: (a2, tg) => st(a2, tg, 'poison', tier >= 2 ? 5 : 3, u.atk * 0.6, u) });
+      onHit: (a2, tg) => st(a2, tg, 'poison', tier >= 2 ? 5 : 3, u.atk * 0.6 * (u.ap || 1), u) });
   };
   AB.u_miasma = (api, u, t, tier) => { act(u, 'ud_pmiasma', 0.95, { hit: 0 });
     const r = tier >= 2 ? 54 : 42, dur = tier >= 2 ? 5 : 4;
-    for (const v of near(api, u, api.enemies(u), r)) { st(api, v, 'poison', dur, u.atk * (tier >= 2 ? 0.7 : 0.55) * (u.ap || 1), u); dmg(api, u, v, u.atk * 0.6, { type: 'poison', pierce: true }); }
+    for (const v of near(api, u, api.enemies(u), r)) { st(api, v, 'poison', dur, u.atk * (tier >= 2 ? 0.7 : 0.55) * (u.ap || 1), u); dmg(api, u, v, u.atk * 0.6 * (u.ap || 1), { type: 'poison', pierce: true }); }
     if (tier >= 3) for (const v of near(api, u, api.allies(u), r)) if (v.def.race === 'Undead') api.mend(u, v, 0.15);
     api.FX.ring(u.x, u.y, r, '#7aff5a'); for (let i = 0; i < 6; i++) api.FX.smoke(u.x + (api.R() - 0.5) * r, u.y + (api.R() - 0.5) * r * 0.5);
     parts(api, 18, u.x, u.y, '#7aff5a', 0, 0, r * 1.6); api.S.play('sizzle');
@@ -1065,7 +1065,7 @@
     if (!t || !t.alive || api.flying(t)) return; act(u, 'ud_mcharge', 0.95, { hit: 0.13 });
     u.vx = (t.x - u.x) * 2.4; u.vy = (t.y - u.y) * 2.4; u.z = Math.max(u.z || 0, 1); u.vz = 70;
     dmg(api, u, t, u.atk * (tier >= 3 ? 3 : tier >= 2 ? 2.5 : 2) * (u.ap || 1), { knock: 80 });
-    for (const v of near(api, t, api.enemies(u), 18)) if (v !== t) dmg(api, u, v, u.atk * 0.8, { knock: 60 });
+    for (const v of near(api, t, api.enemies(u), 18)) if (v !== t) dmg(api, u, v, u.atk * 0.8 * (u.ap || 1), { knock: 60 });
     if (tier >= 3 && t.alive && !t.stunImm) { stun(t, 1); api.text(t.x, head(t) - 8, 'STUNNED', '#ffd23a', 0.9); }
     api.FX.dust(u.x, u.y, 14); if (api.B) api.B.shake = Math.max(api.B.shake || 0, 4); api.S.play('roar');
   };
@@ -1129,7 +1129,7 @@
       tick -= dt; if (tick > 0) return; tick = 0.15;
       const fk = G.breathFocus ? G.breathFocus(me, me.tier || 1) : 1; // the foe it is after takes the heart of the flame (DRAGON-BREATH, balance.js)
       for (const v of a2.enemies(me)) { const a = Math.atan2(v.y - oy, v.x - ox), d = Math.hypot(v.x - ox, v.y - oy);
-        if (d < len + bk + v.rad && Math.abs(((a - ang + 9.42) % 6.283) - 3.14) < wide + Math.atan2(v.rad, Math.max(4, d))) { const nk = [0.64, 1, 1.5][Math.min(3, Math.max(1, me.tier || 1)) - 1]; dmg(a2, me, v, me.atk * 0.22 * (me.ap || 1) * nk * (v === tg ? fk : 1), { type: 'poison', pierce: true }); st(a2, v, 'poison', 3, me.atk * 0.15 * nk, me); } } // (nk: provisional per-tier factor for the strafing breath, DRAGON-FLIGHT; see BALANCE_NOTES.md)
+        if (d < len + bk + v.rad && Math.abs(((a - ang + 9.42) % 6.283) - 3.14) < wide + Math.atan2(v.rad, Math.max(4, d))) { const nk = [0.64, 1, 1.5][Math.min(3, Math.max(1, me.tier || 1)) - 1]; dmg(a2, me, v, me.atk * 0.22 * (me.ap || 1) * nk * (v === tg ? fk : 1), { type: 'poison', pierce: true }); st(a2, v, 'poison', 3, me.atk * 0.15 * (me.ap || 1) * nk, me); } } // (nk: provisional per-tier factor for the strafing breath, DRAGON-FLIGHT; see BALANCE_NOTES.md)
     });
   };
 

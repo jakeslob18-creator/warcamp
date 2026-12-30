@@ -1635,6 +1635,21 @@ A place just taken is greyed out under its flag on the map, a beaten boss too. G
 - With a mouse, the plus on the details of a shapeshifter or a rider can be reached and clicked while you hover over the card: it shows the stats of its other form, and the plus goes back. On a phone the plus is easier to hit with a finger.
 - Spectre: its Banshee Wail now also strikes its target and everyone beside it (seven wails in ten used to hit nobody). A little less health and attack in return: its duels stay even, and it holds its own in armies.
 
+## v0.9.218
+- Tank and Assassin have three levels with 2, 3 and 4 units. Four Tanks also take 20% less damage below half health; four Assassins follow every kill with another backstab.
+- The plus on a shapeshifter's or rider's details now shows its other form with everything your team's bonuses and relics give it.
+- Ability damage checked for every unit: poison, burning and acid from abilities and bites now grow with attack bonuses, too, and riders and shapeshifters keep a blessing when they change form.
+- The Facetaker is less of a threat to teams with a mythic (its copy of one has 65% of its own strength), and a crowned Dragon Hermit no longer more than doubles as a dragon.
+- If the only unit you have is too large for your team, you can play it anyway: it fills the team.
+- A Tier 3 Coinheart Golem is paid in full: the limit for one fight is $23, $25 and $27 by world.
+- Spectre: one purple for its whole face, no pale patch with a hard edge.
+- Cards in the shop no longer say why they can't be bought; you are told when you try.
+- Battle stats: title, buttons, numbers and the colour key stand clear of the frame, with a little more width for the bars.
+- Menu: always the same layout, Resume beside Encyclopedia and Main Menu under them, and no buttons touching each other.
+- Plague Bearer and Necromancer: two eyes, from every side.
+- New icon without the gold border. (An installed app may keep the old one until the phone refreshes it.)
+- Lose with a spell you never cast, and you will hear about it.
+
 ## Next up / ideas
 - More spells and relics, and more map events
 - Real boss fights for each stage and the demon lord

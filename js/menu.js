@@ -42,6 +42,7 @@
   // (y: the middle of the first row; step: from one row to the next, as the panel has room. -> the middle of the last one)
   const ROWS = G.TOUCH || (window.matchMedia && matchMedia('(pointer: coarse)').matches) ? 8 : 7, eyesH = () => (G.CBC && G.eyesShow ? 36 : 0); // (eyesH: room for what a colorblind mode does, shown under its row while one is on)
   function settingsRows(c, PX, y, PW, step) {
+    const bh = Math.max(18, Math.min(24, step - 5)); // (the buttons: never so tall that one row's touch the next)
     const M = G.Music, sx = PX + 142, sw = PW - 142 - 56;
     G.txt(c, 'Music', PX + 46, y, '#f0e4c8', 12, 'left', true);
     muteBtn(c, PX + 16, y - 10, 'music', !(M && M.muted), () => M && M.toggle());
@@ -57,34 +58,34 @@
     y += step;
     G.txt(c, 'Fullscreen', PX + 46, y, '#f0e4c8', 12, 'left', true);
     const fs = G.isFullscreen();
-    G.button(c, fs ? 'On' : 'Off', sx, y - 12, 64, 24, fs ? '#3d8b4a' : '#5a4a6a', G.toggleFullscreen, { size: 11 });
+    G.button(c, fs ? 'On' : 'Off', sx, y - bh / 2, 64, bh, fs ? '#3d8b4a' : '#5a4a6a', G.toggleFullscreen, { size: 11 });
     if (G.standalone) G.txt(c, 'Installed app', sx + 74, y, '#9a90a8', 10, 'left');
     y += step;
     G.txt(c, 'Auto fullscreen', PX + 46, y, '#f0e4c8', 12, 'left', true);
     const af = G.autoFullscreen ? G.autoFullscreen() : false;
-    G.button(c, af ? 'On' : 'Off', sx, y - 12, 64, 24, af ? '#3d8b4a' : '#5a4a6a', () => G.autoFullscreen && G.autoFullscreen(!af), { size: 11 });
-    if (G.phoneBar && G.phoneBar()) { const kb = G.keepBar(); G.button(c, kb ? 'Buttons stay' : 'Buttons hide', sx + 70, y - 12, 80, 24, kb ? '#3d8b4a' : '#5a4a6a', () => { G.keepBar(!kb); G.Sfx.play('cardHover'); if (G.isFullscreen()) G.toast(kb ? 'Hidden from the next full screen on' : 'Kept from the next full screen on', '#cfe4ff'); }, { size: 9.5 }); } /* (the bar with back, home and recent apps, while the game fills the screen: js/core.js) */
+    G.button(c, af ? 'On' : 'Off', sx, y - bh / 2, 64, bh, af ? '#3d8b4a' : '#5a4a6a', () => G.autoFullscreen && G.autoFullscreen(!af), { size: 11 });
+    if (G.phoneBar && G.phoneBar()) { const kb = G.keepBar(); G.button(c, kb ? 'Buttons stay' : 'Buttons hide', sx + 70, y - bh / 2, 80, bh, kb ? '#3d8b4a' : '#5a4a6a', () => { G.keepBar(!kb); G.Sfx.play('cardHover'); if (G.isFullscreen()) G.toast(kb ? 'Hidden from the next full screen on' : 'Kept from the next full screen on', '#cfe4ff'); }, { size: 9.5 }); } /* (the bar with back, home and recent apps, while the game fills the screen: js/core.js) */
     else G.txt(c, 'phones only', sx + 74, y, '#9a90a8', 10, 'left');
     y += step; // which card borders to use (js/pixframe.js)
     G.txt(c, 'Card borders', PX + 46, y, '#f0e4c8', 12, 'left', true);
-    G.CARD_FRAMES.forEach(([id, name], i) => G.button(c, name, sx + i * 74, y - 12, 68, 24, G.CARD_FRAME === id ? '#3d8b4a' : '#5a4a6a', () => { G.setCardFrame(id); G.Sfx.play('cardHover'); }, { size: 9.5 }));
+    G.CARD_FRAMES.forEach(([id, name], i) => G.button(c, name, sx + i * 74, y - bh / 2, 68, bh, G.CARD_FRAME === id ? '#3d8b4a' : '#5a4a6a', () => { G.setCardFrame(id); G.Sfx.play('cardHover'); }, { size: 9.5 }));
     y += step; // how much the picture asks of the device (js/core.js)
     G.txt(c, 'Graphics', PX + 46, y, '#f0e4c8', 12, 'left', true);
-    [['auto', 'Auto'], ['full', 'Full'], ['light', 'Light']].forEach(([id, name], i) => G.button(c, name, sx + [0, 49.5, 98][i], y - 12, [48, 47, 54][i], 24, G.GFX === id ? '#3d8b4a' : '#5a4a6a', () => { G.setGfx(id); G.Sfx.play('cardHover'); }, { size: 9.5 }));
+    [['auto', 'Auto'], ['full', 'Full'], ['light', 'Light']].forEach(([id, name], i) => G.button(c, name, sx + [0, 49.5, 98][i], y - bh / 2, [48, 47, 54][i], bh, G.GFX === id ? '#3d8b4a' : '#5a4a6a', () => { G.setGfx(id); G.Sfx.play('cardHover'); }, { size: 9.5 }));
     if (ROWS > 7) { y += step; // phones and tablets: half the pictures a second (js/ui.js resting())
-      G.txt(c, 'Battery saver', PX + 46, y, '#f0e4c8', 12, 'left', true); G.button(c, G.SAVER ? 'On' : 'Off', sx, y - 12, 64, 24, G.SAVER ? '#3d8b4a' : '#5a4a6a', () => { G.setSaver(!G.SAVER); G.Sfx.play('cardHover'); }, { size: 11 }); G.txt(c, 'max 60 fps', sx + 74, y, '#9a90a8', 10, 'left'); }
+      G.txt(c, 'Battery saver', PX + 46, y, '#f0e4c8', 12, 'left', true); G.button(c, G.SAVER ? 'On' : 'Off', sx, y - bh / 2, 64, bh, G.SAVER ? '#3d8b4a' : '#5a4a6a', () => { G.setSaver(!G.SAVER); G.Sfx.play('cardHover'); }, { size: 11 }); G.txt(c, 'max 60 fps', sx + 74, y, '#9a90a8', 10, 'left'); }
     y += step; // colorblind modes (js/colorsafe.js): each tap goes on to the next, and the whole screen shows it at once
     G.txt(c, 'Colorblind', PX + 46, y, '#f0e4c8', 12, 'left', true);
     { const L = G.COLORBLIND, i = Math.max(0, L.findIndex(([id]) => id === G.CB)), go = (d) => { G.setColorblind(L[(i + d + L.length) % L.length][0]); G.Sfx.play('cardHover'); };
-      G.button(c, '‹', sx, y - 12, 18, 24, '#5a4a6a', () => go(-1), { size: 12 }); G.button(c, L[i][1], sx + 20, y - 12, 108, 24, i ? '#3d8b4a' : '#5a4a6a', () => go(1), { size: 9.5 }); G.button(c, '›', sx + 130, y - 12, 18, 24, '#5a4a6a', () => go(1), { size: 12 }); if (eyesH()) { G.eyesShow(c, PX + 16, y + 18, PW - 32); y += eyesH(); } }
+      G.button(c, '‹', sx, y - bh / 2, 18, bh, '#5a4a6a', () => go(-1), { size: 12 }); G.button(c, L[i][1], sx + 20, y - bh / 2, 108, bh, i ? '#3d8b4a' : '#5a4a6a', () => go(1), { size: 9.5 }); G.button(c, '›', sx + 130, y - bh / 2, 18, bh, '#5a4a6a', () => go(1), { size: 12 }); if (eyesH()) { G.eyesShow(c, PX + 16, y + 18, PW - 32); y += eyesH(); } }
     return y;
   }
 
-  function panelFrame(c, PX, PY, PW, PH, title) {
+  function panelFrame(c, PX, PY, PW, PH, title, low) { // (low: its title takes less room)
     G.panel(c, PX, PY, PW, PH, '#2a1d18', '#140c10', '#c9a050');
     G.hit(PX, PY, PW, PH, { click: () => {} });
-    G.txt(c, title, PX + PW / 2, PY + 20, '#ffd23a', 17, 'center', true, true);
-    c.fillStyle = 'rgba(201,160,80,0.45)'; c.fillRect(PX + 20, PY + 36, PW - 40, 1);
+    G.txt(c, title, PX + PW / 2, PY + (low ? 18 : 20), '#ffd23a', 17, 'center', true, true);
+    c.fillStyle = 'rgba(201,160,80,0.45)'; c.fillRect(PX + 20, PY + (low ? 31 : 36), PW - 40, 1);
   }
 
   // ---------- in-run menu ----------
@@ -94,7 +95,9 @@
       back() { if (confirm) confirm = false; else G.overlay = null; },
       draw(c, t) {
         dim(c); G.hit(-400, -400, G.W + 800, G.H + 800, { click: () => (G.overlay = null) });
-        const locked = G.scene && G.scene.noQuit, room = Math.min(G.H - 10, 380) - 58, foot0 = (locked ? 118 : 106) + eyesH(), flat = (room - foot0) / (ROWS - 1) < 25, /* (too little room for all the rows: the three buttons stand side by side) */ foot = foot0 - (flat ? 36 : 0), step = Math.min(34, Math.floor((room - foot) / (ROWS - 1))), PW = confirm ? 360 : 316, PH = confirm ? 172 : 58 + step * (ROWS - 1) + foot, PX = Math.round((G.W - PW) / 2), PY = Math.round((G.H - PH) / 2);
+// always the same: the rows, then Resume beside Encyclopedia and Main Menu under them, all across (user, 30 Dec: "Lets actually just ensure it is always laid out like this"; "lets use a small amount of that space up top to ensure the buttons on the menu don't touch").
+        // The rows share out what room there is; a low screen takes it from the title
+        const locked = G.scene && G.scene.noQuit, tall = Math.min(G.H - 6, 384), foot = 99 + eyesH(), low = (tall - 58 - foot) / (ROWS - 1) < 31, HD = low ? 48 : 58, step = Math.max(20, Math.min(34, Math.floor((tall - HD - foot) / (ROWS - 1)))), PW = confirm ? 360 : 316, PH = confirm ? 172 : HD + step * (ROWS - 1) + foot, PX = Math.round((G.W - PW) / 2), PY = Math.round((G.H - PH) / 2);
         if (confirm) {
           panelFrame(c, PX, PY, PW, PH, 'Return to main menu?');
           G.prose(c, G.scene && G.scene.sandbox ? 'Leave the sandbox? Your setup is not saved.' : 'Your run is kept: Continue brings you right back here. If you close the game itself, a battle in progress starts over.', PX + PW / 2, PY + 56, PW - 40, { align: 'center', h: PH - 100 });
@@ -102,16 +105,13 @@
           G.button(c, 'Cancel', PX + PW - 24 - 128, PY + PH - 40, 128, 28, '#5a4a6a', () => (confirm = false), { size: 13 });
           return;
         }
-        panelFrame(c, PX, PY, PW, PH, 'Menu');
-        const y = settingsRows(c, PX, PY + 58, PW, step) + 19; // (the rows share out all the room the screen has; under them the three buttons, then the panel ends)
+        panelFrame(c, PX, PY, PW, PH, 'Menu', low);
+        const y = settingsRows(c, PX, PY + HD, PW, step) + 17;
         c.fillStyle = 'rgba(201,160,80,0.3)'; c.fillRect(PX + 20, y, PW - 40, 1);
-        if (flat) { const w3 = (PW - 48 - 12) / 3; G.button(c, 'Resume', PX + 24, y + 9, w3, 29, '#3d8b4a', () => (G.overlay = null), { size: 12 }); G.button(c, 'Encyclopedia', PX + 30 + w3, y + 9, w3, 29, '#3d6bff', () => G.Menu.codex(() => (G.overlay = menuOverlay())), { size: 9.5 }); G.button(c, 'Main Menu', PX + 36 + w3 * 2, y + 9, w3, 29, '#9a3a2a', () => (confirm = true), { size: 11, disabled: locked });
-          if (locked) G.txt(c, 'Finish opening this pack first', PX + PW / 2, y + 49, '#ffb070', 10, 'center'); return; }
         const bw = (PW - 48 - 10) / 2;
-        G.button(c, 'Resume', PX + 24, y + 9, bw, 29, '#3d8b4a', () => (G.overlay = null), { size: 13 });
-        G.button(c, 'Encyclopedia', PX + 34 + bw, y + 9, bw, 29, '#3d6bff', () => G.Menu.codex(() => (G.overlay = menuOverlay())), { size: 12 });
-        G.button(c, 'Main Menu', PX + 24, y + 45, PW - 48, 28, '#9a3a2a', () => (confirm = true), { size: 12, disabled: locked });
-        if (locked) G.txt(c, 'Finish opening this pack first', PX + PW / 2, y + 85, '#ffb070', 10, 'center');
+        G.button(c, 'Resume', PX + 24, y + 8, bw, 28, '#3d8b4a', () => (G.overlay = null), { size: 13 });
+        G.button(c, 'Encyclopedia', PX + 34 + bw, y + 8, bw, 28, '#3d6bff', () => G.Menu.codex(() => (G.overlay = menuOverlay())), { size: 12 });
+        G.button(c, locked ? 'Finish opening this pack first' : 'Main Menu', PX + 24, y + 42, PW - 48, 28, '#9a3a2a', () => (confirm = true), { size: locked ? 10 : 12, disabled: locked }); // (why it can't be pressed stands on it)
       },
     };
     return o;

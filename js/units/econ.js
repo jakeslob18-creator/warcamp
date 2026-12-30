@@ -26,7 +26,7 @@
     dividend: [6, 8, 10], //                                           Coin Baron, if he survives
     golemCap: [8, 12, 18], golemEvery: [2, 2, 1], //                    Coinheart Golem: a coin every Nth blow it takes
     perWorld: 1, perWorldBig: 2, //                                     + this per world (0, 1, 2) on the scaled payouts
-    fightCap: [18, 20, 24], //                                          all econ income from one fight, by world
+    fightCap: [23, 25, 27], //                                          all econ income from one fight, by world: what a Tier 3 Coinheart Golem can bring by itself (it was 18, 20, 24, and cut its promised pay. User, 30 Dec: "Ensure purse full amounts are correct across all worlds and tiers")
   };
   const world = () => Math.max(0, Math.min(2, Math.floor(((((G.Run && G.Run.s) || {}).stage) || 0) / 3)));
   const tierOf = (u) => Math.max(1, Math.min(3, u.asT || (u.card && u.card.tier) || u.tier || 1));
