@@ -133,9 +133,11 @@
   // theirs): 1-1 .60, 1-2 .48, 1-3 .43, 2-1 .43, 2-2 .37, 2-3 .29, 3-1 .25, 3-2 .15, the final bosses 0; the waves of one stage within about .05 of each other
   G.BOSS_WAVES = [
     [ // 1-1 Whisperwood
-      W('The Goblin Warband', ['goblin_chieftain', 1], [['goblin_stabbers', 1], ['goblin_slingers', 1], ['wolves', 1]], 1, 0.77), // (.7 until 30 Dec: three goblins are only on the first level of their bonus now) (v0.9.57: a second pack of stabbers; it was nearly a free win)
-      W('Under the Troll Bridge', ['forest_troll', 1], [['wolves', 1], ['wild_boars', 1], ['wolves', 1]], 1, 1.2), // (v0.9.56: one wolf pack less; it beat twice as many as the other three)
-      W('The Glade Wardens', ['elf_druid', 1], [['glade_sentinels', 1], ['elf_scouts', 1]], 1, 0.93), // (v0.9.57: wolves for the bear, one team size less; the four now beat 4-6% of sensible bots each)
+      // (user, 30 Dec: "Average the first boss' difficulty to match the overgrown garden", "Don't change base stats of the bosses, just adjust their team to balance". Teams of simulated runs, no spells, beaten: Warband 98 -> 92 %,
+      // Troll Bridge 85 -> 87, Glade Wardens 94 -> 91, the Garden 89; health left .49 / .47 / .47 / .49)
+      W('The Goblin Warband', ['goblin_chieftain', 1], [['goblin_stabbers', 1], ['goblin_slingers', 1], ['goblin_slingers', 1], ['wolves', 1]], 1, 0.77), // (.7 until 30 Dec: three goblins are only on the first level of their bonus now) (v0.9.57: a second pack of stabbers; it was nearly a free win)
+      W('Under the Troll Bridge', ['forest_troll', 1], [['wild_boars', 1], ['giant_rats', 1], ['giant_rats', 1]], 1, 1.2), // (v0.9.56: one wolf pack less; it beat twice as many as the other three)
+      W('The Glade Wardens', ['elf_druid', 1], [['glade_sentinels', 1], ['wolves', 1], ['wolves', 1]], 1, 0.93), // (v0.9.57: wolves for the bear, one team size less; the four now beat 4-6% of sensible bots each)
       W('The Overgrown Garden', ['flytrap', 1], [['sproutlings', 1], ['gourd_guards', 1], ['thistle_darts', 1]]),
     ],
     [ // 1-2 Frostfang Tundra

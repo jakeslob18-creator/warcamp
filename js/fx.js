@@ -1255,7 +1255,7 @@ G.drawBattle = (ctx, B, time, opts = {}) => { if (B.started && !B.over) G.fightA
     if (u.hawkT > B.time) G.HawkCall.sign(ctx, B, u, top - 3 - crest - pp - rows * 10); // (marked by a ranger's hawk)
   }
   }, 'bars'); G.sure(ctx, () => { ctx.textAlign = 'center';
-  for (const t of B.texts) { ctx.globalAlpha = Math.min(1, t.t * 3); G.txt(ctx, t.s, t.x, t.y, t.c, 7 * t.sz, 'center'); ctx.globalAlpha = 1; } }, 'words');
+  for (const num of [false, true]) for (const t of B.texts) { if (t.num === undefined) t.num = G.isNum(String(t.s)); if (t.num !== num) continue; /* (words first, the numbers over them) */ ctx.globalAlpha = Math.min(1, t.t * 3); if (!(G.hitNum && G.hitNum(ctx, t.s, t.x, t.y, G.sg ? G.sg(t.c) : t.c, 7 * t.sz))) G.txt(ctx, t.s, t.x, t.y, t.c, 7 * t.sz, 'center'); ctx.globalAlpha = 1; } }, 'words');
   ctx.restore();
 
   // one shot in flight

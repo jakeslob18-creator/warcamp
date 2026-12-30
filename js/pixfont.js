@@ -91,6 +91,9 @@
   const isN = (s) => NUM.test(s) && has(s, NUMS[0]);
   G.pixNum = (c, s, x, y, col, size, align, outline) => { if (!has(s, NUMS[0])) return false; const m = c.getTransform(), a = scaleOf(c, m), [px, F] = numFit(s, size, calm(a));
     put(c, label(s, col, outline ? '#140c10' : null, NUMS[F], F ? 's' : 'n'), m, a, x, y + size * 0.02, width(s, NUMS[F]), px, align); return true; };
+  // the numbers that rise from a blow: every one of them in the same bold figures, however many of them it takes; only its size tells one from another (user, 30 Dec: "Ensure damage numbers are always bolded or not, but don't have it be seemingly random. If it is a critical or a
+  // backstab, it can be yellow": in the room of the old font a 9 fitted in the bold cut and a 25 only in the slim one)
+  G.hitNum = (c, s, x, y, col, size) => { if (!isN(s)) return false; const m = c.getTransform(), a = scaleOf(c, m), px = Math.max(1, Math.round(size * calm(a) * 0.098)); put(c, label(s, col, '#140c10', NUMS[0], 'n'), m, a, x, y + size * 0.02, width(s, NUMS[0]), px, 'center'); return true; };
   // Light graphics draw two screen pixels to a unit, and a small letter rounds up to a whole unit there. On a sharper screen it used to round
   // down (two pixels of three): now a letter is at least as large as light graphics make it, so both settings look alike
   const asLight = (px, px2, a) => (a > 2 ? Math.max(px, Math.floor(px2 / 2 * a + 0.25)) : px); // px2: its size at two pixels to a unit

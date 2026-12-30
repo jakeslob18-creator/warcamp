@@ -1706,6 +1706,11 @@ A place just taken is greyed out under its flag on the map, a beaten boss too. G
 - The flag in the opening scene stands beside the road, not on it.
 - The numbers in the shop's team size bar sit in its middle.
 
+## v0.9.227
+- First boss: the four possible armies are about equally hard now, measured by the Overgrown Garden. Only the escorts changed, never the bosses: the Goblin Warband brings a second pack of slingers, the Troll Bridge boars and two packs of rats, the Glade Wardens sentinels and two wolf packs.
+- Damage numbers are always bold, at every zoom and however many digits they have. Only critical hits and backstabs are yellow. The word BACKSTAB! stands above its number now instead of on it, and numbers are drawn over words.
+- Species bonuses evened out again: Undead rise with 25 / 28 / 30 % of their health and hit 4 / 7 % harder on their second and third level (30 / 34 %, 5 / 10 % before). Angels heal 1.4 / 1.8 / 2.4 % a second, with +7 / +16 % health and +5 / +11 % attack on the second and third level. Humans +5 / 8 / 12 armor and 1 % healing on the third. Beasts +10 / +17 % attack on the second and third.
+
 ## Next up / ideas
 - More spells and relics, and more map events
 - Real boss fights for each stage and the demon lord

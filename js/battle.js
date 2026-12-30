@@ -458,7 +458,7 @@ G.Battle = function (cfg) {
     t.hp -= eff; if (!o.blocked) { t.flash = 0.12; t.flinch = 0.1; } t.flinchDir = src ? (Math.sign(t.x - src.x) || -t.face) : -t.face;
     if (t.manaMax && !t.channel) gainMana(t, (eff / t.maxhp) * MANA.hurt[manaRole(t)], 'hurt');
     const z = t.alt + t.z + t.spr.h * 0.5, frac = eff / t.maxhp;
-    const tcol = o.blocked ? '#a8b4c8' : o.crit ? '#ffd23a' : type === 'burn' ? '#ff8a2a' : type === 'poison' ? '#8aff6a' : type === 'frost' ? '#9ae4ff' : type === 'lightning' ? '#cfe4ff' : type === 'acid' ? '#d8ff4a' : '#fff';
+    const tcol = o.blocked ? '#a8b4c8' : o.crit ? '#ffd23a' : type === 'burn' ? '#ff8a2a' : type === 'poison' ? '#8aff6a' : type === 'frost' ? '#9ae4ff' : type === 'lightning' ? '#cfe4ff' : type === 'acid' ? '#b4ee44' : '#fff'; // (yellow is for critical blows and backstabs alone: acid's is a plain green)
     if (eff >= 0.3) FX.text(t.x, t.y - z - 6, Math.max(1, Math.round(eff)).toString(), tcol, o.crit ? 1.6 : 1);
     if (!o.blocked && (!o.fire || R() < 0.2)) { const f = () => FX.blood(t.x, t.y, z, Math.min(14, 2 + frac * 30), src ? Math.sign(t.x - src.x) || 1 : 0, t); if (o.dust && t.hp <= 0) FX.quiet(f); else f(); } // a shield block draws sparks, not blood (nor does a ray that turns it to dust)
     if (!o.blocked && frac > 0.07 && t.wounds.length < 7) t.wounds.push({ fx: 0.25 + R() * 0.5, fy: 0.2 + R() * 0.6, big: frac > 0.25 });
@@ -1942,7 +1942,7 @@ G.ELDER = 0.25; // the Elder Wyrm's share of the other Dragonkind's attack and h
       if (gulp && !p.tgt.alive) { u.gulp = { t: 0, pf: gpf, dx: (gtx - u.x) * u.face, dy: gty - u.y, pface: (gtf || 1) * u.face, said: false };
         u.atkT = Math.max(u.atkT, G.WurmFx.GULP.end + 0.1); u.burrowCd = Math.max(u.burrowCd, G.WurmFx.GULP.end + 0.3); u.swing = 0; S.play('splat'); }
       onBasicHit(u, p.tgt, eff); if (u.quake && eff > 0) quakeHit(u, p.tgt);
-      if (p.back) { FX.text(p.tgt.x, p.tgt.y - 26, 'BACKSTAB!', '#ff4a6a', 1.3); S.play('crit'); } else if (p.crit) S.play('crit'); } } }
+      if (p.back) { FX.text(p.tgt.x, p.tgt.y - Math.max(26, (p.tgt.alt || 0) + (p.tgt.z || 0) + p.tgt.spr.h * 0.5 + 19), 'BACKSTAB!', '#ff4a6a', 1.3); /* (above its number, not on it) */ S.play('crit'); } else if (p.crit) S.play('crit'); } } }
     if (u.pullA && pullTick(u, dt)) { finishStep(u, ox, oy, dt); return; }
     // a weapon of its own is out of its hands: in the air, in somebody, or lying on the ground to be fetched
     if (u.arms && u.arms.out.length) {
