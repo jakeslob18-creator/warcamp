@@ -1,9 +1,9 @@
 // ===== ROGUEWAR — option B (js/eight.js): the PALLBEARER (id death_knight, js/units/undead.js) =====
-// He got up in the middle of his own burial. The shroud still hangs over helm and plate, the mask they laid on his face has cracked, and what is left of him shines
-// out of the crack. His great sword is still wound in its linen.
+// He got up in the middle of his own burial. The shroud still hangs over helm and plate, behind the mask they laid on his face what is left of him shines, and licks up
+// out of its eyes. His great sword is still wound in its linen.
 //   T1 a bronze mask, grey linen · T2 silver, a ring behind the head, seals on chains · T3 gold, a broken sunburst behind the mask, the linen's hem alight
 // One painter for all eight ways, in the kit of js/eight/oddities.js (E.OddKit), lit as the hydra is. It takes the place of the knight in js/eight/graves.js.
-//   standing: both hands on the pommel, green breath from the crack · p.shot: he lifts his face, the crack flares (f.cast: the bolt leaves there) · a blow: two-handed, from
+//   standing: both hands on the pommel, green breath from his eyes · p.shot: he lifts his face, his eyes flare (f.cast: the bolt leaves there) · a blow: two-handed, from
 //   his right shoulder down; p.var 'low': the next one, down from his left; the linen comes loose by a turn and winds itself back · p.aoe 'spin': the sword held out while his feet turn him
 //   G.Pall.toll(B, u, r) / G.Pall.ring(c, ...): the wrappings that fly out in a ring round him and wind back (AB.u_dk_doom close up; js/fx.js draws them, the far half behind him, the near half before)
 // What the fight itself reads off his pictures (js/battle.js: how far his blade reaches, how far ahead his face is, the hand he throws from) are numbers of his own, simTip, simFront, box
@@ -121,15 +121,18 @@
     K.part('head', {}); if (!V.back) K.egg(at(-1.4, 0, 0.2), R([5, 5, 5.8]), INN, { ax: X }); K.part('hood', { kin: 'mantle', z: 0.8 });
     K.egg(at(-1.4, 0, 0.9), R([6.8, 6.9, 7.9]), LIN, { ax: X, mk: 1, look: (q0, b, c) => { const o = Math.max(abs(b) / 0.78, abs(c + 0.16) / 0.82, (abs(b) / 0.78 + abs(c + 0.16) / 0.82) / 1.5); if (q0 > 0 && o < 0.9) return -1; if (q0 > 0.1 && o < 1.06) return (t2 ? cTR() : cLID()); return mod(b * 2.3 + q0 * 0.8 + 0.2, 1) < 0.15 && c > -0.3 ? cLID() : null; } });
     if (!V.back) { K.part('mask', { kin: [], z: 1.4 }); K.egg(at(0.9, 0, -0.4), R([3.8, 5, 6.5]), MSK, { ax: X, mk: 0, look: (q0) => (q0 < 0.02 ? -1 : null) });
-    for (const z of sg) { K.dot(at(4.6, z * 2.3, 0.4), '#2c1a18', { b: 1.6, w: 3 }); K.dot(at(3.4, z * 3.1, 1.2), '#2c1a18', { b: 1.6 }); } K.dot(at(4.2, 0, -0.9), '#fff6d0', { b: 1.6, h: 2 }); K.dot(at(4, 0, -3.6), '#4a2c1c', { b: 1.6, w: 3 }); } // (closed eyes, a long nose, a small mouth)
+    K.dot(at(4, 0, -3.8), '#4a2c1c', { b: 1.6, w: 3 }); } // (a small mouth)
     if (t2 && !V.back) { K.part('brow', { z: 1.6 }); K.tube([-1, -0.5, 0, 0.5, 1].map((t) => [...at(3.4 - t * t * 2.6, t * 4.9, 4.6), 0.9 * m]), TR, { mk: 0 }); }
-    // the crack: the light in it breathes, and flares when he calls on it
-    const fl = P.fl + idl * 0.18 * (0.5 + 0.5 * bs(0.3)), CP = at(4.4, 1.9, 1.2);
-    if (!V.back) { const CK = [[2.6, 1.2, 5.4], [3, 0.9, 4.2], [3.4, 1.7, 3], [3.6, 1.5, 1.8], [3.6, 2.4, 0.6], [3.4, 2, -1]].slice(0, fl > 0.7 ? 6 : 3 + T); K.part('eyes', { kin: 'mask', z: 1.5 }); CK.forEach((q, i) => { K.dot(at(q[0], q[1], q[2]), i === 3 || (fl > 0.7 && i > 0) ? GL.w : i % 2 ? GL.l : GL.m, { b: 2.6, w: (i > 2 ? 2 : 1) + (fl > 0.9 && i > 0 && i < 5 ? 1 : 0), h: 2 }); }); if (fl > 0.9) for (const q of [[3.6, 0.2, 2.4], [3.2, 3.4, 2.4], [3.4, 3.2, -0.6]]) K.dot(at(...q), GL.l, { b: 2.6 });
-      K.glow(at(4, 2, 0.8), (3 + T + 7 * Math.max(0, fl - 0.3)) * m, '#58ff90', 0.13 + 0.1 * Math.max(0, fl - 0.2)); }
-    if (!p.card && !V.back) { // what he breathes: a little of himself, up out of the crack
-      const N = 5, go = act ? (p.shot ? 1 : 0) : 1; if (go) for (let i = 0; i < N; i++) { const u = act ? mod(s * 3 + i / N, 1) : mod(a / PI + i / N * 0.62, 1), on = act ? 1 - u : u < 0.72 ? 1 - u / 0.72 : 0; if (on <= 0.05) continue; const v = act && s < 0.45 ? 1 - u : u, q = add(CP, [(act ? (s < 0.45 ? 6 * v : 9 * u) : (mv ? -7 : 2.4) * v) * m, (S0(i * 2.4 + u * 4) * (act ? 4 * v : 1.1)) * m, (act ? S0(i * 1.9) * 4 * v : 1 + 9 * v) * m]); mote(q, u < 0.35 ? GL.w : u < 0.65 ? GL.l : GL.m, Math.min(1, on + 0.2), 1); if (!act) mote(add(q, UP, -1), GL.m, on * 0.8, 1); if (i % 2 === 0) K.glow(q, 2.6 * m, '#7affa4', 0.2 * on); } }
-    if (p.shot && !V.back && s > 0.44 && s < 0.6) for (let i = 0; i < 5; i++) { const g = i / 5 * TAU + 0.5, d = norm(add(add(X[0], X[1], C0(g) * 0.8), X[2], S0(g) * 0.8)); K.part('eyesf', { z: 3 }); K.tube([[...add(CP, d, 1.2 * m), 0.7], [...add(CP, d, (i % 2 ? 4.5 : 6.5) * m), 0.4]], flat(i % 2 ? GL.l : GL.w), { raw: 1, mk: 0 }); }
+    // his eyes: two holes in the mask, and the green light he is burns in them and licks up out of them. It breathes, and flares when he calls on it. (user, 30 Dec: "Make the pallbearers eyes be the glowing whispy green eyes, and remove the white parts that
+    // are currently the eyes. Move these new eyes origin position to the same as the current white eyes": before, one crack ran down over his left eye, and what looked like his eyes was the white of it and of his nose)
+    const fl = P.fl + idl * 0.18 * (0.5 + 0.5 * bs(0.3)), EY = (z, y = 0) => at(3.9, z * (side ? 2.2 : 2.7), 0.9 + y), CP = at(4.4, 0, 0.9), seen = (z) => K.dir(add(X[0], X[1], z * 0.62))[2] > 0.16;
+    if (!V.back) { K.part('eyes', { kin: 'mask', z: 1.5 }); const hot = fl > 0.7; for (const z of sg) { if (!seen(z)) continue; const q = EY(z), out = K.at(EY(z * 1.4))[0] < K.at(EY(z * 0.6))[0] ? -1 : 1, N = (hot ? 5 : 3) + (t3 ? 1 : 0), wv = (i) => (i < 2 ? 0 : Math.round(0.5 + 0.7 * S0((act ? s * TAU * 2 : a * 2) + z + i * 1.1)) * out);
+        K.dot(q, '#14241c', { b: 2, w: 2, oy: 1 }); K.dot(q, '#14241c', { b: 2, w: 4 }); K.dot(q, GL.l, { b: 2.6, w: 2 }); if (hot) K.dot(q, GL.l, { b: 2.6, w: 3, h: 2 });
+        for (let i = 1; i < N; i++) K.dot(q, i < (hot ? 3 : 2) ? GL.l : GL.m, { b: 2.6, oy: -i, ox: out * 0.5 + wv(i) });
+        K.glow(EY(z, 0.8), (2.2 + 0.5 * T + 5 * Math.max(0, fl - 0.3)) * m, '#58ff90', 0.13 + 0.1 * Math.max(0, fl - 0.2)); } }
+    if (!p.card && !V.back) { // what he breathes: a little of himself, up out of his eyes
+      const N = 5, go = act ? (p.shot ? 1 : 0) : 1; if (go) for (let i = 0; i < N; i++) { const u = act ? mod(s * 3 + i / N, 1) : mod(a / PI + i / N * 0.62, 1), on = act ? 1 - u : u < 0.72 ? 1 - u / 0.72 : 0; if (on <= 0.05) continue; const v = act && s < 0.45 ? 1 - u : u, q = add(EY(seen(i % 2 ? 1 : -1) ? (i % 2 ? 1 : -1) : 1, 1.4), [(act ? (s < 0.45 ? 6 * v : 9 * u) : (mv ? -7 : 2.4) * v) * m, (S0(i * 2.4 + u * 4) * (act ? 4 * v : 1.1)) * m, (act ? S0(i * 1.9) * 4 * v : 1 + 9 * v) * m]); mote(q, u < 0.6 ? GL.l : GL.m, Math.min(1, on + 0.2), 1); if (!act) mote(add(q, UP, -1), GL.m, on * 0.8, 1); if (i % 2 === 0) K.glow(q, 2.6 * m, '#7affa4', 0.2 * on); } }
+    if (p.shot && !V.back && s > 0.44 && s < 0.6) for (let i = 0; i < 5; i++) { const g = i / 5 * TAU + 0.5, d = norm(add(add(X[0], X[1], C0(g) * 0.8), X[2], S0(g) * 0.8)); K.part('eyesf', { z: 3 }); K.tube([[...add(CP, d, 1.2 * m), 0.7], [...add(CP, d, (i % 2 ? 4.5 : 6.5) * m), 0.4]], flat(i % 2 ? GL.m : GL.l), { raw: 1, mk: 0 }); }
     if (t3) { const N = act ? 6 : 10; for (let i = 0; i < N; i++) { const u = mod((mv ? a / TAU * 2 : a / TAU) + hsh(i, 7), 1); mote(add(W([-6 + 8 * hsh(i, 1) - (mv ? 6 * u : 0), -13 + 26 * hsh(i, 2), 4 + 14 * u]), [0, S0(a + i) * 0.8, 0]), [GL.l, GL.m][i & 1], 1 - u); } } // (sparks off the burning hem)
 
     // ---- the sword in its wrappings, and both hands on it ----

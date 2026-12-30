@@ -535,4 +535,6 @@
   // ===== Stomper and Gyrocopter (user, 30 Dec: "Buff stomper and gyrocopter"; they won 14 / 16 / 11 and 13 / 15 / 19 % of their duels, 43 / 48 / 39 and 20 / 38 / 52 % in mirrored armies). The Stomper's slam hits harder too (1.4 -> 1.6, the second 1.1 -> 1.6), the Gyrocopter's bolts add up in one target (js/units/goblins.js G.STRAFE): more of the latter in its stats would have made it too strong in armies long before it was even in a duel. By tier: health and attack, then health alone =====
   { const M = { goblin_stomper: [[1.08, 1.09, 1.16], [1, 1, 1.05]], goblin_gyrocopter: [[1.1, 1, 0.96], [1.15, 1.1, 1.05]] };
     for (const id in M) { const d = G.UNITS[id], [m, h] = M[id]; if (!d) continue; d.tierMul = (d.tierMul || [1, 1.6, 2.5]).map((v, i) => Math.round(v * m[i] * 1000) / 1000); d.tierHp = (d.tierHp || [1, 1, 1]).map((v, i) => Math.round(v * h[i] * 1000) / 1000); d.ability.mana = 50; } }
+  // ===== the Wyvern (user, 30 Dec: "Give the wyvern 20 / 25 / 30 armor and balance accordingly"; 18 / 23 / 28 before). With the armor alone: duels 46 / 44 / 53 -> 51 / 45 / 56 %, mirrored armies 53 / 47 / 44 -> 56 / 49 / 50 %. A touch less health and attack at Tier 1 and 3, a touch more at Tier 2
+  { const d = G.UNITS.wyvern, M = [0.98, 1.02, 0.98]; if (d) d.tierMul = d.tierMul.map((v, i) => Math.round(v * M[i] * 1000) / 1000); }
 })();

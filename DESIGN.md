@@ -1678,6 +1678,16 @@ A place just taken is greyed out under its flag on the map, a beaten boss too. G
 - Sky Mage: a greyer beard and no brown pixel under his eye, so the eye stands out.
 - Omvara's intro picture: the two eyes of her right-hand head are mirror images now.
 
+## v0.9.223
+- Wyvern: armor 20 / 25 / 30, with its health and attack evened out across its tiers.
+- Kobolds and dragonfolk have two small, even teeth now, and they no longer show through their weapons.
+- Wolves: no red mouth showing while it is closed, in any tier.
+- Yetis, ogres and trolls: clean tusks that stand on the lower lip, and a clearer mouth.
+- Trolls: a new wide swing. The club is drawn back low, sweeps all the way round the front and carries through.
+- Clay Golem: proper eyes with pupils in every tier, and its gold crown sits further back.
+- Pallbearer: two glowing green eyes with wisps rising from them, no white left in his face.
+- Chain Devil: the glowing red eyes of Tier 3 in every tier.
+
 ## Next up / ideas
 - More spells and relics, and more map events
 - Real boss fights for each stage and the demon lord
