@@ -47,9 +47,11 @@
   G.drawTeamPlate = (c, x, y, w, h, o) => {
     const max = o.max, need = o.need, over = need > max, full = need === max; G.panel(c, x, y, w, h, '#16182c', '#0c0a14', '#c9a050');
     const bw = (h - 13) / H, bx = x + 9 + bw / 2; G.drawTeamBanner(c, bx, G.bannerTop(bw, y, h), bw, max, { col: 'blue', big: true, sway: Math.sin((G.time || 0) * 1.8) });
-    const tx = x + 9 + bw + 9, tw = x + w - 9 - tx, fs = Math.max(8.5, Math.min(12, h * 0.3)); G.txt(c, 'TEAM SIZE', tx, y + h * (need == null ? 0.5 : 0.36), '#cfe0ff', fs, 'left', true, true);
-    if (need == null) return; const by = Math.round(y + h * 0.56), bh = Math.max(5, Math.round(h * 0.17));
-    G.teamBar(c, tx, by, tw, bh, need, max, over || full ? '#ffc531' : '#3d8bff');
+    const tx = x + 9 + bw + 9, tw = x + w - 9 - tx, fs = Math.max(8.5, Math.min(12, h * 0.3)); G.txt(c, 'TEAM SIZE', tx, y + h * (need == null ? 0.5 : 0.29), '#cfe0ff', fs, 'left', true, true);
+    if (need == null) return; const bh = Math.max(8, Math.round(h * 0.32)), by = Math.round(y + h * 0.45);
+    G.teamBar(c, tx, by, tw, bh, need, max, over || full ? '#e8a21c' : '#3d8bff');
+    // how much of it is taken, in the bar itself, never more than there is (user, 30 Dec: "Make it so the total units on your team (capped at the max amount you can hold) is shown within the team size progress bar in the shop. Make the UI sizeable so its readable, while still fitting it within the bar itself")
+    G.txt(c, `${Math.min(need, max)} / ${max}`, tx + tw / 2, by + bh / 2 + 0.5, '#fff', G.fitPx(c, `${max} / ${max}`, tw - 8, bh * 0.92), 'center', true, true);
   };
   // what the plate means, on hover or hold (shown with the banner itself)
   G.TEAM_TIP = { k: 'team_size', pol: 0, name: 'Team size', col: '#9ac0ff', get desc() { const n = G.teamNeed(); return `How much you can field in one battle. The banner on a unit card shows how much of it that card takes. It grows with every stage, and what you leave unused pays gold after a win.${n ? ` All your units together would take ${n}.` : ''}`; },

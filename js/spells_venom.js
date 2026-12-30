@@ -26,7 +26,7 @@
 
   const S = {
     // ==================================================================== POISON
-    venom_spit: { name: 'Venom Spit', rarity: 'common', element: 'poison', kind: 'dmg', radius: 35, power: 18, pm: [1, 1.6, 2.6], n: [3, 4, 5], vals: [4, 6.2, 8.5], hurtsV: 1, bg: '#3a7a2e', col: '#b8ff8a', lbl: (T) => `DMG ${R0(T.p)} ×${T.n}`, card: (T) => `DMG ${R0(T.p)}`,
+    venom_spit: { name: 'Venom Spit', rarity: 'common', element: 'poison', kind: 'dmg', radius: 35, power: 18, pm: [1, 1.55, 2.4], n: [4, 5, 6], vals: [4, 6.2, 8.5], hurtsV: 1, bg: '#3a7a2e', col: '#b8ff8a', lbl: (T) => `DMG ${R0(T.p)} ×${T.n}`, card: (T) => `DMG ${R0(T.p)}`,
       txt: (T) => `A viper spits at up to ${T.n} enemies in the circle: ${R0(T.p)} damage each and strong poison for 5s (${PD(T.v)} damage per second, 20% slower).`,
       cast(api, x, y, t, sp) { const T = G.spellTier(sp, t), t0 = api.B.time, vs = foes(api).filter((v) => !(v.invis > 0) && near(v, x, y, T.r)).sort((a, b) => Math.hypot(a.x - x, a.y - y) - Math.hypot(b.x - x, b.y - y)).slice(0, T.n);
         const from = { x: Math.max(16, x - 52), y: y + 4 }, L = []; for (let i = 0; i < T.n; i++) { const u = vs[i] || null, a = rnd() * 7, d = vs.length || !i ? 8 + rnd() * T.r * 0.7 : T.r * 0.6; L.push({ u, i, x: u ? u.x : x + Math.cos(a) * (i ? d : 0), y: u ? u.y : y + Math.sin(a) * (i ? d : 0) * 0.6, z: u ? (u.alt || 0) + u.spr.h * 0.5 : 0, at: 0.36 + i * 0.09, fly: 0.24 }); }
@@ -34,7 +34,7 @@
         tick(api, () => { const a = api.B.time - t0; let open = false; for (const q of L) { if (q.done) continue; if (q.u && q.u.alive && !q.u.gone) { q.x = q.u.x; q.y = q.u.y; q.z = (q.u.alt || 0) + q.u.spr.h * 0.5; } if (a < q.at + q.fly) { open = true; continue; } q.done = true;
             const v = q.u && q.u.alive && !q.u.gone ? q.u : foes(api).filter((w) => !got.has(w) && near(w, q.x, q.y, 9))[0]; if (v) { got.add(v); hit(api, v, T.p, 'poison'); if (v.alive) api.status(v, 'poison', 5, T.v, null); } api.S.play('splat'); } return open; }); } },
 
-    serpents_nest: { name: "Serpents' Nest", rarity: 'rare', element: 'poison', kind: 'dmg', radius: 44, power: 7.5, n: [4, 5, 6], vals: [2, 3.2, 4.4], hurtsV: 1, bg: '#2e6a3a', col: '#a8f080', reach: 23, lbl: (T) => `DMG ${R0(T.p)} ×${T.n}`, card: () => 'SNAKES',
+    serpents_nest: { name: "Serpents' Nest", rarity: 'rare', element: 'poison', kind: 'dmg', radius: 44, power: 9, pm: [1, 1.45, 2.05], n: [5, 6, 7], vals: [2.8, 4, 5.2], hurtsV: 1, bg: '#2e6a3a', col: '#a8f080', reach: 25, lbl: (T) => `DMG ${R0(T.p)} ×${T.n}`, card: () => 'SNAKES',
       txt: (T) => `${T.n} snakes rise out of the ground for 6s. Each bites an enemy near it about every 1.3s: ${R0(T.p)} damage and poison (${PD(T.v)} per second a dose).${T.t === 3 ? ' The great one in the middle bites half again as hard.' : ''}`,
       cast(api, x, y, t, sp) { const T = G.spellTier(sp, t), t0 = api.B.time, W = api.T.W || 640, L = [], turn = rnd() * 7;
         for (let i = 0; i < T.n; i++) { const king = T.t === 3 && !i, a = turn + (i / (T.n - (T.t === 3 ? 1 : 0))) * Math.PI * 2, d = king ? 0 : T.r * 0.75; L.push({ i, king, x: clamp(x + Math.cos(a) * d, 8, W - 8), y: y + Math.sin(a) * d * 0.7, t0: 0.08 + i * 0.07, cd: 0.5 + i * 0.16, face: Math.cos(a) < 0 ? -1 : 1, st: -9, hx: 0, hy: 0, u: null }); }
@@ -45,7 +45,7 @@
             if (v && s.cd <= 0) { s.cd = 1.25 + rnd() * 0.2; s.st = a; s.u = v; s.bit = false; s.hx = v.x - s.x; s.hy = v.y - s.y - Math.min(v.spr.h * 0.45, 20); if (rnd() < 0.5) api.S.play('thwip'); } }
           return true; }); } },
 
-    plague_swarm: { name: 'Plague Swarm', rarity: 'epic', element: 'poison', kind: 'dmg', radius: 20, power: 13, pm: [1, 1.6, 2.5], rm: [1, 1.2, 1.4], vals: [1.6, 2.7, 4], hurtsV: 1, bg: '#4a5a2a', col: '#d0f070', lbl: (T) => `DMG ${R0(T.p)}/s`,
+    plague_swarm: { name: 'Plague Swarm', rarity: 'epic', element: 'poison', kind: 'dmg', radius: 26, power: 19.5, pm: [1, 1.5, 2.05], rm: [1, 1.1, 1.2], vals: [2.6, 3.5, 4.4], hurtsV: 1, bg: '#4a5a2a', col: '#d0f070', lbl: (T) => `DMG ${R0(T.p)}/s`,
       txt: (T) => `A swarm of flies hunts for 7s: it covers an enemy and all close to it, ${R0(T.p)} damage per second and poison (${PD(T.v)} per second a dose), and flies on to the next as soon as that one dies.`,
       cast(api, x, y, t, sp) { const T = G.spellTier(sp, t), t0 = api.B.time, W = { x, y, u: null, on: 0, hist: [], dead: [], END: 7 }; let last = t0, acc = 0, wait = 0.35;
         look('plague_swarm', api, x, y, T, W, sp); api.S.play('puff');
@@ -56,7 +56,7 @@
           acc += dt; if (acc >= 0.25) { acc -= 0.25; for (const v of vs) if (v.alive && near(v, W.x, W.y, T.r)) { hit(api, v, T.p * 0.25, 'poison'); if (v.alive) api.status(v, 'poison', 2, T.v, null); } }
           return true; }); } },
 
-    blight: { name: 'Blight', rarity: 'legendary', element: 'poison', kind: 'dmg', radius: 80, vals: [0.3, 0.45, 0.62], hurtsV: 1, pow: [4, 6.4, 9.6], slow: [0.25, 0.3, 0.35], bg: '#5a4470', col: '#c8e890', lbl: (T) => `-${R0(T.v * 100)}% HEALTH`, card: (T) => `-${R0(T.v * 100)}% HP`,
+    blight: { name: 'Blight', rarity: 'legendary', element: 'poison', kind: 'dmg', radius: 80, vals: [0.27, 0.37, 0.48], hurtsV: 1, pow: [4, 6.4, 9.6], slow: [0.35, 0.45, 0.55], bg: '#5a4470', col: '#c8e890', lbl: (T) => `-${R0(T.v * 100)}% HEALTH`, card: (T) => `-${R0(T.v * 100)}% HP`,
       txt: (T) => `A blighted tree drains the life around it: for 6s enemies in the circle lose ${n1(T.v * 100 / 6)}% of their health per second, ${R0(T.v * 100)}% in all (large ones and bosses half of it), move and strike ${R0(G.SPELLS.blight.slow[T.t - 1] * T.e * 100)}% slower and are poisoned, which slows them further. Whoever dies there leaves a poison cloud.`,
       cast(api, x, y, t, sp) { const T = G.spellTier(sp, t), t0 = api.B.time, pw = sp.pow[T.t - 1] * T.e * G.SPELL_DMG, S = { in: [], clouds: [] }; let n = 0, was = []; const START = 0.6;
         look('blight', api, x, y, T, S, sp); api.S.play('creak'); api.S.play('roar');
@@ -66,23 +66,23 @@
           if (a > 6.6) { S.in = []; return false; } return true; }); } },
 
     // ==================================================================== ACID
-    acid_flask: { name: 'Acid Flask', rarity: 'common', element: 'acid', kind: 'dmg', radius: 28, power: 20, vals: [15, 22, 30], bg: '#7a8a1e', col: '#e6ff6a',
+    acid_flask: { name: 'Acid Flask', rarity: 'common', element: 'acid', kind: 'dmg', radius: 28, power: 15, pm: [1, 1.6, 2.6], rm: [1, 1.07, 1.14], vals: [12, 18, 25], bg: '#7a8a1e', col: '#e6ff6a',
       txt: (T) => `A flask bursts in a splash of acid: ${R0(T.p)} damage, -${R0(T.v)} armor for 6s (final bosses half), and for 3s the acid burns and eats ${EAT()} of what armor is left.`,
       cast(api, x, y, t, sp) { const T = G.spellTier(sp, t), t0 = api.B.time; look('acid_flask', api, x, y, T, null, sp); api.S.play('whoosh');
         tick(api, () => { if (api.B.time - t0 < 0.5) return true; api.S.play('snap'); api.S.play('splat'); for (const v of foes(api)) if (near(v, x, y, T.r)) { hit(api, v, T.p, 'acid', { knock: 12 }); if (v.alive) { melt(v, 'flask', T.v, 6); api.status(v, 'acid', 3, T.p * 0.1, null); } } return false; }); } },
 
-    corrosive_rain: { name: 'Corrosive Rain', rarity: 'uncommon', element: 'acid', kind: 'dmg', radius: 44, power: 11, pm: [1, 1.5, 2.1], dur: 4, vals: [18, 24, 30], bg: '#5a7a2a', col: '#d8ff6a', card: () => 'ACID', lbl: (T) => `${R0(T.p)} DMG/s`,
+    corrosive_rain: { name: 'Corrosive Rain', rarity: 'uncommon', element: 'acid', kind: 'dmg', radius: 44, power: 7, pm: [1, 1.5, 2.1], rm: [1, 1.07, 1.14], dur: 4, vals: [18, 24, 30], bg: '#5a7a2a', col: '#d8ff6a', card: () => 'ACID', lbl: (T) => `${R0(T.p)} DMG/s`,
       txt: (T) => `Acid rains down for ${secs(T.d)}: ${R0(T.p)} damage per second to enemies under it, and -${R0(T.v)} armor until 3s after (final bosses half). The acid on them eats ${EAT()} of what is left.`,
       cast(api, x, y, t, sp) { const T = G.spellTier(sp, t), t0 = api.B.time; let n = 0; const N = R0(T.d * 2); look('corrosive_rain', api, x, y, T, null, sp); api.S.play('whoosh'); api.S.play('sizzle');
         tick(api, () => { const a = api.B.time - t0 - 0.35; while (n < N && a >= n * 0.5) { n++; if (n % 2) api.S.play('sizzle'); for (const v of foes(api)) if (near(v, x, y, T.r)) { hit(api, v, T.p / 2, 'acid'); if (v.alive) { melt(v, 'rain', T.v, 3); api.status(v, 'acid', 1, T.e, null); } } } return n < N; }); } },
 
-    acid_geyser: { name: 'Acid Geyser', rarity: 'rare', element: 'acid', kind: 'dmg', radius: 36, power: 40, pm: [1, 1.6, 2.6], vals: [20, 30, 40], bg: '#6a8a1a', col: '#e6ff6a',
-      txt: (T) => `Acid bursts out of the ground: ${R0(T.p)} damage, -${R0(T.v)} armor for 6s (final bosses half), and for 3s the acid burns and eats ${EAT()} of what armor is left. All but the big ones are thrown into the air, stunned for ${n1(1.3 * T.e)}s, and lose 12% of their health in the fall.`,
+    acid_geyser: { name: 'Acid Geyser', rarity: 'rare', element: 'acid', kind: 'dmg', radius: 36, power: 30, pm: [1, 1.6, 2.6], rm: [1, 1.05, 1.1], vals: [18, 26, 34], stun: 1.2, bg: '#6a8a1a', col: '#e6ff6a',
+      txt: (T) => `Acid bursts out of the ground: ${R0(T.p)} damage, -${R0(T.v)} armor for 6s (final bosses half), and for 3s the acid burns and eats ${EAT()} of what armor is left. All but the big ones are thrown into the air and stunned for ${n1(G.SPELLS.acid_geyser.stun * T.e)}s.`,
       cast(api, x, y, t, sp) { const T = G.spellTier(sp, t), t0 = api.B.time; look('acid_geyser', api, x, y, T, null, sp); api.S.play('thud'); let done = false;
         tick(api, () => { if (done) return false; const a = api.B.time - t0; api.B.shake = Math.max(api.B.shake || 0, 1.5); if (a < 0.6) return true; done = true; api.B.shake = Math.max(api.B.shake || 0, 7); api.S.play('boom'); api.S.play('splat');
-          for (const v of foes(api)) if (near(v, x, y, T.r)) { hit(api, v, T.p, 'acid'); if (!v.alive) continue; melt(v, 'geyser', T.v, 6); api.status(v, 'acid', 3, 2 * T.e, null); if (small(v) && !api.flying(v)) { const d = Math.hypot(v.x - x, v.y - y) || 1; api.toss(null, v, (v.x - x) / d * 26, (v.y - y) / d * 12, 165 + rnd() * 25); api.stun(v, 1.3 * T.e); } } return false; }); } },
+          for (const v of foes(api)) if (near(v, x, y, T.r)) { hit(api, v, T.p, 'acid'); if (!v.alive) continue; melt(v, 'geyser', T.v, 6); api.status(v, 'acid', 3, 2 * T.e, null); if (small(v) && !api.flying(v)) { const d = Math.hypot(v.x - x, v.y - y) || 1; api.toss(null, v, (v.x - x) / d * 26, (v.y - y) / d * 12, 100 + rnd() * 20); /* (no higher: from 140 on the fall costs them 12 % of their health on top, js/battle.js) */ api.stun(v, sp.stun * T.e); } } return false; }); } },
 
-    caustic_tide: { name: 'Caustic Tide', rarity: 'epic', element: 'acid', kind: 'dmg', radius: 75, power: 80, rm: [1, 1.1, 1.2], vals: [30, 40, 50], wide: 36, bg: '#4a7a1a', col: '#d8ff5a',
+    caustic_tide: { name: 'Caustic Tide', rarity: 'epic', element: 'acid', kind: 'dmg', radius: 75, power: 56, pm: [1, 1.5, 2.25], rm: [1, 1.07, 1.14], vals: [30, 40, 50], wide: 36, bg: '#4a7a1a', col: '#d8ff5a',
       reachTxt: (T) => `length ${R0(T.r * 2)}`,
       aim(c, x, y, T) { const L = T.r, h = this.wide * (0.9 + 0.1 * T.t), q = 16; c.moveTo(x - L + q, y - h); c.lineTo(x + L - q, y - h); c.quadraticCurveTo(x + L, y - h, x + L, y - h + q); c.lineTo(x + L, y + h - q); c.quadraticCurveTo(x + L, y + h, x + L - q, y + h); c.lineTo(x - L + q, y + h); c.quadraticCurveTo(x - L, y + h, x - L, y + h - q); c.lineTo(x - L, y - h + q); c.quadraticCurveTo(x - L, y - h, x - L + q, y - h); for (const k of [-0.45, 0.45]) { c.moveTo(x + k * L - 6, y - 8); c.lineTo(x + k * L + 6, y); c.lineTo(x + k * L - 6, y + 8); } }, // (its way, in place of the ring)
       txt: (T) => `A wave of acid rolls over the spot toward the enemy: ${R0(T.p)} damage and -${R0(T.v)} armor for 8s (final bosses half) to every enemy on the ground in its way, and for 4s the acid burns and eats ${EAT()} of what armor is left. All but the big ones are swept along.`,
@@ -91,7 +91,7 @@
           for (const v of foes(api)) { if (api.flying(v) || Math.abs(v.y - y) > hw + v.rad * 0.4 || v.x - v.rad * 0.5 > X + 4 || v.x + v.rad < was - 8) continue; if (!got.has(v)) { got.add(v); hit(api, v, T.p, 'acid', { knock: 0 }); if (!v.alive) continue; melt(v, 'tide', T.v, 8); api.status(v, 'acid', 4, 2 * T.e, null); api.S.play('splat'); } if (small(v) && v.alive) { v.x = Math.min((api.T.W || 640) - 8, v.x + 62 * dt); } }
           return q < 1; }); } },
 
-    dissolution: { name: 'Dissolution', rarity: 'legendary', element: 'acid', kind: 'dmg', radius: 63, power: 12.8, vals: [0.3, 0.35, 0.4], pm: [1, 1.65, 2.7], dur: 8, bg: '#8a9a1a', col: '#f0ff7a', lbl: (T) => `${R0(T.p)} DMG/s`,
+    dissolution: { name: 'Dissolution', rarity: 'legendary', element: 'acid', kind: 'dmg', radius: 63, power: 9.7, vals: [0.3, 0.35, 0.4], pm: [1, 1.5, 2.2], dur: 8, bg: '#8a9a1a', col: '#f0ff7a', lbl: (T) => `${R0(T.p)} DMG/s`,
       txt: (T) => `The ground melts into a pool of acid for 8s: enemies on the ground in it take ${R0(T.p)} damage per second, lose all their armor (final bosses half) and strike ${R0(T.v * 100)}% weaker as their weapons melt.`,
       cast(api, x, y, t, sp) { const T = G.spellTier(sp, t), t0 = api.B.time; let n = 0; const S = { in: [] }; look('dissolution', api, x, y, T, S, sp); api.S.play('whoosh');
         tick(api, () => { const a = api.B.time - t0 - 0.6; if (a < 0) return true; if (!n) { api.B.shake = Math.max(api.B.shake || 0, 7); api.S.play('boom'); api.S.play('splat'); } while (n < 16 && a >= n * 0.5) { n++; if (n % 3 === 0) api.S.play('sizzle'); const vs = foes(api).filter((v) => !api.flying(v) && near(v, x, y, T.r)); S.in = vs; for (const v of vs) { melt(v, 'dissolved', T.e, 0.7, true); { const o = v.buffs.find((q) => q.src === 'dissolved' && q.k === 'atk'); if (o) o.t = 0.7; else v.buffs.push({ k: 'atk', v: 1 - T.v, t: 0.7, src: 'dissolved' }); } hit(api, v, T.p / 2, 'acid'); if (v.alive) api.status(v, 'acid', 1, T.e, null); } } if (n >= 16) S.in = []; return n < 16; }); } },

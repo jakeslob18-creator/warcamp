@@ -922,7 +922,7 @@ War Horn (+25% damage for the first 8s), Ironbark Salve (+6 armor), Field Medic 
 - **Flavor text** in true pixel italics, bronze, under a small ornamental line (js/pixfont.js putSlant, js/flavor.js).
 - **Cards that evolve** glow green all round, in shops, packs and with a gem in hand (js/cards.js).
 - **Gems by rarity:** one table for every source (js/run.js G.GEM_ODDS): the rarer, the less often. **Found units** get better by degrees with the stage (G.FOUND), Tier 2 at most. A run's first shop never has a relic pack.
-- **Spells:** a damage spell at Tier 3 beats every Tier 1 of the next rarity; Meteor, Divine Judgment, Firestorm and Vortex start lower, the Vortex reaches further with each tier. Summons at 75%.
+- **Spells:** a damage spell at Tier 3 beats every Tier 1 of the next rarity; Meteor, Divine Judgment, Firestorm and Vortex start lower, the Vortex reaches further with each tier. Summons at 75% (v0.9.219: by rarity and tier, see `STR` in js/spells.js; heals are a flat amount + 10% of full health with a ceiling, `G.spellMend`; spells that stun, slow, freeze or melt armor do less damage than those that only do damage).
 - Militia Archers, Halfling Scrappers and Torchbearers are only met as enemies. Sky Archmage is now Sky Mage / Storm Mage / Thunder Mage. Ironbark Shavings (+6 armor) and Ironbark Salve (+12) as a pair. Trophy Rack $4. Coinheart Golem's team size 2 / 3 / 4. Colossus 70 armor at Tier 3.
 - The grown blue dragon's horn is a battered rhino's horn. Goblin King: smaller shoulders, closer to his old model. A charmed unit that is the last of its new side is attacked by its own again. Snik's roof hangs calmer; his mule's eyes get rounder with its nerves.
 
@@ -1649,6 +1649,14 @@ A place just taken is greyed out under its flag on the map, a beaten boss too. G
 - Plague Bearer and Necromancer: two eyes, from every side.
 - New icon without the gold border. (An installed app may keep the old one until the phone refreshes it.)
 - Lose with a spell you never cast, and you will hear about it.
+
+## v0.9.219
+- Spells of the same rarity are now about equally worth their slot. Acid Geyser hits clearly softer than Fireball, and spells that also stun, slow, freeze or melt armor do less damage than those that only do damage.
+- Healing spells: a fixed amount plus 10% of a unit's health, with a ceiling per unit, so tanky units no longer get several times what others do.
+- Stronger: Stoneskin, Haste, Hex, War Drums, Venom Spit, Serpents' Nest, Ball Lightning (leaps on to a second enemy), Firestorm (aimed at enemies), Plague Swarm, Time Warp and Tier 1 summons.
+- Softer: Meteor, Lightning Strike, Earthquake, Caustic Tide, Skybreaker, Divine Judgment, Dissolution, Corrosive Rain, Frozen Ground, Acid Flask.
+- The team size bar in the shop and warband shows how much of your team your units take, in the bar itself; the bar before a battle is thicker as well.
+- The glowing eyes of Vharzul, Vexhara and Omvara keep their shape and only move with the head.
 
 ## Next up / ideas
 - More spells and relics, and more map events

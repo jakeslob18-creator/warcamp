@@ -392,7 +392,7 @@ G.BattleScene = (kind, col = 0, keep = null) => {
       const tt = `${cu} / ${tm}`; let fs = 15; c.font = `700 ${fs}px ${G.FONT_H || G.FONT}`; while (fs > 10 && c.measureText(tt).width > inW - 58) { fs--; c.font = `700 ${fs}px ${G.FONT_H || G.FONT}`; }
       G.txt(c, tt, inX + inW, py + 11, tcol, fs, 'right', true, true);
       // the bar under it: fills blue (gold when full, red when over), one smooth piece (js/teamsize.js)
-      G.teamBar(c, inX, py + 20, inW, 8, cu, tm, blink ? '#ff5a4a' : full ? '#ffc531' : '#3d8bff', '#352b3e', true);
+      G.teamBar(c, inX, py + 19, inW, 10, cu, tm, blink ? '#ff5a4a' : full ? '#ffc531' : '#3d8bff', '#352b3e', true);
       // what the unused slots will pay, on the panel's bottom row
       const pay = Math.max(0, tm - cu), sk = kind === 'tame' ? 0 : kept(), says = kind === 'tame' ? (bounty ? `Tame it or claim ${G.Bounty.says(bounty)}` : 'Only interest pays here') : pay && sk ? `Unused slots +$${pay} · spells +$${sk}` : pay ? `Unused slots pay +$${pay}` : sk ? `Every slot filled · spells +$${sk}` : 'Every slot filled';
       if (G.icons.coin) c.drawImage(G.icons.coin, inX, py + 32.5, 9, 9);
