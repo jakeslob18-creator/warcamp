@@ -919,7 +919,7 @@ keenAcid: true, sweep: 'swipe', softFlash: true, // (keenAcid: its acid eats a s
       range: 140, speed: 30, aspd: 1.2, cost: 9, sprite: 'cel_solar', ranged: true, proj: 'radiant', projColor: '#fff2a0', fly: true, hover: true, poise: 110, rad: 11, passive: 'angel',
       // hybrid: holy blasts from its open hand; it draws the flaming greatsword when one gets close, and flies in with it of its own accord where the blade does more: at a crowd it can cut through, or a big one (js/battle.js hyWeigh)
       hybrid: { range: 24, on: 34, off: 64, shot: 0.8, melee: 1.25, weigh: true }, sweep: 'slash', sweepAs: { min: 2, dmg: 0.75, slow: 1.15, any: true },
-      ability: { id: 'solar_wrath', mana: 55, name: 'Solar Wrath', desc: 'Hurls holy blasts from its hand, and flies in with its flaming greatsword where that does more: it cleaves through everyone in front of it. Its wrath: a Sunblade cleave that burns everything around it, or at range a Slaying Ray that executes enemies below 30% health.', up: ['Mythic: always fights at full strength.', 'Mythic: cannot evolve.'] } },
+      ability: { id: 'solar_wrath', mana: 58, name: 'Solar Wrath', desc: 'Hurls holy blasts from its hand, and flies in with its flaming greatsword where that does more: it cleaves through everyone in front of it. Its wrath: a Sunblade cleave that burns everything around it, or at range a Slaying Ray that executes enemies below 30% health.', up: ['Mythic: always fights at full strength.', 'Mythic: cannot evolve.'] } },
     lightwarden: { name: 'Lightwarden', tierNames: ['Lightwarden', 'Dawnwarden', 'Seraph of Mercy'], race: 'Angels', cls: 'support', rarity: 'rare', count: 1, hp: 40, atk: 7.5, armor: 15,
       range: 105, speed: 32, aspd: 1.3, cost: 3, sprite: 'cel_lightwarden', ranged: true, proj: 'radiant', projColor: '#fff2a0', fly: true, hover: true, poise: 18, passive: 'lightwarden',
       tierMul: [1, 1.5, 1.72], // its mending scales with attack and Sanctuary scales by tier on its own (rare round robin: T1 53%, T3 51%)
@@ -1201,7 +1201,7 @@ keenAcid: true, sweep: 'swipe', softFlash: true, // (keenAcid: its acid eats a s
     const v = api.enemies(u).filter((e) => !(e.invis > 0)).sort((a, b) => b.maxhp - a.maxhp)[0]; if (!v) return; // Slaying Ray from the open hand at the greatest threat
     u.swingKind = 'shot'; u.swing = Math.max(u.swing || 0, 0.3);
     { const q = api.castPt(u); api.castFlash(u, '#fff2a0', 11); C.beam(api, q.x, q.y, q.z, v.x, v.y, v.spr.h * 0.5, '#fff6c0', 3, u); } api.FX.ring(v.x, v.y, 14, '#fff2a0'); api.S.play('zap');
-    api.damage(u, v, C.ap(u) * 3.5, { pierce: true, crit: 1, dust: '#ffe680' });
+    api.damage(u, v, C.ap(u) * 2.8, { pierce: true, crit: 1, dust: '#ffe680' }); /* (3.5 until v0.9.213: user, 29 Dec "Look at solar balance") */
     if (v.alive && v.hp < v.maxhp * 0.3) { api.damage(u, v, v.hp * 20 + 9999, { pierce: true, explode: true, dust: '#ffe680' }); api.text(v.x, v.y - 22, 'SLAIN', '#ffe680', 1.3); }
   };
   // --- Phoenix ---

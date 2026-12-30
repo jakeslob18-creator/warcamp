@@ -1609,6 +1609,13 @@ A place just taken is greyed out under its flag on the map, a beaten boss too. G
 - Shop: the Reroll and Next Round buttons stand clear of the frame.
 - A Tier 2 or 3 dragon turtle takes as much of your team as other legendaries do.
 
+## v0.9.214
+- Seen from behind, the arms and weapons of winged units stay under their wings: the Balor, the Pit Fiend, angels, riders, imps and the others.
+- The Balor's hellfire goes for the back line: it bursts up under archers, casters and healers first, the dearest of them before the rest.
+- The Solar's Slaying Ray hits less hard and comes a little later.
+- Nobody heals any more once a battle is decided.
+- At the end of the story the angels' wings turn black as your army's eyes turn red.
+
 ## Next up / ideas
 - More spells and relics, and more map events
 - Real boss fights for each stage and the demon lord

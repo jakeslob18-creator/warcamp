@@ -7,7 +7,7 @@
 //   sprite 'wyrmsworn'. p.aoe 'glide' (js/units/wyrmsworn.js): the leap, the glide on open wings and the landing, 0..1, it lands at 0.5
 (() => {
   const E = G.Eight, A = G.Art, K = E && E.BossKit; if (!K) return;
-  const { clay, CI, curve, spline, life, stepAt, bobAt, fists, joint, l3, add, sub, len, norm, cross, perp, clamp, lerp } = K;
+  const { clay, behind, CI, curve, spline, life, stepAt, bobAt, fists, joint, l3, add, sub, len, norm, cross, perp, clamp, lerp } = K;
   const PI = Math.PI, TAU = PI * 2, S0 = Math.sin, C0 = Math.cos, SC = G.SCALE, UP = [0, 0, 1], sg = [1, -1], ez = (t) => (t < 0 ? 0 : t > 1 ? 1 : t * t * (3 - 2 * t)), fr = (x) => x - Math.floor(x);
   const SIZE = [0.28, 0.297, 0.314], HIP = 47; // (px in one of its units, by tier; how high its hips are)
 
@@ -135,7 +135,9 @@
     if (p.solo && two) { d = norm([0.94, 0, -0.34]); rear = [-20, 0, 70]; lead = add(rear, d, 24); } // (alone, for a throw: whole and side on)
     let tip = null, wpn = null; if (armed && !(p.throw && p.k >= 4)) { const LB = [30, 34, 39][T - 1], up = two ? 37 : 34, b0 = add(two ? rear : hR, d, two ? -17 : -34), b1 = add(two ? lead : hR, d, up), len1 = LB; tip = add(b1, d, len1); if (b0[2] < 1.2) { const t = (1.2 - b0[2]) / Math.max(0.2, d[2]); if (d[2] > 0.2) { b0[0] += d[0] * t; b0[1] += d[1] * t; b0[2] = 1.2; } else b0[2] = 1.2; }
       if (tip[2] < 1.5 && d[2] < -0.05) { const t = (tip[2] - 1.5) / d[2]; for (const q of [b1]) { q[0] -= d[0] * t; q[1] -= d[1] * t; q[2] -= d[2] * t; } tip = add(b1, d, len1); }
-      C = CG; C.g = 8; C.cap(b0, b1, 2.1, 2.1, 10); C.g = 0; C.cap(add(b0, d, 3), add(b0, d, -4), 2.4, 0.4, T > 1 ? 5 : 4); C.ring(add(b1, d, -1), d, 3.2, 2.2, T > 1 ? 5 : 4); if (T > 2) C.ring(add(b1, d, -7), d, 2.9, 1.1, 5);
+      // (seen from behind: beyond his hands, what is swung back over his shoulder goes behind the wings)
+      const dL = lead[0] * V.s + lead[1] * V.c, lim = straight ? 2 : -14, held = (q, d1) => { const a = clamp(((q[0] - lead[0]) * d[0] + (q[1] - lead[1]) * d[1] + (q[2] - lead[2]) * d[2] - 5) / 14, 0, 1) * clamp((4 - q[0]) / 10, 0, 1) * clamp((q[2] - 44) / 16, 0, 1); return a > 0 ? lerp(d1, Math.min(d1, dL, lim), a) : null; };
+      C = V.s < -0.1 && !p.solo ? behind(CG, V, held) : CG; C.g = 8; C.cap(b0, b1, 2.1, 2.1, 10); C.g = 0; C.cap(add(b0, d, 3), add(b0, d, -4), 2.4, 0.4, T > 1 ? 5 : 4); C.ring(add(b1, d, -1), d, 3.2, 2.2, T > 1 ? 5 : 4); if (T > 2) C.ring(add(b1, d, -7), d, 2.9, 1.1, 5);
       // the edge leads the blow; at rest it looks ahead. Seen edge-on it is turned a little, so there is always a blade to see
       const calm = !blow || s < 0.09 || s > 0.93; let e = perp(calm ? [0.001, 0, -1] : kind === 'sweep' || kind === 'swipe' ? [0.3, -1, 0] : kind === 'spin' ? [1, 0, 0] : [d[2] + 0.15, -0.25, -d[0]], d); { const view = [V.s * 0.94, V.c * 0.94, 0.34], es = norm(cross(view, d)), q = e[0] * es[0] + e[1] * es[1] + e[2] * es[2], a = Math.abs(q); if (a < 0.86) e = perp(l3(e, es.map((v) => (q < 0 ? -v : v)), 0.8 * (1 - a / 1.6) + 0.2), d); }
       const WD = [8.4, 9.6, 11.4][T - 1], rows = []; for (let i = 0; i <= 8; i++) { const t = i / 8, cv = -LB * 0.3 * t * t, wd = WD * (t < 0.12 ? 0.55 + t * 2 : t < 0.55 ? 0.8 + 0.2 * S0((t - 0.12) / 0.43 * PI) + 0.1 * t : Math.pow(1 - (t - 0.55) / 0.45, 0.8) * 0.86 + 0.02), q = add(add(b1, d, t * LB), e, cv - 2.4); rows.push([0, 0.5, 1].map((v) => { const x = add(q, e, v * wd); return [...x, t, v]; })); }

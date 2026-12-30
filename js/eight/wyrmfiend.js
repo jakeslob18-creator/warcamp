@@ -10,7 +10,7 @@
 //   A frame also tells: orb: where its magic gathers, px from its feet
 (() => {
   const E = G.Eight, A = G.Art, K = E && E.BossKit; if (!K) return;
-  const { clay, PR, CI, hs, curve, spline, life, stepAt, bobAt, joint, turnY, l3, add, sub, len, norm, cross, perp, clamp, lerp } = K;
+  const { clay, behind, PR, CI, hs, curve, spline, life, stepAt, bobAt, joint, turnY, l3, add, sub, len, norm, cross, perp, clamp, lerp } = K;
   const PI = Math.PI, TAU = PI * 2, S0 = Math.sin, C0 = Math.cos, SC = G.SCALE, UP = [0, 0, 1], fr = (x) => x - Math.floor(x), sg = [1, -1], ez = (t) => { t = clamp(t, 0, 1); return t * t * (3 - 2 * t); };
   const SIZE = [0.79, 0.86, 0.93], HIGH = [46, 50, 54];
 
@@ -86,7 +86,7 @@
     const k = SC * SIZE[T - 1] * G.artScale(key, T), n = V.n, side = n === 'e', front = V.front, back = V.back, straight = n === 's' || n === 'n', fly = !!p.fly, Lf = life(p), { mv, m1, m3 } = Lf, t2 = T > 1, t3 = T > 2, W = fly ? clamp(p.W || 0, -1, 1) : 0, D = p.D || 0;
     // its clock: the standing loop, the stride, the wingbeat (and gliding on still wings a loop of its own), or the blow
     const w = fly && !Lf.blow ? (D > 0 ? PI - Math.asin(W) : Math.asin(W)) + (p.in ? (p.ii || 0) / p.in : 0) * TAU : Lf.w; CLK = w; KK = k; SHN = 1 + Lf.a * 0.9;
-    const L = { fly, W, D, Lf, w, back, card: p.card }, C = clay(V, k, { persp: n === 's' ? 0.003 : n === 'se' ? 0.002 : 0, hz: 40 }), far = (s) => (straight ? 0 : (side || V.c > 0) && s < 0 ? 1 : 0), cR = (r) => r;
+    const L = { fly, W, D, Lf, w, back, card: p.card }, far = (s) => (straight ? 0 : (side || V.c > 0) && s < 0 ? 1 : 0), cR = (r) => r; let C = clay(V, k, { persp: n === 's' ? 0.003 : n === 'se' ? 0.002 : 0, hz: 40 });
     // how it is tipped: in flight about its breast (well forward under way, upright where it hovers), on its feet from the hips; it coils back before it throws
     const leg = p.L || 0, J0 = p.J || null, pt = fly ? (leg === 1 ? -0.14 : leg === 2 ? 0.1 : 0.4) * (1 - 0.4 * Lf.c) + 0.16 * (Lf.c + Lf.e * 0.6) - 0.2 * Lf.a : m1(0.05 + (mv ? 0.07 : 0) - Lf.br * 0.012, -0.16, 0.26, 0.18), piv = fly ? 37 : 25, cp = C0(pt), sp = S0(pt);
     const bob = fly ? W * -0.9 + 1 : bobAt(p, k, Lf.br * 0.35 - Lf.c * 1 - Lf.e * 0.6), tw = m1(mv ? -Lf.sw * 0.1 : (Lf.swy - 0.5) * 0.06, -0.34, 0.36, 0.3) * (straight ? 0.8 : 1) * (Lf.blow && E.fiendHands && E.fiendHands[p.var] ? E.fiendHands[p.var].tw : 1), swz = (mv ? -Lf.sw * 0.7 : (Lf.swy - 0.5) * 1.2) * (fly ? 0 : 1);
@@ -152,6 +152,7 @@
       if (!back) for (const [el, s, u] of S4) { const q = u ? B(4.2, 3.2 * s, 40) : B(4.4, 2.6 * s, 34.6); C.dot(q, '#2a1206', 2, 2, { b: 1.6 }); C.dot(q, EL[el][5], 2, 1, { b: 2 }); C.dot(add(q, [0, 0, 0.5]), EL[el][7], 1, 1, { b: 2.2 }); } }
 
     // ---- its arms: long and thin, long talons; between them its magic gathers ----
+    const C0L = C, fA = B(0.6, 0, 39.6)[0]; if (back && !p.solo) C = behind(C0L, V, (v, d) => (v[0] < fA ? d - (fA - v[0]) / -V.s : null)); // (from behind no elbow of it stands out through a wing)
     const CH = B(0.6, 0, 39.4), HV = Lf.blow && E.fiendHands ? E.fiendHands[p.var] : null, hands = (g) => ((HV && HV[g]) || HANDS[g])[n], mixH = (i) => m3(hands('i')[i], hands('a')[i], hands('c')[i], hands('e')[i]), H = {}, arms = {}, idl = Lf.I && !fly ? 1 : 0;
     for (const [s, i] of [[1, 0], [-1, 1]]) { const h = mixH(i), q = R(h, 0.5), dl = Lf.blow ? 0 : fly ? S0(w - 0.8 - i) * 0.6 : mv ? S0(w * 2 - i) * 0.5 : S0(w - 0.6 - i * 2.2) * 0.8; H[s] = [CH[0] + q[0] + (mv ? Lf.sw * -0.8 * s : 0), CH[1] + q[1], CH[2] + q[2] + dl]; }
     const mid = l3(H[1], H[-1], 0.5), orbR = add(mid, R([side ? 5 : n === 'se' ? 4 : 3, 0, 0], 0.5)), cast = ez(Lf.a / 0.5), HO9 = HV && HV.both ? mid : H[HV && HV.left ? -1 : 1], orb = Lf.blow ? (Lf.s < 0.44 ? add(l3(orbR, HO9, cast), [cast * 1.2, 0, cast * 3.2]) : add(HO9, norm(add([1, 0, 0], [0, 0, -0.1])), 3.4)) : orbR;
@@ -160,10 +161,10 @@
       // the hand: three long fingers and a thumb round the ball of light
       C.g = s > 0 ? 10 : 11; const f = norm(sub(Hn, El)), to = norm(sub(orb, Hn)), thr = clamp(Lf.c + Lf.e * 0.6, 0, 1), a = norm(add(add(f, to, s > 0 && Lf.blow && Lf.s >= 0.44 ? 0 : 0.7), Lf.blow && s > 0 ? [thr, 0, thr * 0.2] : [0, 0, 0])), bk = perp(s > 0 && Lf.blow ? [-0.4, 0.2, 1] : [-0.2, s, 0.6], a), sd = cross(a, bk), spr = 0.62 + (s > 0 ? thr * 0.15 : 0); C.ell(add(Hn, a, 0.6), [1.5, 1.3, 1], 1, { ax: [a, sd, bk] });
       for (let i = -1; i <= 1; i++) { const b0 = add(add(Hn, a, 1.4), sd, i * 0.8), d1 = norm(add(add(a, sd, i * spr), bk, 0.35)), b1 = add(b0, d1, 2.2), d2 = norm(add(d1, bk, -0.75)), b2 = add(b1, d2, 1.9); C.chain([b0, b1, b2], [0.66, 0.58, 0.5], 1); C.cap(b2, add(b2, norm(add(d2, bk, -0.3)), 2.3), 0.5, 0.12, 4); } { const b0 = add(Hn, sd, -1 * s * (side ? 1 : 1)), b1 = add(add(b0, a, 1.4), sd, -1.3 * s); C.cap(b0, b1, 0.7, 0.55, 1); C.cap(b1, add(add(b1, a, 1.6), bk, -0.8), 0.5, 0.12, 4); } }
-    C.far = 0; C.g = 0;
+    C.far = 0; C.g = 0; const CW = C; C = C0L;
     // the ball of light: a spark between its hands; drawn back it swells over its right hand, and is gone with the throw
     const gl = [], rad = Lf.blow ? (Lf.s < 0.44 ? lerp(1.3, 2.9, cast) : Lf.s < 0.62 ? 0 : lerp(0, 1.3, clamp((Lf.s - 0.62) / 0.38, 0, 1))) * (1 + (T - 1) * 0.12) : (1.7 + 0.25 * S0(w * 2) + (T - 1) * 0.25), OB = Lf.s >= 0.62 ? l3(orb, orbR, ez((Lf.s - 0.62) / 0.3)) : orb;
-    if (rad > 0.4) { C.ell(OB, [rad, rad, rad], 8); gl.push([OB, rad + 6, 0.16]); const m = Lf.a > 0.2 ? 5 : 3; for (let i = 0; i < m; i++) { const a = w * 2 * (i % 2 ? -1 : 1) + i * TAU / m, q = add(OB, [C0(a) * (rad + 1.6), S0(a) * (rad + 1.6) * 0.6, S0(a + i) * (rad + 1.2)]); C.dot(q, (i % 2 ? (t3 ? IB : IA) : IA)[6], 1, 1, { any: 1, b: 1 }); } } else if (Lf.s < 0.56) { for (let i = 0; i < 7; i++) { const a = i / 7 * TAU + 0.3, r = 2 + (i * 3) % 4 + (Lf.s - 0.44) * 30; C.dot(add(orb, [2 + r * 0.7, C0(a) * r * 0.7, S0(a) * r * 0.7]), (i % 2 ? (t3 ? IB : IA) : IA)[i % 3 ? 7 : 5], i % 3 ? 1 : 2, 1, { any: 1, b: 2 }); } gl.push([orb, 9, 0.35]); }
+    if (rad > 0.4) { CW.ell(OB, [rad, rad, rad], 8); gl.push([OB, rad + 6, 0.16]); const m = Lf.a > 0.2 ? 5 : 3; for (let i = 0; i < m; i++) { const a = w * 2 * (i % 2 ? -1 : 1) + i * TAU / m, q = add(OB, [C0(a) * (rad + 1.6), S0(a) * (rad + 1.6) * 0.6, S0(a + i) * (rad + 1.2)]); C.dot(q, (i % 2 ? (t3 ? IB : IA) : IA)[6], 1, 1, { any: 1, b: 1 }); } } else if (Lf.s < 0.56) { for (let i = 0; i < 7; i++) { const a = i / 7 * TAU + 0.3, r = 2 + (i * 3) % 4 + (Lf.s - 0.44) * 30; C.dot(add(orb, [2 + r * 0.7, C0(a) * r * 0.7, S0(a) * r * 0.7]), (i % 2 ? (t3 ? IB : IA) : IA)[i % 3 ? 7 : 5], i % 3 ? 1 : 2, 1, { any: 1, b: 2 }); } gl.push([orb, 9, 0.35]); }
     gl.push([Hp(3, 0.5), 5, 0.12]);
 
     const f = C.hy(M, { line: '#0d0912', rim: 1, dim: p.card ? -0.13 : -0.02, con: 1.1, ao: 0.85, shadow: 0.4, reach: 9, melt: 3, ink: 2.6, bounce: ['#5a5aa8', 0.75, 0.6, 0.22] }); if (!f) return null;

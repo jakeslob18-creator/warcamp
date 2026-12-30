@@ -49,7 +49,7 @@
     balor: { name: 'Balor', race: 'Demons', cls: 'brawler', rarity: 'mythic', count: 1, hp: 1100, atk: 72, armor: 45,
       range: 28, speed: 30 /* (user, 29 Dec: "Balors fly speed can be increased a little bit"; until v0.9.211 26) */, aspd: 1.4, cost: 9, sprite: 'dm_balor', weapon: 'sword', fly: true, poise: 220, big: true, rad: 24, foot: [7, 'claw'],
       dmgType: 'fire', resist: { fire: 1, lightning: 0.5 }, passive: 'balor', biomes: ['throne', 'hell'],
-      ability: { id: 'balor_wrath', mana: 70, name: "Balor's Wrath", desc: 'Takes wing, crosses its burning blades and sends hellfire racing over the ground: it leaps from foe to foe and bursts up in a pillar of flame under each. Then it cuts a storm of fire with both blades and lands in an explosion. Wreathed in fire.',
+      ability: { id: 'balor_wrath', mana: 70, name: "Balor's Wrath", desc: 'Takes wing, crosses its burning blades and sends hellfire racing over the ground to the back line: it leaps from one archer or caster to the next and bursts up in a pillar of flame under each. Then it cuts a storm of fire with both blades and lands in an explosion. Wreathed in fire.',
         up: ['T2: The hellfire reaches 2 more foes; the storm of blades drags enemies in.', 'T3: A bigger landing explosion.'] } },
   };
   for (const k in U) G.UNITS[k] = Object.assign(U[k], { id: k });
@@ -227,7 +227,9 @@
     for (let i = 0; i < 10; i++) part(api, { x: x + (Math.random() - 0.5) * 14, y, z: 4 + Math.random() * 14, vx: (Math.random() - 0.5) * 60, vy: (Math.random() - 0.5) * 24, vz: 60 + Math.random() * 90, life: 0.4 + Math.random() * 0.5, s: Math.random() < 0.4 ? 2 : 1, c: ['#ffdc6a', '#ff8a2a', '#cf3a12'][i % 3], g: 190 }); }
   // the fire on its way over the ground, from one to the next
   const runs = (api, a, b, q) => { for (let i = 0; i < 2; i++) { const k = Math.min(1, q + Math.random() * 0.25), x = a[0] + (b[0] - a[0]) * k, y = a[1] + (b[1] - a[1]) * k; api.FX.fireBit(x + (Math.random() - 0.5) * 5, y + (Math.random() - 0.5) * 3, 0, 2); part(api, { x, y, z: 2, vx: (Math.random() - 0.5) * 16, vz: 24 + Math.random() * 34, life: 0.3, s: 2, c: i ? '#ff8a2a' : '#ffdc6a', g: 60 }); } };
-  AB.balor_wrath = (api, u, t, tier) => {
+  // whom the hellfire is after: those who stand at the back and shoot, cast or mend, the dearest of them first (what one of them is worth: cost by the head, and its tier). User, 29 Dec: "make it so the balor will use it's ability's fire pillar to assasinate the backline"
+  const backOf = (api) => (u) => { const w = (v) => (v.def.cost || 1) / Math.max(1, v.def.count || 1) * (1 + 0.6 * ((v.tier || 1) - 1)) * (v.resist && v.resist.fire >= 1 ? 0 : 1); return api.enemies(u).filter((v) => v.alive && !v.gone && !(v.invis > 0) && (v.def.ranged || /^(mage|support|summoner|marksman|ranger)$/.test(v.def.cls || '')) && !v.meleeMode && w(v) > 0).sort((a, b) => w(b) - w(a) || api.dist(b, u) - api.dist(a, u)); };
+  AB.balor_wrath = (api, u, t, tier) => { const behind = backOf(api);
     const hell = { L: [], i: 0, far: [] }; // (whom the hellfire runs to, in turn)
     u._bCut = -1; let tickW = 0, struck = false, landed = false, called = false; u._bw = 1; const tipOf = () => { const e = u._e8, q = e && e.tip; return q ? [u.x + (u._e8s || 1) * q[0], u.y - (u.alt || 0) + (u._bdy || 0) + q[1]] : [u.x + u.face * 30, u.y - (u.alt || 0) - u.spr.h * 0.75]; }; // (where the point of his right blade is, as he is drawn)
     api.S.play('roar');
@@ -235,17 +237,17 @@
     api.channel(u, 2.6, (api, u, dt, el) => {
       const tgt = u.tgt && u.tgt.alive ? u.tgt : api.nearest(u, api.enemies(u));
       // nobody left where his blades could find him: he lets them sink and is done, instead of cutting the empty air to the end of it (user, 26 Dec: "Ensure balors rapid-whip animation doesnt keep whipping nothing if everything died already")
-      if (el < 2.1 && el > 0.3 && !hell.far.length && !api.enemies(u).some((v) => v.alive && !v.gone && api.dist(u, v) - v.rad * 0.5 < WAVE.len)) { u.channel = null; u.hover = false; u._bSlam = 0; u.swing = 0; return; }
+      if (el < 2.1 && el > 0.3 && !hell.far.length && (struck ? hell.i >= hell.L.length : !behind(u).length) && !api.enemies(u).some((v) => v.alive && !v.gone && api.dist(u, v) - v.rad * 0.5 < WAVE.len)) { u.channel = null; u.hover = false; u._bSlam = 0; u.swing = 0; return; }
       if (tgt) u.face = Math.sign(tgt.x - u.x) || u.face;
       if (el < 2.1) u.swing = 0.2; else if (!u._bSlam) { u._bSlam = 1; api.aoe(u, 'slam', 2.3 - el); } // (at the end it comes down with the sword)
       for (let i = 0; i < 2; i++) api.FX.fireBit(u.x + (api.R() - 0.5) * u.rad * 2, u.y - (u.alt || 0) - api.R() * u.spr.h * 0.8, 0, 2);
       if (el < 0.6) { const q = tipOf(); for (let i = 0; i < 2; i++) part(api, { x: q[0] + (Math.random() - 0.5) * 26, y: u.y, z: u.y - q[1] + (Math.random() - 0.5) * 22, vx: 0, vz: 18 + Math.random() * 30, life: 0.25 + Math.random() * 0.2, s: 2, c: ['#ffdc6a', '#ff8a2a', '#f86a1a'][i + (Math.random() < 0.5 ? 1 : 0)], g: -40 }); if (!called && el > 0.4) { called = true; api.S.play('whoosh'); api.FX.ring(q[0], q[1], 14, '#ffb04a'); } } // (it gathers between the lifted blades)
-      // hellfire: it strikes the ground before him and runs from foe to foe, and under each it bursts up
+      // hellfire: it strikes the ground before him, runs under the fighting to those at the back, from one to the next, and under each it bursts up
       if (!struck && el > 0.6 && tgt) {
-        struck = true; let cur = tgt, at = 0.6 + HF.hop; const hit = new Set(); let from = [u.x + u.face * 18, u.y + 2];
-        for (let k = 0; k < (tier >= 2 ? 7 : 5) && cur; k++) { hit.add(cur); hell.L.push({ v: cur, at, k, from }); from = [cur.x, cur.y]; at += HF.hop; cur = api.enemies(u).filter((v) => !hit.has(v) && api.dist(v, cur) < 90).sort((a, b) => api.dist(a, cur) - api.dist(b, cur))[0]; }
+        struck = true; let back = behind(u), cur = back[0] || tgt, d0 = Math.max(HF.hop, Math.min(0.3, api.dist(u, cur) / 900)), at = 0.6 + d0; const hit = new Set(); let from = [u.x + u.face * 18, u.y + 2];
+        for (let k = 0; k < (tier >= 2 ? 7 : 5) && cur; k++) { hit.add(cur); hell.L.push({ v: cur, at, k, from, d: k ? HF.hop : d0 }); from = [cur.x, cur.y]; at += HF.hop; const near = (L) => L.filter((v) => !hit.has(v)).sort((a, b) => api.dist(a, cur) - api.dist(b, cur))[0]; cur = near(back) || near(api.enemies(u).filter((v) => api.dist(v, cur) < 90)); } // (from one of them to the next; then to whoever is near)
         api.S.play('boom'); api.B.shake = Math.max(api.B.shake || 0, 6); }
-      while (hell.i < hell.L.length) { const q = hell.L[hell.i], v = q.v; runs(api, q.from, [v.x, v.y], 1 - Math.max(0, q.at - el) / HF.hop); if (el < q.at) break; hell.i++; if (!v.alive || v.gone) continue; const big = !!(v.big || v.rad > 14); pillar(api, v.x, v.y, big); if (q.k % 2) api.S.play('whoosh'); api.damage(u, v, u.atk * u.ap * 1.6 * Math.pow(0.85, q.k), { type: 'fire', fire: true }); if (v.alive) { v.burn = Math.max(v.burn || 0, 2.5); stat(api, v, 'burn', 2.5, 3 * u.ap, u); if (!v.stunImm) api.stun(v, 0.25); } }
+      while (hell.i < hell.L.length) { const q = hell.L[hell.i], v = q.v; runs(api, q.from, [v.x, v.y], 1 - Math.max(0, q.at - el) / q.d); if (el < q.at) break; hell.i++; if (!v.alive || v.gone) continue; const big = !!(v.big || v.rad > 14); pillar(api, v.x, v.y, big); if (q.k % 2) api.S.play('whoosh'); api.damage(u, v, u.atk * u.ap * 1.6 * Math.pow(0.85, q.k), { type: 'fire', fire: true }); if (v.alive) { v.burn = Math.max(v.burn || 0, 2.5); stat(api, v, 'burn', 2.5, 3 * u.ap, u); if (!v.stunImm) api.stun(v, 0.25); } }
       const sear = (v, k) => { api.damage(u, v, u.atk * u.ap * k, { type: 'fire', fire: true }); if (v.alive) { v.burn = Math.max(v.burn || 0, 2.5); stat(api, v, 'burn', 2.5, 3 * u.ap, u); } };
       if (hell.far.length) hell.far = hell.far.filter(([v, at]) => { if (el < at) return true; if (v.alive && !v.gone) sear(v, 0.55 * WAVE.far); return false; }); // (those further off, as the wave gets there)
       // the storm of blades: four cuts, and off each of them a crescent of fire goes out over all it reaches

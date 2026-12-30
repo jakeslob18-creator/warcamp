@@ -400,7 +400,7 @@ G.Battle = function (cfg) {
   // healing taken: trolls heal half while burning or melting in acid; a beast den's pack alpha heals at G.BEAST_DEN.alphaHeal
   // (its HP is already multiplied up, and %-of-max regen on top of that made a T2 troll at 1-2 all but unkillable)
   const seared = (u) => (/troll/.test(u.def.id || '') && (u.burn > 0 || (u.status && u.status.acid)) ? 0.5 : 1) * (u.card && u.card.alphaHp > 1 ? (G.BEAST_DEN && G.BEAST_DEN.alphaHeal != null ? G.BEAST_DEN.alphaHeal : 1) : 1);
-  function healQ(u, amt, by) { if (u.alive && amt > 0) { const h0 = u.hp; u.hp = Math.min(u.maxhp, u.hp + amt * seared(u)); statHeal(by || CREDIT || ACTOR, u, u.hp - Math.max(0, h0)); } }
+  function healQ(u, amt, by) { if (u.alive && amt > 0 && !B.over) { const h0 = u.hp; u.hp = Math.min(u.maxhp, u.hp + amt * seared(u)); statHeal(by || CREDIT || ACTOR, u, u.hp - Math.max(0, h0)); } }
   const noneBut = (a, b) => !B.units.some((w) => w.alive && w !== a && w !== b && !w.summoned && !w.soulOf);
   // a Facetaker left alone with the very legend it copied: a copy is no match for its original (user, 25 Dec: one against one it should always lose). Whoever they have called counts with them, not as company
   function faceOff(s, t) { const c = t.copy ? t : t.owner && t.owner.copy ? t.owner : s && s.copy ? s : s && s.owner && s.owner.copy ? s.owner : null, v = c && c.copy.v; if (!v || !v.alive || !c.alive || (G.RAR[v.def.rarity] || {}).idx < G.RAR.legendary.idx) return 1;
@@ -556,7 +556,7 @@ G.Battle = function (cfg) {
   const mendRoom = (u, v) => { const c = G.HEAL_MAX && G.HEAL_MAX[u.def.id]; if (!c || !(c[u.tier - 1] > 0)) return Infinity; return Math.max(0, c[u.tier - 1] * (u.ap || 1) - ((u._hm && u._hm.get(v)) || 0)); };
   const mended = (u, v, a) => { if (!u._hm) u._hm = new Map(); u._hm.set(v, (u._hm.get(v) || 0) + a); return a; };
   const mend = (u, v, pct) => heal(v, mended(u, v, Math.min(v.maxhp * pct, mendRoom(u, v)))), mendOver = (u, v, rate, t) => { const a = mended(u, v, Math.min(v.maxhp * rate * t, mendRoom(u, v))); if (a > 0.01) addBuff(v, { k: 'hot', v: a / t / v.maxhp, t, by: u }, 'ab:' + u.def.ability.id); }; // (over t seconds; what the cast has left)
-  function heal(u, amt) { if (!u.alive) return; amt *= seared(u); const h0 = u.hp; u.hp = Math.min(u.maxhp, u.hp + amt); statHeal(CREDIT || ACTOR, u, u.hp - Math.max(0, h0)); if (u.hp > u.maxhp * 0.5) { u.wounds.length = Math.min(u.wounds.length, 2); if (u.scars) knit(u, u.hp >= u.maxhp ? 0 : 2); } FX.sparkle(u.x, u.y - u.spr.h * 0.6, '#7dff8a', 6); }
+  function heal(u, amt) { if (!u.alive || B.over) return; /* (nobody mends once the fight is decided: user, 29 Dec "Ensure units cannot heal after the battle"; the few who add to their health by other ways are held where they were, at the end of B.update) */ amt *= seared(u); const h0 = u.hp; u.hp = Math.min(u.maxhp, u.hp + amt); statHeal(CREDIT || ACTOR, u, u.hp - Math.max(0, h0)); if (u.hp > u.maxhp * 0.5) { u.wounds.length = Math.min(u.wounds.length, 2); if (u.scars) knit(u, u.hp >= u.maxhp ? 0 : 2); } FX.sparkle(u.x, u.y - u.spr.h * 0.6, '#7dff8a', 6); }
   function knockDown(t) {
     t.poiseD = 0; t.grounded = 2.5; t.z = t.alt; t.alt = 0; t.vz = -20; t.channel = null; t.stun = 0.6; // down for a short while, then it takes off again
     FX.text(t.x, t.y - t.z - t.spr.h - 6, 'GROUNDED!', '#ffd23a', 1.4); S.play('thud');
@@ -2316,6 +2316,7 @@ G.ELDER = 0.25; // the Elder Wyrm's share of the other Dragonkind's attack and h
       if (!a || !e) { B.over = true; B.draw = !a && !e; B.winner = a ? 0 : 1; B.endT = 1.8; S.play(B.winner === 0 ? 'win' : 'lose'); // (both sides wiped out together: a draw, which is still your loss)
         for (const u of B.units) { if (u.charm) { u.team = u.charm.team; u.charm = null; u.tgt = null; } /* the spell breaks: survivors stand with their own side */ if (u.alive) { u.burn = 0; u.burnDps = 0; if (u.status) u.status.poison = u.status.acid = null; } } } // (and whatever burned or gnawed at them goes out)
     } else B.endT -= dt;
+    if (B.over) { for (const u of B.units) { if (!u.alive) u._hpEnd = null; else if (u._hpEnd == null) u._hpEnd = u.hp; else if (u._hpEnd > 0 && u.hp > u._hpEnd) u.hp = u._hpEnd; else u._hpEnd = u.hp; } B._ended = true; } else if (B._ended) { B._ended = false; for (const u of B.units) u._hpEnd = null; } // (a final boss's false end: the fight goes on)
   };
   B.survivingCards = () => { const set = new Set(); for (const u of B.units) if (u.alive && (u.charm ? u.charm.team : u.team) === 0) set.add(u.card.uid); return set; };
   // ---------- API for unit family files (abilities / passives) — see CONTRACT.md ----------
