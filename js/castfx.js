@@ -10,9 +10,9 @@
 (() => {
   const C = (G.Cast = {}), MAGIC = new Set(['arcane', 'bolt', 'poison', 'frost', 'acid', 'radiant', 'firebolt', 'fireball', 'lightning']), CLS = new Set(['mage', 'support', 'summoner', 'shapeshifter']);
   // those whose shots have a place of their own: an eye, a throat, a flower, an orb it carries
-  const OWN = new Set(['beholder', 'wyrmfiend', 'mandrake', 'spider_queen', 'sunpetal', 'sporecaps', 'goblin_blimp', 'primordial', 'dawnwyrm', 'gorebloom']);
+  const OWN = new Set(['beholder', 'wyrmfiend', 'mandrake', 'sunpetal', 'sporecaps', 'goblin_blimp', 'primordial', 'dawnwyrm', 'gorebloom']);
   const GUNS = new Set(['goblin_cannon', 'goblin_mech' /* user, 29 Dec: "Ensure goblin mythic's cannonballs fire from the cannons" */]); C.gun = (d) => GUNS.has(d.id); // (no magic, but its shot too leaves where the picture says: the mouth of the gun. It is not seen till the powder flashes: js/fx.js drawShot)
-  const SPIN = new Set(['giant_spiders']); C.spin = (d) => SPIN.has(d.id); // (no magic either: silk, drawn out of the end of the abdomen, wherever the picture has that: f.cast, js/eight/beasts.js spider3)
+  const SPIN = new Set(['giant_spiders', 'spider_queen']); C.spin = (d) => SPIN.has(d.id); // (no magic either: silk, drawn out of the end of the abdomen, wherever the picture has that: f.cast, js/eight/beasts.js spider3, js/eight/bosses.js)
   C.is = (d) => { if (d._cst == null) d._cst = GUNS.has(d.id) || SPIN.has(d.id) || !OWN.has(d.id) && !d.finalBoss && ((d.ranged && MAGIC.has(d.proj || '')) || (CLS.has(d.cls) && !!d.ability && !(d.ranged && !MAGIC.has(d.proj || '')))); return d._cst; };
   C.of = (f) => { if (f._cst !== undefined) return f._cst; let p = f.cast || (f.hand ? G.handPt(f) : null) || (f.grip && f.grip.R) || (f.joints && f.joints.haF) || (f.mouth ? [f.mouth[0] - f.ax, f.mouth[1] - f.ay] : null); if (p && !(isFinite(p[0]) && isFinite(p[1]))) p = null; return (f._cst = p || null); };
   C.pt = (u, B, two) => { const p = u._cp; if (p && B.time >= p.t && B.time - p.t < 0.3) return { x: u.x + (two && p.x2 != null ? p.x2 : p.x), y: u.y, z: Math.max(1, (u.alt || 0) + (u.z || 0) + (two && p.x2 != null ? p.z2 : p.z)), drawn: true }; // (two: the other one of its two guns)

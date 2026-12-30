@@ -1089,8 +1089,22 @@ G.Battle = function (cfg) {
     let best = null, bd = 1e9;
     const hot = melee && wary(u); if (hot) heatMap();
     for (const v of es) { let d = dist(u, v); if (melee && flying(v)) d = d * 1.8 + 60; if (hot && d > 40) { d += Math.min(90, heatAlong(u.x, u.y, v.x, v.y) * 0.4); if (v === u.tgt) d *= 0.75; } /* (a foe behind a fire is farther off than it looks; and on its way round one it stays with the foe it set out for) */ if (d < bd) { bd = d; best = v; } }
-    return best;
+    return weakest(u, es, best);
   }
+  // Whoever strikes one foe at a time goes for the weakest of the bunch it has before it, not for the nearest: so its side thins them out one after another instead of scratching them all. Both sides do it (user, 30 Dec: "Ensure that unit's choose to target the lower health unit if they are doing a
+  // single-target attack in a group of enemies, in order to thin numbers more efficiently. If they spread their damage it is less effective" / "For both the player and enemy units this should be true").
+  // The bunch: those round the foe it would have gone for anyway (group px about it) whom it can strike from where it stands, or at the end of the same walk (walk px more at most): nobody runs past a front line for somebody weak behind it. Weakest: the least health left, counted through its armor.
+  // One whom its friends' next blows will bring down anyway is left to them (spare). Those whose every blow takes in several (def.multi, js/battle.js MULTI) aim as they always did
+  const FOCUS = (G.FOCUS = Object.assign({ on: true, group: 400, walk: 0, keep: 0.88, spare: 1 }, G.FOCUS)); // (keep: the one it is at already counts for so much less, so it doesn't waver between two; side: for tests, only this team)
+  const MULTI = new Set(['hydra', 'horned_devil', 'pit_fiend', 'black_orc', 'dragon_turtle', 'omvara', 'omvara_unbound', 'spider_queen', 'goblin_mech']); G.multiHit = (u) => !!(u.def.sweepAs || u.def.multi || u.quake || u.shotPierce) || MULTI.has(u.def.id) && !(u.def.hybrid && (u.def.id === 'spider_queen' || u.def.id === 'horned_devil' || u.def.id === 'pit_fiend') && u.meleeMode); // (the bites and blades of those three hit one alone)
+  const lifeOf = (v) => v.hp / Math.max(0.1, 1 - G.armorPct(armNow(v)) / 100);
+  function weakest(u, es, b) {
+    if (!FOCUS.on || !b || es.length < 2 || (FOCUS.side != null && FOCUS.side !== u.team) || G.multiHit(u)) return b;
+    const far = rngd(u), at = (v) => reachDist(u, v) - v.rad, own = u.range + u.rad, db = at(b), lim = db <= own ? own : db + FOCUS.walk; if (far && db > own) return b; // (a shooter with nobody in range yet walks to the nearest)
+    const L = []; for (const v of es) if (v === b || (at(v) <= lim && dist(v, b) <= FOCUS.group + v.rad + b.rad && (far || !flying(v) || u.alt >= 6 || reachUp(u, v)) && !v.held)) L.push(v); if (L.length < 2) return b;
+    const due = FOCUS.spare ? new Map() : null; if (due) for (const a of B.units) if (a !== u && a.alive && a.team === u.team && a.tgt && a.tgt.team !== u.team && !(a.stun > 0) && L.includes(a.tgt) && reachDist(a, a.tgt) - a.tgt.rad <= a.range + a.rad) due.set(a.tgt, (due.get(a.tgt) || 0) + a.atk);
+    let w = b, ws = 1e18; for (const v of L) { const l = lifeOf(v), gone = due && v !== u.tgt && l > 0 && (due.get(v) || 0) >= l * FOCUS.spare; const q = l * (v === u.tgt ? FOCUS.keep : 1) + at(v) * 0.02 + (gone ? 1e6 : 0); if (q < ws) { ws = q; w = v; } }
+    return w; }
   // melee closing in, with hysteresis: a target that keeps backing off (a kiting archer) would otherwise make the chaser
   // stop the moment it reaches the edge of its reach and set off again a frame later, every frame, its legs flickering
   // between a stride and the standing pose. Once it sets off it keeps walking until it is well inside reach while the

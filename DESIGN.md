@@ -1696,6 +1696,16 @@ A place just taken is greyed out under its flag on the map, a beaten boss too. G
 ## v0.9.225
 - Cyclops: no more boulders out of nowhere between his stomps. He throws the rocks he finds on the field and swings its trees, as before, and has more health and attack to make up for it (8 % at Tier 1, 7 % at Tier 2 and 3).
 
+## v0.9.226
+- Focus fire: whoever strikes one foe at a time now goes for the weakest enemy it can reach, counting armor, instead of the nearest. Both sides do it. A foe that is about to fall to a friend's blow is left to him. Units whose normal attack hits several at once aim as before.
+- Spider Queen: a new, smooth web shot. She sinks back, tips her belly up over her back, flicks the web off with a hind leg and settles again. The web leaves from where you see it.
+- Pit Champion: the same face in all tiers, with two sharp tusks and two yellow eyes.
+- Ogre: his face keeps its shape while he stands, walks and fights.
+- Elite merchants: rare goods cost 25 % less in 1-1.
+- The stones of the old ruin on the travel map no longer overlap.
+- The flag in the opening scene stands beside the road, not on it.
+- The numbers in the shop's team size bar sit in its middle.
+
 ## Next up / ideas
 - More spells and relics, and more map events
 - Real boss fights for each stage and the demon lord

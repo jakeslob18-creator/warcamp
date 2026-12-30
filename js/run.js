@@ -77,6 +77,7 @@ G.rollGem = (kind, R, best) => { // best: a giant's gullet
 G.FOUND = { up: [-0.085, 0, 0.14, 0.16, 0.1, 0], t2: [0.08, 0.06, 0.03, 0, 0, 0] };
 G.GEM_PRICE = { common: 6, uncommon: 10, rare: 15, epic: 22, legendary: 30, prismatic: 38 }; G.gemSell = (g) => Math.floor((G.GEM_PRICE[g] || 6) * (G.Run && G.Run.s && G.Run.has('loupe') ? Math.max(0.5, G.Run.discount()) : 0.5) + 1e-6); // (an elite merchant's price for a gem; you get half of it back, like for a card; with the Jeweler's Loupe all of what he asks of you)
 G.MAGIC_PACK = 0.8; // (how often an ordinary merchant's second booster is a magic one: newShop)
+G.RARE_GOODS_1 = 0.75; // (an elite merchant's rare goods, in 1-1 only: user, 30 Dec: "Reduce all 'rare goods' that elite merchants sell in 1-1 by 25% cost")
 G.PACK_PRICE = { unit: [6, 8], spell: [5, 7] }; // (plain, jumbo; magic ones $1 cheaper than the others, elite ones as well: user, 29 Dec: "Make magic packs $1 cheaper")
 G.ELITE_PACK_PRICE = { unit: 20, spell: 16 }; // (a plain jumbo is $8; an epic card $12, a legendary $18)
 G.tameables = () => { const l = Object.values(G.UNITS).filter((d) => d.tameable && !d.hidden && d.rarity !== 'mythic'); return l.length ? l : ['dire_wolves', 'forest_troll', 'cyclops'].map((k) => G.UNITS[k]).filter(Boolean); };
@@ -308,7 +309,7 @@ G.Run = (() => {
     fillSlots() { const sh = RN.s.shop; sh.slots = [];
       if (sh.special) {
         for (let i = 0, nc = RN.has('charter') ? 4 : 3; i < nc; i++) { let c = RN.randomCard(RN.rollKind(), 'special'), g = 0; while (g++ < 8 && sh.slots.some((o) => o.card && o.card.id === c.id)) c = RN.randomCard(RN.rollKind(), 'special'); sh.slots.push({ card: c, price: RN.price(Math.round(G.cardPrice(c) * 1.25)) }); }
-        for (let i = 0; i < 2; i++) { let it = RN.randomItem(), g = 0; while (g++ < 12 && sh.slots.some((o) => o.item && o.item.type === it.item.type && (it.item.type !== 'relic' || o.item.id === it.item.id))) it = RN.randomItem(); sh.slots.push(it); }
+        for (let i = 0; i < 2; i++) { let it = RN.randomItem(), g = 0; while (g++ < 12 && sh.slots.some((o) => o.item && o.item.type === it.item.type && (it.item.type !== 'relic' || o.item.id === it.item.id))) it = RN.randomItem(); if (RN.s.stage === 0) it.price = Math.max(1, Math.round(it.price * G.RARE_GOODS_1)); sh.slots.push(it); }
         return;
       }
       for (let i = 0, n = RN.shelf(); i < n; i++) sh.slots.push(RN.shelfCard()); },
