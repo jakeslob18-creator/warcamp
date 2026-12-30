@@ -969,7 +969,7 @@ G.Battle = function (cfg) {
         c.tick += G.WHIRL.every;
         for (const v of enemiesOf(u)) {
           if (flying(v)) continue; const d = dist(u, v);
-          if (d < (T2 ? 32 : 28) + v.rad) damage(u, v, u.atk * u.ap * G.WHIRL.dmg[u.tier - 1], { knock: T3 ? 0 : G.WHIRL.knock });
+          if (d < (T2 ? 32 : 28) + v.rad) damage(u, v, u.atk * u.ap * G.WHIRL.dmg[u.tier - 1], { knock: T3 || v.heavy || (v.wrad || v.rad) >= 8.9 ? 0 : G.WHIRL.knock }); /* (the big ones stand like a rock in it: user, 30 Dec: "Orc berserker seems to push large enemies around with ability maybe? They slide": eight cuts, and each of them gave an Ogre another push) */
           else if (T3 && d < 70 && !v.stunImm && v.alive) { const a = Math.atan2(u.y - v.y, u.x - v.x); v.vx += Math.cos(a) * 48; v.vy += Math.sin(a) * 31; }
         }
         if ((c.n = (c.n || 0) + 1) % 2) { S.play('swish'); if (T3) FX.ring(u.x, u.y, 60, '#c0a0ff'); }

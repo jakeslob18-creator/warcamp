@@ -429,14 +429,7 @@ G.BattleScene = (kind, col = 0, keep = null) => {
   // ---------- battle stats: the Stats button (top-right corner) slides out a panel on the right with each unit's share of
   // damage dealt, healing done and damage tanked (raw, before armor). Live during the fight (refreshed a few times a
   // second), and still there on the result and while viewing the field after it.
-  function portrait(id, tier) { // a small face crop from the unit's own sprite
-    const portraits = ST.pc || (ST.pc = new Map()), k = id + '|' + tier; if (portraits.has(k)) return portraits.get(k);
-    let cv = null;
-    try { const d = G.UNITS[id], f = G.Art.sprite(d.sprite, tier).walk[0], fc = f.face && f.face.r ? f.face : { x: f.ax, y: f.ay * 0.35, r: Math.max(4, (f.h || f.c.height) * 0.18) };
-      const sz = Math.max(8, fc.r * 2.8), [cc, g] = G.Art.canvas(16, 16); g.imageSmoothingEnabled = false;
-      g.drawImage(f.c, Math.max(0, fc.x - sz / 2), Math.max(0, fc.y - sz / 2), sz, sz, 0, 0, 16, 16); cv = cc; } catch (e) { cv = null; }
-    portraits.set(k, cv); return cv;
-  }
+  function portrait(id, tier) { const px = Math.max(16, Math.round(18 * (G.S || 1))); if (!G.unitPic.has(id, tier, px)) { if (ST.pt === G.time) return null; ST.pt = G.time; } return G.unitPic(id, tier, px); } // (a new one a frame: the panel slides in smoothly)
   // on the result screen the panel takes the room right of the result box (which slides left to make that room)
   function statsPW() { return res && !view ? Math.max(170, Math.min(268, G.W - 360 - 22)) : Math.min(268, Math.round(G.W * 0.42)); } // (a function: this part of the scene sits after its return, so consts here never initialise)
   function drawStats(c, t) {
@@ -476,7 +469,7 @@ G.BattleScene = (kind, col = 0, keep = null) => {
       const ry = ry0 + i * RH, v = r[ST.tab];
       c.fillStyle = i % 2 ? 'rgba(255,255,255,0.03)' : 'rgba(255,255,255,0.06)'; c.fillRect(X - 3, ry - 1, W + 6, RH - 1);
       if (r.spell) { if (G.icons.scroll) c.drawImage(G.icons.scroll, X, ry, 16, 16); }
-      else { const pc = portrait(r.id, r.tier); c.fillStyle = '#140c10'; c.fillRect(X, ry, 16, 16); if (pc) c.drawImage(pc, X, ry, 16, 16); }
+      else { const pc = portrait(r.id, r.tier); if (pc) { const m = c.getTransform(); c.save(); c.setTransform(1, 0, 0, 1, 0, 0); c.imageSmoothingEnabled = false; c.drawImage(pc, Math.round(m.a * (X - 2) + m.e), Math.round(m.d * (ry - 1) + m.f)); c.restore(); } } // (on whole screen pixels)
       const d = r.spell ? null : G.UNITS[r.id], nm = r.spell ? 'Spells' : (G.unitName ? G.unitName(d, r.tier) : d.name);
       const nmCol = r.spell ? '#d8c8ff' : r.summoned ? '#e0b0ff' : (G.RAR[d.rarity] || {}).color || '#fff';
       G.txt(c, nm + (r.summoned ? ' (summon)' : ''), X + 20, ry + 5, nmCol, 9, 'left', true);
@@ -1049,7 +1042,7 @@ G.ShopScene = (opts = {}) => {
   // (creatures red, magic blue), and out of that the new one turns up. turns[i]: { ph 'wait' | 'away' | 'back' | 'home', q: seconds in it, old: { cv, sold, price }, cv: the new one's picture }. (user, 25 Dec)
   // As quick as the plain flip it took the place of, a third of a second for five cards (user, 26 Dec: "the same speed as prior"; it took 0.9 s). WAIT: how long a back stays up, at most, for a portrait still being painted
   const AWAY = 0.09, HOME = 0.115, STEP = 0.031, WAIT = 0.1, AIR = 18, part = (x) => (x <= 0 ? 0 : x >= 1 ? 1 : x), spare = []; let turns = []; // (spare: the canvases of the last turn, used again)
-  const evo = (cd) => (RN.evolves(cd) ? 'EVOLVES' : null), snap = (cd, label) => { const L = layout(), k = G.S || 1, w = Math.ceil((L.cw + AIR * 2) * k), h = Math.ceil((L.ch + AIR * 2) * k); let cv = spare.pop(); if (!cv || cv.width !== w || cv.height !== h) { cv = document.createElement('canvas'); cv.width = w; cv.height = h; } const g = cv.getContext('2d'); g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, w, h); g.scale(k, k); G.drawCard(g, cd, AIR, AIR, L.cw, L.ch, { time: G.time, label, labelCol: '#7dff8a' }); return cv; };
+  const evo = (cd) => (RN.evolves(cd) ? 'EVOLVES' : null), snap = (cd, label, L = layout()) => { const k = G.S || 1, w = Math.ceil((L.cw1 + AIR * 2) * k), h = Math.ceil((L.ch1 + AIR * 2) * k); let cv = spare.pop(); if (!cv || cv.width !== w || cv.height !== h) { cv = document.createElement('canvas'); cv.width = w; cv.height = h; } const g = cv.getContext('2d'); g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, w, h); g.scale(k, k); G.drawCard(g, cd, AIR, AIR, L.cw1, L.ch1, { time: G.time, label, labelCol: '#7dff8a' }); return cv; };
   const shown = () => sh().slots.filter((o) => o.card).map((sl) => ({ sl, sold: !!sl.sold, price: sl.price, label: sl.sold ? null : evo(sl.card) }));
   const turnOver = (was) => { const now = sh().slots.filter((o) => o.card); turns = now.map((sl, i) => { const T = turns[i], o = was[i] || { sold: true };
     if (T && (T.ph === 'wait' || (T.ph === 'away'))) return Object.assign(T, { cv: null }); /* (still the first one that is seen) */ if (T && (T.ph === 'back' || T.q < HOME / 2)) return Object.assign(T, { ph: 'back', q: 0, cv: null });
@@ -1057,6 +1050,8 @@ G.ShopScene = (opts = {}) => {
   const turning = (dt) => { let made = 0; const now = sh().slots.filter((o) => o.card); turns.forEach((T, i) => { if (!T) return; T.q += dt; if (T.ph === 'wait' && T.q >= 0) T.ph = 'away'; if (T.ph === 'away' && T.q >= AWAY) { T.ph = 'back'; T.q -= AWAY; }
       if (T.ph !== 'wait' && !T.cv && !made && now[i]) { const d = G.cardDef(now[i].card), k = now[i].card.kind; if (k === 'spell' || !d.sprite || !G.Easel || !G.Easel.on || G.Easel.face(d.sprite, now[i].card.tier || 1) || (T.ph === 'back' && T.q > WAIT)) { made = 1; T.cv = snap(now[i].card, evo(now[i].card)); } } // (one a frame, while the backs are up)
       if (T.ph === 'back' && T.cv) { T.ph = 'home'; T.q = Math.min(T.q, dt); G.Sfx.play('cardPlace', { i }); } if (T.ph === 'home' && T.q >= HOME) { for (const cv of [T.cv, T.old.cv]) if (cv && spare.length < 12) spare.push(cv); turns[i] = null; } }); if (turns.length && !turns.some(Boolean)) turns = []; };
+  // Snik's Spare Plank bought in this very shop: the four on the shelf glide (NAIL s) to where they stand among five, and the fifth turns up as after a reroll. was: the layout before it; pics: each card as it was and as it will be, the one melting into the other, so that no letter jumps from size to size on the way
+  const NAIL = 0.24; let nail = null; const widen = (was) => { if (layout().n1 <= was.n1) return; const L = layout(), now = sh().slots.filter((o) => o.card); nail = { q: 0, was, n: was.n1, pics: now.slice(0, was.n1).map((sl) => (sl.sold ? null : [was, L].map((l) => [snap(sl.card, evo(sl.card), l), l]))) }; if (G.Easel && G.Easel.cards) G.Easel.cards(now.slice(was.n1).map((o) => o.card)); turns = now.map((sl, i) => (i < was.n1 ? turns[i] || null : { ph: 'wait', q: -NAIL * 0.6, old: {}, cv: null })); };
   let pick = null; // tap a slot to select it (Buy appears), hover / hold for details
   const rel = { y: 0, max: 0, n: -1, box: [0, 0, 0, 0] }; // the relic window in the sidebar: how far it is scrolled, and how far it can be
   const relicPick = { relic: true }; // pick === relicPick: the shop's relic is selected
@@ -1102,29 +1097,32 @@ G.ShopScene = (opts = {}) => {
     s.shop = null; s.resumeShop = false; if (!s.map) RN.genMap(); RN.save(); if (to) to(); else G.go(G.MapScene()); if (bye && G.Voice) G.Voice.say(elite ? 'goblinElite' : 'goblin', bye); };
   // the stall's layout: sidebar (left), the stock area, Snik's end (MW wide, right). Two rows of one card size: cards on the
   // shelf (y1), relic / packs / items on the table (y2, standing on its top at TS); each slot has a 24px tag / Buy box below
-  const layout = () => {
-    const DH = Math.round(G.HAND_H * G.handK()) - G.HAND_H, EY = Math.max(0, G.H - 360), RX = 152, n = 4, n1 = elite ? n : Math.max(n, (shop.slots || []).filter((o) => o.card).length); // (n1: how many cards stand on the shelf: 5 with Snik's Spare Plank)
+  // cw1, ch1: the shelf's own cards. With five of them (Snik's Spare Plank) everything else keeps the size and place it has with four (user, 30 Dec: "on bigger screens, like an iPad ... it changes the whole proportions of the shop when you buy it"):
+  // they stand closer together, and only where that is not enough they are smaller themselves, with their feet on the same board (y1c: their top). five: ask how it would be
+  const layout = (five = 0) => {
+    const DH = Math.round(G.HAND_H * G.handK()) - G.HAND_H, EY = Math.max(0, G.H - 360), RX = 152, n = 4, n1 = elite ? n : Math.max(n, five, (shop.slots || []).filter((o) => o.card).length); // (n1: how many cards stand on the shelf: 5 with Snik's Spare Plank)
     const MW = Math.max(112, Math.min(220, Math.round(G.W * 0.2))), MX = G.W - 6 - MW, IX0 = RX + 6, IX1 = MX - 6;
     const AWB = 26 + Math.round(EY * 0.04), y1 = AWB + 8, TOP = 282 + EY - DH - G.handPad(), bottom = TOP + 6; // TOP: the top edge of the box your hand lies in (js/ui.js)
-    const ch = Math.max(56, Math.min(Math.round(80 * (1 + EY / 270)), Math.floor((bottom - y1 - 70) / 2), Math.floor((IX1 - IX0 - 48) / n / 0.73), n1 > n ? Math.floor((IX1 - RX - 25 - (n1 - 1) * 8) / n1 / 0.73) : 999)), cw = Math.round(ch * 0.73);
+    const ch4 = Math.max(56, Math.min(Math.round(80 * (1 + EY / 270)), Math.floor((bottom - y1 - 70) / 2), Math.floor((IX1 - IX0 - 48) / n / 0.73))), fit = (g) => (n1 > n ? Math.floor((IX1 - RX - 25 - (n1 - 1) * g) / n1 / 0.73) : 999); // (fit: how tall n1 cards may be, g between them)
+    const ch = (G.CARD_K || 1) <= 1 && fit(8) === ch4 - 1 ? ch4 - 1 : ch4, cw = Math.round(ch * 0.73), ch1 = Math.max(56, Math.min(ch, fit(5))), cw1 = Math.round(ch1 * 0.73); // (a phone that lacks one pixel takes it off both rows: they stay alike)
     let gap = Math.min(34, Math.max(10, (IX1 - IX0 - 12 - n * cw) / (n - 1))), x0 = IX0 + (IX1 - IX0 - (n * cw + (n - 1) * gap)) / 2;
     if (x0 < RX + 23) { gap = 10; x0 = Math.min(RX + 23, IX1 - 2 - (n * cw + (n - 1) * gap)); } // (a tight stall: the row moves over so the lantern hangs free beside the first card)
-    let gap1 = gap, x1 = x0; if (n1 > n) { const room = IX1 - RX - 25; gap1 = Math.min(30, (room - n1 * cw) / (n1 - 1)); x1 = RX + 23 + (room - n1 * cw - (n1 - 1) * gap1) / 2; } // (five on the shelf stand a little closer, over the whole of it)
+    let gap1 = gap, x1 = x0; if (n1 > n) { const room = IX1 - RX - 25; gap1 = Math.min(30, (room - n1 * cw1) / (n1 - 1)); x1 = RX + 23 + (room - n1 * cw1 - (n1 - 1) * gap1) / 2; } // (five on the shelf stand a little closer, over the whole of it)
     // the lower row: a tag's height (26) and the lift under the upper one, and its own tags always 3 px and more over the box below with its brass plates (UNITS, SPELLS), whose top edge is at TOP (user, 26 Dec: "Ensure that the
     // price tags dont ever touch the spell x/x UI in the shop. On pc it seems to be touching"): where there is little to spare (a PC's 16:9) it is the row that moves up
     const free = Math.max(0, bottom - y1 - 70 - 2 * ch), y2 = y1 + ch + Math.min(40 + Math.round(free / 2), 36 + free);
-    return { DH, EY, TOP, RX, MW, MX, IX0, IX1, AWB, y1, y2, TS: y2 + ch, ch, cw, n, n1, gap, gap1, x0, x1, col: (i) => Math.round(x0 + i * (cw + gap)) };
+    return { DH, EY, TOP, RX, MW, MX, IX0, IX1, AWB, y1, y1c: y1 + ch - ch1, y2, TS: y2 + ch, ch, cw, ch1, cw1, n, n1, gap, gap1, x0, x1, col: (i) => Math.round(x0 + i * (cw + gap)) };
   };
   const onSell = (card) => { if (G.scene !== me || peek) return; say('sell', { name: nameOf(card) }); }; // from the hand strip's Sell (ui.js)
   if (G.ShopBack) G.ShopBack.prep(layout(), s.stage, elite); // (painted in slices while the last scene fades)
   G.onSell = onSell; say(mad() ? 'madGreet' : opts.back === 'pack' ? 'packBack' : 'greet', { delay: 0.5 });
   const figs = G.Easel ? G.Easel.cards(shop.slots.map((o) => !o.sold && o.card).concat(s.hand)) : null;
   const me = {
-    ready() { const L = layout(); return (figs ? figs() : []).concat((sh().packs || []).filter((p) => !p.sold).map((p) => (c) => { c.save(); G.PackArt.rush = true; try { G.drawPack(c, p.kind, 0, 0, L.cw, L.ch, 0, { jumbo: p.jumbo || elite, elite }); } finally { G.PackArt.rush = false; c.restore(); } }), elite ? [] : ['unit', 'spell'].map((k) => () => { const L = layout(); G.backPic(k, L.cw, L.ch); }), (c) => { if (!peek) this.draw(c, G.time); }); }, // (the figures on the cards, the packs' faces, and all that is made as it is first drawn, painted while the screen is black: js/ui.js making())
+    ready() { const L = layout(); return (figs ? figs() : []).concat((sh().packs || []).filter((p) => !p.sold).map((p) => (c) => { c.save(); G.PackArt.rush = true; try { G.drawPack(c, p.kind, 0, 0, L.cw, L.ch, 0, { jumbo: p.jumbo || elite, elite }); } finally { G.PackArt.rush = false; c.restore(); } }), elite ? [] : ['unit', 'spell'].map((k) => () => { const L = layout(); G.backPic(k, L.cw1, L.ch1); }), (c) => { if (!peek) this.draw(c, G.time); }); }, // (the figures on the cards, the packs' faces, and all that is made as it is first drawn, painted while the screen is black: js/ui.js making())
     rests: 3, relWin: () => ({ y: rel.y, max: rel.max, box: rel.box.slice() }),
     wheel(dy, x, y) { if (peek) { if (peek.wheel) peek.wheel(dy, x, y); return; } if (G.over(...rel.box)) rel.y = Math.max(0, Math.min(rel.max, rel.y + dy * 0.25)); },
     talkNow: () => talk && { cat: talk.cat, text: talk.text }, // (read-only, for the test scripts)
-    update(dt) { if (turns.length) turning(dt);
+    update(dt) { if (turns.length) turning(dt); if (nail && (nail.q += dt) >= NAIL) { for (const q of nail.pics) for (const [cv] of q || []) if (spare.length < 12) spare.push(cv); nail = null; }
       if (talk) { talk.age += dt; if (!talk.voiced && talk.age >= 0) { talk.voiced = true; if (G.Voice) G.Voice.say(elite ? 'goblinElite' : 'goblin', talk.text, { cps: CPS }); } // babbles in step with the typing
         if (talk.age > talk.text.length / CPS + 2.6) talk = null; }
       else if (!peek && (idleT -= dt) <= 0) say(mad() ? 'mad' : 'idle'); },
@@ -1133,7 +1131,7 @@ G.ShopScene = (opts = {}) => {
       // a tap or click on nothing in particular puts down whatever is picked up (a shop card, a hand card, a gem)
       G.hit(0, 0, G.W, G.H, { click: () => { if (pick || G.handSel || G.gemSel) { pick = null; G.handSel = null; G.gemSel = null; } } });
       if (G.onSell !== onSell && G.scene === me) G.onSell = onSell;
-      const L = layout(), { EY, TOP, cw, ch } = L;
+      const L = layout(), { EY, TOP, cw, ch, cw1, ch1 } = L, gk = nail ? (1 - part(nail.q / NAIL)) ** 3 : 0; // (gk: how much of the old shelf is still in the picture, 1..0)
       // ---- the stall: the road behind, his wagon, Snik behind the table, the shelf, the awning, his sign, lanterns ----
       ART.backdrop(c, t, P, L); ART.wagon(c, t, L, P);
       // his golden trinket on the bookcase: tap it and he insists it's not for sale, then whisks it away for the rest of the run
@@ -1154,8 +1152,8 @@ G.ShopScene = (opts = {}) => {
       { const bx = ox + 11 * sc - 2; ART.till(c, bx, oy + sc, G.W - 9 - bx, s.snikTill || 0, elite); } // his strongbox
       G.hit(ox - 12 * sc, oy - 46 * sc, 24 * sc, 44 * sc, { click: () => { if (!talk || talk.cat !== 'poke') say('poke'); } });
       // shelf card x (elite's 3 cards sit centred)
-      const nC = sh().slots.filter((o) => o.card).length, rx1 = (i) => (L.n1 > L.n ? Math.round(L.x1 + i * (cw + L.gap1)) : Math.round(L.x0 + ((L.n - nC) * (cw + L.gap)) / 2 + i * (cw + L.gap)));
-      const light = ART.lantern(c, t, L, P); ART.awning(c, t, L, P); ART.sign(c, t, L, P); ART.glows(c, t, [light], P);
+      const nC = sh().slots.filter((o) => o.card).length, rx1 = (i) => (L.n1 > L.n ? Math.round(L.x1 + i * (cw1 + L.gap1)) : Math.round(L.x0 + ((L.n - nC) * (cw + L.gap)) / 2 + i * (cw + L.gap)));
+      const light = ART.lantern(c, t, gk ? Object.assign({}, L, { x1: L.x1 + (nail.was.x1 - L.x1) * gk }) : L, P); ART.awning(c, t, L, P); ART.sign(c, t, L, P); ART.glows(c, t, [light], P);
       // ---- sidebar ----
       G.panel(c, 6, 6, 140, TOP - 8, '#2a1e30', '#140c10', elite ? '#ffc531' : null);
       { const q = elite ? 'ELITE MERCHANT' : 'MERCHANT'; c.font = `700 11px ${G.FONT_H}`; G.txt(c, q, Math.max(76, 32 + c.measureText(q).width / 2), 20, elite ? '#ffc531' : '#fff', 11, 'center', true, true); } // (in the middle of its board, 6 to 146; the elite one's longer name just clear of the menu button)
@@ -1186,7 +1184,7 @@ G.ShopScene = (opts = {}) => {
       G.button(c, elite ? 'Leave' : 'Next Round', 16, leaveY, 120, 34, '#c0602a', () => { if (performance.now() - (G.soldAt || -1e9) > 400) next(); /* (a quick second tap on Sell, whose place this takes) */ }, { size: 13 }); // (its words as large as the Reroll button's above it) // (clear of the hand's box below)
       // ---- the stock: one card size; a paper price tag under each slot, the green Buy once it is picked ----
       const plateY = (yy) => yy + ch + 4, lift2 = L.y2 - (L.y1 + ch + 29) >= 12 ? 0.5 : Math.max(3, Math.min(8, Math.round((L.y2 - L.y1 - ch - 26 - 4) / 1.9))); // (lift2: how far a thing of the lower row rises, pointed at and picked: never over the tags above it, nor over the RELIC and BOOSTER PACKS plaques where they hang close over it: there it only grows a little)
-      const plate = (x, yy, price, on, buyFn, pickFn) => {
+      const plate = (x, yy, price, on, buyFn, pickFn, cw = L.cw) => {
         if (on) { const bw = cw + Math.max(0, Math.min(26, (yy === L.y2 ? L.gap : L.gap1) - 6)), bx = Math.round(x + cw / 2 - bw / 2), by = plateY(yy) - (yy === L.y2 ? Math.max(1, Math.min(5, lift2 * 0.9 - 1.4)) : 3), /* (clear of the white edge of the chosen thing over it) */ bh = yy === L.y2 && lift2 < 1 ? 24 : 25; /* (wider than the card, into the gaps beside it, so its words can be large; close under the lifted thing, clear of the box of your cards below) */ G.button(c, `Buy $${price}`, bx, by, bw, bh, '#3d8b4a', buyFn, { disabled: s.money < price, size: 12 }); /* (in letters as large as the ones on Sell: user, 28 Dec) */ if (s.money < price) G.hit(bx, by, bw, bh, { click: () => deny('Not enough gold', 'broke') }); }
         else { ART.priceTag(c, x, plateY(yy), cw, price, s.money >= price, yy + ch); G.hit(x, plateY(yy), cw, 24, { click: pickFn }); }
       };
@@ -1194,8 +1192,8 @@ G.ShopScene = (opts = {}) => {
       const tag = (x0, yy0, txt, col) => G.atRest(c, x0, yy0, cw, ch, (c, x, yy) => { const fb = G.frameThick ? G.frameThick(Math.round(cw)) : 3, room = cw - fb * 2 - 4; let fs = 8; c.font = `700 ${fs}px ${G.FONT_H}`;
         while (fs > 5.5 && c.measureText(txt).width + 6 > room) { fs -= 0.5; c.font = `700 ${fs}px ${G.FONT_H}`; }
         const tw = Math.min(room, Math.ceil(c.measureText(txt).width) + 6), ty = yy + fb + 1.5; c.fillStyle = 'rgba(14,8,16,0.92)'; c.fillRect(Math.round(x + cw / 2 - tw / 2), ty, tw, 11); G.txt(c, txt, x + cw / 2, ty + 5.5, col, fs, 'center', false, true); });
-      const soldOut = (x, y) => { c.fillStyle = 'rgba(10,6,8,0.35)'; c.fillRect(x, y, cw, ch); c.strokeStyle = 'rgba(255,240,200,0.3)'; c.setLineDash([3, 3]); c.strokeRect(x + 0.5, y + 0.5, cw, ch); c.setLineDash([]); G.txt(c, 'SOLD', x + cw / 2, y + ch / 2, '#d8c8b0', 12, 'center', true, true); };
-      const shadow = (x, y) => { c.fillStyle = 'rgba(0,0,0,0.32)'; c.fillRect(x + 3, y + ch - 1, cw - 6, 3); };
+      const soldOut = (x, y, cw = L.cw, ch = L.ch) => { c.fillStyle = 'rgba(10,6,8,0.35)'; c.fillRect(x, y, cw, ch); c.strokeStyle = 'rgba(255,240,200,0.3)'; c.setLineDash([3, 3]); c.strokeRect(x + 0.5, y + 0.5, cw, ch); c.setLineDash([]); G.txt(c, 'SOLD', x + cw / 2, y + ch / 2, '#d8c8b0', 12, 'center', true, true); };
+      const shadow = (x, y, cw = L.cw, ch = L.ch) => { c.fillStyle = 'rgba(0,0,0,0.32)'; c.fillRect(x + 3, y + ch - 1, cw - 6, 3); };
       const toggle = (on, pk) => () => { if (on) { pick = null; G.Sfx.play('cardSelect'); } else pk(); };
       // everything on the table is picked up just like the cards are: the same lift, tilt toward the pointer, shadow, sounds and white
       // edge when chosen (js/ui.js G.liftFx)
@@ -1204,21 +1202,23 @@ G.ShopScene = (opts = {}) => {
         if (o.jumbo) { const band = (g) => { g.fillStyle = '#140c10'; g.fillRect(-21, -6, 42, 12); g.fillStyle = o.elite ? '#c070ff' : '#ffc531'; g.fillRect(-20, -5, 40, 10); G.txt(g, 'JUMBO', 0, 0.5, o.elite ? '#2a0a3a' : '#3a1a00', 8, 'center', false, true); }; c.save(); c.translate(X + cw / 2, Y + Math.max(3, Math.round(ch * 0.045))); band(c); if (G.LOW && G.fine) { const p = new Path2D(); p.rect(-21, -6, 42, 12); G.fine(c, p, [-21, -6, 42, 12], band); } c.restore(); } });
       // the shelf: the cards (elite: its 3-4 elite cards, centred)
       const cards = sh().slots.filter((o) => o.card), items = sh().slots.filter((o) => o.item);
-      cards.forEach((sl, i) => {
-        const x = rx1(i), y = L.y1, T = turns[i];
+      const front = L.gap1 < 7 ? cards.indexOf(pick) : -1, stand = (sl, i) => { // (front: five close together: the picked one is drawn last, or the next one would lie on its white edge)
+        const x = rx1(i) + (gk && i < nail.n ? gk * (nail.was.col(i) + nail.was.cw1 / 2 - rx1(i) - cw1 / 2) : 0), y = L.y1c, T = turns[i], big = gk && i < nail.n ? 1 + gk * (nail.was.cw1 / cw1 - 1) : 1, w1 = cw1 * big, h1 = ch1 * big, xg = x + (cw1 - w1) / 2, yg = y + ch1 - h1, pic = gk && nail.pics[i]; // (in the glide: as large as it is just now, its foot on the board)
         if (T) { const a = T.ph === 'wait' ? 0 : T.ph === 'away' ? part(T.q / AWAY) : T.ph === 'back' ? 1 : 1 + part(T.q / HOME), front = a < 0.5 ? T.old.cv : a > 1.5 ? T.cv : null, back = a >= 0.5 && a <= 1.5, sx = Math.max(0.04, Math.abs(Math.cos(a * Math.PI))), sq = 1 + 0.07 * Math.abs(Math.sin(Math.PI * a));
-          if (T.old.sold && a < 1) soldOut(x, y); else shadow(x, y); const cv = back ? G.backPic(sl.card.kind === 'spell' ? 'spell' : 'unit', cw, ch) : front, m = back ? 4 : AIR;
-          if (cv) { const sm0 = c.imageSmoothingEnabled; c.save(); c.imageSmoothingEnabled = sx < 1; c.translate(x + cw / 2, y + ch / 2); c.scale(sx, sq); c.drawImage(cv, -cw / 2 - m, -ch / 2 - m, cw + m * 2, ch + m * 2); c.restore(); c.imageSmoothingEnabled = sm0; }
-          const pr = a < 1 ? T.old.price : sl.price; if (pr != null && !(a < 1 && T.old.sold)) ART.priceTag(c, x, plateY(y), cw, pr, s.money >= pr, y + ch); return; }
-        if (sl.sold) { soldOut(x, y); return; }
+          const cv = back ? G.backPic(sl.card.kind === 'spell' ? 'spell' : 'unit', cw1, ch1) : front, m = back ? 4 : AIR; if (T.old.sold && a < 1) soldOut(x, y, cw1, ch1); else if (cv) shadow(x, y, cw1, ch1);
+          if (cv) { const sm0 = c.imageSmoothingEnabled; c.save(); c.imageSmoothingEnabled = sx < 1; c.translate(x + cw1 / 2, y + ch1 / 2); c.scale(sx, sq); c.drawImage(cv, -cw1 / 2 - m, -ch1 / 2 - m, cw1 + m * 2, ch1 + m * 2); c.restore(); c.imageSmoothingEnabled = sm0; }
+          const pr = a < 1 ? T.old.price : sl.price; if (pr != null && !(a < 1 && T.old.sold)) ART.priceTag(c, x, plateY(L.y1), cw1, pr, s.money >= pr, y + ch1); return; }
+        if (sl.sold) { soldOut(xg, yg, w1, h1); return; }
         const on = pick === sl, nm = nameOf(sl.card), pk = () => { pick = sl; G.Sfx.play('cardSelect'); picked(sl.price, nm); };
         // EVOLVES rides on the card itself, at the foot of its art, inside the frame (js/cards.js)
         const stt = RN.canAdd(sl.card), label = stt === 'merge' ? 'EVOLVES' : null, labelCol = '#7dff8a'; // (why it can't be bought is said when you try to: the words didn't fit a card. User, 29 and 30 Dec: "Mythics are unique doesn't have to appear on the card", "Remove the 'slots are full' text from cards themselves")
-        shadow(x, y);
-        G.drawCardFx(c, sl.card, x, y, cw, ch, { time: t, sel: on, key: sl, liftPx: 8, label, labelCol });
-        G.hit(x, y, cw, ch, { info: sl.card, click: toggle(on, pk) });
-        plate(x, y, sl.price, on, () => { pick = null; buyCard(sl); }, pk);
-      });
+        shadow(xg, yg, w1, h1);
+        if (pic) { const sm0 = c.imageSmoothingEnabled, ga = c.globalAlpha; c.imageSmoothingEnabled = true; pic.forEach(([cv, l], j) => { const k = w1 / l.cw1; c.globalAlpha = j ? ga * (1 - gk) : ga; c.drawImage(cv, xg - AIR * k, yg + h1 - (l.ch1 + AIR) * k, (l.cw1 + AIR * 2) * k, (l.ch1 + AIR * 2) * k); }); c.globalAlpha = ga; c.imageSmoothingEnabled = sm0; }
+        else G.drawCardFx(c, sl.card, x, y, cw1, ch1, { time: t, sel: on, key: sl, liftPx: 8, label, labelCol });
+        G.hit(x, y, cw1, ch1, { info: sl.card, click: toggle(on, pk) });
+        plate(x, L.y1, sl.price, on, () => { pick = null; buyCard(sl); }, pk, cw1);
+      };
+      cards.forEach((sl, i) => { if (i !== front) stand(sl, i); }); if (front >= 0) stand(cards[front], front);
       // the table: relic + booster packs (elite: its two items and a note about them)
       let packsAt = []; const y2 = L.y2, col = L.col, plq = y2 - (L.y1 + ch + 29) >= 12;
       if (elite) {
@@ -1255,7 +1255,7 @@ G.ShopScene = (opts = {}) => {
             const r = G.RELICS[rid], on = pick === relicPick, pk = () => { pick = relicPick; G.Sfx.play('cardSelect'); picked(rp, r.name); };
             shadow(x, y2); lay(relicPick, { type: 'relic', id: r.id }, x, on, (c2, X, Y) => { G.drawRelic(c, r, X, Y, cw, ch, t, on); G.relicName(c, r.name, X, Y, cw, ch); });
             G.hit(x, y2, cw, ch, { info: { relic: rid }, click: toggle(on, pk) });
-            plate(x, y2, rp, on, () => { pick = null; if (s.money < rp) return deny('Not enough gold', 'broke'); if (keepOne()) return; pay(rp); s.relics.push(rid); sh().relic = null; if (RN.gotRelic) RN.gotRelic(rid); G.Sfx.play('relic'); sold('relic'); }, pk);
+            plate(x, y2, rp, on, () => { pick = null; if (s.money < rp) return deny('Not enough gold', 'broke'); if (keepOne()) return; pay(rp); const was = layout(); s.relics.push(rid); sh().relic = null; if (RN.gotRelic) RN.gotRelic(rid); widen(was); G.Sfx.play('relic'); sold('relic'); }, pk);
           } else soldOut(x, y2); }
         sh().packs.forEach((p, i) => {
           const pn = (p.kind === 'relic' ? G.RELIC_PACK.n : p.kind === 'spell' ? 3 : 4) + (RN.has('bigpacks') ? 1 : 0) + (p.jumbo ? 2 : 0), x = Math.round(packX(i));
@@ -1267,13 +1267,14 @@ G.ShopScene = (opts = {}) => {
           plate(x, y2, p.price, on, () => { pick = null; buy(); }, pk);
         }); if (pick) signs(); // (over the picked thing's white edge)
       }
-      if (!elite && G.scene === me && G.Guide && G.Guide.on()) { const q = cards.findIndex((o) => !o.sold && o.card.kind === 'spell'), hk = G.handK(), hs = s.hand.concat(s.spells).map((o) => o._hx).filter((v) => v != null); G.Guide.at('shop', { cards: [rx1(0) - 4, L.y1 - 4, rx1(cards.length - 1) + cw - rx1(0) + 8, ch + 8], spell: q >= 0 ? [rx1(q), L.y1, cw, ch] : null, relic: sh().relic ? [col(0), y2, cw, ch] : null, packs: packsAt.length ? [Math.min(...packsAt), y2, Math.max(...packsAt) + cw - Math.min(...packsAt), ch] : null, held: hs.length, hand: hs.length ? [Math.min(...hs), G.handTop() + G.handPad(), Math.max(...hs) - Math.min(...hs) + G.HAND_W * hk, G.HAND_H * hk] : null }); } // (js/guide.js)
+      if (!elite && G.scene === me && G.Guide && G.Guide.on()) { const q = cards.findIndex((o) => !o.sold && o.card.kind === 'spell'), hk = G.handK(), hs = s.hand.concat(s.spells).map((o) => o._hx).filter((v) => v != null); G.Guide.at('shop', { cards: [rx1(0) - 4, L.y1c - 4, rx1(cards.length - 1) + cw1 - rx1(0) + 8, ch1 + 8], spell: q >= 0 ? [rx1(q), L.y1c, cw1, ch1] : null, relic: sh().relic ? [col(0), y2, cw, ch] : null, packs: packsAt.length ? [Math.min(...packsAt), y2, Math.max(...packsAt) + cw - Math.min(...packsAt), ch] : null, held: hs.length, hand: hs.length ? [Math.min(...hs), G.handTop() + G.handPad(), Math.max(...hs) - Math.min(...hs) + G.HAND_W * hk, G.HAND_H * hk] : null }); } // (js/guide.js)
       // ---- Snik's speech bubble over his head ----
       if (talking) { const dur = talk.text.length / CPS + 2.6; ART.bubble(c, L, talk.text, Math.floor(talk.age * CPS), Math.min(1, (dur - talk.age) / 0.3, talk.age / 0.08), ox - 2 * sc, oy - 58 * sc - 3); }
       G.drawHandStrip(c, t, 282 + EY);
     },
   };
-  { let n = 0; const warm = () => { if (G.scene !== me || G.fade) { if (n++ < 40) setTimeout(warm, 700); return; } if (G.warmPacks) G.warmPacks(sh().packs.filter((p) => !p.sold).map((p) => ({ kind: p.kind, jumbo: p.jumbo || elite, elite }))); }; setTimeout(warm, 900); } // (what opening one of these packs will show is painted meanwhile, js/ui.js)
+  { let n = 0; const warm = () => { if (G.scene !== me || G.fade) { if (n++ < 40) setTimeout(warm, 700); return; } if (G.warmPacks) G.warmPacks(sh().packs.filter((p) => !p.sold).map((p) => ({ kind: p.kind, jumbo: p.jumbo || elite, elite })));
+    if (!elite && sh().relic === 'plank' && G.warmFrames) { const { cw1: w, ch1: h } = layout(5); if (w !== layout().cw1) for (const k of ['unit', 'spell']) G.warmFrames(G.cardFrames(k, w, h, ['common', 'uncommon', 'rare', 'epic', 'legendary'])); } /* (the borders of five smaller cards, before the plank is bought) */ }; setTimeout(warm, 900); } // (what opening one of these packs will show is painted meanwhile, js/ui.js)
   return me;
 };
 // a relic's name at the foot of its card: in the size of the unit names beside it, one line or two, always inside the frame
@@ -1321,3 +1322,22 @@ G.drawRelic = (c, r, x, y, w, h, t, sel) => {
   G.atRest(c, x, y, w, h, inner);
   if (G.drawFrame) G.drawFrame(c, fr, x, y, w, h, fo); // (a greater relic's: red gold, crowned, with stones)
 };
+
+// ===== a unit's small picture, as the battle stats show it =====
+// G.unitPic(id, tier, px): px x px screen pixels, cut from the very picture it stands in on the field, half turned to you: its face, and as much of it round that as there is room for. Every pixel of the sprite is a whole number of screen pixels; only the giants, whose head alone
+// is larger than the picture, are drawn smaller, softly. (User, 30 Dec: "Rework the mini sprites in the battle stats of all units, good and bad, to look like more accurate representation of the unit": until then 16 x 16 picked out of the side view at odd steps, which bent every face)
+(() => {
+  const PICS = new Map();
+  // all: machines, riders on their mounts and spiders are told by the whole of them, not by a face. side: how many of the sprite's pixels have to be in it at least; v: the way it is turned; dx, dy: moved by so much of its side
+  const OWN = {}; for (const [side, ids] of [[42, 'worg_riders goblin_cannon boar_riders hound_rider giant_spiders spiderling'], [50, 'drake_rider elf_outrider goblin_gyrocopter goblin_stomper'], [60, 'wyvern_rider goblin_mech'], [78, 'war_elephant goblin_blimp kraken_tentacle'], [120, 'spider_queen']]) for (const id of ids.split(' ')) OWN[id] = { side, all: 1 };
+  Object.assign(OWN, { undefeated: { v: 's' }, glabrezu: { side: 40, v: 's' }, horned_devil: { side: 34, v: 's' }, gorehowler: { side: 34 } });
+  const box = (f) => { const w = f.c.width, h = f.c.height, t = document.createElement('canvas'); t.width = w; t.height = h; const q = t.getContext('2d', { willReadFrequently: true }); q.drawImage(f.c, 0, 0); const d = q.getImageData(0, 0, w, h).data; /* (read from a copy: the sprite itself stays where it is quick to draw) */ let x0 = w, y0 = h, x1 = 0, y1 = 0; for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) if (d[(y * w + x) * 4 + 3] > 40) { if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; } return [x0, y0, x1 + 1, y1 + 1]; };
+  G.unitPic = (id, tier, px) => { const k = id + '|' + tier + '|' + px; if (PICS.has(k)) return PICS.get(k); let cv = null;
+    try { const d = G.UNITS[id], o = OWN[id] || {}, e = G.Eight.frame(d.sprite, tier || 1, o.v || 'se', { unarmed: false, idle: 1, ii: 0, in: 24 }), f = e && e.c && e.c.width ? e : G.Art.sprite(d.sprite, tier || 1).walk[0], [x0, y0, x1, y1] = box(f), bw = x1 - x0, bh = y1 - y0, fc = f.face && f.face.r && !o.all ? f.face : { x: (x0 + x1) / 2, y: y0 + bh * (o.all ? 0.46 : 0.35), r: Math.max(4, bh * 0.18) };
+      const n = px - 2, need = Math.min(Math.max(bw, bh), Math.max(n >= 40 ? 18 : 16, o.side || fc.r * 3.1)), z = n / need >= 1 ? Math.floor(n / need) : n / need, side = n / z; // (z: screen pixels to one of its own)
+      const fit = (a0, a1, c0, at) => { const w = a1 - a0; if (w <= side) return a0 - (side - w) / 2; return Math.max(a0 - 0.5 / z, Math.min(a1 - side + 0.5 / z, c0 - side * at)); };
+      let X = fit(x0, x1, fc.x + (o.dx || 0) * side, 0.54), Y = bh <= side ? y1 - side + 0.5 : fit(y0, y1, fc.y + (o.dy || 0) * side, 0.46); X = Math.round(X); Y = Math.round(Y);
+      cv = document.createElement('canvas'); cv.width = cv.height = px; const g = cv.getContext('2d'), bg = g.createLinearGradient(0, 0, 0, px); bg.addColorStop(0, '#4a4358'); bg.addColorStop(1, '#2c2636'); g.fillStyle = '#0c080e'; g.fillRect(0, 0, px, px); g.fillStyle = bg; g.fillRect(1, 1, n, n);
+      g.beginPath(); g.rect(1, 1, n, n); g.clip(); const S = z >= 1 ? 1 : 0; g.imageSmoothingEnabled = !S; if (!S) g.imageSmoothingQuality = 'high'; g.drawImage(f.c, 1 - X * z, 1 - Y * z, f.c.width * z, f.c.height * z);
+    } catch (e) { cv = null; } PICS.set(k, cv); if (PICS.size > 400) PICS.delete(PICS.keys().next().value); return cv; }; G.unitPic.has = (id, tier, px) => PICS.has(id + '|' + tier + '|' + px);
+})();

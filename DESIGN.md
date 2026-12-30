@@ -1719,6 +1719,13 @@ A place just taken is greyed out under its flag on the map, a beaten boss too. G
 - The Bone Tide, a boss of 3-1: zombies and skeleton archers of Tier 3, since the Undead rise with a little less health now.
 - Bowmen (Elf Scouts, Elf Rangers, Militia Archers, the riders with bows, the archers on the War Elephant) carry the bow lower and at an angle, so you see their faces.
 
+## v0.9.229
+- Elf Rangers have a new face: a clean hood with a point, a lock of hair, both eyes and real elf ears, the same in every tier. The arrows on their back sit lower, clear of the ear. (The Elven Outrider wears the same hood.)
+- Orcs: slim tusks for all of them, as the Axe-Throwers have. Only the Pit Champion keeps his.
+- Battle stats: every unit has a new small picture, cut from the unit itself as it stands on the field, sharp to the pixel. Riders, machines and spiders are shown whole.
+- Snik's Spare Plank: on tablets and squarer screens the shop keeps its proportions when the fifth card arrives. The four cards glide aside to make room for it.
+- Orc Berserker: his whirl no longer pushes the big ones around.
+
 ## Next up / ideas
 - More spells and relics, and more map events
 - Real boss fights for each stage and the demon lord
