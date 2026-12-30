@@ -1726,6 +1726,9 @@ A place just taken is greyed out under its flag on the map, a beaten boss too. G
 - Snik's Spare Plank: on tablets and squarer screens the shop keeps its proportions when the fifth card arrives. The four cards glide aside to make room for it.
 - Orc Berserker: his whirl no longer pushes the big ones around.
 
+## v0.9.230
+- Ironhide Warlord: he holds his two cleavers low and wide, the blades out to both sides, as the Tier 3 Minotaur holds his axes.
+
 ## Next up / ideas
 - More spells and relics, and more map events
 - Real boss fights for each stage and the demon lord
