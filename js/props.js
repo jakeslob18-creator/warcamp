@@ -290,7 +290,7 @@
     }
     return false;
   };
-  const hold = (u, sw, v) => { u.swing = sw; u.atkVar = v || 0; u.swingKind = 'melee'; if (u._bt != null && u._bt < 0.6) u._bt = 0.6; }; // (the cyclops waits with his own boulder trick)
+  const hold = (u, sw, v) => { u.swing = sw; u.atkVar = v || 0; u.swingKind = 'melee'; };
   function run(api, u, t, d, reach, dt, L) {
     const T = api.T; L.t += dt;
     if (L.phase === 'go') {

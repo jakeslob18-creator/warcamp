@@ -810,8 +810,7 @@
     ability: Object.assign(G.UNITS.forest_troll.ability || {}, { desc: 'Knits flesh back together, healing 35%. Trolls also regenerate constantly, but burning or acid halves all their healing.' }) });
   // Regenerate as js/battle.js has it (castGo 'regen'), to the letter, and he is seen to do it (js/moves/giants.js tr_knit)
   G.ABILITIES.regen = (api, u, t, tier) => { if (G.Moves) G.Moves.act(u, 'tr_knit', 0.95, { hit: 0.44 }); api.mend(u, u, tier === 2 ? 0.45 : 0.35); u.wounds.length = 0; if (u.scars) { u.scars = u.scars.filter((s) => u.stuckW && u.stuckW.includes(s.w)); if (!u.scars.length) u.scars = null; } if (tier >= 3) api.mendOver(u, u, 0.05, 5); };
-  if (G.UNITS.cyclops) Object.assign(G.UNITS.cyclops, { cls: 'brawler', rad: 17, tameable: true, foot: [8, 'bare'], passive: 'gi_cyclops_boulder',
-    ability: Object.assign(G.UNITS.cyclops.ability || {}, { desc: 'Cracks the ground, launching nearby units. Between stomps it rips boulders out of the earth and hurls them.' }) });
+  if (G.UNITS.cyclops) Object.assign(G.UNITS.cyclops, { cls: 'brawler', rad: 17, tameable: true, foot: [8, 'bare'] }); // (v0.9.225, user, 30 Dec: "Remove cyclops' boulder throw from his ability, as he can throw objects from the environment now": what he throws lies about on the field, js/props.js)
 
   // ---------- abilities ----------
   const AB = G.ABILITIES;
@@ -940,30 +939,6 @@
       if (!u.moving) return;
       if (u.def.id === 'fire_elemental' && api.R() < dt * 3) { api.T.scorch(u.x, u.y, 3); if (api.R() < 0.25) api.T.ignite(u.x, u.y, 3, 0.4); }
       else if (u.def.id === 'air_elemental' && api.R() < dt * 4) api.FX.dust(u.x, u.y, 1);
-    },
-  };
-  // Cyclops passive: between stomps he tears a boulder out of the ground (leaving a crater) and hurls it
-  G.PASSIVES.gi_cyclops_boulder = {
-    onStart(api, u) { u._bt = 2.5 + api.R() * 2; u._landings = []; },
-    onTick(api, u, dt) {
-      if (u._landings && u._landings.length) for (let i = u._landings.length - 1; i >= 0; i--) { const L = u._landings[i]; L.t -= dt; if (L.t <= 0) { api.T.crater(L.x, L.y, 9); api.FX.dust(L.x, L.y, 10); if (api.B) api.B.shake = Math.max(api.B.shake || 0, 3); u._landings.splice(i, 1); } }
-      if (u._bt == null) u._bt = 3; u._bt -= dt;
-      if (u._bt > 0 || u.channel || (u.stun || 0) > 0 || !u.tgt || !u.tgt.alive || api.flying(u.tgt) || (u.z || 0) > 1) return;
-      const d = api.dist(u, u.tgt); if (d < 55 || d > 230) { u._bt = 0.5; return; }
-      u._bt = (u.tier >= 3 ? 4 : u.tier >= 2 ? 5 : 6) + api.R() * 2;
-      const gx = u.x + (u.face || 1) * 10, gy = u.y + 3;
-      api.T.crater(gx, gy, 9); api.T.trample(gx, gy, 12, 1); api.FX.dust(gx, gy, 14); api.S.play('thud');
-      api.text(u.x, u.y - (u.spr ? u.spr.h : 50) - 8, 'Boulder!', '#e8d0a0', 0.9);
-      let thrown = false; if (G.Moves) G.Moves.act(u, 'cy_rock', 0.85, { hit: 0.45 });
-      api.channel(u, 0.75, (api, u, dt, el) => {
-        u.swing = el < 0.45 ? 0.3 : 0.1;
-        if (!thrown && el >= 0.45) { thrown = true; const tg = u.tgt && u.tgt.alive && !api.flying(u.tgt) ? u.tgt : api.nearest(u, api.enemies(u).filter((v) => !api.flying(v))); if (!tg) return;
-          const dmg = u.atk * u.ap * (u.tier >= 3 ? 1.8 : u.tier >= 2 ? 1.6 : 1.4), sp = 150, fl = Math.max(0.12, api.dist(u, tg) / sp);
-          api.shoot(u, tg, { kind: 'boulder', size: 8, dmg, speed: sp, arc: 46, chance: 0.85, knock: 70, poise: dmg });
-          const pr = api.B && api.B.proj && api.B.proj[api.B.proj.length - 1]; // land the crater exactly where the boulder comes down
-          u._landings.push(pr && pr.src === u && pr.kind === 'boulder' ? { t: pr.T, x: pr.tx, y: pr.ty } : { t: fl, x: tg.x + (tg.mvx || 0) * fl, y: tg.y + (tg.mvy || 0) * fl });
-          u.channel = null; u.swing = 0.12; } // release: the follow-through (strike) frame
-      });
     },
   };
 })();
@@ -1426,7 +1401,7 @@
   const GREAT = {
     cyclops: { h: 63, build: 1.36, arms: 1.12, hands: 1.22, armL: 1.18, legs: 1, legL: 0.94, hip: 41, trunk: 25, hunch: 0.62, shZ: 18.6, shY: 8, footZ: 10.4, head: { r: 14.6, f: 12, y: 18, pitch: -0.12, turn: 0.3 }, seed: 57, skin: TAN, w0: 1.7, w: 2.1, up: 1.6, up0: 1.35, blow: 'slam', vars: { sweep: 'hook' }, bare: 'hook', rest: { hR: [0.08, 0.36, -0.88], hL: [0.34, -0.34, -0.8] }, gait: { L: 19 * 1.45, fc: 2.9 * 1.45 },
       paint(R, J) { trunk(R, J, TAN, { chest: 1.04 }); R.on(0.8, 0, 1); for (let i = 0; i < 5; i++) { const t = i / 4, p = plus(mix(J.C.at(-10 * J.b, 0, 14), J.P.at(-10 * J.b, 0, 8), t), J.C.f, -2.6 * Math.sin(t * PI) * J.b); if (R.V.s < 0.5) R.ell(p, sc(J.C.f, 3), sc(J.C.z, 2.6), sc(J.C.y, 2.6), TAN, 0.04); } R.off();
-        for (const [d] of [[-1], [1]]) { const L = leg(R, J, d, TAN); cyclopsShin(R, J, L); } cyclopsHead(R, J); const Q = [-1, 1].map((d) => arm(R, J, d, TAN, { fore: 1.12 })); cyclopsGear(R, J, Q); for (const q of Q) knuckles(R, J, q, hand(R, J, q, TAN)); if (J.p.fly || J.q.rock > 0.5) boulder(R, J); } }, // (rock: the one he tears out of the ground, js/moves/giants.js cy_rock)
+        for (const [d] of [[-1], [1]]) { const L = leg(R, J, d, TAN); cyclopsShin(R, J, L); } cyclopsHead(R, J); const Q = [-1, 1].map((d) => arm(R, J, d, TAN, { fore: 1.12 })); cyclopsGear(R, J, Q); for (const q of Q) knuckles(R, J, q, hand(R, J, q, TAN)); } },
     gi_frost_giant: { h: 64, waist: (T) => (T >= 3 ? [11.2, 13.5] : [10.2, 12.5]), build: 1.2, arms: 1.06, hands: 1.1, legs: 1, hip: 43.5, trunk: 25.5, hunch: 0.16, shZ: 18.4, shY: 9, footZ: 10, head: { r: 11.6, f: 5.4, y: 21.5, pitch: 0.02, turn: 0.3 }, seed: 69, skin: BLUE, w0: 2.6, w: 3.1, up0: 1.6, up: 2.05, blow: 'smash', vars: { sweep: 'sweep' }, bare: 'hook', weapon: 1, two: -14, aside: 1, wr: 12, dnE: 0.24, carry: CARRY.two, gait: { L: 19 * 1.3, fc: 2.9 * 1.3 },
       paint(R, J) { trunk(R, J, BLUE); for (const d of [-1, 1]) frostShin(R, J, leg(R, J, d, BLUE)); frostHead(R, J); const Q = [-1, 1].map((d) => arm(R, J, d, BLUE)); frostGear(R, J, Q); if (J.armed) frostAxe(R, J); for (const q of Q) hand(R, J, q, BLUE, J.armed && (q.d > 0 || J.two) ? { g: J.wd } : {}); } },
     gi_fire_giant: { h: 65, waist: (T) => (T >= 2 ? [11.6, 13.6] : [11.4, 12.6]), build: 1.3, arms: 1.08, hands: 1.1, legs: 1, hip: 42.5, trunk: 25.5, hunch: 0.1, shZ: 18.2, shY: 9, footZ: 10, head: { r: 12, f: 5, y: 21, pitch: 0.02, turn: 0.3 }, seed: 81, skin: COAL, w0: 2.7, w: 3.2, up0: 1.75, up: 2.1, blow: 'smash', vars: { sweep: 'sweep' }, bare: 'hook', weapon: 1, two: -11, aside: 1, wl: 50, dnE: 0.24, carry: CARRY.two, gait: { L: 19 * 1.35, fc: 2.9 * 1.35 },
@@ -1436,8 +1411,6 @@
   };
   // a rock torn out of the ground, moss and earth still on it
   const STONE = mat(['#332a26', '#504238', '#6e5e4c', '#8e7c64', '#ae9a7c', '#ccba98', '#ecdfc2']), MOSS = mat(['#26301a', '#364624', '#4a5e2e', '#617a3a', '#7e984a', '#a0b866', '#c6d890']);
-  function boulder(R, J) { const c = plus(mix(J.hdR, J.hdL, 0.5), [0, 0, 1], 11), r = 15.5 * J.b, v = []; R.layer('hat'); for (let i = 0; i < 5; i++) for (let j = 0; j < 9; j++) { const a = j / 9 * PI * 2, e = (i / 4 - 0.5) * PI, k = 0.86 + jag(i * 9 + j, 21) * 0.24; (v[i] || (v[i] = [])).push([c[0] + Math.cos(a) * Math.cos(e) * r * k, c[1] + Math.sin(a) * Math.cos(e) * r * k * 1.1, c[2] + Math.sin(e) * r * 0.78 * k]); }
-    R.on(0); for (let i = 0; i < 4; i++) for (let j = 0; j < 9; j++) { const a = v[i][j], b = v[i][(j + 1) % 9], q = v[i + 1][(j + 1) % 9], d = v[i + 1][j]; const top = i >= 2 && jag(j >> 1, 5) > 0.45; R.tri(a, b, q, i === 0 ? DARKL : top && i === 3 ? MOSS : STONE, 0.02); if (i < 3) R.tri(a, q, d, top && i === 2 && j % 2 ? MOSS : i ? STONE : DARKL, -0.03); } R.off(); }
 
   // ---------- a frame ----------
   const EV = { n: 'e', c: Math.cos(0.4), s: Math.sin(0.4) };
@@ -1454,7 +1427,7 @@
   // what shines by itself, over the finished picture: post: [x, y, colour, how much (0..1), glow: also where nothing is painted]
   function shine(D, w, h, list) { for (const [x, y, q, k, glow] of list) { if (x < 0 || y < 0 || x >= w || y >= h) continue; const i = y * w + x, c = D[i]; if (c >>> 24 < 40) { if (glow) D[i] = (Math.round(255 * glow) << 24 | q[2] << 16 | q[1] << 8 | q[0]) >>> 0; continue; } const r = c & 255, g = c >>> 8 & 255, b = c >>> 16 & 255; D[i] = ((k >= 1 ? 255 : c >>> 24) << 24 | (b + (q[2] - b) * k) << 16 | (g + (q[1] - g) * k) << 8 | (r + (q[0] - r) * k)) >>> 0; } }
   // the side view: a pose of the game (walk / atk 1, 2 / wing 1, 2 ..) as one of theirs
-  function sideFrame(key, pose, T) { const s = GREAT[key], p = { unarmed: !!pose.unarmed }, b0 = s.build; if (pose.atk && !pose.wing) { p.k = pose.atk === 1 ? 3 : 5; if (pose.atkVar) p.var = pose.atkVar; } else if (pose.throw) { p.throw = 1; p.k = pose.throw === 1 ? 3 : 5; } else if (pose.wing && s.boulder !== false && key === 'cyclops') { p.fly = 1; p.W = pose.wing === 2 ? -1 : 1; } else { const S = sizeOf(key, T) / 100, g = G.Gait && G.Gait.two(pose, Object.assign({ k: S, A: 17, up: 8, leg: 40, cad: 0.68, bob: 3.4, n: 2, f: 1, z: 8, kind: 'bare' }, s.gait)); if (g) { p.gait = g; p.walk = pose.walk; } else if (pose.walk % 2) { const q = pose.walk === 1 ? 1 : -1; p.gait = { n: { x: 11 * q, y: 0, tilt: q > 0 ? -0.15 : 0.35 }, f: { x: -11 * q, y: 0, tilt: q > 0 ? 0.35 : -0.15 }, bob: 1, sw: q }; p.walk = pose.walk; } else p.idle = 1; }
+  function sideFrame(key, pose, T) { const s = GREAT[key], p = { unarmed: !!pose.unarmed }, b0 = s.build; if (pose.atk && !pose.wing) { p.k = pose.atk === 1 ? 3 : 5; if (pose.atkVar) p.var = pose.atkVar; } else if (pose.throw) { p.throw = 1; p.k = pose.throw === 1 ? 3 : 5; } else { const S = sizeOf(key, T) / 100, g = G.Gait && G.Gait.two(pose, Object.assign({ k: S, A: 17, up: 8, leg: 40, cad: 0.68, bob: 3.4, n: 2, f: 1, z: 8, kind: 'bare' }, s.gait)); if (g) { p.gait = g; p.walk = pose.walk; } else if (pose.walk % 2) { const q = pose.walk === 1 ? 1 : -1; p.gait = { n: { x: 11 * q, y: 0, tilt: q > 0 ? -0.15 : 0.35 }, f: { x: -11 * q, y: 0, tilt: q > 0 ? 0.35 : -0.15 }, bob: 1, sw: q }; p.walk = pose.walk; } else p.idle = 1; }
     if (pose.atk && pose.gait) { /* (a blow over walking legs: the feet of the stride) */ const S = sizeOf(key, T) / 100, g = G.Gait.two(pose, Object.assign({ k: S, A: 17, up: 8, leg: 40, cad: 0.68, bob: 3.4, n: 2, f: 1, z: 8, kind: 'bare' }, s.gait)); p.gait = g; p.go = 1; } return paint(key, { n: 'e' }, p, T); }
 
   // ---------- the Colossus: a hero's statue come to life. Weathered stone; then bronze bands and runes; then gold, a crimson crest and a great maul ----------
@@ -1567,10 +1540,9 @@
     rest: { hR: [0.12, 0.34, -0.9], hL: [0.24, -0.34, -0.85], hy: 0, uR: 0, uL: 0, tiR: 0, tiL: 0, slide: 0, roll: 0, look: 0 }, carry: { e: { hR: [0.44, -0.3, -0.56], wd: [0.6, 0.02, 0.8], gap: -1.1 }, s: { hR: [0.52, -0.16, -0.5], wd: [-0.1, 0.72, 0.69] }, se: { hR: [0.42, -0.28, -0.6], wd: [0.56, -0.4, 0.73], gap: -1.1 }, ne: { hR: [0.56, -0.06, -0.42], wd: [0.52, 0.42, 0.74] }, n: { hR: [0.46, 0.14, -0.44], wd: [0.12, 0.62, 0.78] } }, gait: { A: 14, up: 7, leg: 36, cad: 0.8, bob: 2.8, n: 2, f: 0, L: 18.6, fc: 2.2, z: 8, kind: 'slab', mid: 2.2 },
     paint(R, J) { const m = STATUE[J.T], hs = J.I && !J.p.rest ? J.I.t : -1; PULSE = (J.I ? J.I.late(0.1) + (hs > 0.56 && hs < 0.9 ? 1.6 * Math.sin((hs - 0.56) / 0.34 * PI) : 0) - (J.p.rest || 0) : J.blow != null ? 1.6 * (S1(J.blow / 0.42) - S1((J.blow - 0.6) / 0.4)) : 0) - 3.4 * (J.q.out || 0); statueBody(R, J); const LG = [-1, 1].map((d) => leg(R, J, d, m, { stone: 1 })); statueHead(R, J); const Q = [-1, 1].map((d) => arm(R, J, d, m)); statueLimbs(R, J, Q, LG); if (J.armed) statueMaul(R, J); for (const q of Q) hand(R, J, q, m, J.armed && (q.d > 0 || J.two) ? { g: J.wd } : {}); if (hs > 0.6 || (J.q.crk > 0 && J.blow > 0.1)) statueDust(R, J, hs); } };
   // (its tools, for the other big folk of js/eight/brutes.js)
-  G._GREAT = { paint, side: sideFrame, keys: Object.keys(GREAT), GREAT, kit: { mat, M, raster, bones, paint, frame, ELL, trunk, arm, hand, leg, cuff, girth, waist, hang, drop, skirt, strips, belt, strap, cord, fur, dome, thorn, stud, shoulderF, trophy, mantle, cloak, cuirass, broad, shard, eyes, motes, zap, plus3: plus, boulder, crack, slabOf, ringOf, jag, F2, cloudlet, BLOW, CARRY, unit, plus, mix, mixn, sc, len, inkOf, sizeOf, K9, cross, dot3, clamp, ik3, S1, SIDES,
+  G._GREAT = { paint, side: sideFrame, keys: Object.keys(GREAT), GREAT, kit: { mat, M, raster, bones, paint, frame, ELL, trunk, arm, hand, leg, cuff, girth, waist, hang, drop, skirt, strips, belt, strap, cord, fur, dome, thorn, stud, shoulderF, trophy, mantle, cloak, cuirass, broad, shard, eyes, motes, zap, plus3: plus, crack, slabOf, ringOf, jag, F2, cloudlet, BLOW, CARRY, unit, plus, mix, mixn, sc, len, inkOf, sizeOf, K9, cross, dot3, clamp, ik3, S1, SIDES,
     TAN, LEATHER, DARKL, OCHRE, RUST, BONE, BRONZE, GOLD, IRON, STEEL, ROPE, HAIRK, BLUE, FROSTH, FURW, FURB, FURG, ICE, COAL, EMBER, FORGE, RIME, SKY, RED, MAW, SAPH, EYEW, PUPIL, AMBER, EYEP, EYEF, SHUT, GLOWI, GLOWS, STONE, MOSS, CRIM, DARK: SHUT } };
-  // (the cyclops also gets 'fly' frames: the battle shows them while he channels, i.e. while he holds a torn-up boulder overhead)
   // (for his card each sits turned most of the way toward you)
-  const SIT = { n: 's', c: 0.42, s: 0.907 }; for (const k in GREAT) A.register(k, (pose, tier) => sideFrame(k, pose, tier), Object.assign(GREAT[k].vars ? { fly: k === 'cyclops', atkVars: ['sweep'] } : {}, { portrait: (tier) => paint(k, SIT, { idle: 1 }, tier) }));
+  const SIT = { n: 's', c: 0.42, s: 0.907 }; for (const k in GREAT) A.register(k, (pose, tier) => sideFrame(k, pose, tier), Object.assign(GREAT[k].vars ? { atkVars: ['sweep'] } : {}, { portrait: (tier) => paint(k, SIT, { idle: 1 }, tier) }));
 })();
 // <<< the four great giants

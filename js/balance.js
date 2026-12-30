@@ -537,4 +537,6 @@
     for (const id in M) { const d = G.UNITS[id], [m, h] = M[id]; if (!d) continue; d.tierMul = (d.tierMul || [1, 1.6, 2.5]).map((v, i) => Math.round(v * m[i] * 1000) / 1000); d.tierHp = (d.tierHp || [1, 1, 1]).map((v, i) => Math.round(v * h[i] * 1000) / 1000); d.ability.mana = 50; } }
   // ===== the Wyvern (user, 30 Dec: "Give the wyvern 20 / 25 / 30 armor and balance accordingly"; 18 / 23 / 28 before). With the armor alone: duels 46 / 44 / 53 -> 51 / 45 / 56 %, mirrored armies 53 / 47 / 44 -> 56 / 49 / 50 %. A touch less health and attack at Tier 1 and 3, a touch more at Tier 2
   { const d = G.UNITS.wyvern, M = [0.98, 1.02, 0.98]; if (d) d.tierMul = d.tierMul.map((v, i) => Math.round(v * M[i] * 1000) / 1000); }
+  // ===== the Cyclops (user, 30 Dec: "Remove cyclops' boulder throw from his ability, as he can throw objects from the environment now, and rebalance accordingly"). Without the boulder: duels 47 / 51 / 64 -> 41 / 39 / 44 %, mirrored armies 39 / 54 / 49 -> 38 / 53 / 48 %. More health and attack: about half of both in every tier
+  { const d = G.UNITS.cyclops, M = [1.08, 1.07, 1.07]; if (d) d.tierMul = d.tierMul.map((v, i) => Math.round(v * M[i] * 1000) / 1000); }
 })();

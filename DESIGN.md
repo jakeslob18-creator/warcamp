@@ -56,7 +56,7 @@ About 107 collectible units across 13 species, each with three tiers that change
 - **Elves:** Scouts, Glade Sentinels, Rangers, Shadowblade, Spellweaver, Elf Druid (turns into a stag), Lifebinder (healer), **Treant** (legendary).
 - **Dragonkind:** Kobold Spearmen and Slingers, Dragonfolk, Drake Rider, Wyvern, Hydra (regrows two heads per head lost unless burned/acid), and the five chromatic dragons: **Red** (fire), **White** (frost), **Green** (poison), **Blue** (lightning), **Black** (acid). Each grows Wyrmling (horse-size, about epic strength) → Young (elephant-size) → Adult (huge, a little stronger than a mythic).
 - **Beasts:** Giant Rats, Wolves, Boars, Spiders, Dire Wolves, Worgs, Brown Bear, Owlbear, Minotaur, Werewolf (a battered villager who transforms at half HP and heals fully), Vampire (lifesteal), Yeti, Chimera, **Purple Wurm** (mythic; burrows and swallows small units). Ice Wolves appear as enemies in the cold.
-- **Giants:** Ogre, Forest Troll (regenerates), Hill Giant, Cyclops (rips boulders out of the ground and throws them), Frost, Fire and Storm Giants.
+- **Giants:** Ogre, Forest Troll (regenerates), Hill Giant, Cyclops (stomps the ground, and throws the rocks and swings the trees he finds on the field), Frost, Fire and Storm Giants.
 - **Constructs:** Animated Armor, Clay, Stone, Ice, Steel and Lava Golems, and the four rare Elementals (fire, water, earth, air).
 - **Undead:** Zombies and the Plague Bearer (their kills rise as zombies), Skeleton Warriors and Archers, Wraith, Spectre, Skeleton Minotaur, Draugr, **Necromancer** (raises skeletons at T1, skeleton minotaurs at T2, a skeleton dragon at T3).
 - **Demons:** Imp (poison), Lemures, Quasits, Hellhounds, Hellhound Rider, Chain Devil (chain AOE), Cerberus, **Balor** (mythic; flies, lightning sword and fire whip).
@@ -1692,6 +1692,9 @@ A place just taken is greyed out under its flag on the map, a beaten boss too. G
 - Throws look like throws: whoever grabs a foe swings it back over the shoulder, whips round with the whole body and hurls it flat across the field. The thrown one tumbles through the air, lands flat and gets up again. That goes for giants, trolls, ogres, yetis, apes, the owlbear's jaws, the war elephant's trunk and every other thrower.
 - Units blown or knocked into the air tumble too.
 - A foe killed by the throw flies on as a limp body instead of dropping at the thrower's feet.
+
+## v0.9.225
+- Cyclops: no more boulders out of nowhere between his stomps. He throws the rocks he finds on the field and swings its trees, as before, and has more health and attack to make up for it (8 % at Tier 1, 7 % at Tier 2 and 3).
 
 ## Next up / ideas
 - More spells and relics, and more map events
