@@ -330,7 +330,7 @@
     mandrake: { tierMul: [1.2, 1.9, 2.75] }, // was the default: 19 / 7 / 27%; its scream hits harder too (G.MANDRAKE, js/units/plants2.js)
     shambling_mound: { tierMul: [0.927, 1.57, 2.8] }, // was the default: 69 / 52 / 37%
     ent: { hp: 430, atk: 34, tierMul: [1.015, 2, 3.285], tierHp: [1, 0.85, 0.8907] }, // 430 / 720 / 1239 health, 34 / 67 / 110 attack; was 420 / 714 / 1155 and 32 / 54 / 88: 44 / 33 / 25%
-    gorgebloom: { hp: 1260, atk: 94 }, // was 1220 / 78: 2 of 10 against the other mythics
+    gorgebloom: { hp: 1190, atk: 85 }, // (1260 / 94 until v0.9.214: user, 29 Dec "Balance gorgebloom": it won 75-79 % against the other mythics, one to one and in even armies; 53-54 % now)
   };
   for (const id in PLX) { const d = G.UNITS[id]; if (d) Object.assign(d, PLX[id]); }
   // ===== /PLANTS =====

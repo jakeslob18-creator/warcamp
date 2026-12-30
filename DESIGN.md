@@ -1616,6 +1616,10 @@ A place just taken is greyed out under its flag on the map, a beaten boss too. G
 - Nobody heals any more once a battle is decided.
 - At the end of the story the angels' wings turn black as your army's eyes turn red.
 
+## v0.9.215
+- Gorgebloom has a little less health and bites and spits less hard: it is as strong as the other mythics now.
+- Vexhara's whip stays under her wing when she lashes out with her back to you.
+
 ## Next up / ideas
 - More spells and relics, and more map events
 - Real boss fights for each stage and the demon lord
