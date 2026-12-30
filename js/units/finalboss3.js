@@ -52,6 +52,7 @@
   // ======================================================================================
   // ABILITIES AND PASSIVES
   // ======================================================================================
+  const act = (u, v, sec, o) => { if (G.Moves) G.Moves.act(u, v, sec, o); }, crack = (api, u, wait) => { const B = api.B; let t = 0; (B.tickers || (B.tickers = [])).push((dt) => { if ((t += dt) < wait) return u.alive; u._lashT = null; u._lashN = (u._lashN || 0) + 1; return false; }); }; // (what is seen of it: js/moves/finals.js; her whip cracked at nobody, js/battle.js whipStep)
   const stat = (api, t, type, dur, pw, src) => { if (t && t.alive && api.status) api.status(t, type, dur, pw, src); };
   const headY = (u) => u.y - (u.alt || 0) - (u.z || 0) - (u.spr ? u.spr.h : 20) * 0.6;
   const embers = (api, x, y, z, n, sp = 30) => { const Pp = api.B && api.B.parts; if (!Pp) return;
@@ -88,6 +89,7 @@
   }
   // Chain Lash: the chain sweeps an arc across her front, flinging the front rank back and slowing it
   function chainLash(api, u, o) {
+    act(u, o.hot ? 'cu_lash' : 'cq_lash', 0.85, { hit: 0.2 });
     const R = o.r, f = u.face || 1, spec = Object.assign({}, o.hot ? HOOK2 : HOOK1, { len: R, segs: 14, g: 0, damp: 0.9 });
     const angAt = (el) => -o.arc + Math.min(1, el / 0.3) * 2 * o.arc;
     u._whR = R; const own = u._ropes && u._ropes[0], swing = (el) => { const k = Math.min(1, el / 0.1), a = k < 1 ? -2.7 + (angAt(0.1) + 2.7) * k : angAt(el); u._whT = api.B.time + 0.06; u._whA = f > 0 ? a : Math.PI - a; }; if (own) swing(0); // (her own whip does it, js/battle.js lineWhirl, brought round from behind her: this one is not seen, only its sparks)
@@ -115,7 +117,7 @@
     if (!u._devil && G.UNITS.chain_devil) { u._devil = true; list.push(['chain_devil', 2]); }
     const fod = P2 && G.UNITS.hellhound ? 'hellhound' : 'lemure';
     if (G.UNITS[fod]) for (let i = 0; i < 2; i++) list.push([fod, 2]);
-    if (!list.length) return false;
+    if (!list.length) return false; act(u, P2 ? 'cu_call' : 'cq_call', 1.1, { hit: 0.12 });
     list.forEach(([id, tier], i) => {
       const x = u.x + u.face * (u.rad + 22 + (i % 2) * 14), y = u.y + (i - (list.length - 1) / 2) * 26;
       const m = api.summon(u, id, tier, x, y, {}); if (!m) return;
@@ -125,7 +127,7 @@
     return true;
   }
   // Chain Storm (Unchained): burning chains burst out all around her, then haul everyone they caught back in
-  function chainStorm(api, u) {
+  function chainStorm(api, u) { act(u, 'cu_storm', 1.0, { hit: 0.12 });
     const R = 104, n = 7, spec = Object.assign({}, HOOK2, { len: R, segs: 14, g: 0, damp: 0.88 }), a0 = api.R() * 6.283;
     for (let k = 0; k < n; k++) { const a = a0 + (k * 6.283) / n;
       api.rope({ s: spec, u, life: 0.72, fade: 0.2, z: 12, ground: null, pull: 0.7, a: () => [u.x, u.y],
@@ -142,7 +144,7 @@
   }
   // Hellfire Brand (Unchained): a burning sigil opens under the thickest crowd of her foes, then erupts
   function brand(api, u) {
-    const foes = api.enemies(u).filter((v) => v.alive && !v.gone); if (!foes.length) return;
+    const foes = api.enemies(u).filter((v) => v.alive && !v.gone); if (!foes.length) return; act(u, 'cu_brand', 1.15, { hit: 0.6 });
     let best = foes[0], bn = -1;
     for (const v of foes) { const n = foes.filter((w) => Math.hypot(w.x - v.x, w.y - v.y) < 44).length; if (n > bn) { bn = n; best = v; } }
     const x = best.x, y = best.y, r = 46, B = api.B; let t = 0, done = false;
@@ -160,7 +162,7 @@
   }
   // three hooks, one after another, at the three farthest of her foes
   function tripleHook(api, u) {
-    const L = farFoes(api, u, 3, 260); if (!L.length) return false;
+    const L = farFoes(api, u, 3, 260); if (!L.length) return false; act(u, 'cu_three', 1.2, { hit: 0.28 });
     const B = api.B; let t = 0, i = 0;
     (B.tickers || (B.tickers = [])).push((dt) => { t += dt; while (i < L.length && t >= i * 0.14) { if (u.alive) hookDrag(api, u, L[i], { mul: 1.3, stun: 0.8, hot: true }); i++; } return i < L.length; });
     FBm().say(api, u, 'kneel'); api.text(u.x, headY(u) - 22, 'KNEEL!', HOT, 1.3);
@@ -170,7 +172,7 @@
   AB.chain_queen_will = (api, u, t) => {
     const step = (u._wc = ((u._wc || 0) + 1) % 3);
     u.swing = 0.5;
-    if (step === 1) { const v = farFoes(api, u, 1)[0]; if (v && hookDrag(api, u, v, { mul: 1.8, stun: 1.1 })) { FBm().say(api, u, 'hook'); api.text(u.x, headY(u) - 20, 'COME HERE.', HOT, 1.1); } else chainLash(api, u, { r: 78, mul: 1.35, arc: 1.1 }); }
+    if (step === 1) { const v = farFoes(api, u, 1)[0]; if (v && hookDrag(api, u, v, { mul: 1.8, stun: 1.1 })) { act(u, 'cq_hook', 1, { hit: 0.16 }); FBm().say(api, u, 'hook'); api.text(u.x, headY(u) - 20, 'COME HERE.', HOT, 1.1); } else chainLash(api, u, { r: 78, mul: 1.35, arc: 1.1 }); }
     else if (step === 2) chainLash(api, u, { r: 78, mul: 1.35, arc: 1.1 });
     else if (!legion(api, u, false)) chainLash(api, u, { r: 78, mul: 1.35, arc: 1.1 });
   };
@@ -200,7 +202,7 @@
       api.damage(u, v, u.atk * u.ap * mul, { type: 'fire', knock: 24 }); if (hot && v.alive) stat(api, v, 'burn', 2, u.atk * 0.06, u); }
     if (api.R() < 0.6) sparks(api, x, y, 8, 4); };
   PS.chain_queen = {
-    onStart(api, u) { u.stunImm = true; u._wc = 0; },
+    onStart(api, u) { u.stunImm = true; u._wc = 0; act(u, 'cq_enter', 1.4, { hit: 0.34 }); crack(api, u, 0.14); },
     onTick(api, u, dt) { aura(api, u, dt, 46, 0.75, 0, false); },
     onHit(api, u, t) { cleave(api, u, t, 22, 0.35, false); },
     onDeath(api, u) { // she doesn't die: she falls to her knees, and the chains of the pit close over her, until...
@@ -211,7 +213,7 @@
     },
   };
   PS.chain_queen2 = {
-    onStart(api, u) { u.stunImm = true; u._wc = 0; },
+    onStart(api, u) { u.stunImm = true; u._wc = 0; act(u, 'cu_wake', 1.35, { hit: 0.14 }); crack(api, u, 0.8); },
     onTick(api, u, dt) { aura(api, u, dt, 58, 0.65, 0.06, true); },
     onHit(api, u, t) { cleave(api, u, t, 30, 0.5, true); },
     onDeath(api, u) { // the true death: her chains go slack and the fire in her goes out in one last burst

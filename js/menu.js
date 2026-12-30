@@ -346,7 +346,7 @@
           const hy = FL ? 312 + XT : 306; G.txt(c, '▶ Tap the art to', 90, hy, '#ffd23a', 10, 'center', true, true); G.txt(c, 'watch it fight', 90, hy + 12, '#ffd23a', 10, 'center', true, true); c.globalAlpha = 1; }
         const ny = FL ? 338 + XT : 334;
         if (def.hidden && !def.enemyOnly) G.txt(c, 'Summoned or transformed in battle', 90, ny, '#9a90a8', 9, 'center');
-        if (def.enemyOnly) G.txt(c, 'Only fought as an enemy', 90, ny, '#ff9a8a', 9, 'center');
+        if (def.enemyOnly) G.txt(c, def.seaTame ? 'Fought at sea: beat it to tame it' : 'Only fought as an enemy', 90, ny, '#ff9a8a', 9, 'center');
       }
       const tx = 172, tw = G.W - tx - 24;
       G.unitInfo(c, cd, tw, { big: true, evolve: null, chipHits: true, fit: G.H - 50 - 42 }).draw(tx, 50);
@@ -426,7 +426,7 @@
         G.txt(c, head, tx, y, '#ffd23a', z, 'left', true); y += z * 1.2;
         if (body) { y = G.prose(c, body, tx, y, tw, { size: z }) + 6; continue; }
         // pack odds: one bar per rarity that has cards of this kind (a roll with none rerolls, so the rest share it)
-        const pool = it.pack.kind === 'spell' ? Object.values(G.SPELLS) : Object.values(G.UNITS).filter((d) => !d.hidden && !d.enemyOnly);
+        const pool = it.pack.kind === 'spell' ? Object.values(G.SPELLS) : Object.values(G.UNITS).filter((d) => G.onSale(d));
         const od = G.Run.rarityOdds(it.pack.elite ? 'elite' : null), wOf = (r) => od[r.idx]; // (the Clover is not counted here)
         const rs = (G.RARITIES || []).filter((r) => wOf(r) > 0 && pool.some((d) => d.rarity === r.id)), tot = rs.reduce((a, r) => a + wOf(r), 0), bw = Math.max(60, Math.min(220, tw - 110));
         for (const r of rs) { if (y > G.H - 40) break; const pc = (wOf(r) / tot) * 100;

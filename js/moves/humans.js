@@ -246,7 +246,7 @@
     chain: (u) => MV.act(u, 'hu_storm', 0.78, { hit: 0.12 }),
     pounce: (u, B) => { const h = land(120, 1), go = () => MV.act(u, 'hu_pounce', h + 0.34, { hit: h }); if (!(u.z > 0)) return; go(); if (u.pounceChain > 0) { let z = 1; tick(B, () => { if (!u.alive || B.over) return false; if (u.z > z + 0.5 && z < 2 && u.vz > 90 && !(u.pounceChain > 0)) { go(); return false; } z = u.z; return u.leapMul > 0; }); } },
   };
-  const AIM = { archer: aimed('hu_takeaim', { loop: [0.45, 0.6, 1.2], hit: 0.22, out: 0.3 }, 'hu_aimedshot', 'hu_kneelshot'), crossbow: aimed('hu_span', null, 'hu_kneelshot', 'hu_kneelshot') }; AIM.pirate_musketeer = AIM.archer;
+  const AIM = { archer: aimed('hu_takeaim', { loop: [0.45, 0.6, 1.2], hit: 0.22, out: 0.3 }, 'hu_aimedshot', 'hu_kneelshot'), crossbow: aimed('hu_span', null, 'hu_kneelshot', 'hu_kneelshot') }; AIM.pirate_musketeer = aimed('pi_takeaim', { loop: [0.45, 0.6, 1.2], hit: 0.22, out: 0.3 }, 'pi_aimedshot', 'hu_kneelshot');
   const MINE = new Set(['farmer', 'hobbit', 'footman', 'pyro', 'archmage', 'pirate_deckhand', 'hu_sellsword', 'merfolk_warrior']), cast = (u, B) => { const k = u.def.sprite, id = u.def.ability && u.def.ability.id, f = AIM[k] && (id === 'aimed' || id === 'hum_heavybolt') ? AIM[k] : MINE.has(k) ? CASTS[id] : null; if (f) f(u, B); };
   MV.onCast(cast);
 })();

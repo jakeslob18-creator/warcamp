@@ -103,6 +103,8 @@ G.TAME_RARITY = ['rare', 'epic', 'legendary']; // by world (1-x, 2-x, 3-x): how 
 G.TAME_ODDS = { legendary: 0.031, epic: 0.2, up: 1.5 };
 G.worldOf = (st) => Math.min(2, Math.floor((st || 0) / 3)); // 0 the overworld, 1 the underdark, 2 hell
 G.tameOdds = (st) => { const O = G.TAME_ODDS, k = Math.pow(O.up, G.worldOf(st)), legendary = O.legendary * k, epic = O.epic * k; return { rare: 1 - legendary - epic, epic, legendary }; };
+// what the merchants, the boosters and the road have to offer in this run: every card there is, and whom you tamed that no merchant knows (the dragon turtle: js/sea.js). User, 29 Dec: "If the player chooses to tame the turtle, it then becomes accessible in the shops like normal cards for that run"
+G.onSale = (d) => (!d.hidden && !d.enemyOnly) || !!(d.seaTame && G.Run && G.Run.s && (G.Run.s.tamed || []).includes(d.id));
 G.tameTier = (st, id) => (G.worldOf(st) === 2 && st < 8 && id && G.UNITS[id].rarity === 'legendary' ? 2 : G.worldOf(st) + 1); // every beast of a den, and the card you tame, is of the world's own tier; but a legendary one is Tier 3 only at 3-3, the last stage (3-1, 3-2: Tier 2)
 G.tameRarity = (st) => G.TAME_RARITY[Math.min(G.TAME_RARITY.length - 1, Math.floor((st || 0) / 3))];
 // (stages: a mimic's fight takes its measure from these; a beast's den uses fights, below) den fights per stage (1-1 ... 3-3): [the alpha's tier (it also gets the boss bonus), how many lesser beasts (one rarity
@@ -253,7 +255,7 @@ G.Run = (() => {
     foundOdds(mode) { const st = (RN.s && RN.s.stage) || 0; return RN.rarityOdds(mode).map((v, i) => v * Math.max(0, 1 + G.FOUND.up[i] * st)); },
     // o: { mode (as for rarityOdds), min / max: the least and the highest rarity, best: the better of two draws }
     foundUnit(R, o = {}) { const st = (RN.s && RN.s.stage) || 0, lo = o.min ? G.RAR[o.min].idx : 0, hi = o.max ? G.RAR[o.max].idx : 5, w = RN.foundOdds(o.mode).map((v, i) => ((i < lo && !o.best) || i > hi ? 0 : v)), tot = w.reduce((a, b) => a + b, 0), draw = () => { let x = R() * tot; for (let i = 0; i < w.length; i++) { x -= w[i]; if (w[i] && x <= 0) return i; } return lo; };
-      let r = draw(); if (o.best) r = Math.max(r, draw(), lo); let L = []; for (let k = r; k >= 0 && !L.length; k--) { L = Object.values(G.UNITS).filter((d) => d.rarity === G.RARITIES[k].id && !d.hidden && !d.enemyOnly); r = k; } return { id: L[Math.floor(R() * L.length)].id, kind: 'unit', tier: R() < G.FOUND.t2[r] * st ? 2 : 1 }; },
+      let r = draw(); if (o.best) r = Math.max(r, draw(), lo); let L = []; for (let k = r; k >= 0 && !L.length; k--) { L = Object.values(G.UNITS).filter((d) => d.rarity === G.RARITIES[k].id && G.onSale(d)); r = k; } return { id: L[Math.floor(R() * L.length)].id, kind: 'unit', tier: R() < G.FOUND.t2[r] * st ? 2 : 1 }; },
     // a card for sale is a unit or a spell as often as there are units and spells in the game (149 : 44 in v0.9.81, so 77 / 23%; it follows whatever is added; user, 23 Dec)
     unitShare() { const u = Object.values(G.UNITS).filter((d) => !d.hidden && !d.enemyOnly).length, s = Object.values(G.SPELLS).filter((d) => !d.hidden).length; return u / Math.max(1, u + s); },
     rollKind() { return rnd() < RN.unitShare() ? 'unit' : 'spell'; },
@@ -262,7 +264,7 @@ G.Run = (() => {
     randomCard(kind, mode) {
       for (let tries = 0; tries < 30; tries++) {
         const rar = RN.rollRarity(mode);
-        const pool = Object.values(kind === 'spell' ? G.SPELLS : G.UNITS).filter((d) => d.rarity === rar && (kind === 'spell' || (!d.hidden && !d.enemyOnly)));
+        const pool = Object.values(kind === 'spell' ? G.SPELLS : G.UNITS).filter((d) => d.rarity === rar && (kind === 'spell' || G.onSale(d)));
         if (pool.length) { const mine = RN.s && (kind === 'spell' ? RN.s.spells : RN.s.hand), own = mine && rnd() < (kind === 'spell' ? G.KIN_SPELL : G.KIN) ? pool.filter((d) => { const have = d.rarity === 'mythic' ? [] : mine.filter((c) => c.id === d.id); return have.length && have.every((c) => (c.tier || 1) < 3); }) : []; /* (units and spells alike) */ const kin = kind !== 'spell' && rar === 'legendary' && !own.length && rnd() < G.KIN_LEG.share ? RN.kinLegends(pool) : []; return { id: pick(own.length ? own : kin.length ? kin : pool).id, kind, tier: 1 }; }
       }
       return { id: kind === 'spell' ? 'heal' : 'goblin_stabbers', kind, tier: 1 };

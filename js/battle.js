@@ -26,17 +26,21 @@ G.Battle = function (cfg) {
   B.stats = new Map(); let CREDIT = null, ACTOR = null;
   function statRow(e) {
     if (!e) return null;
-    if (e === 'spells') { let r = B.stats.get('spells'); if (!r) B.stats.set('spells', (r = { key: 'spells', spell: true, team: 0, dmg: 0, heal: 0, tank: 0 })); return r; }
+    if (e === 'spells') { let r = B.stats.get('spells'); if (!r) B.stats.set('spells', (r = { key: 'spells', spell: true, team: 0, dmg: 0, heal: 0, tank: 0, by: { dmg: {}, tank: {} } })); return r; }
     if (!e.card) return null;
     const team = e.charm ? e.charm.team : e.team, key = team + ':' + (e.card.uid || '?') + (e.summoned ? ':' + e.card.id : '');
     let r = B.stats.get(key);
-    if (!r) B.stats.set(key, (r = { key, team, id: e.card.id, tier: e.card.tier || 1, card: e.summoned ? null : e.card, summoned: !!e.summoned, dmg: 0, heal: 0, tank: 0 }));
+    if (!r) B.stats.set(key, (r = { key, team, id: e.card.id, tier: e.card.tier || 1, card: e.summoned ? null : e.card, summoned: !!e.summoned, dmg: 0, heal: 0, tank: 0, by: { dmg: {}, tank: {} } }));
     return r;
   }
   const teamOf = (e) => (e === 'spells' ? 0 : e.charm ? e.charm.team : e.team);
-  function statHit(who, t, dealt, raw) { // who: the credited source (a unit, 'spells' or null)
-    const rt = statRow(t); if (rt) rt.tank += raw;
-    const rs = statRow(who); if (rs && teamOf(who) !== teamOf(t)) rs.dmg += dealt;
+  // what kind of damage it was, for the stats screen (js/scenes.js drawStats; user, 29 Dec: "Make it so the stats screen shows damage type by color, so fire damage is orange, physical is grey, etc."): the element it has, or else plain magic (what a caster or a spell does
+  // without an element) or a plain blow. Only counted, it changes nothing
+  const MAGICAL = new Set(['arcane', 'bolt', 'radiant', 'firebolt', 'fireball']), ELEM = { burn: 'fire', fire: 'fire', frost: 'frost', lightning: 'lightning', poison: 'poison', acid: 'acid', radiant: 'holy' };
+  const dmgKind = (who, type) => { if (type) return ELEM[type] || 'magic'; if (who === 'spells') return 'magic'; const d = who && who.def; if (!d) return 'phys'; if (d._mgk == null) d._mgk = d.ray || (d.ranged && MAGICAL.has(d.proj)) ? 2 : G.Cast && G.Cast.is(d) ? (d.ranged ? 2 : 1) : 0; return d._mgk > 1 || (d._mgk && ACTOR === who) ? (d.proj === 'radiant' ? 'holy' : 'magic') : 'phys'; }; // (1: he strikes by hand, only what he casts is magic)
+  function statHit(who, t, dealt, raw, type) { // who: the credited source (a unit, 'spells' or null)
+    const rt = statRow(t), rs = statRow(who), k = dmgKind(who, type); if (rt) { rt.tank += raw; rt.by.tank[k] = (rt.by.tank[k] || 0) + raw; }
+    if (rs && teamOf(who) !== teamOf(t)) { rs.dmg += dealt; rs.by.dmg[k] = (rs.by.dmg[k] || 0) + dealt; }
   }
   function statHeal(who, u, amt) { const r = statRow(who || u); if (r && amt > 0 && teamOf(who || u) === teamOf(u)) r.heal += amt; }
   B.statRows = () => { for (const u of B.units) if (u.card) statRow(u); return [...B.stats.values()]; }; // every fielded card has a row, even at 0
@@ -445,7 +449,7 @@ G.Battle = function (cfg) {
     if (eff <= 0) return 0;
     if (t.ward > 0 && G.Dawnlight && (eff = G.Dawnlight.take(B, t, eff)) <= 0) return 0; // (its shield of light takes the blow)
     { const hp0 = Math.max(0, t.hp), raw = eff / Math.max(0.1, 1 - arm / 100) / ((type ? 1 - resistOf(t, type, src) : 1) || 1) / ((t.dmgRed ? 1 - t.dmgRed : 1) || 1) / (o.blocked ? 1 - (G.SHIELD_BLOCK || 0.75) : 1);
-      statHit(src || CREDIT || ACTOR, t, Math.min(eff, hp0), eff > hp0 ? raw * hp0 / eff : raw); }
+      statHit(src || CREDIT || ACTOR, t, Math.min(eff, hp0), eff > hp0 ? raw * hp0 / eff : raw, type); }
     t.hp -= eff; if (!o.blocked) { t.flash = 0.12; t.flinch = 0.1; } t.flinchDir = src ? (Math.sign(t.x - src.x) || -t.face) : -t.face;
     if (t.manaMax && !t.channel) gainMana(t, (eff / t.maxhp) * MANA.hurt[manaRole(t)], 'hurt');
     const z = t.alt + t.z + t.spr.h * 0.5, frac = eff / t.maxhp;
@@ -1427,9 +1431,10 @@ G.Battle = function (cfg) {
   // raised high and SPIKED into the dirt, blowing it apart. Otherwise it is thrown only at someone worth hitting with it (an
   // archer or caster out of the brute's reach, or a knot of its friends: throwTarget), and with nobody like that about, it is
   // slammed down just in front of the brute. Thrown or slammed, it lies stunned where it lands (G.THROWN_STUN).
-  const GRABBERS = new Set(['ogre', 'hill_giant', 'frost_giant', 'fire_giant', 'storm_giant', 'forest_troll', 'cyclops', 'yeti', 'minotaur', 'skeleton_minotaur', 'balor', 'ent', 'colossus',
+  const GRABBERS = new Set(['ogre', 'hill_giant', 'frost_giant', 'fire_giant', 'storm_giant', 'forest_troll', 'cyclops', 'yeti', 'minotaur', 'skeleton_minotaur', 'ent', 'colossus',
     'red_dragon', 'white_dragon', 'green_dragon', 'blue_dragon', 'black_dragon', 'wyvern', 'wyvern_rider', 'chimera', 'owlbear', 'werewolf_beast', 'black_orc', 'war_elephant', 'goblin_king', 'goblin_mech', 'roc', 'giant_eagle']);
-  const canSeize = (u, v) => !rngd(u) && !u.grab && !((flying(v) && !MAWS.has(u.def.id) ? u._plkOff > B.time : u.grabCD > 0) && !(!(u._tearOff > B.time) && tears(u, v))) && !u.charm && (GRABBERS.has(u.def.id) || (u.big && G.bodyOf(u.def, u.spr) !== 'construct') || (MAWS.has(u.def.id) && flying(v))) && (fits(u, v) || (v && !v.gone && v.alive && !v.held && !v.grab && !v.swallowed && !v.heavy && tears(u, v)));
+  const FULL = new Set(['balor']); // whose hands are full: he never picks anybody up (user, 29 Dec: "Balor doesn't need to pick up units, as it is dual wielding")
+  const canSeize = (u, v) => !rngd(u) && !FULL.has(u.def.id) && !u.grab && !((flying(v) && !MAWS.has(u.def.id) ? u._plkOff > B.time : u.grabCD > 0) && !(!(u._tearOff > B.time) && tears(u, v))) && !u.charm && (GRABBERS.has(u.def.id) || (u.big && G.bodyOf(u.def, u.spr) !== 'construct') || (MAWS.has(u.def.id) && flying(v))) && (fits(u, v) || (v && !v.gone && v.alive && !v.held && !v.grab && !v.swallowed && !v.heavy && tears(u, v)));
   const fits = (u, v) => v && v.alive && !v.gone && !v.held && !v.grab && !v.swallowed && !v.stunImm && !v.big && !v.heavy && !(v.card && v.card.boss)
     && G.matOf(v.def) !== 'spirit' && ((v.wrad || v.rad) <= (u.wrad || u.rad) * (flying(v) ? 0.7 : 0.6) || v.spr.h * (v.wrad || v.rad) / v.rad <= u.spr.h * (u.wrad || u.rad) / u.rad * (flying(v) ? 0.78 : 0.65)); // (by weight class: a shrunk giant still grabs what it used to)
   // whose wings it can tear off (user, 27 Dec: "Make it so the larger creatures that can rip wings off can also rip wings off of grabbed and overkilled creatures like the horned devil, wyrmfiend, and wyrmsworn ... I want it usable more often"):
@@ -1439,7 +1444,7 @@ G.Battle = function (cfg) {
   // The great ones reach up and take a small flyer out of the air, if it flies low enough: its middle no higher than the raised hand (G.PLUCK.up x the giant's own height). Nothing the
   // size of a wyvern, a roc or a phoenix, let alone a dragon. A flyer it is after it walks up to; one that comes by while it fights somebody else it snatches at now and then
   G.PLUCK = G.PLUCK || { up: 1.25, tall: 40, rad: 12.5, go: 60, goT: 2.2, by: 0.7, far: 12, every: 5, up0: 0.12, down: 0.2, lie: 1.3 }; // (far: how much further than his blows his hand gets, up there; every: seconds between two. User, 26 Dec: "I still haven't seen any large units (hill giant size or bigger) grab a flying unit out of the sky": in an army they had time for it once in a dozen fights)
-  const PLUCKER = new Set(['giant_ape', 'ent', 'colossus', 'yeti', 'fourarm', 'balor', 'hermit_dragon']), MAWS = new Set(['hydra']); // (the hydra: with one of its mouths)
+  const PLUCKER = new Set(['giant_ape', 'ent', 'colossus', 'yeti', 'fourarm', 'hermit_dragon']), MAWS = new Set(['hydra']); // (the hydra: with one of its mouths)
   const plucks = (u) => (u._plk0 != null ? u._plk0 : (u._plk0 = !u.def.ranged && (MAWS.has(u.def.id) || ((u.def.race === 'Giants' || PLUCKER.has(u.def.id)) && u.spr.h >= G.PLUCK.tall && !(G.bodyOf(u.def, u.spr) === 'quad' && !(G.Props && G.Props.canLift(u)))))));
   const canPluck = (u, v) => flying(v) && !v.swallowed && !(v.invis > 0) && (v.rad < G.PLUCK.rad || tears(u, v)) && v.alt + v.z + v.spr.h * 0.45 <= u.spr.h * G.PLUCK.up && canSeize(u, v);
   function pluckTick(u, t, aspd, dt) { // true: it is at it
@@ -1834,15 +1839,15 @@ G.ELDER = 0.25; // the Elder Wyrm's share of the other Dragonkind's attack and h
       let hot = false; if (!(u.burn > 1) && T.burningCount && T.burningCount() > 0) { const rx = Math.max(4, u.rad * 0.95), ry = rx * 0.55; for (let k = 0; k < 8 && !hot; k++) hot = T.fireAt(u.x + Math.cos(k * 0.785) * rx, u.y + Math.sin(k * 0.785) * ry) || T.fireAt(u.x + Math.cos(k * 0.785) * rx * 0.5, u.y + Math.sin(k * 0.785) * ry * 0.5); }
       if (hot) { u._hotT = (u._hotT || 0) + dt; if (u._hotT > 2) { u._hotT = 0; u.burn = Math.max(u.burn, 3); } } else if (u._hotT > 0) u._hotT = Math.max(0, u._hotT - dt * 0.5); }
     if (u.burn > 0) {
-      u.burn -= dt; damageTick(u, soak(u, 'fire', (STATUS.burnFlat + u.maxhp * STATUS.burnPct + (u.burnDps || 0)) * dt, u.burnSrc), u.burnSrc); if (u.burn <= 0) u.burnDps = 0; // burning: the fiercest damage over time
+      u.burn -= dt; damageTick(u, soak(u, 'fire', (STATUS.burnFlat + u.maxhp * STATUS.burnPct + (u.burnDps || 0)) * dt, u.burnSrc), u.burnSrc, 'fire'); if (u.burn <= 0) u.burnDps = 0; // burning: the fiercest damage over time
       if (R() < dt * 14) FX.fireBit(u.x + (R() - 0.5) * u.rad * 2, u.y - u.alt - R() * u.spr.h, u.z);
       if (u.alt < 4 && R() < dt * 2) T.ignite(u.x, u.y, 3, 0.5);
       if (!u.alive) return;
     }
     // other statuses
     const st = u.status;
-    if (st.poison) { const p = st.poison; p.t -= dt; damageTick(u, soak(u, 'poison', p.dps * p.n * dt, p.src), p.src); if (R() < dt * 5) FX.mote(u.x + (R() - 0.5) * u.rad * 2, u.y, u.spr.h * (0.3 + R() * 0.5), '#7aff5a'); if (p.t <= 0) st.poison = null; if (!u.alive) return; }
-    if (st.acid) { const a = st.acid; a.t -= dt; damageTick(u, soak(u, 'acid', a.dps * dt, a.src), a.src); if (R() < dt * 6) FX.drip(u.x + (R() - 0.5) * u.rad * 2, u.y, u.spr.h * (0.2 + R() * 0.6), '#c8ff3a'); if (a.t <= 0) st.acid = null; if (!u.alive) return; }
+    if (st.poison) { const p = st.poison; p.t -= dt; damageTick(u, soak(u, 'poison', p.dps * p.n * dt, p.src), p.src, 'poison'); if (R() < dt * 5) FX.mote(u.x + (R() - 0.5) * u.rad * 2, u.y, u.spr.h * (0.3 + R() * 0.5), '#7aff5a'); if (p.t <= 0) st.poison = null; if (!u.alive) return; }
+    if (st.acid) { const a = st.acid; a.t -= dt; damageTick(u, soak(u, 'acid', a.dps * dt, a.src), a.src, 'acid'); if (R() < dt * 6) FX.drip(u.x + (R() - 0.5) * u.rad * 2, u.y, u.spr.h * (0.2 + R() * 0.6), '#c8ff3a'); if (a.t <= 0) st.acid = null; if (!u.alive) return; }
     if (st.frost) { st.frost.t -= dt; if (R() < dt * 3) FX.mote(u.x + (R() - 0.5) * u.rad * 2, u.y, u.spr.h * R(), '#e8f8ff'); if (st.frost.t <= 0) st.frost = null; }
     if (st.frozen > 0) st.frozen -= dt; if (st.stone > 0 && G.Stone) G.Stone.tick(B.api, u, dt);
     if (st.shock > 0) st.shock -= dt;
@@ -1997,8 +2002,8 @@ G.ELDER = 0.25; // the Elder Wyrm's share of the other Dragonkind's attack and h
     }
     finishStep(u, ox, oy, dt);
   }
-  function damageTick(u, amt, src) {
-    if (u.shroud) amt = shrouded(u, amt); if (!u.alive || amt <= 0 || B.over) return; { const d = Math.min(amt, Math.max(0, u.hp)); statHit(src || null, u, d, d); } u.hp -= amt;
+  function damageTick(u, amt, src, type) {
+    if (u.shroud) amt = shrouded(u, amt); if (!u.alive || amt <= 0 || B.over) return; { const d = Math.min(amt, Math.max(0, u.hp)); statHit(src || null, u, d, d, type); } u.hp -= amt;
     if (u.def.transform && !u.transformed && u.hp > 0) { const tr = u.def.transform; if (u.hp <= u.maxhp * ((tr.at != null ? tr.at : 0.5) + (u.shiftEarly || 0))) { doTransform(u, tr.into, { heal: (tr.heal != null ? tr.heal : 1) + (u.shiftHeal || 0) }); return; } }
     if (u.hp <= 0) kill(u, src && src.alive ? src : null, amt, { fire: true });
   }

@@ -705,6 +705,7 @@ G.tierStar = (c, x, y, r, rarity) => { const R2 = r * 0.46, col = G.CBC ? (G.RAR
     bone_colossus: { z: [1.2, 1.2, 1.12], x: 0, y: [2, 2, 1] }, // (the crown of teeth, the horns, those on its shoulders)
     moonstag: { z: [1.2, 1.06, 0.95], x: [-4, -4, -4], y: [-11, -14, -17] }, // (its head and all of its antlers, the moon between them)
     dragon_red: { x: [0, 0, 4], y: [0, 0, 3] }, dragon_blue: { x: [0, 0, 4], y: [0, 0, 0] }, dragon_green: { x: [0, 0, 4], y: [0, 0, 3] }, dragon_black: { x: [0, 0, 4], y: [0, 0, 3] }, dragon_white: { x: [0, 0, 4], y: [0, 0, 2] }, // (the grown ones: the whole of the snout, to the raised nose, and the teeth; v0.9.156)
+    dragon_turtle: { z: [2, 1.95, 1.9], x: [10, 12, 14], y: [1, 1, 1] }, // (the whole of its head, from the roots of the horns to the beak, and all of its fangs)
     thorn_mother: { z: [1.4, 1.22, 1.06], x: [2, 2, 1], y: [3, 2, 1] }, // (crown, face, arms and the first of her bells)
     dm_glabrezu: { z: [1.62, 1.55, 1.36], x: 0, y: [3, 3, 0] }, // (the anvil whole, horn and fire, and the tongs beside it)
     facetaker: { z: [1.75, 1.65, 1.5], x: 1, y: [6, 6, 5] }, // (head, shoulders and the first of its masks)

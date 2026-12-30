@@ -279,10 +279,11 @@ G.BattleScene = (kind, col = 0, keep = null) => {
   }
 
   return {
-    noEvolve: true, rests() { if (res) { overAt = overAt || performance.now(); return performance.now() - overAt > 7000 ? 3 : 0; } overAt = 0; return phase === 'deploy' || paused ? 2 : 0; }, mark, onBack() { if (phase === 'fight' && !res) paused = true; }, // (back from the main menu: the fight waits, paused)
+    noEvolve: true, rests() { if (res) { overAt = overAt || performance.now(); return performance.now() - overAt > 7000 ? 3 : 0; } overAt = 0; return phase === 'deploy' || paused ? 2 : 0; }, mark, onBack() { if (phase === 'fight' && !res && !B.over) paused = true; }, // (back from the main menu: the fight waits, paused)
     loading: 'The armies take the field', ready() { return (figs ? figs() : []).concat((c) => { this.draw(c, G.time); }).concat(ORC && ORC.ready ? ORC.ready() : []).concat(B.ahead || []).concat(G.Eight && G.Eight.load ? G.Eight.load(1200) : []); }, // (all that is made as it is first drawn, and the first pictures of both armies, while the screen is still black: js/ui.js making())
     update(dt) {
       if (phase === 'deploy') { if (TURN.length && !TURN.told) { TURN.told = true; G.Traitor.reveal(TURN); } B.update(dt); return; }
+      if (paused && B.over) paused = false; // (Pause tapped in the very moment the last one falls: the fight is decided, the button is off, and it stood still for good. User, 29 Dec: "if you pause as the round ends you cannot unpause")
       if (!paused || res) { if (speed < 1) B.update(Math.min(dt, 1 / 30) * speed); else for (let i = 0; i < speed; i++) B.update(Math.min(dt, 1 / 30)); } // ½× runs one slowed step; paused: nothing moves
       if (AMB && phase === 'fight' && (!paused || res)) AMB.tick(B, Math.min(dt, 1 / 30) * speed);
       if (phase === 'fight' && B.over && B.endT <= 0) { phase = 'result'; finish(); }
@@ -464,7 +465,11 @@ G.BattleScene = (kind, col = 0, keep = null) => {
     const rows = ST.rows, total = rows.reduce((a, r) => a + r[ST.tab], 0), top = Math.max(1, ...rows.map((r) => r[ST.tab]));
     G.txt(c, ST.tab === 'tank' ? 'Raw damage taken, before armor' : ST.tab === 'heal' ? 'Health restored' : 'Health removed from enemies', X, y0 + 49, '#a098b0', 9);
     G.txt(c, `Total ${Math.round(total)}`, X + W, y0 + 49, '#fff', 10, 'right', true);
-    const RH = 19, ry0 = y0 + 58, fit = Math.max(1, Math.floor((y1 - 6 - ry0) / RH)), shown = rows.slice(0, rows.length > fit ? fit - 1 : fit);
+    // damage in the colours of its kinds, one after the other in the bar; what they mean stands at the foot of the panel (user, 29 Dec: "Make it so the stats screen shows damage type by color, so fire damage is orange, physical is grey, etc. Blended damage can be seen this way as well")
+    const KN = { phys: ['Physical', '#b0aeb8'], fire: ['Fire', '#ff8a2a'], frost: ['Frost', '#8adcff'], lightning: ['Lightning', '#ffe64a'], poison: ['Poison', '#5fd05a'], acid: ['Acid', '#c6e03a'], holy: ['Holy', '#fff4c0'], magic: ['Magic', '#b980ff'] }, KO = Object.keys(KN), sum = {};
+    if (ST.tab !== 'heal') for (const r of rows) for (const k in r.by[ST.tab]) sum[k] = (sum[k] || 0) + r.by[ST.tab][k]; const seen = KO.filter((k) => Math.round(sum[k] || 0) > 0).sort((a, b) => sum[b] - sum[a]), LEG = [[]]; { const z = 9; c.font = `700 ${z}px ${G.FONT}`; let x = 0; for (const k of seen) { const w = c.measureText(KN[k][0]).width + 17; if (x + w > W + 6 && x) { LEG.push([]); x = 0; } LEG[LEG.length - 1].push([k, x, z]); x += w; } }
+    const legH = seen.length ? LEG.length * 11 + 2 : 0; LEG.forEach((L, j) => { for (const [k, x, z] of L) { const yy = y1 - 5 - legH + j * 11 + 6; c.fillStyle = '#140c10'; c.fillRect(X + x, yy - 4, 8, 8); c.fillStyle = KN[k][1]; c.fillRect(X + x + 1, yy - 3, 6, 6); G.txt(c, KN[k][0], X + x + 11, yy, '#d8d0e4', z, 'left', true); } });
+    const RH = 19, ry0 = y0 + 58, fit = Math.max(1, Math.floor((y1 - 6 - legH - ry0) / RH)), shown = rows.slice(0, rows.length > fit ? fit - 1 : fit);
     shown.forEach((r, i) => {
       const ry = ry0 + i * RH, v = r[ST.tab];
       c.fillStyle = i % 2 ? 'rgba(255,255,255,0.03)' : 'rgba(255,255,255,0.06)'; c.fillRect(X - 2, ry - 1, W + 4, RH - 1);
@@ -474,7 +479,7 @@ G.BattleScene = (kind, col = 0, keep = null) => {
       const nmCol = r.spell ? '#d8c8ff' : r.summoned ? '#e0b0ff' : (G.RAR[d.rarity] || {}).color || '#fff';
       G.txt(c, nm + (r.summoned ? ' (summon)' : ''), X + 20, ry + 5, nmCol, 9, 'left', true);
       const bx = X + 20, bwid = W - 20 - 40, frac = v / top;
-      c.fillStyle = '#140c10'; c.fillRect(bx, ry + 11, bwid, 5); c.fillStyle = col; c.fillRect(bx + 1, ry + 12, Math.max(0, (bwid - 2) * frac), 3);
+      c.fillStyle = '#140c10'; c.fillRect(bx, ry + 11, bwid, 6); if (ST.tab === 'heal') { c.fillStyle = col; c.fillRect(bx + 1, ry + 12, Math.max(0, (bwid - 2) * frac), 4); } else { const full = (bwid - 2) * frac; let a = 0, x0 = bx + 1; for (const k of KO) { const q = r.by[ST.tab][k]; if (!q) continue; a += q; const x1 = Math.round(bx + 1 + full * Math.min(1, a / Math.max(1e-6, v))); if (x1 > x0) { c.fillStyle = KN[k][1]; c.fillRect(x0, ry + 12, x1 - x0, 4); x0 = x1; } } }
       G.txt(c, `${Math.round(v)}`, X + W, ry + 9, v > 0 ? '#fff' : '#6a6070', 10, 'right', true);
       if (total > 0 && v > 0) G.txt(c, `${Math.round((v / total) * 100)}%`, X + W - 34, ry + 5, '#a098b0', 8, 'right');
       if (r.card) G.hit(X - 2, ry - 1, W - 36, RH - 1, { info: r.card }); // hover / hold for the unit's details
@@ -557,7 +562,7 @@ G.BattleScene = (kind, col = 0, keep = null) => {
         G.prose(c, '', x + w / 2, ty, 0, { fit: tf, align: 'center', col: res.tame.ok ? '#7dff8a' : '#ff9a9a' }); }
       if (!rolled) return;
     }
-    if (done) G.button(c, ORC ? ORC.label() : SEAK ? 'Claim the plunder' : kind === 'boss' && !s.fortChest ? 'Claim the stage' : kind === 'tame' ? 'Back to map' : kind === 'mimic' ? 'Claim the hoard' : s.fortChest ? 'Open the strongbox' : 'To the shop', (x + w / 2) - 75, y + h - 42, 150, 30, '#3d8b4a', ORC && ORC.fake() ? () => ORC.tear(x, y, w, h) : cont, { size: ORC ? 20 : 13 });
+    if (done) G.button(c, ORC ? ORC.label() : SEAK ? G.Sea.kinds[SEAK].next || 'Claim the plunder' : kind === 'boss' && !s.fortChest ? 'Claim the stage' : kind === 'tame' ? 'Back to map' : kind === 'mimic' ? 'Claim the hoard' : s.fortChest ? 'Open the strongbox' : 'To the shop', (x + w / 2) - 75, y + h - 42, 150, 30, '#3d8b4a', ORC && ORC.fake() ? () => ORC.tear(x, y, w, h) : cont, { size: ORC ? 20 : 13 });
     if (done && ORC && ORC.fake()) ORC.box(c, { x, y, w, h, coins: res.coins, title: ['Territory claimed!', x + w / 2, y + 26, 19], btns: [['View battlefield', x + w / 2 - 64, y + h - 80, 128, 26, '#4a5a8a', 11], [ORC.label(), x + w / 2 - 75, y + h - 42, 150, 30, '#3d8b4a', 20]] }); // (the boss's own business with this box: js/finalboss.js, js/winbreak.js)
     if (res.coins) for (const q of res.coins) if (q.y < G.H + 10) { const w = Math.abs(Math.cos(q.r)) * 10 + 1; c.drawImage(G.icons.coin, q.x - w / 2, q.y - 5, w, 10); }
   }

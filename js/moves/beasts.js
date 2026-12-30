@@ -19,6 +19,7 @@
   const Q0 = { ox: 0, oz: 0, dn: 0, a: 0, r: 0, yw: 0, hf: 0, hz: 0, hy: 0, hw: 0, hp: 0, hr: 0, op: 0, ear: 0, st: 0, sh: 0, ta: 0, tc: 0, te: 0, tz: 0, fl: 0, bz: 0, fR: [0, 0, 0], fL: [0, 0, 0], hR: [0, 0, 0], hL: [0, 0, 0], pR: null, pL: null };
   const QUAD = {}, SIZE = { beast_rat: 0.5, beast_croc: 1, beast_boar: 0.74 };
   const quad = (name, keys, o = {}) => { QUAD[name] = Object.assign({ T: table(Q0, keys) }, o); return keys; };
+  E.quadDef = quad; // (for js/moves/foes.js)
   const flip = (v) => (v ? [v[0], -v[1], v[2]] : v), mirror = (keys) => keys.map(([s, q]) => { const f = (q) => { const o = {}; for (const k in q) { const v = q[k]; if (VIEWS.includes(k)) o[k] = f(v); else if (k === 'fR' || k === 'fL' || k === 'hR' || k === 'hL') o[k[0] + (k[1] === 'R' ? 'L' : 'R')] = v; else if (k === 'pR' || k === 'pL') o[k === 'pR' ? 'pL' : 'pR'] = flip(v); else o[k] = ['oz', 'r', 'yw', 'hz', 'hw', 'hr', 'tz'].includes(k) ? -v : v; } return o; }; return [s, f(q)]; });
   function quadPose(M, b, K, key) { const D = M.D, F = D.fore, H = D.hind, n = M.V.n, g = K.g || SIZE[key] || F.y / 13.4, [A, B, t] = at(K.T[n], b.s), q = nums(A, B, t), W = M.W, go = W ? 0.55 : 1, pu = n === 's' || n === 'n', a = q.a * go, ca = Math.cos(a), sa = Math.sin(a), sh = q.sh * Math.sin(b.s * 90);
     M.pitch += a; M.ox = q.ox * g * go * (pu ? 1.2 : 1) + H.y * sa; M.oz += q.oz * g; M.down += q.dn * g * go + H.y * (ca - 1); M.yaw += q.yw; M.roll = q.r; M.hf = q.hf * g; M.hz = q.hz * g; M.hy = q.hy * g; M.open = Math.max(0, q.op); M.ear = q.ear;
@@ -29,6 +30,7 @@
       if (pa || pb) { const s0 = bd([F.f, d * F.zs, F.y]), w = (p) => (p ? [s0[0] + p[0] * g, s0[1] + p[1] * g * (n === 'e' ? 0.8 : 1), Math.max(0, s0[2] + p[2] * g)] : g0), T = mix(w(pa), w(pb), t); if (T[2] > 4.6 * g) { M.legF[d] = { wb: out(T), cv: dir([T[0] - s0[0] + 2 * g, (T[1] - s0[1]) * 0.6, T[2] - s0[2] + (T[2] > s0[2] ? 2 : -0.6) * g]), big: n === 's' ? 1.25 : 1.15, bend: -1 }; } else if (!W) M.legF[d] = { foot: [T[0], T[1], Math.max(0, T[2] - 2.1 * g)] }; } /* (near the ground it is a foot again: the claws would go into it) */
       else if (!W && (f[0] || f[1] || f[2])) M.legF[d] = { foot: g0 };
       if (!W && (h[0] || h[1] || h[2])) M.legH[d] = { foot: [H.ff - d * stH + h[0] * g, d * (H.zf * zq + h[2] * g), h[1] * g] }; } }
+  E.quadKit = { quad, quadPose, QUAD }; // (js/moves/summons.js)
   // (js/eight/beasts.js own(): the animal's own description for such a picture: more room round it, and the move in place of its usual blow; over walking legs the stride adds to it)
   E.quadMove = (D, p, V, key) => { const K = p.k != null && !p.aoe && QUAD[p.var]; if (!K) return D; const wk = D.walk; return Object.assign({}, D, { R: D.R * 1.25, Rf: (D.Rf || 0) + D.R * 0.3, Z: D.Z * 1.7, H: D.H * 1.55, blow: (M, b) => quadPose(M, b, K, key), walk: wk && ((M) => { const o = { hy: M.hy, hf: M.hf, hpitch: M.hpitch, hyaw: M.hyaw, ear: M.ear }; wk(M); for (const k in o) M[k] = o[k] + (k === 'ear' ? 0 : (M[k] || 0) * 0.5); }) }); };
 
@@ -116,7 +118,7 @@
   // ================================================================ EIGHT LEGS ================================================================
   // in the spider's own units: ox ahead, up, a front of it raised (rad), yw turned to its right, hp the head's own tilt, fo fangs apart, ab the abdomen swung up over the waist (rad), sw swollen, silk drawn out of it; l0 (the foremost) .. l3, R and L: a foot, [ahead, out, up] from where it stands
   const Z3 = [0, 0, 0], P0 = { ox: 0, up: 0, a: 0, yw: 0, hp: 0, fo: 0, ab: 0, sw: 0, silk: 0, l0R: Z3, l0L: Z3, l1R: Z3, l1L: Z3, l2R: Z3, l2L: Z3, l3R: Z3, l3L: Z3 }, SPID = {}, spid = (name, keys) => { SPID[name] = table(P0, keys); };
-  const asker = (T) => (v, n, s) => { const t = T[v]; if (!t) return null; const [a, b, u] = at(t[n], s == null ? 0.5 : s); return nums(a, b, u); }; E.spiderMove = asker(SPID);
+  const asker = (T) => (v, n, s) => { const t = T[v]; if (!t) return null; const [a, b, u] = at(t[n], s == null ? 0.5 : s); return nums(a, b, u); }; E.spiderMove = asker(SPID); E.spiderKeys = spid; /* (js/moves/summons.js) */
   const two = (i, v, w) => ({ ['l' + i + 'R']: v, ['l' + i + 'L']: w || v });
   // two spears: the foremost pair flung up, driven down one just after the other, and the second pair after them
   spid('sp_stab', [[0.2, Object.assign({ ox: -2.4, up: 2.6, a: 0.26, fo: 0.4 }, two(0, [2, 0, 19]), two(1, [1, 0, 6]))], [0.38, Object.assign({ ox: -3, up: 3.2, a: 0.32 }, two(0, [0, 0.6, 24]), two(1, [1, 0, 9]))], [0.5, Object.assign({ ox: 3, up: -0.6, a: -0.1, fo: 0.7, l0R: [5.4, -2.6, 0], l0L: [4, -2, 7] }, two(1, [2, 0, 6]))], [0.577, { ox: 3.4, up: -1.4, a: -0.14, l0L: [5.6, -2.6, 0], l0R: [5, -2.6, 0] }], [0.654, Object.assign({ fo: 1.2, hp: -0.1 }, two(1, [6.6, -5, 0]))], [0.77, { ox: 2.2, up: -0.6, a: -0.04, fo: 0.5 }], [0.9, Object.assign({ ox: 0.5, up: 0, a: 0, fo: 0.1, hp: 0 }, two(0, [1.2, -0.4, 0]), two(1, [1.4, -1, 0]))]]);

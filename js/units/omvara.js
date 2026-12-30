@@ -56,10 +56,12 @@
     g.putImageData(im, 0, 0); return cv; });
   const blit = (c, f, x, y) => c.drawImage(f, Math.round(x - f.width / 2), Math.round(y - f.height / 2));
   // an egg: sea-dark shell with a pale bloom, light inside it that beats faster as the time comes; cracks: 0..3
-  const eggPic = (st, beat) => memo('egg' + st + beat, () => { const S = G.Hy.sheet({ w: 54, h: 58, x: 27, y: 53, small: true }), shell = S.mat('#1c4a58', { tex: 'hide' });
+  // (st 4: the top of it is off, and somebody looks out; lean -1..1: it rocks)
+  const eggPic = (st, beat, lean = 0) => memo('egg' + st + beat + lean, () => { const S = G.Hy.sheet({ w: 54, h: 58, x: 27, y: 53, small: true }), shell = S.mat('#1c4a58', { tex: 'hide' });
     S.save(); S.scale(1.32, 1.32); S.part('nest', { z: 0 }); for (let i = 0; i < 9; i++) { const a = i / 9 * TAU; S.tube([[Math.cos(a) * 13, -1 + Math.sin(a) * 4, 2], [Math.cos(a + 0.7) * 11, -4 + Math.sin(a + 0.7) * 4, 1.6], [Math.cos(a + 1.3) * 13, -5 + Math.sin(a + 1.3) * 4, 0.7]], S.mat(i % 3 ? '#6e6456' : '#8c8270', { tex: 'bone' }), {}); }
-    S.part('shell', { z: 6 }); S.ball(0, -14, 9.6, 12.6, 0, shell, {}); S.part('spots', { z: 7, kin: ['shell'] }); for (const [x, y, r] of [[-4, -19, 1.7], [3, -21, 1.2], [5, -14, 1.8], [-6, -11, 1.3], [0, -8, 1.5]]) S.ball(x, y, r, r, 0, '#b8d8cc', { paint: 1 });
-    const hot = beat ? '#d8fff0' : '#6ee0c8'; if (st > 0) S.path([[-7, -17], [-3, -15], [-4, -12], [1, -13]], 1, hot, { on: 1 }); if (st > 1) S.path([[1, -13], [4, -17], [3, -21], [7, -22]], 1, hot, { on: 1 }); if (st > 2) S.path([[-4, -12], [-1, -8], [4, -9], [6, -5]], 1, hot, { on: 1 });
+    if (lean) S.rotate(lean * 0.085); S.part('shell', { z: 6 }); S.ball(0, -14, 9.6, 12.6, 0, shell, {}); S.part('spots', { z: 7, kin: ['shell'] }); for (const [x, y, r] of [[-4, -19, 1.7], [3, -21, 1.2], [5, -14, 1.8], [-6, -11, 1.3], [0, -8, 1.5]]) S.ball(x, y, r, r, 0, '#b8d8cc', { paint: 1 });
+    const hot = beat ? '#d8fff0' : '#6ee0c8'; if (st > 0) S.path([[-7, -17], [-3, -15], [-4, -12], [1, -13]], 1, hot, { on: 1 }); if (st > 1) S.path(st > 3 ? [[1, -13], [4, -17]] : [[1, -13], [4, -17], [3, -21], [7, -22]], 1, hot, { on: 1 }); if (st > 2) S.path([[-4, -12], [-1, -8], [4, -9], [6, -5]], 1, hot, { on: 1 });
+    if (st > 3) { S.part('gap', { z: 8, kin: ['shell'] }); S.ball(1.6, -21, 7, 4.4, 0.2, '#03131a', { paint: 1 }); S.part('lid', { z: 9, kin: ['shell'] }); S.ball(-4, -27 + (beat ? -1.2 : 0), 6.6, 3, -0.55, shell, {}); S.part('snout', { z: 10 }); const hide = S.mat('#2a6e7c', { tex: 'scale' }); S.ball(2.6, -23, 4.4, 3.8, 0, hide, {}); S.tube([[3, -22, 3.2], [7, -21.6, 2.6], [10, -21, 1.8]], hide, {}); S.part('eye', { z: 14, kin: ['snout'] }); S.ball(4.4, -24, 1.7, 1.5, 0, '#03090c', { paint: 1 }); S.ball(4.7, -24, 1.1, 1, 0, '#8affe0', { paint: 1 }); }
     S.glow(0, -13, 13, '#5cf0d0', beat ? 0.5 : 0.24); S.restore(); return S.done({ line: '#06141a' }); });
   function standIns() {
     A.register('omvara_egg', () => { const p = eggPic(0, 0); return { c: p.c, ax: p.ax, ay: p.ay, h: p.ay, face: { x: p.ax, y: p.ay * 0.4, r: 5 } }; });
@@ -107,6 +109,7 @@
   const thick = (L, r, w = () => 1) => { let b = null, bs = 0; for (const v of L) { let s = 0; for (const q of L) if (flat(v.x, v.y, q.x, q.y) < r + q.rad) s += w(q); if (s > bs) { bs = s; b = v; } } return b; };
   const foes = (api, u, d = 1e9) => api.enemies(u).filter((v) => here(v) && !(v.invis > 0) && api.dist(u, v) < d);
   const pw = (u) => u.atk * u.ap;
+  const act = (u, v, sec, o) => { if (G.Moves) G.Moves.act(u, v, sec, o); }; // (what is seen of it: js/moves/finals.js)
 
   // ======================================================================================
   // THE THREE BREATHS
@@ -151,9 +154,9 @@
     move(api, u, 'brood', 0.8, 0.6, (ap, me, el) => { if (laid || el < 0.8) return; laid = true; for (let i = 0; i < N.eggs; i++) { const s = i - (N.eggs - 1) / 2, [x, y] = inField(ap, me.x - me.face * (8 + 16 * (1 - Math.abs(s))), me.y + (s || 0.62 * (me.y > 150 ? -1 : 1)) * 42), e = ap.summon(me, 'omvara_egg', 1, x, y, {}); if (!e) continue; e.pin = [x, y]; ap.FX.dust(x, y, 6); motes(ap, x, y, 8, 8, PALE, 40); } ap.S.play('thud'); shake(ap, 4); }); }
   PS.omvara_egg = {
     onStart(api, u) { u.stunImm = true; u._t = 0; u.atkT = 1e6; if (!u.pin) u.pin = [u.x, u.y]; },
-    onTick(api, u, dt) { u.atkT = 1e6; u.pend = null; if (G.still(u)) return; /* (nothing stirs in it: js/fx.js G.still) */ u._t += dt; const q = u._t / N.hatch, st = q < 0.35 ? 0 : q < 0.6 ? 1 : q < 0.82 ? 2 : 3, beat = (u._t * (1.2 + q * 3.4)) % 1 < 0.4 ? 1 : 0; // (the light in it beats faster)
-      if (G.Hy && (st !== u._st || beat !== u._bt)) { if (st > (u._st || 0)) api.S.play('snap'); u._st = st; u._bt = beat; const p = eggPic(st, beat), f = { c: p.c, ax: p.ax, ay: p.ay, h: p.ay, face: { x: p.ax, y: p.ay * 0.4, r: 5 } }; u.spr = Object.assign({}, u.spr, { walk: u.spr.walk.map(() => f), atk: (u.spr.atk || []).map(() => f) }); }
-      if (q < 1 || u._hatched) return; u._hatched = true; const x = u.x, y = u.y, o = u.owner; api.S.play('splat'); api.S.play('shriek'); shell(api, x, y); const w = api.summon(o && o.alive ? o : null, 'omvara_whelp', 1, x, y, { team: u.team }); if (w) { w.owner = o || null; w.z = 1; w.vz = 90; api.text(x, y - 30, 'HATCHED', PALE[3], 0.9); } u.alive = false; u.hp = 0; u.gone = 'hatched'; },
+    onTick(api, u, dt) { u.atkT = 1e6; u.pend = null; if (G.still(u)) return; /* (nothing stirs in it: js/fx.js G.still) */ u._t += dt; const q = u._t / N.hatch, st = q < 0.35 ? 0 : q < 0.6 ? 1 : q < 0.82 ? 2 : q < 0.95 ? 3 : 4, rock = st > 3 || (st && u._t % (1.5 - 0.25 * st) < 0.24 + 0.1 * st) ? Math.round(Math.sin(u._t * 27)) : 0, beat = (u._t * (1.2 + q * 3.4)) % 1 < 0.4 ? 1 : 0; // (the light in it beats faster)
+      if (G.Hy && (st !== u._st || beat !== u._bt || rock !== u._rk)) { if (st > (u._st || 0)) api.S.play('snap'); u._st = st; u._bt = beat; u._rk = rock; const p = eggPic(st, beat, rock), f = { c: p.c, ax: p.ax, ay: p.ay, h: p.ay, face: { x: p.ax, y: p.ay * 0.4, r: 5 } }; if (u._own !== u.spr) u._own = u.spr = Object.assign({}, u.spr, { walk: u.spr.walk.slice(), atk: (u.spr.atk || []).slice() }); u.spr.walk.fill(f); u.spr.atk.fill(f); } // (a set of its own once, then only its pictures change)
+      if (q < 1 || u._hatched) return; u._hatched = true; const x = u.x, y = u.y, o = u.owner; api.S.play('splat'); api.S.play('shriek'); shell(api, x, y); const w = api.summon(o && o.alive ? o : null, 'omvara_whelp', 1, x, y, { team: u.team }); if (w) { w.owner = o || null; w.z = 1; w.vz = 90; act(w, 'wp_hatch', 1.05, { hit: 0.52 }); api.text(x, y - 30, 'HATCHED', PALE[3], 0.9); } u.alive = false; u.hp = 0; u.gone = 'hatched'; },
     onDeath(api, u) { shell(api, u.x, u.y); api.S.play('splat'); return 'vanish'; } };
   const shell = (api, x, y) => { motes(api, x, y, 10, 12, PALE, 70); const P = api.B.parts; for (let i = 0; i < 12 && P && P.length < 1200; i++) { const a = Math.random() * TAU; P.push({ k: 'gib', x, y, z: rr(4, 18), vx: Math.cos(a) * rr(20, 70), vy: Math.sin(a) * rr(8, 30), vz: rr(40, 110), life: 3, c: ['#1c4a58', '#2f6e78', '#b8d8cc'][i % 3], w: 2, h: i % 2 ? 1 : 2, g: 320, bounce: 1, dry: true }); } };
   // her brood answers: a pair of wyrmsworn the first time, then whelps
@@ -166,7 +169,7 @@
   const splash = (api, u, t, r, mul) => { if (!t) return; for (const v of api.enemies(u)) if (v !== t && here(v) && !api.flying(v) && Math.hypot(v.x - t.x, v.y - t.y) < r + v.rad) api.damage(u, v, pw(u) * mul, { knock: 24 }); };
 
   PS.omvara = {
-    onStart(api, u) { u.stunImm = true; u._hd = 0; u._brCd = 2.6; u._cl = 0; u._tw = 0; },
+    onStart(api, u) { act(u, 'om_enter', 1.7, { hit: 0.8 }); u.stunImm = true; u._hd = 0; u._brCd = 2.6; u._cl = 0; u._tw = 0; },
     onTick(api, u, dt) { free(u); u._brCd -= dt; u._tw -= dt; if (u.channel || !api.B.started) return; const h = u.hp / u.maxhp;
       if (u._cl < (h < 1 / 3 ? 2 : h < 2 / 3 ? 1 : 0)) { u._cl++; u._brCd = Math.max(u._brCd, 2.6); clutch(api, u); return; }
       if (u._tw <= 0 && !u.pend && tail(api, u)) { u._tw = 4; return; }
@@ -189,7 +192,7 @@
       if (!said) { said = true; ap.aoe(me, 'dive', fly * 0.5, fly * 0.5); ap.S.play('whoosh'); ap.S.play('roar'); shake(ap, 6); }
       if (q < 1) { me.x = sx + (ex - sx) * q; me.y = sy + (ey - sy) * q; me.vx = me.vy = 0; if (Math.random() < dt * 40) ap.FX.dust(me.x - dx * 20, me.y + rr(-14, 14), 2);
         for (const w of ap.enemies(me)) { if (hitS.has(w) || !here(w)) continue; const ax = w.x - me.x, ay = (w.y - me.y) / SQ, al = ax * dx + ay * dy, ac = Math.abs(ax * dy - ay * dx); if (Math.abs(al) > 24 + w.rad || ac > O.half + w.rad * 0.6) continue; hitS.add(w); ap.damage(me, w, pw(me) * O.dmg, { noStatus: true }); if (!w.alive || !light(w)) continue; const s = Math.sign(ax * -dy + ay * dx) || 1, sm = (w.wrad || w.rad) < 9; ap.toss(me, w, dx * (sm ? 210 : 90) - dy * s * 60, dy * (sm ? 150 : 60) + dx * s * 46, sm ? 120 : 80); } } // (the small are swept along with her a little)
-      else if (!me._down) { me._down = true; ap.FX.landing ? ap.FX.landing(me) : ap.FX.dust(me.x, me.y, 20); shake(ap, 8); ap.S.play('boom'); ap.faceTo(me, me.x - dir * 20); } }); u.channel.foot = true; u._down = false; return true; }
+      else if (!me._down) { me._down = true; act(me, 'ou_land', 0.75, { hit: 0.3 }); ap.FX.landing ? ap.FX.landing(me) : ap.FX.dust(me.x, me.y, 20); shake(ap, 8); ap.S.play('boom'); ap.faceTo(me, me.x - dir * 20); } }); u.channel.foot = true; u._down = false; return true; }
   // one long breath, swept slowly across everything before her
   function longBreath(api, u) { const L = foes(api, u, N.breath.len + 10); if (!L.length) return false; const v = thick(L, 60), a = Math.atan2((v.y - u.y) / SQ, v.x - u.x); api.faceTo(u, u.x + Math.cos(a) * 20); glow(api, u, 0, 'pale', 1); markFan(api, u.x, u.y, a, N.breath.half, N.breath.len, 1, 'pale'); let on = false; move(api, u, 'breath', 1, 1.35, (ap, me, el) => { if (!on && el >= 1) { on = true; ember(ap, me, a, N.breath, 1.15, 1, 'pale'); } }); return true; }
   // TEMPEST: fire, bolts and venom rain come down round her on marked ground, wave after wave, never on all of it
@@ -205,7 +208,7 @@
     if (kind === 'fire') { api.S.play('boom'); if (api.T.scorch) api.T.scorch(x, y, 10); if (api.T.ignite) api.T.ignite(x, y, 10, 0.5); for (const v of L) { api.damage(src, v, m * O.fire, { type: 'fire', noStatus: true }); stat(api, v, 'burn', 2.5, m * 0.09, u); } } else { api.S.play('splat'); for (const v of L) { api.damage(src, v, m * O.fire * 0.6, { type: 'poison', noStatus: true }); stat(api, v, 'poison', 4, m * O.rain, u); } } }
   const w0 = (x) => Math.round(x) & 63;
   PS.omvara2 = {
-    onStart(api, u) { u.stunImm = true; u._cd = 2.4; u._st = 0; u._cl = 0; u._tw = 0; },
+    onStart(api, u) { act(u, 'ou_wake', 1.35, { hit: 0.18 }); u.stunImm = true; u._cd = 2.4; u._st = 0; u._cl = 0; u._tw = 0; },
     onTick(api, u, dt) { free(u); u._cd -= dt; u._tw -= dt; if (api.R() < dt * 9) motes(api, u.x + rr(-1, 1) * u.rad, u.y, u.spr.h * rr(0.2, 0.7), 1, PALE, 14); if (u.channel || !api.B.started) return; const h = u.hp / u.maxhp;
       if (u._cl < (h < 0.36 ? 2 : h < 0.72 ? 1 : 0)) { u._cl++; u._cd = Math.max(u._cd, 2); let on = false; move(api, u, 'roar', 0.5, 0.5, (ap, me, el) => { if (!on && el >= 0.5) { on = true; call(ap, me); } }); return; }
       if (u._tw <= 0 && !u.pend && tail(api, u)) { u._tw = 4; return; } if (u._cd > 0 || u.pend) return; const k = u._st % 2; u._st++; if ((k ? longBreath(api, u) || dive(api, u) : dive(api, u) || longBreath(api, u))) u._cd = N.rest + (u._om ? u._om.end : 1); else u._cd = 0.5; }, // (N.rest: how long she stands within everybody's reach)

@@ -90,6 +90,7 @@
   }
   // Vharzul: hurl → hounds → Cerberus (a hurl instead once it has been called)
   AB.vharzul_forge = (api, u, t, tier) => {
+    const FM = G.FinalMoves; if (FM) FM.cast(u, FM.next(u, api)); // (what he is seen to do: js/moves/finals.js)
     const step = (u._vc = ((u._vc || 0) + 1) % 3);
     u.swing = 0.6;
     if (step === 1) magmaHurl(api, u, t || api.nearest(u, api.enemies(u)), 2.2, 1);
@@ -98,6 +99,7 @@
   };
   // Reforged: nova → three globs → hounds (more) → a greater Cerberus (a nova instead once called)
   AB.vharzul_cataclysm = (api, u, t, tier) => {
+    const FM = G.FinalMoves; if (FM) FM.cast(u, FM.next(u, api));
     const step = (u._vc = ((u._vc || 0) + 1) % 4);
     u.swing = 0.6;
     if (step === 1) cinderNova(api, u);
@@ -117,7 +119,8 @@
   };
   PS.vharzul = {
     onStart(api, u) { u.stunImm = true; u._vc = 0; u.anim = 1.5; }, // (he sets off with the foot that stands behind him: js/eight.js postW)
-    onTick(api, u, dt) { heat(api, u, dt, 40, 0.08, false); },
+    onTick(api, u, dt) { heat(api, u, dt, 40, 0.08, false); if (G.FinalMoves) G.FinalMoves.tick(api, u, dt); },
+    onAct(api, u) { if (G.FinalMoves) G.FinalMoves.look(api, u); },
     onHit(api, u, t) { quake(api, u, t, 20, 0.4); },
     onDeath(api, u) { // he doesn't die: he sinks to one knee, the fire in his seams going out, until...
       const B = api.B; B.finalFall = { x: u.x, y: u.y, face: u.face, t: 0, spr: u.spr, tick: 0 }; // (the husk: js/finalboss.js)
@@ -128,7 +131,8 @@
   };
   PS.vharzul2 = {
     onStart(api, u) { u.stunImm = true; u._vc = 0; u.anim = 1.5; },
-    onTick(api, u, dt) { heat(api, u, dt, 52, 0.12, true); },
+    onTick(api, u, dt) { heat(api, u, dt, 52, 0.12, true); if (G.FinalMoves) G.FinalMoves.tick(api, u, dt); },
+    onAct(api, u) { if (G.FinalMoves) G.FinalMoves.look(api, u); },
     onHit(api, u, t) { quake(api, u, t, 30, 0.55); },
     onDeath(api, u) { // the true death: he bursts apart in a fountain of magma and black glass
       api.FX.ring(u.x, u.y, 90, MAGMA); api.FX.ring(u.x, u.y, 60, EMBER); embers(api, u.x, u.y, u.spr.h * 0.5, 50, MAGMA, 110); api.FX.explosion(u.x, u.y, 40);
@@ -351,7 +355,7 @@
     /* (no crater: he got to his feet, he did not come out of the ground) */
     api.text(u.x, u.y - u.spr.h - 30, 'VHARZUL REFORGED', EMBER, 1.8); api.S.play('roar'); api.S.play('boom'); B.shake = Math.max(B.shake || 0, 16);
     for (const v of api.enemies(u)) if (v.alive && Math.hypot(v.x - u.x, v.y - u.y) < 70 + v.rad && !v.big) { const d = Math.hypot(v.x - u.x, v.y - u.y) || 1; v.vx = (v.x - u.x) / d * 160; v.vy = (v.y - u.y) / d * 60; v.vz = 40; }
-    if (!o.quiet && G.setMusic) G.setMusic('final');
+    if (G.FinalMoves) G.FinalMoves.play(u, 'vr_howl', 0.4); /* (he roars as he stands) */ if (!o.quiet && G.setMusic) G.setMusic('final');
     return u;
   }
 

@@ -1665,7 +1665,7 @@
   AB.gob_maul = (api, u, t, T) => {
     const v = foes(api, u).filter((e) => !api.flying(e) && api.dist(u, e) < 150).sort((a, b) => api.dist(u, a) - api.dist(u, b))[0] || t;
     if (!v || api.flying(v)) return;
-    leapAt(u, v, 2 * (u.ap || 1)); if (G.Moves) G.Moves.act(u, 'be_leap', 1.08, { hit: 0.75 }); /* (js/moves/beasts.js) */ api.stun && api.stun(v, 0.7);
+    leapAt(u, v, 2 * (u.ap || 1)); if (G.Moves) G.Moves.act(u, 'fo_maul', 1.45, { hit: 0.75 }); /* (js/moves/foes.js) */ api.stun && api.stun(v, 0.7);
     if (T >= 2) api.buff(u, 'ls', 0.4, 2.5);
     if (T >= 3) { for (const a of api.allies(u)) if (api.dist(u, a) < 80 && (a.def.race === 'Beasts' || a.def.race === 'Goblins')) api.buff(a, 'atk', 1.25, 4); api.FX.ring(u.x, u.y, 80, '#ffd040'); api.S.play('roar'); } };
 

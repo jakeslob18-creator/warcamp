@@ -506,8 +506,8 @@
       sprite: 'merfolk_tidecaller', weapon: 'staff', ranged: true, proj: 'bolt', projColor: '#5ac8ff', dmgType: 'frost', body: 'biped', foot: [3, 'paw'], ability: { id: 'tide_wave', mana: 60, name: 'Tidal Surge', desc: 'Calls a wave across the deck: it batters everything in its path, knocks it back and leaves it drenched and slowed.', up: ['T2: A wider wave.', 'T3: The wave also heals nearby merfolk.'] } }, eo),
     kraken_tentacle: Object.assign({ name: 'Kraken Tentacle', tierNames: ['Kraken Tentacle', 'Kraken Arm', 'Elder Kraken Arm'], race: 'Aberrations', cls: 'brawler', rarity: 'epic', count: 1, hp: 120, atk: 12, armor: 10, range: 30, speed: 0, aspd: 1.7, cost: 3,
       sprite: 'kraken_tentacle', weapon: 'club', body: 'serpent', noTurn: true, heavy: true, rad: [11, 12, 13], foot: [3, 'bare'], passive: 'tentacle', swats: 0.6, ability: { id: 'kraken_squeeze', mana: 55, name: 'Crushing Coil', desc: 'Wraps around a foe and squeezes, holding it helpless, then slams it to the planks (big foes just get the slam).', up: ['T2: Squeezes harder.', 'T3: Slams down hard enough to stun everyone nearby.'] } }, eo),
-    dragon_turtle: Object.assign({ name: 'Dragon Turtle', tierNames: ['Dragon Turtle', 'Elder Dragon Turtle', 'Ancient Dragon Turtle'], race: 'Dragonkind', cls: 'tank', rarity: 'legendary', count: 1, hp: 330, atk: 22, armor: 42, range: 22, speed: 13, aspd: 1.8, cost: 5,
-      tierMul: [1, 1.7, 2.9], sprite: 'dragon_turtle', weapon: 'bite', body: 'quad', heavy: true, big: true, rad: [18, 21, 24], foot: [8, 'claw'], resist: { fire: 0.5, frost: 0.3 }, passive: 'turtle_crush',
+    dragon_turtle: Object.assign({ name: 'Dragon Turtle', tierNames: ['Dragon Turtle', 'Elder Dragon Turtle', 'Ancient Dragon Turtle'], race: 'Dragonkind', cls: 'tank', rarity: 'legendary', count: 1, hp: 494, atk: 37.5, armor: 42, range: 22, speed: 16, aspd: 1.8, cost: 6,
+      tierMul: [1, 1.86, 3.52], sprite: 'dragon_turtle', weapon: 'bite', body: 'quad', heavy: true, big: true, rad: [18, 21, 24], foot: [8, 'claw'], resist: { fire: 0.5, frost: 0.3 }, passive: 'turtle_crush', seaTame: true /* (it can be tamed after the fight, and is then on sale like any card: js/sea.js, js/run.js G.onSale) */,
       ability: { id: 'steam_breath', mana: 45, name: 'Scalding Steam', desc: 'Breathes a long cone of scalding steam that sears everything in front of it.', up: ['T2: Longer, hotter cone.', 'T3: The steam blinds: struck foes are stunned briefly.'] } }, eo),
   });
   for (const id of ['pirate_deckhand', 'pirate_musketeer', 'pirate_bosun', 'pirate_captain', 'merfolk_warrior', 'merfolk_tidecaller', 'kraken_tentacle', 'dragon_turtle']) G.UNITS[id].id = id;
@@ -611,6 +611,7 @@
         api.damage(uu, v, dps * burst, { knock: 0, dot: true, type: 'fire' }); if (Math.random() < burst * 4) api.FX.mote(v.x, v.y, v.spr.h * 0.6, '#ffffff', 0.5);
         if (tier >= 3 && !hit.has(v)) { hit.add(v); api.stun(v, 0.5); } }
     });
+    if (G.Moves) G.Moves.act(u, 'tu_steam', 1.8, { loop: [0.42, 0.62, 1.02], hit: IN, out: 0.5 }); // (its head into the shell, and out again from side to side: js/moves/foes.js)
   };
 
   // ---------- passives ----------
@@ -622,7 +623,8 @@
     if (u.atkT > (u._pa != null ? u._pa : 99) + 0.05 && u.swingKind === 'shot') { const B = api.B, mx = u.x + u.face * 15, mz = u.spr.h * 0.62;
       for (let k = 0; k < 6; k++) parts(B, { k: 'p', x: mx + u.face * Math.random() * 6, y: u.y + (Math.random() - 0.5) * 2, z: mz + (Math.random() - 0.5) * 3, vx: u.face * (10 + Math.random() * 16) + (B.T.windAt ? B.T.windAt(B.time) * 8 : 0), vy: (Math.random() - 0.5) * 4, vz: 4 + Math.random() * 8, life: 1.1 + Math.random() * 0.6, c: k % 3 ? '#d8d4cc' : '#a8a49c', s: 2, g: 0, fade: 1, grow: 1 });
       parts(B, { k: 'p', x: mx + u.face * 2, y: u.y, z: mz, vx: 0, vy: 0, vz: 0, life: 0.08, c: '#fff0a0', s: 3, g: 0, fade: 1 });
-      api.S.play('boom'); }
+      api.S.play('boom'); u._ram = 1; }
+    if (u._ram && !(u.swing > 0) && !u._act) { if (!(u.atkT > 0.8) || u._aimT || !G.Moves) u._ram = 0; else if (!u.moving && !u.channel) { u._ram = 0; G.Moves.act(u, 'pi_reload', Math.min(1.5, u.atkT), { free: 1 }); } } // (and in with the next one, if he stands still for it: js/moves/foes.js)
     u._pa = u.atkT; } };
   // With nobody in its reach an arm feels for the cannonballs in the rack beside it, takes one in its tip and hurls it at whoever is out there; a rack holds what it holds
   G.KRAKEN_SHOT = { wait: 1, reach: 84, range: 360, take: 0.14, aim: 0.55, every: 4.2, dmg: 0.9, chance: 0.65 };

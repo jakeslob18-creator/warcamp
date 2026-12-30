@@ -1593,6 +1593,17 @@ A place just taken is greyed out under its flag on the map, a beaten boss too. G
 - Sandbox: both teams' traits are shown, before and during the battle.
 - The Brood Wyrm's bite is aimed at its foe: low at small ones, high at tall ones.
 
+## v0.9.212
+- Animation love for the final bosses: Miasmar, Vharzul, Vexhara and Omvara choose their blows by the moment, in both forms, and every ability has a movement of its own.
+- The same for the foes only you meet (pirates, merfolk, the kraken, the siren, mimics, worgs, rats ...), for summons, which climb, fall or grow into the fight, and for shapeshifters, who really change shape. Riders tumble off their dead mounts.
+- The dragon turtle is painted anew: a true dragon's head with separate fangs, a domed shell, webbed claws, and an old anchor at Tier 3.
+- Beat the dragon turtle and you choose: tame it (it always works) or loot what it has swallowed. Once tamed, dragon turtles turn up in shops and boosters for the rest of the run.
+- The stats screen shows damage by its kind: grey for blows, orange for fire, and so on, mixed in one bar.
+- Hawk Riders shoot much harder, but fall sooner.
+- The Balor flies a little faster and no longer picks anybody up.
+- Fixed: pausing in the very moment a battle ended stopped it for good.
+- A mythic's card no longer says that mythics are unique.
+
 ## Next up / ideas
 - More spells and relics, and more map events
 - Real boss fights for each stage and the demon lord

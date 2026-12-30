@@ -104,13 +104,13 @@
     G.FinalBoss.say(api, u, 'harvest'); api.text(u.x, headY(u) - 22, 'THE HARVEST', PALE, 1.35); api.S.play('flies'); api.FX.ring(u.x, u.y, 40, ICHOR); return true;
   }
   AB.miasmar_censer = (api, u, t) => {
-    const step = (u._mc = ((u._mc || 0) + 1) % 3); u.swing = 0.6; t = t || api.nearest(u, api.enemies(u));
+    const FM = G.FinalMoves; if (FM) FM.cast(u, FM.next(u, api)); /* (what he is seen to do: js/moves/finals.js) */ const step = (u._mc = ((u._mc || 0) + 1) % 3); u.swing = 0.6; t = t || api.nearest(u, api.enemies(u));
     if (step === 1) miasma(api, u, t, 40, 5, 0.17) || swarm(api, u, t, 3, 1);
     else if (step === 2) swarm(api, u, t, 3, 1) || miasma(api, u, t, 40, 5, 0.17);
     else if (!herald(api, u, 2)) flockCall(api, u, 2, 2);
   };
   AB.miasmar_harvest = (api, u, t) => {
-    const step = (u._mc = ((u._mc || 0) + 1) % 4); u.swing = 0.6; t = t || api.nearest(u, api.enemies(u));
+    const FM = G.FinalMoves; if (FM) FM.cast(u, FM.next(u, api)); const step = (u._mc = ((u._mc || 0) + 1) % 4); u.swing = 0.6; t = t || api.nearest(u, api.enemies(u));
     if (step === 1) lastToll(api, u);
     else if (step === 2) swarm(api, u, t, 6, 0.9);
     else if (step === 3) miasma(api, u, t, 52, 6, 0.17);
@@ -154,8 +154,9 @@
   }
 
   PS.miasmar = {
-    onStart(api, u) { u.stunImm = true; u._mc = 0; watch(api.B); },
-    onTick(api, u, dt) { rot(api, u, dt, 40, 0.08, false); },
+    onStart(api, u) { u.stunImm = true; u._mc = 0; watch(api.B); if (G.FinalMoves) G.FinalMoves.play(u, 'mi_toll', 0.6); /* (the bell is rung for the battle: js/moves/finals.js) */ },
+    onTick(api, u, dt) { rot(api, u, dt, 40, 0.08, false); if (G.FinalMoves) G.FinalMoves.tick(api, u, dt); },
+    onAct(api, u) { if (G.FinalMoves) G.FinalMoves.look(api, u); },
     onHit(api, u, t) { smash(api, u, t, 20, 0.4); },
     onDeath(api, u) { // he doesn't die: he sinks to his knees on his crook, the light behind the mask going out, until...
       const B = api.B; B.finalFall = { x: u.x, y: u.y, face: u.face, t: 0, spr: u.spr, tick: 0 }; // (the husk: js/finalboss.js)
@@ -164,7 +165,8 @@
   };
   PS.miasmar2 = {
     onStart(api, u) { u.stunImm = true; u._mc = 0; },
-    onTick(api, u, dt) { rot(api, u, dt, 52, 0.11, true); },
+    onTick(api, u, dt) { rot(api, u, dt, 52, 0.11, true); if (G.FinalMoves) G.FinalMoves.tick(api, u, dt); },
+    onAct(api, u) { if (G.FinalMoves) G.FinalMoves.look(api, u); },
     onHit(api, u, t) { smash(api, u, t, 28, 0.5); },
     onDeath(api, u) { // the true death: the hive empties
       api.FX.ring(u.x, u.y, 90, ICHOR); api.FX.ring(u.x, u.y, 60, BRUISE); motes(api, u.x, u.y, u.spr.h * 0.5, 40, FLY, 130); motes(api, u.x, u.y, u.spr.h * 0.5, 40, ICHOR, 110); api.FX.explosion(u.x, u.y, 36);
@@ -185,7 +187,7 @@
     const api = B.api; api.FX.ring(u.x, u.y, 96, ICHOR); api.FX.ring(u.x, u.y, 64, BRUISE); motes(api, u.x, u.y, 4, 60, ICHOR, 120); motes(api, u.x, u.y, 40, 30, FLY, 120);
     /* (no crater: he got to his feet, he did not come out of the ground) */ api.S.play('roar'); api.S.play('toll'); B.shake = Math.max(B.shake || 0, 16);
     for (const v of api.enemies(u)) if (v.alive && Math.hypot(v.x - u.x, v.y - u.y) < 70 + v.rad && !v.big) { const d = Math.hypot(v.x - u.x, v.y - u.y) || 1; v.vx = (v.x - u.x) / d * 160; v.vy = (v.y - u.y) / d * 60; v.vz = 40; } // the blast shoves back whoever stood over his body
-    const n = riseAll(B, u, 0.55); G.FinalBoss.say(api, u, n ? 'rise' : 'alone'); api.text(u.x, u.y - u.spr.h - 30, n ? 'RISE, MY FLOCK' : 'THE MASK IS BROKEN', ICHOR, 1.8);
+    if (G.FinalMoves) G.FinalMoves.play(u, 'mu_wake', 0.55); /* (they rise as his arms go up) */ const n = riseAll(B, u, 0.55); G.FinalBoss.say(api, u, n ? 'rise' : 'alone'); api.text(u.x, u.y - u.spr.h - 30, n ? 'RISE, MY FLOCK' : 'THE MASK IS BROKEN', ICHOR, 1.8);
     if (!o.quiet && G.setMusic) G.setMusic('final');
     return u;
   }

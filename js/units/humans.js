@@ -961,7 +961,7 @@
     const v = t && t.alive && api.dist(u, t) < u.range + 26 ? t : api.nearest(u, ground(api, api.enemies(u)).filter((w) => api.dist(u, w) < u.range + 26)); if (!v) { u.mana = u.manaMax * 0.6; return; }
     u.face = Math.sign(v.x - u.x) || u.face;
     api.damage(u, v, u.atk * u.ap * 2.2, { knock: 50, crit: 1 }); if (v.alive) api.stun(v, 0.8);
-    api.FX.blood(v.x, v.y, 8, 6, u.face, v); api.S.play('roar'); if (G.Moves) G.Moves.act(u, 'be_savage', 0.72, { hit: 0.001 }); // (the paw has landed: now the teeth, js/moves/beasts.js)
+    api.FX.blood(v.x, v.y, 8, 6, u.face, v); api.S.play('roar'); if (G.Moves) { if (T >= 2 && G.Shift) G.Moves.act(u, 'sh_maul', 1.15, { hit: 0.575, last: 0.26 }); else G.Moves.act(u, 'be_savage', 0.72, { hit: 0.001 }); } // (the paw has landed: now the teeth, js/moves/beasts.js; from tier 2 on the roar as well, js/moves/summons.js)
     if (T >= 2) for (const w of api.enemies(u)) if (api.dist(u, w) < 55) { api.buff(w, 'atk', 0.75, 3); api.FX.ring(u.x, u.y, 30, '#c09060'); }
     if (T >= 3) api.mend(u, u, 0.2);
   };

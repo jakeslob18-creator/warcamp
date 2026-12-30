@@ -1117,7 +1117,7 @@ dk(-1, -5, 6, 13); q(0, -4, 4, 11, PALE, 4); q(0, -4, 1, 11, PALE, 7); q(3, -4, 
     kinds: {
       pirates: { title: 'Pirate Raid!', won: 'Pirates repelled', reward: 6, lost: 'Overrun by pirates', lostSub: 'They plunder your coffers and sail off; the ship is still yours.' },
       merfolk: { title: 'Merfolk & the Kraken', won: 'Kraken driven off', reward: 6, lost: 'Driven from the rail', lostSub: 'The kraken batters the hull until it tires; gold goes overboard.' },
-      turtle: { title: 'Dragon Turtle!', won: 'Dragon Turtle slain', reward: 6, lost: 'The turtle slips away', get lostSub() { const s = RN().s, may = s && s.hand && s.hand.some((cd) => cd.kind !== 'spell' && RN().canTake(cd)); return may ? 'It drags one of yours into the water with it. You keep your catch.' : 'It drags itself back over the side and dives. You keep your catch.'; } },
+      turtle: { title: 'Dragon Turtle!', won: 'Dragon Turtle beaten', reward: 6, next: 'Go to the turtle', lost: 'The turtle slips away', get lostSub() { const s = RN().s, may = s && s.hand && s.hand.some((cd) => cd.kind !== 'spell' && RN().canTake(cd)); return may ? 'It drags one of yours into the water with it. You keep your catch.' : 'It drags itself back over the side and dives. You keep your catch.'; } },
     },
     army(kind) {
       const st = RN().s.stage, rnd = RN().rnd, crewT = st <= 1 ? 1 : st <= 4 ? 2 : 3, out = [];
@@ -1254,14 +1254,17 @@ dk(-1, -5, 6, 13); q(0, -4, 4, 11, PALE, 4); q(0, -4, 1, 11, PALE, 7); q(3, -4, 
     arrive() { const s = RN().s; s.voyage = null; RN().save(); G.go(G.ShopScene()); }, // on to the new level's shop, as 'March on' would have
     after(kind, won) { // the battle is over (BattleScene.cont)
       const s = RN().s, v = s.voyage || (s.voyage = { kind, seed: 1, to: s.stage });
-      v.step = 'loot'; v.won = !!won; v.fought = kind; v.loot = null; RN().save(); G.go(G.SeaLootScene());
+      v.step = 'loot'; v.won = !!won; v.fought = kind; v.loot = null; v.kept = null; RN().save(); G.go(G.SeaLootScene());
     },
+    // the turtle as it would come along with you: of the tier a tamed legendary beast is here (js/run.js G.tameTier)
+    turtleCard: () => ({ id: 'dragon_turtle', kind: 'unit', tier: G.tameTier(RN().s.stage, 'dragon_turtle') }),
     // pays out once (recorded on the voyage), so a reload on the loot screen can't pay twice
     loot() {
       const s = RN().s, v = s.voyage, st = s.stage, rnd = RN().rnd; if (v.loot) return v.loot;
       const L = v.loot = { gold: 0, lost: 0, relic: null, gem: null, cards: [], haul: v.haul || [], lines: [] };
       const kind = v.fought || v.kind;
       if (kind === 'fishing') { L.lines.push(['The day\'s catch', '']); }
+      else if (kind === 'turtle' && v.won && v.kept === 'tame') { L.tamed = SEA.turtleCard(); const M = s.tamed || (s.tamed = []); if (!M.includes(L.tamed.id)) M.push(L.tamed.id); } // (the beast itself instead of what it had swallowed)
       else if (!v.won) {
         if (kind === 'pirates') { L.lost = Math.floor(s.money * 0.35); L.lines.push(['The pirates plunder your coffers', `-$${L.lost}`]); }
         else if (kind === 'merfolk') { L.lost = Math.floor(s.money * 0.2); L.lines.push(['Gold lost overboard as the kraken batters the hull', `-$${L.lost}`]); }
@@ -1840,21 +1843,36 @@ dk(-1, -5, 6, 13); q(0, -4, 4, 11, PALE, 4); q(0, -4, 1, 11, PALE, 7); q(3, -4, 
   };
 
   // ---- the spoils (or the losses) of a voyage, then landfall at the new level's shop ----
+  // the water behind the screens after a fight at sea
+  const deep = (c, t, soul) => { const gr = c.createLinearGradient(0, 0, 0, G.H); gr.addColorStop(0, soul ? '#1c5a4a' : '#1e4a6a'); gr.addColorStop(1, soul ? '#0c1218' : '#0a1a28'); c.fillStyle = gr; c.fillRect(0, 0, G.W, G.H);
+    for (let i = 0; i < 30; i++) { const x = ((i * 53 - t * (8 + i % 5)) % (G.W + 20) + G.W + 20) % (G.W + 20) - 10, y = 40 + (i * 37) % (G.H - 60); c.fillStyle = soul ? 'rgba(154,255,216,0.18)' : 'rgba(160,220,255,0.18)'; c.fillRect(Math.round(x), y, 6 + i % 7, 1); } };
+  // THE BEATEN DRAGON TURTLE (user, 29 Dec: "Make it so you can choose to tame the dragon turtle after the fight, or loot what it has consumed, which would give the current loot drop. Tame is always 100% chance with the turtle"): its card on the left, what
+  // it has swallowed over the years on the right, as in a beast's den (js/scenes.js drawDen). v.kept: 'tame' | 'loot', saved, so a reload asks again only until you have chosen
+  const TurtleScene = (v) => { const RNr = RN(), s = RNr.s, soul = soulCrossing(), card = SEA.turtleCard(), st = s.stage, gold = (x) => Math.round((24 + 5 * st + x + (RNr.has('treasuremap') ? 8 : 0)) * SEA.PAY); G.setMusic(SEA.tune(''));
+    const choose = (k) => { if (v.kept) return; v.kept = k; G.Sfx.play(k === 'tame' ? 'tierup' : 'cashTotal'); const L = SEA.loot(); if (L.tamed) { const r = RNr.addCard(L.tamed); if (r.ok) { L.aboard = r.merged ? 'merged' : 'in'; L.now = (r.merged || r.card).tier || 1; } } RNr.save(); G.go(G.SeaLootScene()); };
+    return { band: true, update() {}, draw(c, t) { deep(c, t, soul); G.midBlock(c, () => this.body(c, t)); },
+      body(c, t) { const bz = G.bodyPx('body', 12), nz = G.bodyPx('note', 10), cx = G.W / 2, w = Math.min(G.W - 16, 440), gap = 12, pw = Math.floor((w - gap) / 2), x = Math.round(cx - w / 2), Y0 = 62, HH = 232, Rx = x + pw + gap;
+        G.txt(c, 'The Dragon Turtle yields', cx, 24, '#ffd23a', 20, 'center', true, true); { const s1 = 'Tame it, or cut out what it has swallowed over the years?'; G.txt(c, s1, cx, 45, '#e8d8b8', G.fitPx(c, s1, G.W - 24, G.bodyPx()), 'center'); }
+        const side = (px, col) => { c.fillStyle = '#120a14'; c.fillRect(px - 1, Y0 - 1, pw + 2, HH + 2); c.fillStyle = '#2c2032'; c.fillRect(px, Y0, pw, HH); c.strokeStyle = col; c.lineWidth = 1; c.strokeRect(px + 0.5, Y0 + 0.5, pw - 1, HH - 1); }, ln = (px, s1, col, yy, z = bz) => G.txt(c, s1, px + pw / 2, yy, col, G.fitPx(c, s1, pw - 12, z), 'center');
+        { side(x, '#7dc88a'); const cw = 80, ch = 112, kx = Math.round(x + pw / 2 - cw / 2); G.drawCard(c, card, kx, Y0 + 10, cw, ch, { time: t }); G.hit(kx, Y0 + 10, cw, ch, { info: card });
+          const add = RNr.canAdd(card), same = add === 'merge' && s.hand.find((q) => q.id === card.id && (q.tier || 1) < 3); ln(x, '100% chance', '#7dff8a', Y0 + 137); ln(x, same ? `Evolves yours to Tier ${RNr.mergedTier(same, card)}` : add === 'ok' ? 'It joins your army' : 'You will have to make room', '#d8d0e4', Y0 + 155); ln(x, 'and turns up in shops from now on', '#b8b0c8', Y0 + 172);
+          G.button(c, 'Tame it', x + 14, Y0 + HH - 42, pw - 28, 30, '#3d8b4a', () => choose('tame'), { size: 14 }); }
+        { side(Rx, '#e0b04a'); if (G.Treasure && G.Treasure.drawChest) G.Treasure.drawChest(c, 2, Math.round(Rx + pw / 2), Y0 + 80, 2.6, 1); const I = [[G.icons.coin, `$${gold(0)}-${gold(9)} of wreck-gold`], [null, 'A relic and a gem'], [null, 'One of three cards']];
+          I.forEach(([, s1], i) => ln(Rx, s1, i ? '#d8d0e4' : '#ffd23a', Y0 + 110 + i * 19)); if ((v.haul || []).length) ln(Rx, 'The day\'s catch is yours either way', '#9ac4dc', Y0 + 171, nz);
+          G.button(c, 'Loot its hoard', Rx + 14, Y0 + HH - 42, pw - 28, 30, '#a8761e', () => choose('loot'), { size: 14 }); } } }; };
   G.SeaLootScene = () => {
-    const RNr = RN(), s = RNr.s, v = s.voyage || { kind: 'fishing', won: true, fought: 'fishing', step: 'loot' }; if (!s.voyage) s.voyage = v;
+    const RNr = RN(), s = RNr.s, v = s.voyage || { kind: 'fishing', won: true, fought: 'fishing', step: 'loot' }; if (!s.voyage) s.voyage = v; if (v.fought === 'turtle' && v.won !== false && !v.loot && !v.kept) return TurtleScene(v);
     const L = SEA.loot(), kind = v.fought || v.kind, won = v.won !== false, soul = soulCrossing(); // (soul: off the shore of the Styx, its green water)
     let pick = null, took = !L.cards.length, t0 = 0;
     const fishCard = (v.haul || []).map((h) => h.card).find((cd) => cd) || null; let fishTook = !fishCard || v.fishCardTaken;
-    const noRoom = (cd) => !['ok', 'merge'].includes(RNr.canAdd(cd)), full = () => (won && kind !== 'fishing' ? !took && L.cards.length > 0 && L.cards.every(noRoom) : !fishTook && noRoom(fishCard)), MORE = ' — sell a card below to make room';
+    const noRoom = (cd) => !['ok', 'merge'].includes(RNr.canAdd(cd)), full = () => (L.tamed && !L.aboard ? noRoom(L.tamed) : won && kind !== 'fishing' && !L.tamed ? !took && L.cards.length > 0 && L.cards.every(noRoom) : !fishTook && noRoom(fishCard)), MORE = ' — sell a card below to make room';
     G.setMusic(SEA.tune(kind === 'fishing' ? 'fishing' : won ? '' : 'mist')); // (sailing on; or, beaten, hardly a sound)
-    const title = kind === 'fishing' ? 'The Day\'s Catch' : !won ? (kind === 'turtle' ? (L.drowned ? 'Dragged Under' : 'It Got Away') : 'Driven Off') : kind === 'pirates' ? 'Plunder from the Pirates' : kind === 'merfolk' ? 'The Merfolk\'s Tribute' : 'The Dragon Turtle\'s Hoard';
-    const sub = kind === 'fishing' ? 'Whatever the sea gave up' : !won ? (L.lines[0] ? L.lines[0][0] : '') : kind === 'merfolk' ? 'The kraken is gone; the merfolk hand over their treasure' : kind === 'pirates' ? 'Their captain\'s strongbox and a hold full of loot' : 'Pearls, wreck-gold and a gem from its gullet';
+    const title = kind === 'fishing' ? 'The Day\'s Catch' : !won ? (kind === 'turtle' ? (L.drowned ? 'Dragged Under' : 'It Got Away') : 'Driven Off') : kind === 'pirates' ? 'Plunder from the Pirates' : kind === 'merfolk' ? 'The Merfolk\'s Tribute' : L.tamed ? 'The Dragon Turtle is Yours' : 'The Dragon Turtle\'s Hoard';
+    const sub = kind === 'fishing' ? 'Whatever the sea gave up' : !won ? (L.lines[0] ? L.lines[0][0] : '') : kind === 'merfolk' ? 'The kraken is gone; the merfolk hand over their treasure' : kind === 'pirates' ? 'Their captain\'s strongbox and a hold full of loot' : L.tamed ? 'It swims beside your ship, and climbs ashore with you' : 'Pearls, wreck-gold and a gem from its gullet';
     return {
       band: true, update(dt) { t0 += dt; },
       draw(c, t) {
-        const gr = c.createLinearGradient(0, 0, 0, G.H); gr.addColorStop(0, soul ? '#1c5a4a' : '#1e4a6a'); gr.addColorStop(1, soul ? '#0c1218' : '#0a1a28'); c.fillStyle = gr; c.fillRect(0, 0, G.W, G.H);
-        for (let i = 0; i < 30; i++) { const x = ((i * 53 - t * (8 + i % 5)) % (G.W + 20) + G.W + 20) % (G.W + 20) - 10, y = 40 + (i * 37) % (G.H - 60); c.fillStyle = soul ? 'rgba(154,255,216,0.18)' : 'rgba(160,220,255,0.18)'; c.fillRect(Math.round(x), y, 6 + i % 7, 1); }
-        G.midBlock(c, () => this.body(c, t));
+        deep(c, t, soul); G.midBlock(c, () => this.body(c, t));
         if (full()) G.drawHandStrip(c, t, G.H - 78, { noGems: true }); // (no room for whoever wants to come along: your hand is up at the foot of the screen, to sell from. User, 27 Dec: "ensure the ability to sell units when selecting a unit from post ship event loot such as dragon turtle")
       },
       body(c, t) {
@@ -1868,6 +1886,13 @@ dk(-1, -5, 6, 13); q(0, -4, 4, 11, PALE, 4); q(0, -4, 1, 11, PALE, 7); q(3, -4, 
           y += strip ? 48 : 56; if (tot) { const s1 = `+$${tot} in all`; c.font = `700 13px ${G.FONT_H}`; const tw = c.measureText(s1).width, x0 = Math.round(cx - (tw + 26) / 2); c.drawImage(G.icons.coin, x0, y, 20, 20); G.txt(c, s1, x0 + 26, y + 11, '#ffd23a', 13, 'left', true, true); y += strip ? 24 : 30; } // (coin and sum centred together)
           if (fishCard && !fishTook) { G.txt(c, strip ? 'Sell a card below, then take the drowned recruit along:' : 'The drowned recruit wants to join you:', cx, y, '#e0d8ea', G.bodyPx(), 'center'); const x = cx - 36; G.drawOffer(c, fishCard, x, y + 12, 72, 100, { time: t });
             G.hit(x, y + 12, 72, 100, { info: fishCard }); G.button(c, 'Take', strip ? x + 84 : x - 4, strip ? y + 48 : y + 120, 80, 27, '#3d8b4a', () => { const r = G.Run.addCard(fishCard); if (!r.ok) { G.toast(r.msg + MORE, '#ff7a7a'); G.Sfx.play('deny'); return; } G.Sfx.play(r.merged ? 'tierup' : 'buy'); v.fishCardTaken = true; fishTook = true; RNr.save(); }, { size: 16 }); }
+        } else if (L.tamed) { // the turtle, tamed: its card, and what comes of it (or room to be made for it first)
+          const u = L.aboard === 'merged' ? Object.assign({}, L.tamed, { tier: L.now }) : L.tamed, fx = fishCard && !fishTook && L.aboard ? 70 : 0, ch = strip ? 116 : 136, cw = Math.round(ch * 0.72), x = Math.round(cx - fx - cw / 2);
+          G.drawCard(c, u, x, y + 4, cw, ch, { time: t }); G.hit(x, y + 4, cw, ch, { info: u }); const say = (s1, yy, col) => G.txt(c, s1, cx, yy, col, G.fitPx(c, s1, G.W - 24, G.bodyPx('body', 12)), 'center');
+          if (!L.aboard) { G.button(c, 'Take it along', x + cw + 14, y + 44, 112, 28, '#3d8b4a', () => { const r = RNr.addCard(L.tamed); if (!r.ok) { G.toast(r.msg + MORE, '#ff7a7a'); G.Sfx.play('deny'); return; } G.Sfx.play(r.merged ? 'tierup' : 'buy'); L.aboard = r.merged ? 'merged' : 'in'; L.now = (r.merged || r.card).tier || 1; RNr.save(); }, { size: 13 }); say(strip ? 'Your army is full: sell a card below to make room for it' : 'There is room for it now', y + ch + 16, '#ffcf8a'); }
+          else { say(L.aboard === 'merged' ? `Yours is Tier ${L.now} now` : 'It joins your army', y + ch + 20, '#7dff8a'); if (!strip) { say('From now on dragon turtles turn up in shops and boosters, for the rest of this run', y + ch + 38, '#e0d8ea'); if ((v.haul || []).length) say(`You keep the day's catch (${v.haul.length} item${v.haul.length > 1 ? 's' : ''})`, y + ch + 54, '#cfe4ff'); } }
+          if (fx) { const x2 = cx + 34, yy = y + 6; G.drawOffer(c, fishCard, x2, yy, 72, 100, { time: t }); G.hit(x2, yy, 72, 100, { info: fishCard });
+            G.button(c, 'Take', x2 - 4, yy + 104, 80, 25, '#3d8b4a', () => { const r = G.Run.addCard(fishCard); if (!r.ok) { G.toast(r.msg + MORE, '#ff7a7a'); G.Sfx.play('deny'); return; } G.Sfx.play(r.merged ? 'tierup' : 'buy'); v.fishCardTaken = true; fishTook = true; RNr.save(); }, { size: 15 }); }
         } else if (!won && L.drowned) { // whom the turtle took: the card, sinking a little and going dark under the water line, with bubbles
           const u = L.drowned, keep = (v.haul || []).length, k = clamp(t0 / 1.6, 0, 1), ez = k * k * (3 - 2 * k), ch = Math.min(132, G.H - y - (keep ? 26 : 8) - 50), cw = Math.round(ch * 0.72), fx = fishCard && !fishTook ? 64 : 0, x = Math.round(cx - fx - cw / 2), dy = Math.round(ez * ch * 0.1), wl = Math.round(y + 6 + ch * (1 - 0.72 * ez));
           G.drawCard(c, u, x, y + 6 + dy, cw, ch, { time: t }); G.hit(x, y + 6, cw, ch, { info: u });
@@ -1887,19 +1912,19 @@ dk(-1, -5, 6, 13); q(0, -4, 4, 11, PALE, 4); q(0, -4, 1, 11, PALE, 7); q(3, -4, 
             G.button(c, 'Take', strip ? x + 84 : x - 4, strip ? yy + 36 : yy + 108, 80, 27, '#3d8b4a', () => { const r = G.Run.addCard(fishCard); if (!r.ok) { G.toast(r.msg + MORE, '#ff7a7a'); G.Sfx.play('deny'); return; } G.Sfx.play(r.merged ? 'tierup' : 'buy'); v.fishCardTaken = true; fishTook = true; RNr.save(); }, { size: 16 }); }
         } else {
           const bw = 150, items = []; if (L.relic) items.push({ relic: L.relic }); if (L.gem) items.push({ gem: L.gem });
-          const n = items.length + 1, wd = items.map((it) => { if (!it.relic) return bw; c.font = `700 12px ${G.FONT}`; return Math.max(bw, Math.ceil(c.measureText(G.RELICS[it.relic].name).width) + 48 + 12); }); // (a box as wide as its relic's name asks for)
+          const n = items.length + 1, wd = items.map((it) => { c.font = `700 12px ${G.FONT}`; return Math.max(bw, Math.ceil(c.measureText(it.relic ? G.RELICS[it.relic].name : `${G.gemInfo(it.gem).name} Gem`).width) + 48 + 12); }); // (a box as wide as the name in it asks for)
           const x0 = Math.round(cx - (bw + wd.reduce((a, q) => a + q + 8, 0)) / 2); // the gold and every item side by side, centred as one row
           G.panel(c, x0, y, bw, 50, '#1a1220'); c.drawImage(G.icons.coin, x0 + 8, y + 9, 32, 32); G.txt(c, `+$${L.gold}`, x0 + 50, y + 19, '#ffd23a', 18, 'left', true, true); G.txt(c, kind === 'turtle' ? 'wreck-gold' : 'plundered gold', x0 + 50, y + 37, '#cfc6d8', 9, 'left');
           items.forEach((it, i) => { const x = x0 + bw + 8 + wd.slice(0, i).reduce((a, q) => a + q + 8, 0), w = wd[i]; G.panel(c, x, y, w, 50, '#1a1220');
             if (it.relic) { const R = G.RELICS[it.relic]; c.drawImage(G.icons[R.icon], x + 8, y + 9, 32, 32); G.txt(c, R.name, x + 48, y + 19, '#ffc531', 12, 'left', true); G.txt(c, 'Relic', x + 48, y + 36, '#cfc6d8', 9, 'left'); G.hit(x, y, w, 50, { info: { relic: it.relic } }); }
-            else { G.drawGem(c, it.gem, x + 8, y + 9, 32); G.txt(c, `${G.gemInfo(it.gem).name} Gem`, x + 48, y + 19, G.gemInfo(it.gem).color, 12, 'left', true); G.txt(c, 'Evolves a card', x + 48, y + 36, '#cfc6d8', 9, 'left'); G.hit(x, y, bw, 50, { info: { item: { type: 'gem', rarity: it.gem } } }); } });
+            else { G.drawGem(c, it.gem, x + 8, y + 9, 32); G.txt(c, `${G.gemInfo(it.gem).name} Gem`, x + 48, y + 19, G.gemInfo(it.gem).color, 12, 'left', true); G.txt(c, 'Evolves a card', x + 48, y + 36, '#cfc6d8', 9, 'left'); G.hit(x, y, w, 50, { info: { item: { type: 'gem', rarity: it.gem } } }); } });
           if ((v.haul || []).length && kind === 'turtle' && !strip) G.txt(c, `...on top of the day's catch (${v.haul.length} item${v.haul.length > 1 ? 's' : ''})`, cx, y + 60, '#cfe4ff', G.bodyPx('note', 10), 'center');
           if (!took) { G.txt(c, strip ? 'Your army is full: sell a card below, then take one of these' : kind === 'turtle' ? 'Something else washed up in its wake: take one' : 'And a recruit from among the prisoners: take one', cx, strip ? 109.5 : 132, '#e0d8ea', G.bodyPx('body', 12), 'center');
             L.cards.forEach((cd, i) => { const x = cx - (L.cards.length * 84) / 2 + i * 84 + 6, yy = strip ? 130 : 150; G.drawOffer(c, cd, x, yy, 72, 100, { time: t, sel: pick === cd, halo: G.RAR[G.cardDef(cd).rarity].idx >= 3 ? G.RAR[G.cardDef(cd).rarity].color : null });
               G.hit(x, yy, 72, 100, { info: cd, click: () => { pick = pick === cd ? null : cd; G.Sfx.play('cardSelect'); } });
               if (pick === cd) G.button(c, 'Take', x - 4, yy + (strip ? 100 : 109), 80, strip ? 24 : 27, '#3d8b4a', () => { const r = G.Run.addCard(cd); if (!r.ok) { G.toast(r.msg + MORE, '#ff7a7a'); G.Sfx.play('deny'); return; } G.Sfx.play(r.merged ? 'tierup' : 'buy'); took = true; L.cards = []; RNr.save(); }, { size: 16 }); }); }
         }
-        if (strip) G.button(c, 'Make landfall', G.W - 132, 8, 120, 26, '#7a4a3a', () => SEA.arrive(), { size: 12 }); /* (out of the way of your hand) */ else G.button(c, 'Make landfall', cx - 64, 300, 128, 26, '#3d8b4a', () => SEA.arrive(), { size: 12 });
+        if (strip) G.button(c, L.tamed && !L.aboard ? 'Leave it behind' : 'Make landfall', G.W - 132, 8, 120, 26, '#7a4a3a', () => SEA.arrive(), { size: 12 }); /* (out of the way of your hand) */ else G.button(c, 'Make landfall', cx - 64, 300, 128, 26, '#3d8b4a', () => SEA.arrive(), { size: 12 });
       },
     };
   };

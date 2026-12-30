@@ -514,4 +514,7 @@
   // the Solar beat the other mythics in 78 % of the armies and 75 % of the duels, more than any: he hits less hard and lasts a little less. The Eagle Knight won 64 / 58 / 60 % by tier (duels 47 / 28 / 61): a little less at Tier 1 and 3. The Giant Eagle 52 / 69 / 45 % (duels 51 / 51 / 46): Tier 2 down, Tier 3, the King of the Peaks, up =====
   { const d = G.UNITS.solar; if (d) { d.atk = Math.round(d.atk * 0.9 * 10) / 10; d.hp = Math.round(d.hp * 0.97); } }
   { const M = { eagle_knight: [1, 1.05, 0.965], giant_eagle: [1, 0.955, 1.04] }; for (const id in M) { const d = G.UNITS[id]; if (d) d.tierMul = (d.tierMul || [1, 1.6, 2.5]).map((v, i) => Math.round(v * M[id][i] * 1000) / 1000); } }
+  // ===== v0.9.212 (user, 29 Dec: "look into hawk rider balance. They dont do much damage"). They did the least damage of all two-cost units (4 / 6.6 / 10.4 a second by tier; Elf Rangers 5.5 / 9.3 / 15.5) and won their share by staying out of reach alone (69 % of duels, 51 % in even armies).
+  // Now they shoot 40 % harder (54 % at Tier 3), from a little nearer, and a hawk falls sooner: 5.6 / 9.2 / 16 a second, duels 63 / 59 / 59 %, armies 57 / 54 / 53 %
+  { const H = { hawk_riders: [1.4, 0.6], hawk_rider_foot: [1.1, 0.7] }; for (const id in H) { const d = G.UNITS[id]; if (d) { d.atk = Math.round(d.atk * H[id][0] * 100) / 100; d.hp = Math.round(d.hp * H[id][1] * 10) / 10; } } const d = G.UNITS.hawk_riders; if (d) { d.range = 105; d.tierMul = d.tierMul.map((v, i) => (i === 2 ? Math.round(v * 1.1 * 1000) / 1000 : v)); } }
 })();

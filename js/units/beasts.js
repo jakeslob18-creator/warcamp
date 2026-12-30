@@ -1358,7 +1358,7 @@
       status(api, v, 'poison', tier >= 2 ? 4 : 3, (tier >= 2 ? 1.6 : 1) * u.ap, u);
       if (tier >= 3) for (const e of near(api, u, v.x, v.y, 40).filter((e) => e !== v).slice(0, 2)) status(api, e, 'poison', 4, 1.6 * u.ap, u);
       api.FX.sparkle(v.x, v.y - 6, '#9acc40', 5);
-    }, 70);
+    }, 70, u.def.sprite === 'beast_rat' ? 'fo_scurry' : 'be_leap'); // (js/moves/foes.js, js/moves/beasts.js)
   };
   AB.tusk_charge = (api, u, t, tier) => { if (!t) return; charge(api, u, t, { speed: 230, dur: tier >= 3 ? 0.6 : 0.45, dmg: tier >= 3 ? 2.5 : 1.8, knock: 70, stun: tier >= 2 ? 0.9 : 0, look: 'be_charge' }); };
   AB.gore_charge = (api, u, t, tier) => {
@@ -1427,7 +1427,7 @@
     const v = es[0] || t; if (!v) return;
     leapTo(api, u, v, () => {
       if (v.alive) { api.damage(u, v, u.atk * u.ap * (tier >= 3 ? 3.5 : tier >= 2 ? 3 : 2.4), { knock: 30 }); if (tier >= 2) status(api, v, 'poison', 3, u.atk * 0.2, u); }
-      if (tier >= 3) { api.FX.ring(u.x, u.y, 70, '#ff5a3a'); api.S.play('roar');
+      if (tier >= 3) { api.FX.ring(u.x, u.y, 70, '#ff5a3a'); api.S.play('roar'); if (G.Shift) G.Shift.act(u, api.B, 'we_howl', 0.95, 0.3, 0.13); // (up from its prey, and the head goes back: js/moves/summons.js)
         for (const a of api.allies(u)) if (api.dist(u, a) < 70) api.buff(a, 'atk', 1.25, 4);
         for (const e of near(api, u, u.x, u.y, 50)) stun(e, 0.6); }
     }, 120);

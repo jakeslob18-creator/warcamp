@@ -47,7 +47,7 @@
       ability: { id: 'cerberus_breath', mana: 65, name: 'Triple Inferno', desc: 'All three heads breathe fire at once in a wide fan.',
         up: ['T2: Longer breath, and the flames linger on the ground.', 'T3: The outer heads breathe poison and lightning.'] } },
     balor: { name: 'Balor', race: 'Demons', cls: 'brawler', rarity: 'mythic', count: 1, hp: 1100, atk: 72, armor: 45,
-      range: 28, speed: 26, aspd: 1.4, cost: 9, sprite: 'dm_balor', weapon: 'sword', fly: true, poise: 220, big: true, rad: 24, foot: [7, 'claw'],
+      range: 28, speed: 30 /* (user, 29 Dec: "Balors fly speed can be increased a little bit"; until v0.9.211 26) */, aspd: 1.4, cost: 9, sprite: 'dm_balor', weapon: 'sword', fly: true, poise: 220, big: true, rad: 24, foot: [7, 'claw'],
       dmgType: 'fire', resist: { fire: 1, lightning: 0.5 }, passive: 'balor', biomes: ['throne', 'hell'],
       ability: { id: 'balor_wrath', mana: 70, name: "Balor's Wrath", desc: 'Takes wing, crosses its burning blades and sends hellfire racing over the ground: it leaps from foe to foe and bursts up in a pillar of flame under each. Then it cuts a storm of fire with both blades and lands in an explosion. Wreathed in fire.',
         up: ['T2: The hellfire reaches 2 more foes; the storm of blades drags enemies in.', 'T3: A bigger landing explosion.'] } },
