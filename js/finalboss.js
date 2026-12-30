@@ -221,10 +221,10 @@ G.finalPick = (seed, n) => { let h = Math.imul(seed | 0, 2654435761) >>> 0; h = 
   // "Ensure army layouts don't cover up the final bosses before the fight": two above, two below, a step before the boss, and nothing of the boss behind any of them (x, y: by hand, measured with work/dens/bossroom.js; nobody moves them afterwards)
   // ===================================================================================================================
   FB.COURTS = {
-    miasmar: [['death_knight', 3, 416, 104], ['bone_colossus', 2, 428, 226], ['plague_bearer', 3, 362, 120], ['plague_bearer', 3, 356, 194]],
-    vharzul: [['steel_construct', 3, 400, 104], ['primordial', 2, 440, 226], ['clay_golem', 3, 338, 118], ['clay_golem', 3, 366, 196]],
-    chain_queen: [['chain_devil', 3, 436, 100], ['pit_fiend', 2, 408, 226], ['hellhound', 3, 372, 118], ['hellhound', 3, 344, 190]],
-    omvara: [['wyrmfiend', 3, 317, 198], ['red_dragon', 2, 392, 238], ['drakebrute', 3, 330, 58], ['drakebrute', 3, 318, 104]],
+    miasmar: [['death_knight', 3, 416, 104], ['bone_colossus', 2, 428, 226], ['plague_bearer', 2, 362, 120], ['plague_bearer', 2, 356, 194]],
+    vharzul: [['steel_construct', 2, 400, 104], ['primordial', 2, 440, 226], ['clay_golem', 2, 338, 118], ['clay_golem', 2, 366, 196]],
+    chain_queen: [['chain_devil', 3, 436, 100], ['pit_fiend', 2, 408, 226], ['hellhound', 2, 372, 118], ['hellhound', 2, 344, 190]],
+    omvara: [['wyrmfiend', 3, 317, 198], ['red_dragon', 2, 392, 238], ['drakebrute', 2, 330, 58], ['drakebrute', 2, 318, 104]],
   };
   FB.court = (id) => FB.COURTS[id].filter(([k]) => G.UNITS[k]).map(([k, tier, x, y], i) => ({ card: { id: k, kind: 'unit', tier, uid: 'e' + i }, x, y })).concat([{ card: { id, kind: 'unit', tier: 1, boss: true, uid: 'boss' }, x: G.BOSS_X, y: 146 }]);
   // what the four are worth together, [health, attack]: the share of it that Omvara's crown of bones gives her stays with her in her last form, whoever of them still stands (js/battle.js crownElder)

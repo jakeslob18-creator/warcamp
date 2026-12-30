@@ -271,6 +271,12 @@
     v._sqWebFx = fx; sortList(api).push(fx);
     const clear = () => { if (v._sqWebFx === fx) v._sqWebFx = null; }; fx.done = ((d) => (bt) => { const r = d(bt); if (r) clear(); return r; })(fx.done);
   }
+  // silk fouls the wings: dragged down out of the sky for a moment (g seconds; and then no web drags it down again for `rest` seconds) -> true: it was. (Hers, and the Giant Spiders': js/units/beasts.js)
+  function webDown(api, t, g, rest) {
+    const B = api.B; if (!api.flying(t) || t.held || t.swallowed || t._sqDownCD > B.time) return false;
+    t._sqDownCD = B.time + g + rest; t.grounded = Math.max(t.grounded || 0, g); t.z = Math.max(t.z || 0, t.alt); t.alt = 0; t.vz = Math.min(t.vz || 0, -30); t.channel = null;
+    api.text(t.x, t.y - t.z - t.spr.h - 10, 'WEBBED DOWN', '#f4f0e8', 0.9); webOn(api, t, g, true); return true;
+  }
   // a web net on the ground (T3 Brood Burst): spokes and rings under everyone, fading
   function webNet(api, x, y, r, dur) {
     const B = api.B, t0 = B.time;
@@ -313,9 +319,7 @@
       { const L = api.enemies(u).filter((v) => v !== t && v.alive && !v.gone && !(v.invis > 0) && api.dist(v, t) < SQ.burstR + v.rad).sort((a, b) => api.dist(a, t) - api.dist(b, t)).slice(0, SQ.burstN[T - 1]); // the web bursts over those beside it
         for (const v of L) { api.damage(u, v, u.atk * u.def.hybrid.shot * SQ.burstD, { knock: 0 }); if (!v.alive) continue; api.buff(v, 'spd', SQ.webSlow, SQ.webDur, 'sq_web'); webOn(api, v, SQ.webDur, false); } }
       if (T >= 3) api.status(t, 'poison', 3, AP(u) * SQ.webVenom, u); // venom-soaked silk
-      if (api.flying(t) && !t.held && !t.swallowed && !(t._sqDownCD > B.time)) { // silk fouls the wings: dragged down out of the sky for a moment
-        const g = SQ.ground[T - 1]; t._sqDownCD = B.time + g + 4; t.grounded = Math.max(t.grounded || 0, g); t.z = Math.max(t.z || 0, t.alt); t.alt = 0; t.vz = Math.min(t.vz || 0, -30); t.channel = null;
-        api.text(t.x, t.y - t.z - t.spr.h - 10, 'WEBBED DOWN', '#f4f0e8', 0.9); webOn(api, t, g, true); }
+      webDown(api, t, SQ.ground[T - 1], 4);
     },
   };
   // spiderlings skitter past the front line for the archers and casters behind it
@@ -346,11 +350,11 @@
   };
 
   // the web shot in flight: a wad of silk trailing a fine strand back toward her
-  G.SpiderQueen = {
+  G.SpiderQueen = { webOn, webDown, // (the Giant Spiders spin the same silk: js/units/beasts.js)
     drawWeb(ctx, p, x, y) {
       const sx = p.sx, sy = p.sy - p.sz, a = Math.atan2(y - sy, x - sx), tl = Math.min(18, Math.hypot(x - sx, y - sy));
       ctx.save(); ctx.globalAlpha = 0.55; ctx.strokeStyle = '#eeeae2'; ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(Math.round(x), Math.round(y)); ctx.lineTo(Math.round(x - Math.cos(a) * tl), Math.round(y - Math.sin(a) * tl + 1)); ctx.stroke();
-      ctx.globalAlpha = 1; const r = p.crit ? 3 : 2.4, sp = (p.t || 0) * 9;
+      ctx.globalAlpha = 1; const r = (p.size || (p.src && p.src.def.webR) || 2.4) * (p.crit ? 1.25 : 1) * (p.hold && p.t < p.hold ? 0.3 + 0.7 * p.t / p.hold : 1) /* (webR: the smaller ones of the Giant Spiders; still on their spinnerets it swells) */, sp = (p.t || 0) * 9;
       ctx.fillStyle = '#b8b0a4'; ctx.beginPath(); ctx.arc(x, y, r + 0.6, 0, 7); ctx.fill(); ctx.fillStyle = '#f4f0e8'; ctx.beginPath(); ctx.arc(x - 0.3, y - 0.3, r, 0, 7); ctx.fill();
       ctx.strokeStyle = '#ffffff'; for (let i = 0; i < 3; i++) { const b = sp + i * 2.1; ctx.beginPath(); ctx.moveTo(Math.round(x), Math.round(y)); ctx.lineTo(Math.round(x + Math.cos(b) * (r + 2.4)), Math.round(y + Math.sin(b) * (r + 2.4))); ctx.stroke(); }
       ctx.restore();

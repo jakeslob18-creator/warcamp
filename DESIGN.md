@@ -1620,6 +1620,17 @@ A place just taken is greyed out under its flag on the map, a beaten boss too. G
 - Gorgebloom has a little less health and bites and spits less hard: it is as strong as the other mythics now.
 - Vexhara's whip stays under her wing when she lashes out with her back to you.
 
+## v0.9.216
+- Species bonuses rebalanced: with a finished team of six and no spells, every species now wins about 60% of its fights against the final bosses (before: from 0% for Giants to 83% for Goblins). Stronger: Giants, Demons, Constructs, Aberrations, Elves, Beasts, Dragonkind, Plants, Orcs. Gentler: Goblins, Humans, Angels, Undead. Every bonus's panel shows its new numbers.
+- Constructs reach their bonus with 2, 3 and 5 units (was 2, 4 and 6).
+- Ranger and Marksman have three levels, with 2, 3 and 4 units. Four Rangers ignore half the armor of far targets; every fourth shot of four Marksmen is a critical hit.
+- Support has a third level with 3 units: +22% attack speed, +10 armor and 15% more mana for everyone near.
+- The four final bosses are equally hard again, and the lesser guards beside them are Tier 2. The bosses of the other stages were levelled to the new bonuses.
+- Giant Spiders fight like small Spider Queens: webs from afar that slow their target and pull flyers down for a moment, a venomous bite up close.
+- Roc Rider: his swords rest on his back while he lies low between the wings and lets the roc fight; on foot he draws them and has moves of his own. He is stronger, the roc has 3 less armor.
+- Riders show a plus on their card like shapeshifters: tap it for their numbers on foot.
+- The health bar of a rider who has lost his mount fits his size.
+
 ## Next up / ideas
 - More spells and relics, and more map events
 - Real boss fights for each stage and the demon lord

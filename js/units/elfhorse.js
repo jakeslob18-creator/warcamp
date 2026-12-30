@@ -82,7 +82,7 @@
     const ax = v.x - u.x, ay = v.y - u.y, al = Math.hypot(ax, ay) || 1; let w = null, bd = 80;
     for (const q of api.enemies(u)) { if (q === v || !seen(q)) continue; const dx = q.x - v.x, dy = q.y - v.y, d = Math.hypot(dx, dy) || 1; if (d < bd && (dx * ax + dy * ay) / d / al > 0.6) { bd = d; w = q; } }
     if (!w) return; const z = Math.max(4, v.alt + v.z + v.spr.h * 0.5), tz = w.alt + w.z + w.spr.h * 0.5; if (u.rangerK) dmg *= 1 + u.rangerK * Math.min(1, api.dist(u, w) / Math.max(1, u.range));
-    api.B.proj.push({ kind: 'arrow', dmg: dmg * VO.on, x: v.x, y: v.y, z, sx: v.x, sy: v.y, sz: z, tx: w.x, ty: w.y, tz, t: 0, T: Math.max(0.05, bd / 230), arc: 0, src: u, tgt: w, spin: 0, hold: 0 });
+    api.B.proj.push({ kind: 'arrow', dmg: dmg * VO.on, x: v.x, y: v.y, z, sx: v.x, sy: v.y, sz: z, tx: w.x, ty: w.y, tz, t: 0, T: Math.max(0.05, bd / 230), arc: 0, far: !!(u.farPierce && api.dist(u, w) > u.range * 0.5), src: u, tgt: w, spin: 0, hold: 0 });
   }
   G.ABILITIES.elf_gallopvolley = (api, u, t, T) => { u._vol = { n: T3(VO.vol, T), t: 0 }; };
 })();

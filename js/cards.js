@@ -689,7 +689,7 @@ G.tierStar = (c, x, y, r, rarity) => { const R2 = r * 0.46, col = G.CBC ? (G.RAR
   const CARD_ZOOM = {
     elf_horserider: { z: 1.3, x: 7, y: 5 },
     // (whoever rides: the rider and the face of what he rides, both. User, 25 Dec)
-    elf_roc: { z: [1.5, 1.45, 1.35], x: [1, 1, 0], y: [-1, -3, -3] },
+    elf_roc: { z: [1.65, 1.6, 1.45], x: [-3, -2, -2], y: [2, 1, 1] },
     drake_rider: { z: [1.4, 1.36, 1.3], x: [8, 9, 11], y: [6, 7, 7] },
     wyvern_rider: { z: [1.5, 1.5, 1.3], x: [7, 10, 11], y: [8, 7, 6] },
     worg_rider: { z: [1.5, 1.5, 1.4], x: [3, 8, 10], y: [6, 6, 6] },

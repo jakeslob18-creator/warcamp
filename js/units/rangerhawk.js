@@ -37,7 +37,7 @@
     if (H.ph === 1) { const g = H.v ? mid(H.v) : H.last || F; H.last = g; return bez(F, [g[0] - s * (H.sky ? 24 : 12), g[1] - r * (H.sky ? 16 : 8), g[2] + (H.sky ? 24 : 16)], g, H.sky ? Math.pow(q, 1.5) : q); }
     const w = s * 128 + H.dir * Math.abs(r) * 80; /* (flying toward us or away it bears off to one side, or it would hang before the ones it struck) */ return bez(F, [F[0] + w * 0.4, F[1] + r * 14 - 2, F[2] + 4], [F[0] + w, F[1] + r * 34 - 6, Math.max(F[2] + 90, F[1] + 44) + Math.max(0, r) * 40], lp(q, q * q, 0.55)); }
   function strike(api, H, now) { const B = api.B, v = H.v, u = H.u, g = mid(v), d = Math.hypot(v.x - u.x, v.y - u.y), far = u.rangerK ? 1 + u.rangerK * Math.min(1, d / Math.max(1, u.range)) : 1;
-    const r = api.damage(u, v, H.P * N.dmg[H.T] * far, { knock: 0 }), hit = r > 0 || v.ward > 0;
+    const r = api.damage(u, v, H.P * N.dmg[H.T] * far, { knock: 0, pierce: !!(u.farPierce && d > u.range * 0.5) }), hit = r > 0 || v.ward > 0;
     if (hit) { api.S.play('slash', { pitch: 3, vol: 0.6 }); api.S.play('hawkcry'); if (v.alive) { v.hawkK = v.hawkT > now ? Math.max(v.hawkK, N.mark[H.T]) : N.mark[H.T]; v.hawkT = Math.max(v.hawkT || 0, now + N.dur[H.T]); v.hawkAt = now; B.hawkTill = Math.max(B.hawkTill || 0, v.hawkT); v.invis = 0;
         if (u.alive && u.team === H.team && !u.gone && d < u.range + u.rad + v.rad && !(u._flee && u.tgt)) { u.tgt = v; u.retarget = 1.5; } } } // (the archer whose hawk it is follows it with its arrows)
     H.fx.push({ t: now, x: g[0], y: g[1], z: g[2], s: H.dir, hit }); H.from = g; H.t0 = now; H.ph = 3; H.D = N.home; H.v = null; }

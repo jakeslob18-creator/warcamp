@@ -302,7 +302,7 @@
     g.setTransform(1, 0, 0, 1, 0, 0);
     return frame(fin(c, 91 + T + (pose.walk || 0), 0.1), (bx - 4) * k, gy * k, (gy - by + 9) * k, hx * k, hy * k, 4.6 * k);
   }
-  A.register('beast_spider', (p, t) => spider(p, t));
+  A.register('beast_spider', (p, t) => spider(p, t), { shoot: true });
 
   // ================================================================ BROWN BEAR
   // Jointed bear legs, shared by the brown bear and the druid's bear form (humans.js reaches them as G.Art.bearLegs).
@@ -1260,9 +1260,11 @@
     wild_boars: { foot: [2, 'paw'], name: 'Wild Boars', race: 'Beasts', cls: 'tank', rarity: 'common', count: 2, hp: 16, atk: 3, armor: 15, range: 10, speed: 36, aspd: 1.1, cost: 1,
       sprite: 'beast_boar', weapon: 'bite', rad: 6, tameable: true, biomes: ['forest'],
       ability: { id: 'tusk_charge', mana: 50, name: 'Tusk Charge', desc: 'Charges in a line, goring and knocking back everything in the way.', up: ['T2: The target is stunned.', 'T3: Longer, harder charge with iron tusks (2.5× damage).'] } },
-    giant_spiders: { foot: [1, 'claw'], name: 'Giant Spiders', race: 'Beasts', cls: 'support', rarity: 'common', count: 2, hp: 9, atk: 2, armor: 5, range: 9, speed: 40, aspd: 0.9, cost: 1,
-      sprite: 'beast_spider', weapon: 'bite', rad: 6, tameable: true, onHit: { status: 'poison', dur: 2, power: 1, chance: 0.5 }, biomes: ['caves', 'forest'],
-      ability: { id: 'web', mana: 50, name: 'Web Spit', desc: 'Spits a sticky web that roots the target in place.', up: ['T2: The web splashes, rooting nearby enemies too.', 'T3: Venom-soaked web poisons everything it catches.'] } },
+    giant_spiders: { foot: [1, 'claw'], name: 'Giant Spiders', race: 'Beasts', cls: 'support', rarity: 'common', count: 2, hp: 9, atk: 2, armor: 5, range: 85, speed: 40, aspd: 0.9, cost: 1,
+      sprite: 'beast_spider', weapon: 'bite', rad: 6, tameable: true, biomes: ['caves', 'forest'], ranged: true, proj: 'web', webR: 1.7, passive: 'giant_spiders', _mgk: 1, /* (only its Web Spit counts as magic in the tally of a fight, not its bites and shots) */
+      // (user, 29 Dec: "Giant spiders are now hybrids that act similarly to the spider queen") webs from afar, the venomous bite once a foe on the ground gets close: as hers (js/units/spiderqueen.js), the numbers are SPIN below
+      hybrid: { range: 9, on: 32, off: 56, shot: 0.8, melee: 1.1, ground: true, weigh: false }, passiveDesc: 'Half of its bites poison the target for 2s.',
+      ability: { id: 'web', mana: 50, name: 'Web Spit', desc: 'Spits a sticky web that roots the target in place. From afar they shoot small webs that slow a foe for a moment and pull flyers down; up close they bite with venom.', up: ['T2: The web splashes, rooting nearby enemies too.', 'T3: Venom-soaked web poisons everything it catches.'] } },
     brown_bear: { foot: [4, 'paw'], name: 'Brown Bear', race: 'Beasts', cls: 'tank', rarity: 'uncommon', count: 1, hp: 48, atk: 7, armor: 15, range: 12, speed: 30, aspd: 1.2, cost: 2,
       sprite: 'beast_bear', weapon: 'bite', rad: 10, tameable: true, biomes: ['forest', 'tundra'],
       ability: { id: 'ferocious_roar', mana: 55, name: 'Ferocious Roar', desc: 'Rears up and roars: +25 armor and +40% damage for 4s.', up: ['T2: The roar stuns adjacent enemies.', 'T3: Also heals 25% HP.'] } },
@@ -1370,15 +1372,16 @@
   };
   AB.web = (api, u, t, tier) => {
     if (!t) return;
-    const d = api.dist(u, t), fl = Math.max(0.15, d / 200); act(u, 'sp_web', 0.62, { hit: 0.12 });
-    api.shoot(u, t, { kind: 'rock', dmg: u.atk * 0.5, speed: 200, arc: 10 });
-    api.channel(u, fl + 0.05, (api2, uu, dt, el) => {
-      if (el < fl || uu._webbed) return; uu._webbed = true;
-      const hits = tier >= 2 ? near(api, uu, t.x, t.y, 22) : (t.alive ? [t] : []);
-      for (const v of hits) { stun(v, tier >= 3 ? 2 : 1.5); api.text(v.x, v.y - v.spr.h - 8, 'WEBBED', '#f0f0f0', 0.8); api.FX.sparkle(v.x, v.y - 4, '#f4f4f4', 6); if (tier >= 3) status(api, v, 'poison', 3, 1.5 * uu.ap, uu); }
-    });
-    u._webbed = false;
+    act(u, 'sp_web', 0.7, { hit: 0.18 }); api.channel(u, 0.35, () => {}); // (it stands still while it spins)
+    api.shoot(u, t, { kind: 'web', size: 3.6, lead: 0.18, dmg: u.atk * 0.5, speed: 200, arc: 10, onLand: (a, p) => { // a big wad of it: whoever it comes down on is wrapped up and held fast
+      const here = t.alive && !t.gone && Math.hypot(t.x - p.tx, t.y - p.ty) < t.rad + 16, L = tier >= 2 ? near(a, u, p.tx, p.ty, 22) : []; if (here && !L.includes(t)) L.push(t);
+      for (const v of L) { const s = tier >= 3 ? 2 : 1.5; stun(v, s); a.text(v.x, v.y - v.spr.h - 8, 'WEBBED', '#f0f0f0', 0.8); a.FX.sparkle(v.x, v.y - 4, '#f4f4f4', 6); if (G.SpiderQueen) G.SpiderQueen.webOn(a, v, s, true); if (tier >= 3) status(a, v, 'poison', 3, 1.5 * u.ap, u); } } });
   };
+  // the Giant Spiders' own two ways: a small web from afar (slow: how fast its foe still is, for so long; down: how long it keeps a flyer on the ground, half as long a big one, and not again for `rest` seconds), the bite up close (venom: chance, how long, how strong)
+  const SPIN = (G.GIANT_SPIDERS = { slow: 0.75, dur: 1.2, down: [0.7, 0.8, 0.9], big: 0.5, rest: 7, venom: [0.5, 2, 1] });
+  (G.PASSIVES = G.PASSIVES || {}).giant_spiders = { onHit: (api, u, t) => { if (!t || !t.alive) return;
+    if (u.meleeMode) { if (api.R() < SPIN.venom[0]) status(api, t, 'poison', SPIN.venom[1], SPIN.venom[2], u); return; }
+    const Q = G.SpiderQueen; api.buff(t, 'spd', SPIN.slow, SPIN.dur, 'sp_web'); if (!Q) return; Q.webOn(api, t, SPIN.dur, false); if (!t.stunImm && !t.def.finalBoss) Q.webDown(api, t, SPIN.down[Math.min(3, u.tier || 1) - 1] * (t.big ? SPIN.big : 1), SPIN.rest); } };
   AB.ferocious_roar = (api, u, t, tier) => {
     api.buff(u, 'armor', 25, 4); api.buff(u, 'atk', 1.4, 4); api.FX.ring(u.x, u.y, 26, '#ff9a4a'); api.S.play('roar'); u.swing = 0.4; act(u, 'be_roar', 0.95, { hit: 0.2 });
     if (tier >= 2) for (const e of near(api, u, u.x, u.y, 24)) stun(e, 0.9);

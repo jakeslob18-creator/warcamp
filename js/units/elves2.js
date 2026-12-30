@@ -247,7 +247,7 @@
     { skin: '#efcfa8', hair: '#ffffff', cloth: '#f4f0e2', cloak: '#1e4a8a', pants: '#2a4a7a', boots: '#2e2216', belt: GOLD_D, metal: '#f2e4aa', pennant: '#ffffff' },
   ];
 
-  // (the roc's rider: silver and gold; painted for every side in js/eight/plumage8.js blademan and js/eight/folk3.js, here only for his size)
+  // (the roc's rider: silver and gold; painted for every side in js/eight/plumage8.js rocman and js/eight/folk3.js, here only for his size)
   const SWORDS = [
     { skin: '#f0cba2', hair: '#f1e4b8', cloth: '#e9e4d6', cloak: '#1f6f86', pants: '#d8d2c2', boots: '#4a3422', belt: GOLD, metal: '#cfd8e4' },
     { skin: '#f0cba2', hair: '#f4e9c2', cloth: '#efeadd', cloak: '#1f5c92', pants: '#dcd8cc', boots: '#3e2c1e', belt: GOLD, metal: '#d8e1ec' },
@@ -342,12 +342,12 @@
     eagle_knight_foot: { name: 'Grounded Eagle Knight', tierNames: ['Grounded Eagle Knight', 'Grounded Eagle Lord', 'Grounded Sky Marshal'], race: 'Elves', cls: 'brawler', rarity: 'rare', hidden: true, count: 1, hp: 15, atk: 5.2, armor: 15,
       range: 16, speed: 36, aspd: 1.15, cost: 3, tierMul: [1, 1.74, 2.92], sprite: 'elf_eagleknight_foot', weapon: 'spear', hover: false, foot: [2, 'boot'], passive: 'dismounted',
       fromMount: { sprite: 'elf_eagleknight', unarmed: true, race: 'Beasts', body: 'quad', rad: 11, off: 5 } },
-    roc: { name: 'Roc Rider', tierNames: ['Roc Rider', 'Roc Captain', 'Storm Rider'], race: 'Elves', cls: 'brawler', rarity: 'epic', count: 1, hp: 250, atk: 20, armor: 28,
+    roc: { name: 'Roc Rider', tierNames: ['Roc Rider', 'Roc Captain', 'Storm Rider'], race: 'Elves', cls: 'brawler', rarity: 'epic', count: 1, hp: 250, atk: 20, armor: 25,
       range: 20, speed: 40, aspd: 1.25, cost: 5, tierMul: [1, 1.66, 2.85], sprite: 'elf_roc', weapon: 'bite', fly: true, hover: true, poise: 70, rad: [15, 16, 17], body: 'quad', foot: [5, 'claw'], biomes: ['forest', 'tundra'],
       transform: { at: 0, into: 'roc_rider_foot', heal: 1 },
       ability: { id: 'elf_skysnatch', mana: 60, name: 'Sky Snatch', desc: 'Swoops on a smaller enemy, carries it high into the sky — helpless — and drops it for heavy fall damage. When the roc falls, its rider drops to the ground and fights on with both blades.', up: ['T2: Climbs higher and drops it onto its friends, crushing them too.', 'T3: Lifts bigger prey, and snatches a second victim straight after.'] } },
-    roc_rider_foot: { name: 'Grounded Roc Rider', tierNames: ['Grounded Roc Rider', 'Grounded Roc Captain', 'Grounded Storm Rider'], race: 'Elves', cls: 'brawler', rarity: 'epic', hidden: true, count: 1, hp: 54, atk: 8, armor: 28,
-      range: 14, speed: 40, aspd: 1, cost: 5, tierMul: [0.9, 1.4, 2.45], sprite: 'elf_rocrider_foot', weapon: 'twinblades', hover: false, foot: [2, 'boot'], passive: 'dismounted',
+    roc_rider_foot: { name: 'Grounded Roc Rider', tierNames: ['Grounded Roc Rider', 'Grounded Roc Captain', 'Grounded Storm Rider'], race: 'Elves', cls: 'brawler', rarity: 'epic', hidden: true, count: 1, hp: 59, atk: 8.8, armor: 28,
+      range: 14, speed: 40, aspd: 1, cost: 5, tierMul: [1, 2.17, 2.94], sprite: 'elf_rocrider_foot', weapon: 'twinblades', hover: false, foot: [2, 'boot'], passive: 'dismounted',
       fromMount: { sprite: 'elf_roc', unarmed: true, race: 'Beasts', body: 'quad', rad: 16, off: 6, big: true } },
     giant_eagle: { name: 'Giant Eagle', tierNames: ['Giant Eagle', 'Mountain Eagle', 'King of the Peaks'], race: 'Beasts', cls: 'brawler', rarity: 'rare', count: 1, hp: 77, atk: 11.2, armor: 10,
       range: 18, speed: 45, aspd: 1.15, cost: 3, tierMul: [1, 1.74, 2.8], sprite: 'beast_eagle', weapon: 'bite', fly: true, hover: true, poise: 30, rad: [12, 12.5, 13], body: 'quad', foot: [4, 'claw'], grabP: 0.08, tameable: true, biomes: ['forest', 'tundra'],

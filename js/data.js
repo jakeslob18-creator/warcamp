@@ -297,38 +297,53 @@ for (const k in G.UNITS) { const a = G.UNITS[k].ability; if (a) a.up = G.ABILITY
 
 // ===== TRAITS (TFT-style). Count = DISTINCT card types fielded with that trait. =====
 // vals[i] is the effect strength at level i+1 (read by battle.js).
-G.MAGE_MANA = [0.2, 0.3, 0.4]; G.WEAVE = 0.05; // (how full of mana Mages begin, by the level of their bonus; how much of its mana every other Mage gains when one of them casts, from their third level on)
+G.MAGE_MANA = [0.2, 0.3, 0.4]; G.WEAVE = 0.05; G.SUPPORT_MANA = 0.15; // (SUPPORT_MANA: how much more mana everyone near a Support gains, from their third level on. How full of mana Mages begin, by the level of their bonus; how much of its mana every other Mage gains when one of them casts, from their third level on)
+G.T3 = { bomb: 1, frenzy: 0.2, quakeR: 20, raise: 3, burst: 0.1, burstCap: 40 }; // (numbers of the species bonuses' third level: a Goblin's bomb = its attack x bomb; frenzy: how much faster the Goblins near a fallen one strike for 3 s, from their second level on; the Giants' shaken ground; the Undead's risen; the share of its health with which a burning enemy bursts)
 G.SOLO = [0, 0.25, 0.5]; // (what Giants do more to an enemy that stands alone, by the level of their bonus)
+// what a species' bonus gives beside its main number (vals below), level by level: read by js/battle.js traitUnit. atk, hp, aspd, ap: shares; armor, regen (a share of its health a second): as they are; the rest are the species' own (rage: below which share of its health the
+// Orcs rage; feast: what a kill heals; burn: more damage to whoever burns). The first level of the species that have one with a single unit (Giants, Angels, Aberrations) is part of every duel: it stays as it was
+G.TRAIT_X = {
+  Orcs: [{ rage: 0.5 }, { rage: 0.55 }, { rage: 0.7, feast: 0.1 }],
+  Humans: [{}, {}, { regen: 0.006 }],
+  Elves: [{ atk: 0.1 }, { atk: 0.22 }, { atk: 0.42 }],
+  Giants: [{}, { atk: 0.28 }, { atk: 0.5 }],
+  Beasts: [{ hp: 0.02, atk: 0.05 }, { hp: 0.04, atk: 0.11 }, { hp: 0.07, atk: 0.2 }],
+  Plants: [{}, { hp: 0.04, atk: 0.04 }, { hp: 0.08, atk: 0.08 }],
+  Undead: [{}, { atk: 0.05 }, { atk: 0.1 }],
+  Demons: [{ burn: 0.17, hp: 0.08, atk: 0.06 }, { burn: 0.4, hp: 0.18, atk: 0.12 }, { burn: 0.7, hp: 0.32, atk: 0.22 }],
+  Aberrations: [{}, { ap: 0.45, hp: 0.22, atk: 0.14 }, { ap: 1, hp: 0.4, atk: 0.26 }],
+  Constructs: [{ atk: 0.08 }, { atk: 0.18 }, { regen: 0.015, atk: 0.36 }],
+};
 G.TRAITS = {
   // (v0.9.127: each bonus measured with and without in 3,600 fights of one-species armies: Undead +64 points of margin, Goblins 46, Plants 43, Aberrations 42, Dragonkind 37, Elves 36, Angels 33, Giants 33, Beasts 32, Humans 31, Orcs 28, Constructs 27, Demons 25; brought closer together)
   // --- species: unique effects --- (every level goes for enemy armies too: user, 28 Dec: "Ensure all team trait buffs work for the enemy as well"; the third was the player's alone till then)
-  Goblins:    { name: 'Goblins', kind: 'species', thresholds: [2, 3, 5], vals: [0.15, 0.25, 0.31], icon: 'coin', color: '#7cc24a',
+  Goblins:    { name: 'Goblins', kind: 'species', thresholds: [2, 3, 5], vals: [0.08, 0.09, 0.1], icon: 'coin', color: '#7cc24a',
     levels: ['Goblins +15% attack speed.', 'Goblins +25% attack speed, and frenzy when an ally falls nearby.', 'Goblins +31% attack speed, frenzy, and every Goblin that falls drops a lit bomb.'] },
-  Orcs:       { name: 'Orcs', kind: 'species', thresholds: [2, 3, 5], vals: [0.4, 0.75, 0.95], icon: 'drum', color: '#5e8f3a',
+  Orcs:       { name: 'Orcs', kind: 'species', thresholds: [2, 3, 5], vals: [0.42, 0.8, 1], icon: 'drum', color: '#5e8f3a',
     levels: ['Bloodrage: Orcs below 50% HP deal +40% damage.', 'Bloodrage: Orcs below 55% HP deal +75% damage.', 'Bloodrage: Orcs below 70% HP deal +95% damage, and every kill heals them 10% HP.'] },
-  Humans:     { name: 'Humans', kind: 'species', thresholds: [2, 4, 6], vals: [5, 10, 20], icon: 'banner', color: '#d9a066',
+  Humans:     { name: 'Humans', kind: 'species', thresholds: [2, 4, 6], vals: [5, 7, 9], icon: 'banner', color: '#d9a066',
     levels: ['Discipline: Humans +5 armor.', 'Discipline: Humans +10 armor.', 'Discipline: Humans +20 armor and regenerate 1.5% HP/s.'] },
-  Elves:      { name: 'Elves', kind: 'species', thresholds: [2, 3, 5], vals: [0.15, 0.25, 0.32], icon: 'clover', color: '#8fd6c8',
+  Elves:      { name: 'Elves', kind: 'species', thresholds: [2, 3, 5], vals: [0.15, 0.27, 0.38], icon: 'clover', color: '#8fd6c8',
     levels: ['Grace: Elves dodge 15% of attacks.', 'Grace: Elves dodge 25% of attacks.', 'Grace: Elves dodge 32% of attacks, and the next attack after a dodge is a critical hit (\u00d71.8).'] },
-  Dragonkind: { name: 'Dragonkind', kind: 'species', thresholds: [2, 3, 5], vals: [0.04, 0.08, 0.12], // (vals: what all of them gain; the elder's share is G.ELDER, js/battle.js)
+  Dragonkind: { name: 'Dragonkind', kind: 'species', thresholds: [2, 3, 5], vals: [0.06, 0.13, 0.21], // (vals: what all of them gain; the elder's share is G.ELDER, js/battle.js)
     icon: 'crown', color: '#6a7bd8',
     about: 'Your strongest Dragonkind wears the crown of bones: it gains 25% of all the others\' attack and health.',
     levels: ['Dragonkind +4% attack and health.', 'Dragonkind +8% attack and health.', 'Dragonkind +12% attack and health.'] },
-  Giants:     { name: 'Giants', kind: 'species', thresholds: [1, 2, 4], vals: [0.22, 0.4, 0.58], icon: 'stone', color: '#b07a52',
+  Giants:     { name: 'Giants', kind: 'species', thresholds: [1, 2, 4], vals: [0.22, 0.58, 0.95], icon: 'stone', color: '#b07a52',
     levels: ['Colossus: Giants +22% max HP.', 'Colossus: Giants +40% max HP, cannot be stunned, and deal +25% damage to an enemy that stands alone.', 'Colossus: Giants +58% max HP, cannot be stunned, and their blows shake the ground: half the damage to every enemy around the target, or +50% to one that stands alone.'] },
   Beasts:     { name: 'Beasts', kind: 'species', thresholds: [2, 4, 6], vals: [0.18, 0.36, 0.48], icon: 'paw', color: '#a08060',
     levels: ['Pack hunger: Beasts heal 18% of damage dealt.', 'Pack hunger: Beasts heal 36% of damage dealt.', 'Pack hunger: Beasts heal 48% of damage dealt, and every kill drives the whole pack wild: +30% attack speed for 4s.'] },
   Plants:     { name: 'Plants', kind: 'species', thresholds: [2, 4, 6], vals: [0.3, 0.5, 0.65], icon: 'leaf', color: '#3fae7a',
     levels: ['Overgrowth: a withered Plant litters the ground with thorns. Enemies in them are slowed by 30% and pricked for 5s.', 'Overgrowth: thicker thorns (slow 50%, twice the damage), and Plants heal 2% HP/s while standing still.', 'Overgrowth: thorns slow by 65%, prick three times as hard and also fall around a Plant at half health; Plants heal 4% HP/s while standing still (a boss 1.5%).'] },
-  Undead:     { name: 'Undead', kind: 'species', thresholds: [2, 4, 6], vals: [0.25, 0.32, 0.36], icon: 'skull', color: '#9ab890',
+  Undead:     { name: 'Undead', kind: 'species', thresholds: [2, 4, 6], vals: [0.25, 0.3, 0.34], icon: 'skull', color: '#9ab890',
     levels: ['Undying: each Undead rises once at 25% HP when slain.', 'Undying: Undead rise once at 32% HP and hit 5% harder.', 'Undying: Undead rise once at 36% HP and hit 10% harder, and the first 3 enemies they slay rise as skeletons on your side.'] },
   Demons:     { name: 'Demons', kind: 'species', thresholds: [2, 3, 5], vals: [2, 3.5, 5], icon: 'flame', color: '#d8402a',
     levels: ['Hellfire: Demon attacks set targets burning (2s), +10% damage to burning targets.', 'Hellfire: longer burns (3.5s) and +30% damage to burning targets.', 'Hellfire: longer burns (5s), +45% damage to burning targets, and enemies that die burning burst and set fire to those around them.'] },
-  Angels:     { name: 'Angels', kind: 'species', thresholds: [1, 2, 3], vals: [0.014, 0.03, 0.05], icon: 'heart', color: '#ffe9a0',
+  Angels:     { name: 'Angels', kind: 'species', thresholds: [1, 2, 3], vals: [0.014, 0.017, 0.02], icon: 'heart', color: '#ffe9a0',
     levels: ['Radiance: allies near an Angel regenerate 1.4% HP/s.', 'Radiance: allies near an Angel regenerate 3% HP/s.', 'Radiance: allies near an Angel regenerate 5% HP/s.'] },
   Aberrations:{ name: 'Aberrations', kind: 'species', thresholds: [1, 2, 3], vals: [12, 25, 40], icon: 'question', color: '#c070ff',
     levels: ['Mind rot: Aberration hits drain 12 mana from the target, each of them for 3s at most until it has cast its ability.', 'Mind rot: hits drain 25 mana (3s at most, until the target casts); Aberrations +20% ability power.', 'Mind rot: hits drain 40 mana (3s at most, until the target casts); Aberrations +50% ability power; a mind drained empty is stunned for 1.5s.'] },
-  Constructs: { name: 'Constructs', kind: 'species', thresholds: [2, 4, 6], vals: [0.18, 0.35, 0.42], icon: 'shield', color: '#a8a8b8',
+  Constructs: { name: 'Constructs', kind: 'species', thresholds: [2, 3, 5], vals: [0.18, 0.35, 0.45], icon: 'shield', color: '#a8a8b8',
     about: 'Any unit\'s immunity (poison, fire and so on) holds until it has shrugged off 75% of the unit\'s max HP.',
     levels: ['Plated: Constructs take 18% less damage.', 'Plated: Constructs take 35% less damage and are immune to poison.', 'Plated: Constructs take 42% less damage, are immune to poison and repair 1% HP/s.'] },
   Mythic:     { name: 'Mythic', kind: 'species', thresholds: [1], vals: [0.2], icon: 'crown', color: '#ff3d5e',
@@ -338,10 +353,10 @@ G.TRAITS = {
     levels: ['Tanks +15 armor.', 'Tanks +30 armor.'] },
   brawler:  { name: 'Brawler', kind: 'class', thresholds: [2, 4, 6], vals: [0.1, 0.22, 0.35], icon: 'heart', color: '#e8384a',
     levels: ['Brawlers +10% max HP and attack.', 'Brawlers +22% max HP and attack.', 'Brawlers +35% max HP and attack.'] }, // (was health alone, 20 / 45 / 80%: user, 23 Dec)
-  ranger:   { name: 'Ranger', kind: 'class', thresholds: [2], vals: [0.6], icon: 'bolt', color: '#4cc05a',
-    levels: ['Rangers deal up to +60% damage the farther the target is.'] },
-  marksman: { name: 'Marksman', kind: 'class', thresholds: [2], vals: [0.4], icon: 'belt', color: '#e8c860',
-    levels: ['Marksmen +40% attack speed.'] },
+  ranger:   { name: 'Ranger', kind: 'class', thresholds: [2, 3, 4], vals: [0.5, 0.65, 0.8], icon: 'bolt', color: '#4cc05a', // (three levels, like the Mage's: user, 29 Dec: "Rangers and marksman now have 3 trait tiers like mage does. Adjust accordingly, sitting at 2 - 3 - 4 units like mage"; before 60% with two, and that was all)
+    levels: ['Rangers deal up to +50% damage the farther the target is.', 'Rangers deal up to +65% damage the farther the target is.', 'Rangers deal up to +80% damage the farther the target is, and shots from beyond half their range ignore half of its armor.'] },
+  marksman: { name: 'Marksman', kind: 'class', thresholds: [2, 3, 4], vals: [0.3, 0.42, 0.54], icon: 'belt', color: '#e8c860', // (before 40% with two)
+    levels: ['Marksmen +30% attack speed.', 'Marksmen +42% attack speed.', 'Marksmen +54% attack speed, and every fourth shot of each is a critical hit (\u00d71.8).'] },
   assassin: { name: 'Assassin', kind: 'class', thresholds: [2, 3], vals: [0.2, 0.35], icon: 'skull', color: '#b04dff',
     about: 'Every assassin slips around the enemy line to its back rank, and its first blow from behind is a backstab (×3).',
     levels: ['Assassins 20% crit chance (×1.8).', 'Assassins 35% crit chance and backstabs hit ×4.'] },
@@ -351,9 +366,30 @@ G.TRAITS = {
     levels: ['Summons +30% HP and damage.', 'Summons +60% HP and damage; summoners start with 30% mana.'] },
   shapeshifter: { name: 'Shapeshifter', kind: 'class', thresholds: [2, 3, 4], vals: [0.15, 0.25, 0.3], icon: 'paw', color: '#c09060', // (the third: user, 25 Dec)
     levels: ['Shapeshifters transform 15% earlier, heal 12% more when they do (past full health too) and hit 12% harder in their new shape (druids and Facetakers: half).', 'Shapeshifters transform 25% earlier, heal 20% more and hit 18% harder in their new shape (druids and Facetakers: half).', 'Shapeshifters transform 30% earlier, heal 25% more and hit 24% harder in their new shape (druids and Facetakers: half). Slain in its second shape, each falls back into its first one once, with 40% health.'] },
-  support:  { name: 'Support', kind: 'class', thresholds: [1, 2], vals: [0.08, 0.15], icon: 'banner', color: '#7dff8a',
-    levels: ['Allies near a Support +8% attack speed.', 'Allies near a Support +15% attack speed and +5 armor.'] },
+  support:  { name: 'Support', kind: 'class', thresholds: [1, 2, 3], vals: [0.08, 0.15, 0.22], icon: 'banner', color: '#7dff8a', // (the third: user, 29 Dec: "Support has a 3rd tier as well, going 1 - 2 - 3")
+    levels: ['Allies near a Support +8% attack speed.', 'Allies near a Support +15% attack speed and +5 armor.', 'Allies near a Support +22% attack speed, +10 armor and 15% more mana from everything.'] },
 };
+// the species' texts, written from the numbers themselves (vals, G.TRAIT_X), so that the two never tell different stories
+G.traitTexts = () => { const T = G.TRAITS, X = G.TRAIT_X, p = (v) => Math.round(v * 1000) / 10 + '%', of = (k) => [0, 1, 2].map((i) => [T[k].vals[i], (X[k] || [])[i] || {}]),
+    more = (x) => { const L = []; if (x.hp && x.hp === x.atk) L.push(`+${p(x.hp)} max HP and attack`); else { if (x.hp) L.push(`+${p(x.hp)} max HP`); if (x.atk) L.push(`+${p(x.atk)} attack`); } if (x.ap) L.push(`+${p(x.ap)} ability power`); return L; },
+    list = (L) => (L.length > 1 ? L.slice(0, -1).join(', ') + ' and ' + L[L.length - 1] : L[0] || ''), also = (k, x) => (more(x).length ? ` ${k}: ${list(more(x))}.` : '');
+  const W = {
+    Goblins: (v, x, i) => `Goblins +${p(v)} attack speed${['', ', and frenzy when an ally falls nearby', ', frenzy, and every Goblin that falls drops a lit bomb'][i]}.` + also('Goblins', x),
+    Orcs: (v, x, i) => `Bloodrage: Orcs below ${p(x.rage)} HP deal +${p(v)} damage${x.feast ? `, and every kill heals them ${p(x.feast)} HP` : ''}.` + also('Orcs', x),
+    Humans: (v, x) => `Discipline: Humans +${v} armor${x.regen ? ` and regenerate ${p(x.regen)} HP/s` : ''}.` + also('Humans', x),
+    Elves: (v, x, i) => `Grace: Elves ${more(x).length ? `have ${list(more(x))} and ` : ''}dodge ${p(v)} of attacks${i > 1 ? ', and the next attack after a dodge is a critical hit (\u00d71.8)' : ''}.`,
+    Dragonkind: (v) => `Dragonkind +${p(v)} attack and health.`,
+    Giants: (v, x, i) => `Colossus: Giants ${list([`+${p(v)} max HP`].concat(more(x)))}${['.', `, cannot be stunned, and deal +${p(G.SOLO ? G.SOLO[1] : 0.25)} damage to an enemy that stands alone.`, `, cannot be stunned, and their blows shake the ground: half the damage to every enemy around the target, or +${p(G.SOLO ? G.SOLO[2] : 0.5)} to one that stands alone.`][i]}`,
+    Beasts: (v, x, i) => `Pack hunger: Beasts heal ${p(v)} of damage dealt${more(x).length ? ' and have ' + list(more(x)) : ''}${i > 1 ? ', and every kill drives the whole pack wild: +30% attack speed for 4s' : ''}.`,
+    Plants: (v, x, i) => [`Overgrowth: a withered Plant litters the ground with thorns. Enemies in them are slowed by ${p(v)} and pricked for 5s.`, `Overgrowth: thicker thorns (slow ${p(v)}, twice the damage), and Plants heal 2% HP/s while standing still.`, `Overgrowth: thorns slow by ${p(v)}, prick three times as hard and also fall around a Plant at half health; Plants heal 4% HP/s while standing still (a boss 1.5%).`][i] + also('Plants', x),
+    Undead: (v, x, i) => `Undying: ${i ? 'Undead rise' : 'each Undead rises'} once at ${p(v)} HP${i ? '' : ' when slain'}${x.atk ? ` and hit ${p(x.atk)} harder` : ''}${i > 1 ? ', and the first 3 enemies they slay rise as skeletons on your side' : ''}.`,
+    Demons: (v, x, i) => `Hellfire: Demon attacks set targets burning (${v}s), +${p(x.burn)} damage to burning targets${i > 1 ? ', and enemies that die burning burst and set fire to those around them' : ''}.` + also('Demons', x),
+    Angels: (v, x) => `Radiance: allies near an Angel regenerate ${p(v)} HP/s.` + also('Angels', x),
+    Aberrations: (v, x, i) => [`Mind rot: Aberration hits drain ${v} mana from the target, each of them for 3s at most until it has cast its ability.`, `Mind rot: hits drain ${v} mana (3s at most, until the target casts).`, `Mind rot: hits drain ${v} mana (3s at most, until the target casts); a mind drained empty is stunned for 1.5s.`][i] + also('Aberrations', x),
+    Constructs: (v, x, i) => `Plated: Constructs take ${p(v)} less damage${['', ' and are immune to poison', `, are immune to poison and repair ${p(x.regen || 0)} HP/s`][i]}.` + also('Constructs', x),
+  };
+  for (const k in W) T[k].levels = of(k).map(([v, x], i) => W[k](v, x, i)); };
+G.traitTexts();
 // A little picture of its own for every trait: ten by ten, one pixel to a unit where it stands in the fight; the outline is added (G.traitIcon)
 G.TRAIT_ART = {
   Goblins: ['..........', 'g........g', 'gg.gggg.gg', 'Ggggggggg.', '.GyygglyyG', '..gkggkg..', '..ggllgg..', '..wgllgw..', '...GGGG...', '..........'], // a goblin's head

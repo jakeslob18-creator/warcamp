@@ -89,7 +89,7 @@ G.liveExtras = (u, B) => {
   { const ap = (u.ap || 1) / (u.def && u.def.pow || 1); if (ap > 1.01) out.push(`Ability power +${pc(ap - 1)}`); } if (pre && u.manaMax && u.mana > 0.5) out.push(`Starts with ${Math.round(100 * Math.min(1, u.mana / u.manaMax))}% mana`);
   if (u.bloodrage) out.push(`+${pc(u.bloodrage)} damage below ${Math.round((u.rageAt || 0.5) * 100)}% HP`); if (u.undeadRise && !u.risen) out.push(`Rises once at ${pc(u.undeadRise)} HP`);
   if (u.burnHit) out.push(`Hits burn for ${u.burnHit}s`); if (u.vsBurn) out.push(`+${pc(u.vsBurn)} damage to the burning`); if (u.manaDrain) out.push(`Hits drain ${u.manaDrain} mana`); if (u.quake) out.push('Blows shake the ground'); if (u.solo) out.push(`+${pc(u.solo)} damage to an enemy that stands alone`);
-  if (u.rangerK) out.push(`Up to +${pc(u.rangerK)} damage from afar`); { const rg = u.rangeB != null ? u.rangeB : u.range; if (!u.transformed && rg > d.range * K * 1.02) out.push(`Range +${Math.round((rg / (d.range * K) - 1) * 100)}%`); } /* (from relics and bonuses only: the longer arms of a large body, u.reachX, go without saying) */ if (nb && nb.hpFrac) out.push(`Starts at ${Math.round(nb.hpFrac * 100)}% health`);
+  if (u.rangerK) out.push(`Up to +${pc(u.rangerK)} damage from afar`); if (u.farPierce) out.push('Shots from afar ignore half the armor'); if (u.shot4 != null) out.push('Every fourth shot is a critical hit'); if (u.auraMana > 1) out.push(`+${pc(u.auraMana - 1)} mana from everything`); { const rg = u.rangeB != null ? u.rangeB : u.range; if (!u.transformed && rg > d.range * K * 1.02) out.push(`Range +${Math.round((rg / (d.range * K) - 1) * 100)}%`); } /* (from relics and bonuses only: the longer arms of a large body, u.reachX, go without saying) */ if (nb && nb.hpFrac) out.push(`Starts at ${Math.round(nb.hpFrac * 100)}% health`);
   return out;
 };
 // a card's own numbers replaced by what its unit has (G.drawCard's o.st); null for a card that isn't on a field
@@ -97,8 +97,10 @@ G.liveFace = (card) => { const u = card && card.live; return u && u.alive !== fa
 // SHAPESHIFTERS SHOW BOTH THEIR SHAPES (user, 27 Dec: "Add a (+) small button at the bottom left of unit descriptions for shapeshifters that allows you to see their transformed description. Also, when in combat, the description that shows is the one that
 // matches the unit's current form (plus button still there to show the other one)"). G.shapeCard(card, other): the card as it is to be described: in the shape it stands in on the field right now, or, other, in the one it does not. G.shapeMate(id): the
 // other shape's id, or null. (The Facetaker has none until it has taken a face; then it is whoever it looks like)
-G.shapeMate = (id) => { const d = G.UNITS[id]; if (!d || d.cls !== 'shapeshifter') return null; if (d.transform) return G.UNITS[d.transform.into] ? d.transform.into : null; for (const k in G.UNITS) { const q = G.UNITS[k]; if (q.cls === 'shapeshifter' && q.transform && q.transform.into === id) return k; } return null; };
-{ const SHAPES = new WeakMap(), pair = (card) => { if (!card || card.kind === 'spell' || !card.id) return null; const d = G.UNITS[card.id]; if (!d || d.cls !== 'shapeshifter') return null; const u = card.live, now = u && u.def ? u.def.id : card.id; if (now !== card.id && G.UNITS[now]) return [now, card.id]; const m = G.shapeMate(card.id); return m ? [card.id, m] : null; };
+// Riders too: in the saddle and on foot (user, 29 Dec: "Riders should have their stats work just like shapeshifters, so they have the plus in the bottom left of their description, and you can see their individual stats upon them getting off their ride")
+{ const foot = (d) => !!d && (!!d.fromMount || /dismount/.test(d.passive || '')); G.twoForms = (d) => !!d && (d.cls === 'shapeshifter' || foot(d) || !!(d.transform && foot(G.UNITS[d.transform.into]))); }
+G.shapeMate = (id) => { const d = G.UNITS[id]; if (!G.twoForms(d)) return null; if (d.transform) return G.UNITS[d.transform.into] ? d.transform.into : null; for (const k in G.UNITS) { const q = G.UNITS[k]; if (q.transform && q.transform.into === id && G.twoForms(q)) return k; } return null; };
+{ const SHAPES = new WeakMap(), pair = (card) => { if (!card || card.kind === 'spell' || !card.id) return null; const d = G.UNITS[card.id]; if (!G.twoForms(d)) return null; const u = card.live, now = u && u.def ? u.def.id : card.id; if (now !== card.id && G.UNITS[now]) return [now, card.id]; const m = G.shapeMate(card.id); return m ? [card.id, m] : null; };
   G.shapes = pair; G.shapeCard = (card, other) => { const p = pair(card); if (!p || (!other && p[0] === card.id)) return card; const id = p[other ? 1 : 0], u = card.live, t = !other && u && u.asT ? u.asT : card.tier || 1; let M = SHAPES.get(card); if (!M) SHAPES.set(card, (M = new Map())); const key = id + (other ? '+' : '-') + t; let q = M.get(key);
     if (!q) M.set(key, (q = Object.assign({}, card, { id, tier: t, noEv: true, live: other ? null : u, liveB: other ? null : card.liveB }))); return q; };
   // the button itself: a small round plus, its middle at (x, y)
@@ -122,7 +124,8 @@ G.unitInfo = (c, card, w, o = {}) => {
   const name = !spell && G.unitName ? G.unitName(def, tier) : def.name;
   // header: name + tier pips
   add(S(18), (x, yy) => {
-    G.txt(c, name, x, yy + S(8), '#fff', S(14), 'left', true, true);
+    const NW = w - (def.rarity === 'mythic' || tier >= 3 ? 20 : 42); let NZ = S(14); for (c.font = `700 ${NZ}px ${G.FONT_H}`; NZ > S(8) && c.measureText(name).width > NW; c.font = `700 ${NZ}px ${G.FONT_H}`) NZ -= 0.5; /* (a long name keeps clear of the pips) */
+    G.txt(c, name, x, yy + S(8), '#fff', NZ, 'left', true, true);
     if (def.rarity === 'mythic' || tier >= 3) G.tierStar(c, x + w - 8, yy + S(8), 6, def.rarity); else for (let i = 0; i < 3; i++) { const px = x + w - 30 + i * 11, py = yy + S(8); c.fillStyle = '#140c10'; c.beginPath(); c.moveTo(px, py - 5); c.lineTo(px + 5, py); c.lineTo(px, py + 5); c.lineTo(px - 5, py); c.fill(); c.fillStyle = i < tier ? '#ffd23a' : '#3a3046'; c.beginPath(); c.moveTo(px, py - 3.5); c.lineTo(px + 3.5, py); c.lineTo(px, py + 3.5); c.lineTo(px - 3.5, py); c.fill(); }
   });
   // chips: rarity, species, class, team size, enemy
@@ -176,7 +179,7 @@ G.unitInfo = (c, card, w, o = {}) => {
       if (Math.abs(lv.aspd - 1) > 0.02) parts.push([`Attack speed ${pc(lv.aspd)}`, lv.aspd > 1 ? '#7dff8a' : '#ff7a6a']); if (Math.abs(lv.spd - 1) > 0.02) parts.push([`Move ${pc(lv.spd)}`, lv.spd > 1 ? '#7dff8a' : '#ff7a6a']);
       let cx = x + 2; for (const [t2, col2] of parts) { G.txt(c, t2, cx, yy + S(7), col2, S(9), 'left', true); c.font = `700 ${S(9)}px ${G.FONT}`; cx += c.measureText(t2).width + S(10); } });
     { const ex = lv && G.liveExtras ? G.liveExtras(lu, card.liveB) : []; if (ex.length) { const eL = wrapLines(c, ex.join('  ·  '), w - 4, UZ); add(eL.length * UB + S(3), (x, yy) => eL.forEach((l, i) => G.txt(c, l, x + 2, yy + UB * 0.55 + i * UB, '#7dff8a', UZ, 'left', true))); } } // (what the team's bonuses and your relics give it besides)
-    const tags = [def.hybrid ? 'Melee + Ranged' : def.ranged ? 'Ranged' : 'Melee', def.fly && 'Flies', def.rogue && 'Stealth', def.heavy && 'Heavy', (def.dmgType || def.element) && (def.dmgType || def.element)[0].toUpperCase() + (def.dmgType || def.element).slice(1), def.lifesteal && 'Lifesteal', def.regen && 'Regenerates', def.revive && 'Revives', (def.transform || def.id === 'facetaker') && 'Shapeshifts', def.infect && 'Infects', def.druid && 'Druid'].filter(Boolean);
+    const tags = [def.hybrid ? 'Melee + Ranged' : def.ranged ? 'Ranged' : 'Melee', def.fly && 'Flies', def.rogue && 'Stealth', def.heavy && 'Heavy', (def.dmgType || def.element) && (def.dmgType || def.element)[0].toUpperCase() + (def.dmgType || def.element).slice(1), def.lifesteal && 'Lifesteal', def.regen && 'Regenerates', def.revive && 'Revives', def.transform && G.twoForms(def) && def.cls !== 'shapeshifter' ? 'Rider' : (def.transform || def.id === 'facetaker') && 'Shapeshifts', def.infect && 'Infects', def.druid && 'Druid'].filter(Boolean);
     add(S(16), (x, yy) => G.txt(c, tags.join('  ·  '), x + 2, yy + S(8), '#a8b8d8', S(9.5), 'left', false));
     // special rules a card has beyond its ability (infection, on-hit effects, death bursts): spelled out so the card says it all
     for (const rl of G.unitRules ? G.unitRules(def, tier) : []) { const rL = wrapLines(c, rl, w - 4, UZ);
@@ -818,7 +821,7 @@ G.TitleScene = () => {
         G.prose(c, `Your current run${info ? ` (at ${info.where}, ${info.units} unit${info.units === 1 ? '' : 's'}, $${info.money})` : ''} will be deleted. This can't be undone.`, PX + 18, PY + 45, PW - 36, { col: '#f0e4c8', h: 54 });
         G.button(c, 'Keep my run', PX + 18, PY + PH - 50, 147, 38, '#3d6bff', () => { confirmNew = false; }, { size: 15 });
         G.button(c, 'Start new', PX + PW - 165, PY + PH - 50, 147, 38, '#c0402a', startNew, { size: 15 });
-        G.txt(c, 'v0.9.215', G.W / 2, G.H - 12, '#a098b0', 10, 'center'); return;
+        G.txt(c, 'v0.9.216', G.W / 2, G.H - 12, '#a098b0', 10, 'center'); return;
       }
       if (has) { // a run in progress: Continue is the big button; New Run sits apart below it, smaller, and asks first
         G.button(c, 'Continue', G.W / 2 - 90, 182 + oy, 180, 36, '#3d6bff', () => G.continueRun(), { size: 15 }); // (js/resume.js)
@@ -831,7 +834,7 @@ G.TitleScene = () => {
       // the three saves, bottom right: small tabs like those of the records page; over them what the chosen one holds
       { const w = 62, h = 22, y = G.H - h - 9; let x = G.W - 8 - RN.slots * (w + 4) + 4; const I = RN.saveInfo(), note = I ? (I.over ? `Fallen at ${I.where}` : `${I.where} · ${I.units} unit${I.units === 1 ? '' : 's'} · $${I.money}`) : 'Empty'; G.txt(c, note, G.W - 9, y - 9, I ? '#e8dcc0' : '#a89cb4', G.bodyPx('note', 10), 'right');
         for (let k = 1; k <= RN.slots; k++, x += w + 4) { const on = k === RN.slot; G.button(c, `Save ${k}`, x, y, w, h, on ? '#b08a2a' : '#4a3e58', () => { if (!on) RN.useSlot(k); }, { size: 11 }); if (!on && RN.hasSave(k)) { c.fillStyle = '#140c10'; c.fillRect(x + w - 8, y - 2, 6, 6); c.fillStyle = '#ffd23a'; c.fillRect(x + w - 7, y - 1, 4, 4); } } } // (a gold stud: a run waits in there)
-      G.txt(c, 'v0.9.215', G.W / 2, G.H - 12, '#a098b0', 10, 'center'); if (G.Menu.slow) G.hit(G.W / 2 - 34, G.H - 22, 68, 22, { click: () => G.Menu.slow() }); // (js/slowlog.js)
+      G.txt(c, 'v0.9.216', G.W / 2, G.H - 12, '#a098b0', 10, 'center'); if (G.Menu.slow) G.hit(G.W / 2 - 34, G.H - 22, 68, 22, { click: () => G.Menu.slow() }); // (js/slowlog.js)
     },
   };
 };
