@@ -15,7 +15,7 @@
   // as a beast would be at that respective level" (user, 25 Dec)
   T.ROAD = [[['common', 1, 45], ['uncommon', 1, 55]], [['common', 2, 20], ['uncommon', 2, 45], ['rare', 1, 35]], [['uncommon', 3, 30], ['rare', 2, 50], ['epic', 1, 20]]]; T.CAP = 0.9;
   T.might = (id, tier) => { const d = G.UNITS[id], q = G.tierStats(d, tier), n = q.count || 1; return n * Math.sqrt((q.hp / (1 - Math.min(0.85, Math.max(0, d.armor || 0) / 100)) * q.atk) / Math.max(0.4, d.aspd || 1)); };
-  T.ceiling = (st) => T.CAP * Math.min(...G.tameables().filter((d) => d.rarity === 'rare').map((d) => T.might(d.id, G.tameTier(st, d.id))));
+  T.ceiling = (st) => T.CAP * Math.min(...G.tameables().filter((d) => d.rarity === 'rare').map((d) => T.might(d.id, G.worldOf(st) + 1)));
   T.onRoad = (R) => { const st = RN.s.stage, L = T.ROAD[Math.min(2, G.worldOf(st))], top0 = T.ceiling(st), all = Object.values(G.UNITS).filter((d) => !d.hidden && !d.enemyOnly), fits = L.map(([r, t]) => all.filter((d) => d.rarity === r && T.might(d.id, t) <= top0)); let x = R() * L.reduce((a, l, i) => a + (fits[i].length ? l[2] : 0), 0), k = 0;
     for (let i = 0; i < L.length; i++) { if (!fits[i].length) continue; k = i; x -= L[i][2]; if (x <= 0) break; } return { id: fits[k][Math.floor(R() * fits[k].length)].id, kind: 'unit', tier: L[k][1] }; };
   // the one from the road joins you

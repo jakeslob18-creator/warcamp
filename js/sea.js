@@ -292,25 +292,26 @@
   G.Sea = Object.assign(G.Sea || {}, { soulSea: (...a) => soulSea(...a), soulCrossing: () => soulCrossing() }); // (js/terrain.js: the last world's ectoplasm ponds)
   // the ectoplasm's life over a stretch of its surface (k: pixel scale): slow, thick swells of paler slime, a glow welling
   // up from below, motes of light, and now and then a face rising out of it, mouth agape, that thins away into a wisp
-  function soulSea(ctx, time, x0, y0, x1, y1, seed, k = 1) {
-    if (x1 - x0 < 2 || y1 - y0 < 2) return; const w = x1 - x0, h = y1 - y0, area = w * h / (k * k);
+  // (past: how far whatever floats at height y still has to drift to the left, while a ship sails up to something: js/sirens.js)
+  function soulSea(ctx, time, x0, y0, x1, y1, seed, k = 1, past = null) {
+    if (x1 - x0 < 2 || y1 - y0 < 2) return; const w = x1 - x0, h = y1 - y0, area = w * h / (k * k), sail = (x, y, m) => { if (!past) return x; const W = w + m * 2; return x0 - m + (((x - x0 + m + past(y)) % W) + W) % W; };
     ctx.save(); ctx.beginPath(); ctx.rect(x0, y0, w, h); ctx.clip();
     const nS = Math.max(2, Math.round(area / 1800)); // swells: long, slow, translucent humps rolling across
-    for (let i = 0; i < nS; i++) { const hy = hash(seed + i * 17), sp = (3 + hash(seed + i * 5) * 4) * k, len = (40 + hash(seed + i * 3) * 70) * k, y = y0 + hy * h, x = x0 + (((hash(seed + i * 11) * (w + len) + time * sp) % (w + len)) + w + len) % (w + len) - len;
+    for (let i = 0; i < nS; i++) { const hy = hash(seed + i * 17), sp = (3 + hash(seed + i * 5) * 4) * k, len = (40 + hash(seed + i * 3) * 70) * k, y = y0 + hy * h, x = x0 + (((hash(seed + i * 11) * (w + len) + time * sp + (past ? past(y) : 0)) % (w + len)) + w + len) % (w + len) - len;
       const th = (1.5 + hash(seed + i * 7) * 2.5) * k, a = 0.11 + 0.06 * Math.sin(time * 0.6 + i);
       ctx.fillStyle = `rgba(120,255,200,${a})`; ctx.beginPath(); ctx.ellipse(x + len / 2, y, len / 2, th, 0, 0, 7); ctx.fill();
       ctx.fillStyle = `rgba(220,255,240,${a * 1.2})`; ctx.fillRect(Math.round(x + len * 0.3), Math.round(y - th * 0.6), Math.round(len * 0.35), Math.max(1, Math.round(k))); }
     const nG = Math.max(2, Math.round(area / 3000)); // a glow welling up from below, pulsing
-    for (let i = 0; i < nG; i++) { const gx = x0 + hash(seed + i * 23 + 1) * w, gy = y0 + hash(seed + i * 29 + 2) * h, r = (16 + hash(seed + i * 31) * 24) * k, a = 0.14 + 0.1 * (0.5 + 0.5 * Math.sin(time * 0.8 + i * 2.1));
+    for (let i = 0; i < nG; i++) { const gy = y0 + hash(seed + i * 29 + 2) * h, r = (16 + hash(seed + i * 31) * 24) * k, gx = sail(x0 + hash(seed + i * 23 + 1) * w, gy, r), a = 0.14 + 0.1 * (0.5 + 0.5 * Math.sin(time * 0.8 + i * 2.1));
       const gr = ctx.createRadialGradient(gx, gy, 0, gx, gy, r); gr.addColorStop(0, `rgba(110,255,190,${a})`); gr.addColorStop(1, 'rgba(110,255,190,0)'); ctx.fillStyle = gr; ctx.fillRect(gx - r, gy - r, r * 2, r * 2); }
     const nM = Math.max(3, Math.round(area / 700)); // motes of light drifting up off the surface
     for (let i = 0; i < nM; i++) { const P = 2.5 + hash(seed + i * 41) * 3, ph = (time / P + hash(seed + i * 43)) % 1, cyc = Math.floor(time / P + hash(seed + i * 43));
-      const mx = x0 + hash(cyc * 13 + i * 7 + seed) * w + Math.sin(time * 1.3 + i) * 2 * k, my = y0 + hash(cyc * 19 + i * 3 + seed) * h - ph * 10 * k;
+      const my = y0 + hash(cyc * 19 + i * 3 + seed) * h - ph * 10 * k, mx = sail(x0 + hash(cyc * 13 + i * 7 + seed) * w, my, 4 * k) + Math.sin(time * 1.3 + i) * 2 * k;
       ctx.globalAlpha = Math.sin(ph * PI) * 0.85; ctx.fillStyle = i % 3 ? '#9affd0' : '#e8fff4'; ctx.fillRect(Math.round(mx), Math.round(my), Math.max(1, Math.round(k)), Math.max(1, Math.round(k))); }
     ctx.globalAlpha = 1;
     const nF = Math.max(1, Math.round(area / 9000)); // faces rising out of it
     for (let i = 0; i < nF; i++) { const P = 4.5 + hash(seed + i * 53) * 3.5, t = time / P + hash(seed + i * 59), ph = t % 1, cyc = Math.floor(t);
-      const fx = x0 + (0.08 + hash(cyc * 37 + i * 11 + seed) * 0.84) * w, fy = y0 + (0.15 + hash(cyc * 41 + i * 13 + seed) * 0.8) * h, rise = ph * 12 * k, a = Math.sin(Math.min(1, ph * 1.4) * PI) * 0.55;
+      const fy = y0 + (0.15 + hash(cyc * 41 + i * 13 + seed) * 0.8) * h, fx = sail(x0 + (0.08 + hash(cyc * 37 + i * 11 + seed) * 0.84) * w, fy, 8 * k), rise = ph * 12 * k, a = Math.sin(Math.min(1, ph * 1.4) * PI) * 0.55;
       if (a <= 0.02) continue; const fw = 3.2 * k, fh = 4.2 * k, y = fy - rise, sw = Math.sin(time * 2 + i) * k * (0.5 + ph);
       ctx.fillStyle = `rgba(170,255,215,${a * 0.35})`; ctx.beginPath(); ctx.ellipse(fx + sw * 0.5, y + fh * 1.3, fw * 0.7, fh * 1.1, 0, 0, 7); ctx.fill(); // the wisp trailing below it
       ctx.fillStyle = `rgba(200,255,228,${a})`; ctx.beginPath(); ctx.ellipse(fx + sw, y, fw, fh, 0, 0, 7); ctx.fill();

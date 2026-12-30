@@ -1711,6 +1711,14 @@ A place just taken is greyed out under its flag on the map, a beaten boss too. G
 - Damage numbers are always bold, at every zoom and however many digits they have. Only critical hits and backstabs are yellow. The word BACKSTAB! stands above its number now instead of on it, and numbers are drawn over words.
 - Species bonuses evened out again: Undead rise with 25 / 28 / 30 % of their health and hit 4 / 7 % harder on their second and third level (30 / 34 %, 5 / 10 % before). Angels heal 1.4 / 1.8 / 2.4 % a second, with +7 / +16 % health and +5 / +11 % attack on the second and third level. Humans +5 / 8 / 12 armor and 1 % healing on the third. Beasts +10 / +17 % attack on the second and third.
 
+## v0.9.228
+- Dens of rare beasts from 1-3 on: the beast is a tier up (Tier 2 in 1-3, Tier 3 from 2-1 on, and that is how you tame it) and leads a small pack: 3 to 6 enemies instead of 6 to 8, as hard as before.
+- The sirens: your ship sails up to their rocks out of the fog instead of lying beside them from the start. A tap hurries her along.
+- Pit Champion: his stance, his walk and all his blows redone from behind, and tidied up from the front and the side.
+- Clay Golem: seen from the side he shows one eye, like the other golems.
+- The Bone Tide, a boss of 3-1: zombies and skeleton archers of Tier 3, since the Undead rise with a little less health now.
+- Bowmen (Elf Scouts, Elf Rangers, Militia Archers, the riders with bows, the archers on the War Elephant) carry the bow lower and at an angle, so you see their faces.
+
 ## Next up / ideas
 - More spells and relics, and more map events
 - Real boss fights for each stage and the demon lord
