@@ -1744,6 +1744,10 @@ A place just taken is greyed out under its flag on the map, a beaten boss too. G
 ## v0.9.234
 - The enemy's camps: clean tents. The dots beside the orc and dragon tents and the skull hung half across them are gone; two great tusks frame the door instead. The other peoples' tents lost their loose dots and the faces on top as well.
 
+## v0.9.235
+- The Orc's Dice: his tent goes on to the top of the picture; no more pole and straps with everything hanging from them.
+- Gorzug's tusks stand in his lower lip and go down with his jaw when he opens his mouth.
+
 ## Next up / ideas
 - More spells and relics, and more map events
 - Real boss fights for each stage and the demon lord
