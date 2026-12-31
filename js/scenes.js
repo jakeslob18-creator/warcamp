@@ -822,7 +822,10 @@ G.ShopArt = (() => {
   // the lantern under the roof's front corner, beside the first card: an onion of bent iron bars round the glass, its flame flickering
   // (returns where its light is, for glows())
   function lantern(c, t, L, P) {
-    const k = Math.sin(t * 17) > 0 ? 1 : 0, room = Math.min(L.col(0), L.x1) - (L.RX + 3), x = Math.round(L.RX + 3 + Math.max(7, Math.min(room / 2, 15)) + Math.sin(t * 1.7) * 0.8), y = L.AWB + 4;
+    const k = Math.sin(t * 17) > 0 ? 1 : 0, room = Math.min(L.col(0), L.x1) - (L.RX + 3), x = Math.round(L.RX + 3 + Math.max(7, Math.min(room / 2, 15)) + Math.sin(t * 1.7) * 0.8), y = L.AWB + 9;
+    { // the rope it hangs by, down from under the roof's cloth and knotted into its ring (user, 31 Dec: "Ensure there is a rope connecting to the lantern on the left side of sniks shop so it isnt floating")
+      const xa = Math.round(L.RX + 3 + Math.max(7, Math.min(room / 2, 15))), ya = L.AWB - 14, n = y + 1 - ya, at = (i) => Math.round(xa + (x - xa) * i / n); for (let i = 0; i < n; i++) R(c, at(i) - 1, ya + i, 4, 1, LINE); for (let i = 0; i < n; i++) { const a = (i % 4) < 2; R(c, at(i), ya + i, 1, 1, a ? '#f4e2b0' : '#c8a470'); R(c, at(i) + 1, ya + i, 1, 1, a ? '#b8945e' : '#8a683c'); }
+      R(c, x - 2, y - 2, 6, 4, LINE); R(c, x - 1, y - 2, 4, 3, '#b8986a'); R(c, x - 1, y - 2, 3, 1, '#e6d4a4'); R(c, x + 2, y - 1, 1, 2, '#7a5c36'); }
     put(c, kept(['lamp', P === PAL.e, k].join(), () => { const { Pix, dith } = G.Pix, A = rampsOf(P), IR = A.iron, p = new Pix(21, 34), cx = 10;
       p.rect(cx, 0, 1, 4, IR[1]); p.rect(cx - 1, 3, 3, 1, IR[2]); p.set(cx - 1, 4, IR[2]); p.set(cx + 1, 4, IR[1]);
       p.vol([[cx - 2, 5], [cx + 3, 5], [cx + 7, 9], [cx + 8, 11], [cx - 7, 11], [cx - 6, 9]], IR, 'h'); p.rect(cx - 7, 10, 15, 1, IR[3]); p.rect(cx - 7, 11, 15, 1, IR[0]);

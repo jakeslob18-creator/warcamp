@@ -1782,6 +1782,14 @@ A place just taken is greyed out under its flag on the map, a beaten boss too. G
 ## v0.9.243
 - The white dots that drifted over the tier 3 Elven Outrider and its horse are gone.
 
+## v0.9.244
+- Ember Feather: whoever it brings back now falls, lies there for a moment and gets up again in a swirl of embers, like every other unit that rises, instead of just standing there again. Living fire, water and wind sink away and come back the same way. While it gets up, only a quarter of any harm reaches it.
+- Fortress icon on the map: even on both sides, the gate in the middle, and its flag flies whole on a pole over the middle tower.
+- Ogre Brute balance: Tier 1 is stronger (it lost most of its fights: +6% health and attack, a harder and slightly wider smash), Tier 2 a little weaker (it won too many: -5%, a slightly narrower smash). Tier 3 stays as it was.
+- The Ogre no longer has two black dots on his forehead over his brow.
+- Treasure troves: the round shield by the wall no longer has a dark line across it.
+- Snik's shop: the lantern on the left hangs from a rope tied under the roof.
+
 ## Next up / ideas
 - More spells and relics, and more map events
 - Real boss fights for each stage and the demon lord

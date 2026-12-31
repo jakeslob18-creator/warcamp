@@ -176,7 +176,7 @@
       else { const L = Math.round(rr(5, 9)); px(x, y, L, 1, bone); px(x - 1, y - 1, 2, 1, bone); px(x - 1, y + 1, 2, 1, bone); px(x + L - 1, y - 1, 2, 1, bone); px(x + L - 1, y + 1, 2, 1, bone); px(x, y + 1, L, 1, bd); } }
     if (trove && has('weapons')) { // an old sword stood in the floor, a round shield leant against the wall
       const sx = cx - Math.min(w / 2 - 14, 112) + 4, sy = Math.min(h - 8, oy + 96); px(sx, sy - 12, 1, 12, '#c8ccd4'); px(sx + 1, sy - 12, 1, 12, '#7a7e88'); px(sx - 2, sy - 13, 6, 1, '#8a6a3a'); px(sx, sy - 16, 2, 3, '#5a3a20'); px(sx, sy - 17, 2, 1, '#c8a040'); px(sx - 1, sy, 4, 1, 'rgba(0,0,0,0.4)');
-      const hx = cx + Math.min(w / 2 - 14, 112) - 4, hy = hzAt(hx) + 4; g.fillStyle = '#5a3a20'; g.beginPath(); g.arc(hx, hy, 6, 0, 7); g.fill(); g.strokeStyle = '#8a8e98'; g.lineWidth = 1; g.stroke(); px(hx - 1, hy - 1, 2, 2, '#c8ccd4'); px(hx - 6, hy - 1, 12, 1, '#3a2614'); }
+      const hx = cx + Math.min(w / 2 - 14, 112) - 4, hy = hzAt(hx) + 4; g.fillStyle = '#5a3a20'; g.beginPath(); g.arc(hx, hy, 6, 0, 7); g.fill(); g.strokeStyle = '#8a8e98'; g.lineWidth = 1; g.stroke(); px(hx - 1, hy - 1, 2, 2, '#c8ccd4'); } // (no board's seam across it: user, 31 Dec)
     return { cv, oy: oy * 2, torches: trove ? [[cx - pil, oy + 30], [cx + pil, oy + 30]].map(([x, y]) => [x * 2, y * 2]) : [], shaft: trove ? null : [cx * 2, (oy + 78) * 2],
       sparks: has('embers') || has('lava'), light: LC };
   };

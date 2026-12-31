@@ -33,7 +33,7 @@
   // ---------- in battle ----------
   // the other battle relics are here too: G.SR.start when the horn sounds
   G.PACT = { share: 0.5, most: 0.6, boss: 0.15 }; // the Infernal Contract: how much of the fallen Demon's full health its killer loses; at most this much of its own (a boss: far less)
-  const KILLS = 10;
+  const KILLS = 10, RISE = 0.9; // (RISE: how long the Ember Feather's one takes to get up)
   G.SR = {
     unit(u, R) { // (your units only)
       const r = u.def.race, has = (k) => R.has(k) && S[k].race === r; u.sr = null;
@@ -46,7 +46,7 @@
       if (has('contract')) { u.atk *= 1.2; u.sr = 'pact'; } // (user, 26 Dec: "Infernal contract is the same as the trait buff, so give it uniqueness but keep the 20% dmg": no more fires, those are the Demons' own bonus; now somebody pays for every Demon that falls)
       if (R.has('chalice')) u.ls += 0.07;
     },
-    start(api, R) { const B = api.B;
+    start(api, R) { const B = api.B; B._ember = R.has('feather') ? 1 : 0; // (what it may lift is got ready ahead: js/rising.js)
       if (R.has('evercog')) { let at = B.time + N.cogEvery; (B.tickers || (B.tickers = [])).push(() => { if (B.over) return false; if (B.time < at) return true; at += N.cogEvery; for (const u of B.units) if (u.alive && u.sr === 'cog' && u.team === 0) { const n = u._cog || 0; if (n >= N.cogs) continue; u._cog = n + 1; u.aspdMul *= (1 + N.cog * (n + 1)) / (1 + N.cog * n); if (n + 1 === N.cogs) api.FX.text(u.x, u.y - u.alt - u.z - u.spr.h - 8, 'FULLY WOUND', '#ffd86a', 0.9); } return true; }); }
       if (R.has('thunderstone')) { // every 6 s a little storm gathers over one of the enemy, only just before its bolt falls, and is gone again (its look: G.SpellFx.stormlet, js/spells_storm.js).
         // The bolt is as real as the spell's: who stands close gets a share of it (G.THUNDER.near), dry ground catches fire, and a black mark stays where it struck
@@ -68,7 +68,10 @@
     more(u, t) { return u.sr === 'nail' && t._nails ? 1 + N.nail * t._nails : 1; }, // (how much more t takes from u: js/battle.js damage)
     // a deadly blow: true when the unit holds on (the Bloodied Tusk)
     deny(api, t, R) { const B = api.B, now = B.time;
-      if (R.has('feather') && !B._feather && !t.summoned) { B._feather = true; t.hp = t.maxhp * 0.5; t.stun = 0; t.burn = 0; t.flash = 0.2; api.FX.ring(t.x, t.y, 30, '#ffb040'); api.FX.sparkle(t.x, t.y - t.spr.h * 0.5, '#ffd060', 14); api.FX.text(t.x, t.y - t.alt - t.spr.h - 14, 'REBORN', '#ffd060', 1.4); api.S.play('heal'); return true; }
+      if (R.has('feather') && !B._feather && !t.summoned) { // the Ember Feather. (user, 31 Dec: "Make the ember feather animation work similarly to normal revives, where they stand up instead of just spawn up": it falls and gets up again in fire, js/rising.js; while it does, only a quarter of any harm gets through to it)
+        B._feather = true; B._ember = 0; t.status = {}; t.burn = 0; t.burnDps = 0; t.hp = t.maxhp * 0.5; t.stun = RISE; t._ember = now + RISE; // (js/battle.js damage)
+        api.FX.ring(t.x, t.y, 22, '#ff8a2a'); api.FX.text(t.x, t.y - t.alt - t.spr.h - 14, 'REBORN', '#ffd060', 1.4); api.S.play('sizzle', { vol: 0.6 }); if (G.Rising) G.Rising.trait(B, t, 'ember');
+        later(api, RISE, () => { if (!t.alive) return; api.FX.ring(t.x, t.y, 32, '#ffb040'); api.FX.sparkle(t.x, t.y - (t.alt || 0) - t.spr.h * 0.5, '#ffd060', 12); api.S.play('heal'); }); return true; }
       if (t.sr !== 'tusk') return false;
       if (!t._tusk) { t._tusk = now + 1.2; t.hp = 1; api.FX.text(t.x, t.y - t.alt - t.spr.h - 14, 'NOT YET!', '#ff5a3a', 1.3); api.FX.ring(t.x, t.y, 20, '#ff5a3a'); api.S.play('roar', { vol: 0.5 }); return true; }
       if (t._tusk > now) { t.hp = 1; return true; } return false; },

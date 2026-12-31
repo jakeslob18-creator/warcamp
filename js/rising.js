@@ -24,6 +24,7 @@ G.Rising = (() => {
     candle: mk({ L: ['#fff0ff', '#d8a8ff', '#9a56f0', '#5a2aa8', '#26104a'], mote: ['#fff0ff', '#d8a8ff', '#9a56f0'], smoke: ['#1a1424', '#2a2038'] }),
     plague: mk({ L: ['#f6ffb8', '#d0ec60', '#98bc2c', '#5c7c1c', '#2c3c10'], mote: ['#d0ec60', '#98bc2c', '#5c7c1c'], flies: ['#12120a', '#1e1c10'] }),
     dawn: mk({ L: ['#ffffff', '#fff2b8', '#ffd060', '#d8903a', '#8a4c1c'], mote: ['#ffffff', '#fff2b8', '#ffd060'] }),
+    ember: mk({ L: ['#fffbe0', '#ffe08a', '#ffae3c', '#d8581c', '#6a1c12'], mote: ['#fffbe0', '#ffe08a', '#ffae3c', '#ff7a2a'], fire: ['#ffe08a', '#ffae3c', '#ff7a2a', '#d8481c'] }), // (the Ember Feather: js/relics.js)
     soul: mk({ L: ['#ffffff', '#c8f0ff', '#8ab8ff', '#a06aff', '#4a2a8a'], mote: ['#ffffff', '#c8f0ff', '#c47aff'] }),
   };
   const part = (B, o) => { if (B.parts.length < 1300) B.parts.push(Object.assign({ k: 'p', vx: 0, vy: 0, vz: 0, s: 1, g: 0, fade: 1, life: 0.5 }, o)); };
@@ -54,9 +55,9 @@ G.Rising = (() => {
   const BUDGET = 7; let spent = 0, tick = -1; const busy = (B) => { if (tick !== B.time) { tick = B.time; spent = 0; } return spent > BUDGET; }, timed = (fn) => { const t0 = performance.now(); try { return fn(); } finally { spent += performance.now() - t0; } };
   const queue = (B, fn) => { if (!busy(B)) timed(() => fn(0)); else (B._rzQ || (B._rzQ = [])).push([fn, B.time]); };
   const seenKit = new Set(); if (G.Mem && G.Mem.add) G.Mem.add(() => seenKit.clear());
-  function ahead(B) { for (const u of B.units) { if (!u.alive || !u.undeadRise || u.risen || !u._e8s || u.def.id === 'lich') continue; const src = u.spr.walk[0]._src, key = src && src.key + src.tier + (u._e8n || 'e'); if (!key || seenKit.has(key)) continue; const bd = kindOf(u.def) === 'parts' ? 'biped' : G.bodyOf(u.def, u.spr); if (bd !== 'biped') { seenKit.add(key); continue; }
+  function ahead(B) { for (const u of B.units) { if (!u.alive || !((u.undeadRise && !u.risen) || (B._ember && u.team === 0 && !u.summoned && u.hp < u.maxhp * 0.6)) || !u._e8s || u.def.id === 'lich') continue; const src = u.spr.walk[0]._src, key = src && src.key + src.tier + (u._e8n || 'e'); if (!key || seenKit.has(key)) continue; const bd = kindOf(u.def) === 'parts' ? 'biped' : G.bodyOf(u.def, u.spr); if (bd !== 'biped') { seenKit.add(key); continue; }
       const E = G.Eight, L = E && E.lives(src.key), n = u._e8n || 'e'; if (G.Easel && G.Easel.on && E && E.has(src.key) && !(n === 'e' && !(L && L.side)) && !((u.spr.fly && ((u.alt || 0) > 6 || u.aloft)) || u.unarmed || u.oneLeft)) { const p = L ? { idle: 1, ii: 0, in: L.idle, unarmed: false } : { idle: 1, unarmed: false }; if (!E.ready(src.key, src.tier, n, p)) continue; if (G.Easel.rise(gid(src, n), src.key, src.tier, n, p)) { seenKit.add(key); return; } }
-      seenKit.add(key); try { const f = plain(u, { f: null }); if (f) G.Ragdoll.rig(f, 'biped'); } catch (e) { oops('ahead', e); } return; } } // (the Undead's trait: they will fall. One kind, one way, now and then)
+      seenKit.add(key); try { const f = plain(u, { f: null }); if (f) G.Ragdoll.rig(f, 'biped'); } catch (e) { oops('ahead', e); } return; } } // (the Undead's trait: they will fall; the Ember Feather: one that is hurt may. One kind, one way, now and then)
   const copy = (c, v) => { const [d, g] = G.Art.canvas(v && v.own ? v.w : c.width, v && v.own ? v.h : c.height); g.drawImage(c, 0, 0); return d; };
   // standing, but bowed: bent forward by k (0..1), its head still hanging. Whole rows only (js/fx.js G.pixPose)
   function bowed(f, src, k) { const v = G.pixPose(src, Math.round(f.ax), Math.round(f.ay), 0.2 * k, 1 + 0.05 * k, 1 - 0.13 * k, 0); return { c: v.c === src ? copy(src) : copy(v.c, v), ox: -v.ax, oy: -v.ay }; }
@@ -130,11 +131,14 @@ G.Rising = (() => {
 
   // the Undead's trait: down it goes, and up again, all while it is stunned
   const looked = (B) => !api.off && !!B.iconHits; // (a fight that is only reckoned, never drawn: nothing to do. js/fx.js drawBattle)
-  function trait(B, u) { if (!looked(B) || u.drawHook) return; if (u.def.id === 'lich') return lich(B, u, u.stun); { let n = 0; for (let i = B.parts.length - 1; i >= 0 && n < 14; i--, n++) if (B.parts[i].c === '#3a3434') { B.parts.splice(i, 1); break; } } /* (its puff of smoke would hide it) */ const T = clamp(u.stun || 0.8, 0.5, 1.2); queue(B, (late) => { if (u.alive && !u.drawHook && late < T * 0.45) trait1(B, u, T, late); }); }
-  function trait1(B, u, T, late) { try {
-      const e0 = seen(B, u, B.time), f = { f: plain(u, e0), sx: e0.sx }, kd = kindOf(u.def), up = Math.max(0, Math.round((u.alt || 0) + (u.z || 0))), K = { B, u, x: u.x, y: u.y, cause: 'grave', T, trait: 1, big: u.big || u.rad > 17, fc: f.sx, zomb: u.zombie ? 0.45 : 0, up };
+  // (cause: whose light it is; the Ember Feather gets its one up the same way, in fire)
+  function trait(B, u, cause) { if (!looked(B) || u.drawHook) return; if (u.def.id === 'lich') return lich(B, u, u.stun); { let n = 0; for (let i = B.parts.length - 1; i >= 0 && n < 14; i--, n++) if (B.parts[i].c === '#3a3434') { B.parts.splice(i, 1); break; } } /* (its puff of smoke would hide it) */ const T = clamp(u.stun || 0.8, 0.5, 1.2); queue(B, (late) => { if (u.alive && !u.drawHook && late < T * 0.45) trait1(B, u, T, late, cause || 'grave'); }); }
+  function trait1(B, u, T, late, cause) { try {
+      const e0 = seen(B, u, B.time), f = { f: plain(u, e0), sx: e0.sx }, kd = kindOf(u.def), up = Math.max(0, Math.round((u.alt || 0) + (u.z || 0))), K = { B, u, x: u.x, y: u.y, cause, T, trait: 1, big: u.big || u.rad > 17, fc: f.sx, zomb: u.zombie ? 0.45 : 0, up };
       if (kd === 'parts') { const d = deathOf(B, u, G.Deaths.spec(u.def), G.Deaths.grown(u, f.f), f.sx, up > 3 ? up : 0); if (!d) return; K.k = 'bones'; K.d = d; K.t0 = T * 0.4; K.a = T * 0.5; K.b = T * 0.94; K.fast = 1.7 * clamp(Math.sqrt((d.H + up) / 48), 1, 2.1); d.lift = d.up; if (G.Sfx) G.Sfx.play('clank', { vol: 0.2, pitch: 9 }); }
       else if (kd === 'smoke') { const d = deathOf(B, u, G.Deaths.spec(u.def), f.f, f.sx, up); if (!d) return; d.P.length = 0; K.k = 'back'; K.d = d; K.tm = d.T * 0.62 + 0.5; K.fall = T * 0.36; K.t0 = T * 0.36; K.a = T * 0.44; K.b = T * 0.95; }
+      else if (!G.Ragdoll.ok(G.bodyOf(u.def, u.spr))) { // (no joints: living fire and water, a many-mouthed heap: gone the way it goes, or to embers, and back out of them)
+        const own = kd === 'flame' || kd === 'pool' || kd === 'wind' ? G.Deaths.spec(u.def) : { k: 'ash', hot: 0.35, palOf: palOf(CAUSE[cause].C) }, d = deathOf(B, u, own, f.f, f.sx, up); if (!d) return; d.P.length = 0; d.em = 0.12; d.skull = null; K.k = 'back'; K.d = d; K.tm = d.T * (own.k === 'ash' ? 0.8 : 0.7); K.fall = T * 0.4; K.t0 = T * 0.3; K.a = T * 0.46; K.b = T * 0.96; }
       else { const S = u.spr, body = G.bodyOf(u.def, S), mat = G.matOf(u.def); let P = f.f, bd = body; if (bd !== 'biped' || !G.Ragdoll.ok(bd)) P = (G.Ragdoll.pick && G.Ragdoll.pick(S, bd, u)) || S.walk[0]; if (!G.Ragdoll.ok(bd) || !room(B)) return; K.lvl = G.hurtLvl(u); const sx = P === f.f ? f.sx : u.face < 0 ? -1 : 1;
         K.k = 'rag'; K.R = G.Ragdoll.make({ f: P, src: K.lvl ? G.woundOf(P.c, mat, K.lvl, G.bloodOf(u.def)) : P.c, body: bd, mat, x: u.x, y: u.y, face: sx, alt: up > 6 ? up : 0, kd: R() < 0.5 ? 1 : -1, mvx: 0, wl: 4, wr: (B.T.W || 640) - 4, walls: null, big: K.big }); if (!K.R) return; laid(K, R() < (u.def.id === 'zombies' ? 0.35 : 0.6) ? 1 : -1); K.t0 = T * 0.27; K.a = T * 0.45; K.b = T * 0.96; }
       K.end = T; K.y = u.y; add(K); K.t = late; u._rz = K; u.drawHook = hook; } catch (e) { oops('trait ' + (u.def && u.def.id), e); u.drawHook = null; } }
@@ -177,6 +181,7 @@ G.Rising = (() => {
           else if (K.fall && K.t < K.fall) { K.d.t = K.tm * K.t / K.fall; K.d.pt = -1; } else back(K, clamp((K.t - K.a) / (K.b - K.a), 0, 1));
           if (K.t > K.t0) { if (R() < dt * 26) motes(B, x, K.y, w, 0, up ? Hh * 0.5 : 4, 1, C.mote, up ? 34 : 20);
             if (C.flies && R() < dt * 16) part(B, { x: x + rr(-w, w), y: K.y + 2, z: rr(2, Hh * 0.8), vx: rr(-26, 26), vz: rr(-6, 26), life: rr(0.25, 0.55), c: C.flies[R() * 2 | 0], sway: 6, ph: R() * 6 });
+            if (C.fire && R() < dt * 34 * cb) part(B, { x: x + rr(-w, w), y: K.y + rr(-2, 3), z: rr(0, up ? Hh * 0.35 : 3), vx: rr(-4, 4), vz: rr(22, 52), life: rr(0.25, 0.55), c: C.fire[R() * 4 | 0], s: R() < 0.45 ? 2 : 1, sway: 3, ph: R() * 6 }); // (small flames lick up round it)
             if (C.smoke && R() < dt * 11 * cb) part(B, { x: x + rr(-w, w) * 0.7, y: K.y - 1, z: rr(1, 6), vx: rr(-4, 4), vz: rr(12, 26), life: rr(0.4, 0.8), c: C.smoke[R() * 2 | 0], s: R() < 0.4 ? 2 : 1, sway: 4, ph: R() * 6 }); }
           if (up && !K.upD) { K.upD = 1; dust(B, x, K.y, w, K.big ? 10 : 4); } if (K.t > K.a + (K.b - K.a) * 0.45 && !K.kn) { K.kn = 1; dust(B, x, K.y, w, K.big ? 8 : 3); if (K.big) B.shake = Math.max(B.shake || 0, 2); }
           if (up && K.k === 'rag' && R() < dt * 30) part(B, { x: x + rr(-w, w), y: K.y + 1, z: rr(0.3, 0.8) * Hh * clamp((K.t - K.a) / (K.b - K.a), 0.2, 1), vx: rr(-6, 6), vz: 0, g: 160, life: 0.4, c: '#8a7458', fade: 1 }); // (earth falls off it)

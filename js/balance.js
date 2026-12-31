@@ -390,7 +390,7 @@
   { Object.assign(G.UNITS.phoenix, { hp: 145, atk: 10.5 }); /* (was 102 / 10: it burned out before its flames had told) */ const TM = { phoenix: [1.08, 1.95, 3.4], pit_fiend: [1.2, 2.15, 4.2], planetar: [1, 1.9, 2.45], spider_queen: [0.94, 1.64, 3.15], colossus: [1.02, 1.85, 3.35] }; for (const id in TM) if (G.UNITS[id]) G.UNITS[id].tierMul = TM[id]; }
   // ===== v0.9.81: duels of every unit against its whole rarity, with the trait each switches on by itself (traits/solo.js): two that won too many =====
   if (G.UNITS.wyrmsworn) Object.assign(G.UNITS.wyrmsworn, { hp: 52, atk: 7.6 }); // 100% (a pair of 60 / 8.3 against single bodies of about 100)
-  G.UNITS.ogre.tierMul = [0.71, 1.28, 2.14]; // (Giants' own +20% health: 77% at Tier 1)
+  G.UNITS.ogre.tierMul = [0.755, 1.215, 2.14]; // (Giants' own +20% health: 77% at Tier 1. v0.9.244, user: "look into ogre balance": was .71 / 1.28: Tier 1 won 36% of its duels and 33% in armies, Tier 2 62 / 67%; with its smash, js/units/giants.js, now 58 / 48 and 52 / 61, Tier 3 60 / 53)
   // ===== v0.9.82: whoever heals others with its ability is worth two and should lose a little more than it wins one against one (about 40 to 45% inside its rarity;
   // traits/healers.js; user, 23 Dec). What they heal is as it was, only their own health and attack came down; the Deva heals others more (30 -> 40%, T3 18 -> 30%) and itself less (half) =====
   { const TM = { deva: [0.85, 1.45, 2.55], goblin_shamans: [1, 1.34, 1.7], plague_bearer: [1, 1.66, 2.36], human_druid: [0.733, 1.2, 1.62], goblin_chieftain: [1.03, 1.43, 2.04], planetar: [1, 1.74, 2.36] }; for (const id in TM) if (G.UNITS[id]) G.UNITS[id].tierMul = TM[id]; }

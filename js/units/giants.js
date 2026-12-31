@@ -900,7 +900,7 @@
     });
   };
   AB.gi_ogre_smash = (api, u, t, tier) => {
-    if (!t) return; const r = tier >= 2 ? 34 : 27, dmg = u.atk * u.ap * (tier >= 2 ? 2 : 1.6);
+    if (!t) return; const r = tier >= 3 ? 34 : tier === 2 ? 31 : 28, dmg = u.atk * u.ap * (tier >= 2 ? 2 : 1.8);
     for (const v of near(api, u, t.x, t.y, r)) { api.damage(u, v, dmg, {}); stun(v, 0.6); if (tier >= 3) lift(t, v, 1); }
     if (tier >= 3) api.T.crater(t.x, t.y, 10); boom(api, t.x, t.y, r, '#c8a070'); api.S.play('thud');
   };

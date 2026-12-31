@@ -449,7 +449,7 @@ G.Battle = function (cfg) {
         if (!(t._immT > B.time)) { t._immT = B.time + 0.5; B.texts.push({ x: t.x, y: t.y - (t.alt || 0) - (t.z || 0) - t.spr.h * 0.5 - 6, s: 'IMMUNE', c: '#7a7484', sz: 1, t: 0.9, vy: -22 }); }
         return 0; } }
     if (type === 'lightning' && t.alt < 4 && t.z < 3 && !o.noFire) T.ignite(t.x, t.y, 4, 0.45); // a lightning strike sets the grass alight
-    if (t.dmgRed) eff *= 1 - t.dmgRed;
+    if (t.dmgRed) eff *= 1 - t.dmgRed; if (t._ember > B.time) eff *= 0.25; /* (the Ember Feather's one, still getting up: js/relics.js) */
     if (t.holdFast && t.hp < t.maxhp * 0.5) eff *= 1 - t.holdFast; // (the Tanks' third level)
     if (t.shroud) eff = shrouded(t, eff);
     if (eff <= 0) return 0;

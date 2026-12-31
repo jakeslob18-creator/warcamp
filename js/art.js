@@ -840,7 +840,8 @@ G.Art = (() => {
       case 'tent': { // ours: blue cloth hemmed in gold, like our flag (user, 27 Dec: "the tent should be blue"); its outline comes with every icon's
         const T = ['.......pp.......', '.......oo.......', '......LMDD......', '......LMDD......', '.....LLMDDg.....', '.....LMMDDg.....', '....LLMMDDDg....', '....LMMooDDg....', '...LLMMkkDDDg...', '...LLMokkoDDg...', '..LLMMokkoDDDg..', '..LLMokkkkoDDg..', '.oooookkkkooooo.'], C = { k: '#1c1622', L: '#7aa4ff', M: '#3f6ef0', D: '#2648b8', g: '#1a3088', o: '#f0cc70', p: '#b08850' };
         T.forEach((row, y) => { for (let x = 0; x < row.length; x++) if (C[row[x]]) P.r(x, y + 1, 1, 1, C[row[x]]); }); break; }
-      case 'castle': P.r(2, 6, 12, 9, '#8a8a92'); for (const x of [2, 6, 10]) P.r(x, 3, 3, 3, '#8a8a92'); P.r(7, 10, 3, 5, '#2a2020'); P.p([[12, 0], [15, 2], [12, 3]], '#e8384a'); break;
+      case 'castle': // (a fortress. User, 31 Dec: "make the fortress node icon symmetrical instead of the right side being a pixel off, and then make the top flag not cut off at the top": eleven wide, the gate and the flag's pole in its middle, a free row over the flag for its outline)
+        P.r(2, 8, 11, 7, '#8a8a92'); for (const x of [2, 6, 10]) P.r(x, 5, 3, 3, '#8a8a92'); P.r(6, 11, 3, 4, '#2a2020'); P.px(7, 10, '#2a2020'); P.r(7, 1, 1, 4, '#d8b46a'); P.r(8, 1, 2, 3, '#e8384a'); P.px(10, 2, '#e8384a'); break;
       case 'paw': { // beast dens: a pixel paw, each toe its own bean with clear air between it, the pad and its neighbours
         const T = '#c09060', S = '#8e6440', H = '#e4bc8a', D = '#5a3a22';
         const toe = (x, y) => { P.px(x, y, H); P.px(x + 1, y, T); P.px(x, y + 1, T); P.px(x + 1, y + 1, T); P.px(x, y + 2, S); P.px(x + 1, y + 2, S); };
