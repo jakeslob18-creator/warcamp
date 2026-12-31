@@ -84,16 +84,22 @@ G.Kept = (() => {
   const M = new G.TwoGen(500, (s) => s.cv), LY = new WeakMap(); let A = 0, E = 0, F = 0, was = 0, still = 0, made = 0, tick = 0;
   const begin = (c) => { const m = c.getTransform(), n = performance.now(); if (n - tick > 6) { tick = n; made = 0; } if (Math.abs(m.a - was) > 1e-6) { was = m.a; still = 0; } else still++; A = still > 5 && !m.b && !m.c && m.a === m.d && m.a > 0 ? m.a : 0; E = m.e; F = m.f; };
   // it stands on half pixels of the screen: a quarter of one off at most
+  // (-> its picture, or null: traced)
   const shape = (c, key, x, y, b, col, trace, line = 0) => pic(c, key, x, y, b, (g) => { g.beginPath(); trace(g); if (line) { g.strokeStyle = col; g.lineWidth = line; g.stroke(); } else { g.fillStyle = col; g.fill(); } });
   const straight = (c, x, y, paint) => { c.save(); c.translate(x, y); paint(c); c.restore(); };
   function pic(c, key, x, y, b, paint) {
-    if (!A) return straight(c, x, y, paint);
+    if (!A) { straight(c, x, y, paint); return null; }
     const X = Math.round((x * A + E) * 2) / 2, Y = Math.round((y * A + F) * 2) / 2, ix = Math.floor(X), iy = Math.floor(Y), k = key + (X > ix ? 'x' : '') + (Y > iy ? 'y' : '') + A; let s = M.get(k);
-    if (!s) { if (made++ > 24) return straight(c, x, y, paint); /* (a few to a frame: the rest are traced once more) */ const ox = Math.ceil(-b[0] * A) + 2, oy = Math.ceil(-b[1] * A) + 2, cv = document.createElement('canvas'); cv.width = ox + Math.ceil(b[2] * A) + 3; cv.height = oy + Math.ceil(b[3] * A) + 3; const g = cv.getContext('2d'); g.setTransform(A, 0, 0, A, ox + X - ix, oy + Y - iy); paint(g); M.set(k, s = { cv, ox, oy, w: cv.width / A, h: cv.height / A }); }
-    c.drawImage(s.cv, (ix - s.ox - E) / A, (iy - s.oy - F) / A, s.w, s.h);
+    if (!s) { if (made++ > 24) { straight(c, x, y, paint); return null; } /* (a few to a frame: the rest are traced once more) */ const ox = Math.ceil(-b[0] * A) + 2, oy = Math.ceil(-b[1] * A) + 2, cv = document.createElement('canvas'); cv.width = ox + Math.ceil(b[2] * A) + 3; cv.height = oy + Math.ceil(b[3] * A) + 3; const g = cv.getContext('2d'); g.setTransform(A, 0, 0, A, ox + X - ix, oy + Y - iy); paint(g); M.set(k, s = { cv, ox, oy, w: cv.width / A, h: cv.height / A }); }
+    c.drawImage(s.cv, (ix - s.ox - E) / A, (iy - s.oy - F) / A, s.w, s.h); return s;
   }
   const Q = (v) => Math.round(v * 10) / 10;
-  function oval(c, x, y, rx, ry, col, alpha = 1, line = 0) { rx = Q(rx); ry = Q(ry); const a0 = c.globalAlpha; if (alpha !== 1) c.globalAlpha = a0 * alpha; const l = line / 2; shape(c, rx + 'o' + ry + col + line, x, y, [-rx - l, -ry - l, rx + l, ry + l], col, (g) => g.ellipse(0, 0, rx, ry, 0, 0, 7), line); if (alpha !== 1) c.globalAlpha = a0; }
+  // (some hundred of them a picture: a full one is found by numbers, without a name being put together for it each time. Every thirty pictures it is asked for by its name again, so that it stays with those in use)
+  let OV = new Map(), OA = 0;
+  function oval(c, x, y, rx, ry, col, alpha = 1, line = 0) { rx = Q(rx); ry = Q(ry); let O = null, k = 0; if (A && !line && rx < 400 && ry < 400) { if (OA !== A) { OA = A; OV.clear(); } O = OV.get(col); if (!O) { if (OV.size > 200) OV.clear(); OV.set(col, (O = new Map())); } const X = Math.round((x * A + E) * 2) / 2, Y = Math.round((y * A + F) * 2) / 2, ix = Math.floor(X), iy = Math.floor(Y); k = (Math.round(rx * 10) * 4096 + Math.round(ry * 10)) * 4 + (X > ix ? 2 : 0) + (Y > iy ? 1 : 0); const e = O.get(k);
+      if (e && G.frameNo - e.at < 30 && e.s.cv.width > 1) { const s = e.s, a0 = alpha !== 1 ? c.globalAlpha : 1; if (alpha !== 1) c.globalAlpha = a0 * alpha; c.drawImage(s.cv, (ix - s.ox - E) / A, (iy - s.oy - F) / A, s.w, s.h); if (alpha !== 1) c.globalAlpha = a0; return; } }
+    const s = oval1(c, x, y, rx, ry, col, alpha, line); if (O && s) { if (O.size > 400) O.clear(); O.set(k, { s, at: G.frameNo }); } }
+  function oval1(c, x, y, rx, ry, col, alpha, line) { const a0 = c.globalAlpha; if (alpha !== 1) c.globalAlpha = a0 * alpha; const l = line / 2, s = shape(c, rx + 'o' + ry + col + line, x, y, [-rx - l, -ry - l, rx + l, ry + l], col, (g) => g.ellipse(0, 0, rx, ry, 0, 0, 7), line); if (alpha !== 1) c.globalAlpha = a0; return s; }
   // the parts of a layer: whatever hangs together (in squares of 16), each in a box of its own whose rim is empty, so that no seam can show
   function parts(cv) { let R = LY.get(cv); if (R) return R; const W = cv.width, H = cv.height, T = 16, w = Math.ceil(W / T), h = Math.ceil(H / T), on = new Uint8Array(w * h); let D; try { D = new Uint32Array(cv.getContext('2d').getImageData(0, 0, W, H).data.buffer); } catch (e) { R = null; }
     if (D) { for (let y = 0; y < H; y++) { const o = ((y / T) | 0) * w, r = y * W; for (let x = 0; x < W; x++) if (D[r + x] >>> 24) { on[o + ((x / T) | 0)] = 1; x |= T - 1; } } R = [];
@@ -111,7 +117,7 @@ G.Kept = (() => {
     if (!s || s.k !== k) { const at = G.frameNo | 0; if (s && at - s.at < 3) { s.at = at; return paint(c); } if (!s) s = { cv: document.createElement('canvas') }; s.k = k; s.at = at; s.cv.width = Math.ceil((x + w) * a + m.e) + 1 - X; s.cv.height = Math.ceil((y + h) * a + m.f) + 1 - Y; const g = s.cv.getContext('2d'); g.setTransform(a, 0, 0, a, m.e - X, m.f - Y); g.imageSmoothingEnabled = c.imageSmoothingEnabled; paint(g); ST.set(name, s); }
     const sm = c.imageSmoothingEnabled; c.imageSmoothingEnabled = false; c.setTransform(1, 0, 0, 1, 0, 0); c.drawImage(s.cv, X, Y); c.setTransform(m); c.imageSmoothingEnabled = sm;
   }
-  if (G.Mem) G.Mem.add(() => { M.clear(); ST.clear(); });
+  if (G.Mem) G.Mem.add(() => { M.clear(); ST.clear(); OV.clear(); });
   return { begin, oval, shape, pic, layer, parts, still: once, get size() { return M.size; } };
 })();
 

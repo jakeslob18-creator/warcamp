@@ -422,35 +422,37 @@ G.Terrain = function (biomeIdx, seed, opts = {}) {
 
   // Footprints. ang = facing (radians), size = foot length px, kind = boot | bare | claw | paw.
   // Light feet flatten the grass in the foot's shape; the feet of heavy ones (an ogre's size and up, prints of 6 px or more) stamp a dirt imprint with a crushed rim.
-  const seg = (u, v, u1, v1, u2, v2) => { const du = u2 - u1, dv = v2 - v1, t = Math.max(0, Math.min(1, ((u - u1) * du + (v - v1) * dv) / (du * du + dv * dv))); return Math.hypot(u - u1 - du * t, v - v1 - dv * t); };
+  // (asked for every pixel of every print, thousands of times a second: nothing is made anew in here. A quarter of all the garbage of a fight came out of these lines)
+  const hyp = (a, b) => Math.sqrt(a * a + b * b), FT = [[-0.16, -0.05, 0.05, 0.15], [-0.13, 0, 0.13], [[0.37, -0.12], [0.37, 0.12], [0.2, -0.31], [0.2, 0.31]], [[-0.3, 0.3], [0, 0.4], [0.3, 0.3]], [-0.3, 0, 0.3], [-0.14, 0, 0.14], [-0.26, 0, 0.26], [-0.27, -0.09, 0.09, 0.27], [[0.5, -0.2], [0.46, 0.14], [0.2, 0.32], [-0.5, 0.1], [-0.3, -0.26]]];
+  const seg = (u, v, u1, v1, u2, v2) => { const du = u2 - u1, dv = v2 - v1, t = Math.max(0, Math.min(1, ((u - u1) * du + (v - v1) * dv) / (du * du + dv * dv))); return hyp(u - u1 - du * t, v - v1 - dv * t); };
   const ell = (u, v, cu, cv, ru, rv) => ((u - cu) / ru) ** 2 + ((v - cv) / rv) ** 2 <= 1;
   function inFoot(u, v, kind, s) {
     const tr = Math.max(0.07, 0.55 / s); // keep toes/claws at least ~1px wide
     switch (kind) {
       case 'bare': if (ell(u, v, 0.1, 0, 0.3, 0.2) || ell(u, v, -0.33, 0, 0.17, 0.15)) return true;
-        for (const tv of [-0.16, -0.05, 0.05, 0.15]) if (Math.hypot(u - (0.46 - Math.abs(tv) * 0.4), v - tv) <= tr * 1.15) return true; return false;
+        for (const tv of FT[0]) if (hyp(u - (0.46 - Math.abs(tv) * 0.4), v - tv) <= tr * 1.15) return true; return false;
       case 'claw': if (ell(u, v, -0.12, 0, 0.22, 0.2)) return true;
-        for (const tv of [-0.13, 0, 0.13]) if (seg(u, v, 0.06, tv * 0.6, 0.52, tv * 2) <= tr * 0.8) return true;
+        for (const tv of FT[1]) if (seg(u, v, 0.06, tv * 0.6, 0.52, tv * 2) <= tr * 0.8) return true;
         return seg(u, v, -0.3, 0, -0.5, 0) <= tr * 0.7;
       case 'paw': if (ell(u, v, -0.17, 0, 0.32, 0.28)) return true; // (as long as the paw that made it, like every other print)
-        for (const [tu, tv] of [[0.37, -0.12], [0.37, 0.12], [0.2, -0.31], [0.2, 0.31]]) if (Math.hypot(u - tu, v - tv) <= Math.max(0.12, tr)) return true; return false;
+        for (const [tu, tv] of FT[2]) if (hyp(u - tu, v - tv) <= Math.max(0.12, tr)) return true; return false;
       // cloven: two halves side by side; hoof: a horse's round shoe; talon: a dragon's broad pad, spread toes, a claw's point ahead of each and one behind;
       // bird: thin toes from one joint; bone: a skeleton's; pad: an elephant's drum of a foot; fist: knuckles; slab: a golem's or a machine's; web, root, heel, peg, point
       case 'cloven': return (ell(u, v, -0.04, 0.15, 0.46, 0.13) || ell(u, v, -0.04, -0.15, 0.46, 0.13)) && Math.abs(v) > Math.min(0.05, 0.2 / s);
       case 'hoof': return ell(u, v, 0, 0, 0.5, 0.42) && !(ell(u, v, -0.2, 0, 0.42, 0.2) && s > 5);
-      case 'talon': if (ell(u, v, -0.1, 0, 0.2, 0.19)) return true; for (const [tv, l] of [[-0.3, 0.3], [0, 0.4], [0.3, 0.3]]) { if (seg(u, v, 0, tv * 0.4, l * 0.72, tv) <= Math.max(tr * 0.8, 0.075)) return true; if (seg(u, v, l * 0.98, tv * 1.16, l * 1.22, tv * 1.3) <= tr * 0.6) return true; } return seg(u, v, -0.36, 0, -0.5, 0) <= tr * 0.7;
-      case 'bird': for (const tv of [-0.3, 0, 0.3]) if (seg(u, v, -0.12, 0, 0.5 - Math.abs(tv) * 0.4, tv) <= tr * 0.7) return true; return seg(u, v, -0.12, 0, -0.5, 0) <= tr * 0.6;
-      case 'bone': for (const tv of [-0.14, 0, 0.14]) if (seg(u, v, -0.05, tv * 0.4, 0.48, tv * 1.3) <= tr * 0.55) return true; return ell(u, v, -0.36, 0, 0.13, 0.13);
-      case 'pad': if (ell(u, v, -0.04, 0, 0.45, 0.44)) return true; for (const tv of [-0.26, 0, 0.26]) if (Math.hypot(u - 0.46 + Math.abs(tv) * 0.4, v - tv) <= 0.1) return true; return false;
-      case 'fist': if (ell(u, v, -0.1, 0, 0.3, 0.34)) return true; for (const tv of [-0.27, -0.09, 0.09, 0.27]) if (Math.hypot(u - 0.3, v - tv) <= Math.max(0.1, tr * 0.8)) return true; return false;
+      case 'talon': if (ell(u, v, -0.1, 0, 0.2, 0.19)) return true; for (const [tv, l] of FT[3]) { if (seg(u, v, 0, tv * 0.4, l * 0.72, tv) <= Math.max(tr * 0.8, 0.075)) return true; if (seg(u, v, l * 0.98, tv * 1.16, l * 1.22, tv * 1.3) <= tr * 0.6) return true; } return seg(u, v, -0.36, 0, -0.5, 0) <= tr * 0.7;
+      case 'bird': for (const tv of FT[4]) if (seg(u, v, -0.12, 0, 0.5 - Math.abs(tv) * 0.4, tv) <= tr * 0.7) return true; return seg(u, v, -0.12, 0, -0.5, 0) <= tr * 0.6;
+      case 'bone': for (const tv of FT[5]) if (seg(u, v, -0.05, tv * 0.4, 0.48, tv * 1.3) <= tr * 0.55) return true; return ell(u, v, -0.36, 0, 0.13, 0.13);
+      case 'pad': if (ell(u, v, -0.04, 0, 0.45, 0.44)) return true; for (const tv of FT[6]) if (hyp(u - 0.46 + Math.abs(tv) * 0.4, v - tv) <= 0.1) return true; return false;
+      case 'fist': if (ell(u, v, -0.1, 0, 0.3, 0.34)) return true; for (const tv of FT[7]) if (hyp(u - 0.3, v - tv) <= Math.max(0.1, tr * 0.8)) return true; return false;
       // mech: the goblins' walking machine, the very outline of its foot (js/eight/constructs.js: a plate 19 long and 14 wide, three claws standing 4.6 out of its front)
       case 'mech': { const a = Math.abs(v); if (u >= -0.5 && u <= 0.305 && a <= 0.297) return true; const w = Math.min(a, Math.abs(a - 0.186)); return u > 0.3 && u <= 0.5 && w <= Math.max(0.045, 0.08 * (1 - (u - 0.3) / 0.24)); }
       case 'slab': return Math.abs(u) <= 0.5 && Math.abs(v) <= 0.27 && !(Math.abs(u) > 0.42 && Math.abs(v) > 0.2);
       case 'web': return u > -0.4 && u < 0.5 - Math.abs(v) * 0.5 && Math.abs(v) <= 0.1 + (u + 0.4) * 0.36;
-      case 'root': if (ell(u, v, -0.05, 0, 0.18, 0.16)) return true; for (const [a, b] of [[0.5, -0.2], [0.46, 0.14], [0.2, 0.32], [-0.5, 0.1], [-0.3, -0.26]]) if (seg(u, v, 0, 0, a, b) <= tr * 0.8) return true; return false;
-      case 'heel': return ell(u, v, 0.16, 0, 0.32, 0.15) || Math.hypot(u + 0.44, v) <= Math.max(0.05, tr * 0.6);
-      case 'peg': return Math.hypot(u, v) <= 0.5;
-      case 'point': return Math.hypot(u, v) <= 0.34;
+      case 'root': if (ell(u, v, -0.05, 0, 0.18, 0.16)) return true; for (const [a, b] of FT[8]) if (seg(u, v, 0, 0, a, b) <= tr * 0.8) return true; return false;
+      case 'heel': return ell(u, v, 0.16, 0, 0.32, 0.15) || hyp(u + 0.44, v) <= Math.max(0.05, tr * 0.6);
+      case 'peg': return hyp(u, v) <= 0.5;
+      case 'point': return hyp(u, v) <= 0.34;
       case 'smear': return ell(u, v, 0, 0, 0.5, 0.3);
       case 'box': return Math.abs(u) <= 0.5 && Math.abs(v) <= 0.22 && !(Math.abs(u) > 0.42 && Math.abs(v) > 0.15); // a chest's base board (a hopping mimic), corners worn round
       default: return ell(u, v, 0.12, 0, 0.36, 0.2) || ell(u, v, -0.36, 0, 0.14, 0.17); // boot: sole + heel
@@ -465,7 +467,7 @@ G.Terrain = function (biomeIdx, seed, opts = {}) {
     for (let py = (y - rr) | 0; py <= y + rr; py++) for (let px = (x - rr) | 0; px <= x + rr; px++) {
       if (!clampP(px, py)) continue; const p = py * W + px; if (wm[p]) continue;
       const dx = px + 0.5 - x, dy0 = py + 0.5 - y, dy = dy0 / flat, u = (dx * ca + dy * sa) / s, v = (-dx * sa + dy * ca) / s;
-      let m = inFoot(u, v, kind, s) ? 1 : heavy && inFoot(u / rim, v / rim, kind, s) ? 2 : 0;
+      let m = u > 1.2 || u < -1.2 || v > 1 || v < -1 ? 0 /* (no foot reaches out there) */ : inFoot(u, v, kind, s) ? 1 : heavy && inFoot(u / rim, v / rim, kind, s) ? 2 : 0;
       if (!m && Math.abs(dx) < 0.6 && Math.abs(dy0) < 0.6) m = 1; // never vanish entirely
       if (!m) continue;
       if (heavy) pd[p] = pd[p] === 1 ? 1 : m; else pm[p] = Math.min(255, pm[p] + (s < 3 ? 190 : 210));
@@ -477,7 +479,7 @@ G.Terrain = function (biomeIdx, seed, opts = {}) {
   T.tread = (x, y, ang, size, kind = 'boot', flat = 1) => {
     if (!clampP(x | 0, y | 0) || wm[(y | 0) * W + (x | 0)] || size < 6) return; const s = size, ca = Math.cos(ang), sa = Math.sin(ang), rr = Math.ceil(s * 0.7) + 2, rim = kind === 'mech' ? 1 + 2 / s : 1.2, cells = new Set();
     for (let py = (y - rr) | 0; py <= y + rr; py++) for (let px = (x - rr) | 0; px <= x + rr; px++) { if (!clampP(px, py) || wm[py * W + px]) continue; const dx = px + 0.5 - x, dy0 = py + 0.5 - y, dy = dy0 / flat, u = (dx * ca + dy * sa) / s, v = (-dx * sa + dy * ca) / s;
-      if (inFoot(u, v, kind, s) || inFoot(u / rim, v / rim, kind, s) || (Math.abs(dx) < 0.6 && Math.abs(dy0) < 0.6)) { const i = idx(px, py); if (i >= 0) cells.add(i); } }
+      if ((u < 1.2 && u > -1.2 && v < 1 && v > -1 && (inFoot(u, v, kind, s) || inFoot(u / rim, v / rim, kind, s))) || (Math.abs(dx) < 0.6 && Math.abs(dy0) < 0.6)) { const i = idx(px, py); if (i >= 0) cells.add(i); } }
     for (const i of cells) if (type[i] === GRASS) { fuel[i] = Math.max(0.3, fuel[i] - 0.25); paintCell(i); }
   };
 
@@ -1257,7 +1259,7 @@ G.Terrain = function (biomeIdx, seed, opts = {}) {
     if (STYLE === 'lush') topGrass(ctx, time); else G.Kept.layer(ctx, backCv); // far silhouettes behind the tree line
     // props and tree lines together, back to front by base y, so a trunk never paints over a bush standing in front of it
     farStrip(ctx, time);
-    const items = T.decor.concat(T.trees.some(onStrip) ? T.trees.filter((t) => !onStrip(t)) : T.trees).sort((p, q) => p.y - q.y);
+    const items = orderOf(ORDER);
     for (const o of items) {
       if (o.sp) { if (o.fallen) continue; const w = o.burnt ? 7 : Math.max(8, (treeImg(o).width || 30) * 0.34); G.Kept.oval(ctx, o.x + 5, o.y - 1, w, o.burnt ? 2.5 : 4.5, 'rgba(0,0,0,0.22)'); }
       else { propImg(o); G.Kept.oval(ctx, o.x + 2, o.y - 0.5, o.img.width * 0.42, 2, 'rgba(0,0,0,0.22)'); }
@@ -1302,29 +1304,32 @@ G.Terrain = function (biomeIdx, seed, opts = {}) {
     shadedTrees.set(o, { im, c }); stood.add(o); return c; };
   // (a field that has been left: the pictures of what stands on it are emptied a few at a time, not all at once in the middle of the next battle. Should it be shown again they are made anew)
   T.rest = () => { for (const o of stood) { if (o._seat) { G.letGoSoon(o._seat); o._seat = o._seatOf = null; } const e = shadedTrees.get(o); if (e) { G.letGoSoon(e.c); shadedTrees.delete(o); } } stood.clear(); };
+  // from the back to the front: the same list as long as the same things stand in the same places (it was made and sorted anew twice a picture)
+  const orderOf = (C) => { let n = 0, ok = true; const S = C.s, Y = C.y, D9 = T.decor; for (let k = 0; k < 2; k++) { const L = k ? T.trees : D9; for (let i = 0; i < L.length; i++) { const o = L[i]; if (k && onStrip(o)) continue; if (S[n] !== o || Y[n] !== o.y) { S[n] = o; Y[n] = o.y; ok = false; } n++; } } if (ok && C.n === n) return C.o; C.n = S.length = Y.length = n; return (C.o = S.slice().sort((p, q) => p.y - q.y)); }, ORDER = { s: [], y: [], n: -1, o: [] };
+  const occDraw = (o, im, sc, kk, jx) => (ctx) => { if (Math.abs(kk) > 0.004) { ctx.save(); ctx.translate((o.x | 0) + jx, o.y | 0); ctx.transform(1, 0, -kk, 1, 0, 0); ctx.drawImage(sc, -(im.width >> 1) - SX, -im.height); ctx.restore(); } else ctx.drawImage(sc, ((o.x - im.width / 2) | 0) - SX + jx, (o.y - im.height) | 0); },
+    occLog = (im, x0, y0) => (ctx) => ctx.drawImage(im, x0, y0), occTree = (t, im, sc, kt, jx) => (ctx) => { ctx.save(); ctx.translate((t.x | 0) + jx, t.y | 0); ctx.transform(1, 0, -kt, 1, 0, 0); if (t.flip) ctx.scale(-1, 1); ctx.drawImage(sc, -(im.width >> 1) - SX, -im.height); ctx.restore(); };
   T.occluders = (time, actors) => {
     const out = []; actors = actors || [];
     // where fences, walls and buildings stand (both edges of the field), every tree and prop is sorted in with them: one growing in
     // front of a palisade or a castle's foot hides that part of it
     const zL = T.camp === false || T.campX == null ? -1e9 : T.campX + 22, zR = T.wallX != null ? T.wallX - 34 : scnPieces.length || castle.length ? W - 90 : 1e9, zone = (x0, x1) => x0 < zL || x1 > zR;
     const wv = T.windAt(time), aw = Math.abs(wv), bend = (amp, ph) => (wv * (0.78 + 0.22 * Math.sin(time * 1.7 + ph)) + Math.sin(time * 1.2 + ph) * 0.5 * Math.max(0.55, aw)) * amp;
-    const behind = (x0, x1, y0, y1, by) => actors.some((a) => a.y < by && a.x1 > x0 && a.x0 < x1 && a.y1 > y0 && a.y0 < y1);
+    const behind = (x0, x1, y0, y1, by) => { for (let i = 0; i < actors.length; i++) { const a = actors[i]; if (a.y < by && a.x1 > x0 && a.x0 < x1 && a.y1 > y0 && a.y0 < y1) return true; } return false; };
     // from the back to the front, in the order of the ground pass. One that is painted again would lie over whatever stands in FRONT of it as well: each tree and prop
     // that reaches into it from nearer is painted again too, and so on forward (tops: how far each one's picture goes, leaning as it leans at this moment)
-    const again = [], covers = (x0, x1, y0, y1) => again.some((b) => b[1] > x0 && b[0] < x1 && b[3] > y0 && b[2] < y1);
-    for (const o of T.decor.concat(T.trees.filter((t) => !onStrip(t))).sort((p, q) => p.y - q.y)) {
+    const again = [], covers = (x0, x1, y0, y1) => { for (let i = 0; i < again.length; i++) { const b = again[i]; if (b[1] > x0 && b[0] < x1 && b[3] > y0 && b[2] < y1) return true; } return false; };
+    for (const o of orderOf(ORDER)) {
       if (!o.sp) { if (!o.img) propImg(o); const im = o.img; if (!im || im.height < 5) continue; // (flat bits on the ground never hide anyone)
         const x0 = o.x - im.width / 2, y0 = o.y - im.height, kk = (!o.burnt && SWAYK[o.kind] ? bend(SWAYK[o.kind], o.x * 0.21) : 0) + rusK(o, time), jx = rusX(o, time), tip = kk * im.height, L = x0 + jx + Math.min(0, tip) - 1, Rt = x0 + im.width + jx + Math.max(0, tip) + 1;
         if (!zone(x0, x0 + im.width) && !behind(x0, x0 + im.width, y0, o.y, o.y) && !covers(L, Rt, y0, o.y)) continue; again.push([L, Rt, y0, o.y]);
         const sc = shaded(o, seat(o, im), x0 - SX, y0);
-        out.push({ y: o.y, draw: (ctx) => { if (Math.abs(kk) > 0.004) { ctx.save(); ctx.translate((o.x | 0) + jx, o.y | 0); ctx.transform(1, 0, -kk, 1, 0, 0); ctx.drawImage(sc, -(im.width >> 1) - SX, -im.height); ctx.restore(); }
-          else ctx.drawImage(sc, ((o.x - im.width / 2) | 0) - SX + jx, (o.y - im.height) | 0); } }); continue; }
-      const t = o; if (t.fallen) { const im = logImg(t), x0 = (t.x - im.width / 2) | 0, y0 = (t.y - im.height + 2) | 0; if (covers(x0, x0 + im.width, y0, t.y + 2)) { again.push([x0, x0 + im.width, y0, t.y + 2]); out.push({ y: t.y, draw: (ctx) => ctx.drawImage(im, x0, y0) }); } continue; }
+        out.push({ y: o.y, draw: occDraw(o, im, sc, kk, jx) }); continue; }
+      const t = o; if (t.fallen) { const im = logImg(t), x0 = (t.x - im.width / 2) | 0, y0 = (t.y - im.height + 2) | 0; if (covers(x0, x0 + im.width, y0, t.y + 2)) { again.push([x0, x0 + im.width, y0, t.y + 2]); out.push({ y: t.y, draw: occLog(im, x0, y0) }); } continue; }
       const im = treeImg(t); if (!im || !im.width) continue;
       const x0 = t.x - im.width / 2 - 4, y0 = t.y - im.height, kt = (/^shroom/.test(t.sp) ? 0 : bend(t.burnt ? 0.03 : 0.075, t.x * 0.13)) + rusK(t, time), jx = rusX(t, time), tip = kt * im.height, L = x0 + 3 + jx + Math.min(0, tip), Rt = x0 + im.width + 5 + jx + Math.max(0, tip);
       if (!zone(x0, x0 + im.width + 8) && !behind(x0, x0 + im.width + 8, y0, t.y, t.y) && !covers(L, Rt, y0, t.y)) continue; again.push([L, Rt, y0, t.y]);
       const sc = shaded(t, seat(t, im), t.x - (im.width >> 1) - SX, y0);
-      out.push({ y: t.y, draw: (ctx) => { ctx.save(); ctx.translate((t.x | 0) + jx, t.y | 0); ctx.transform(1, 0, -kt, 1, 0, 0); if (t.flip) ctx.scale(-1, 1); ctx.drawImage(sc, -(im.width >> 1) - SX, -im.height); ctx.restore(); } }); }
+      out.push({ y: t.y, draw: occTree(t, im, sc, kt, jx) }); }
     return out;
   };
   // camp pieces are y-sorted together with the units

@@ -534,6 +534,7 @@ G.BattleScene = (kind, col = 0, keep = null) => {
     const lostSub = res.won ? '' : res.draw ? (soft ? 'Both sides fell together. No reward, but your camp stands.' : 'Both armies fell together. The run is over.') : SEAK ? G.Sea.kinds[SEAK].lostSub : soft ? 'No reward this time, but your camp stands.' : 'Your camp has fallen. The run is over.', sf = res.won ? { h: 0 } : G.proseFit(c, lostSub, w - 40, { was: 12, lines: 2 });
     const n0 = res.won ? res.lines.length : 0, yTot = 62 + n0 * lineStep(), yTame = n0 ? Math.max(n0 > 1 ? 150 : 0, yTot + 24) : 74, yQuip = !res.won ? 84 + sf.h + 12 : Math.max(!n0 ? 0 : 162, res.tame ? yTame + tf.h + 8 : yTot + 22), noQuip = res.won && yQuip + qf.h + 80 > G.H - 8; // (no room for the quip on a short screen: it goes first)
     const h = Math.round(res.won ? Math.max(n0 || !res.tame ? 262 : 190, (noQuip ? (res.tame ? yTame + tf.h : yTot + 12) : yQuip + qf.h) + 80) : Math.max(262, yQuip + qf.h + 80)), x = Math.round(Math.max(4, Math.min((G.W - w) / 2, G.W - statsPW() * (ST.slide || 0) - 14 - w))), y = Math.round(Math.max(4, (G.H - h) / 2 - 13)); // (tall enough for View battlefield to sit above the continue button)
+    if (G.panelReady && !G.panelReady(w, h, '#211826', res.won ? '#ffd23a' : '#ff4a4a')) return;
     G.panel(c, x, y, w, h, '#211826', '#140c10', res.won ? '#ffd23a' : '#ff4a4a');
     G.hit(x, y, w, h, { click: () => {} });
     // tuck this box away and look over the field: who's left standing, the fallen, the scorch marks (stats: the top-right button)

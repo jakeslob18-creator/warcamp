@@ -822,12 +822,6 @@
   G.SceneryCastle = (T0, E, lookName) => { const { pieces, back, WX, GC, L, H } = castleScene(T0, E, lookName);
     return { pieces: pieces.map((p) => ({ y: p.y + 100000, draw: p.draw })), back, wallX: WX, baseAt: (T) => T.frontOf(WX, WX - L.out, GC - 26, GC + 8),
       solids: [{ x0: WX, x1: WX + 24, h: 400, side: -1, y0: -99, y1: H + 99, gap: [GC - 12, GC + 12] }], clear: { x0: WX - 44, y0: 0, y1: H, trees: WX - 34 } }; };
-  // The wall alone, for a beast's lair (js/lairs.js): two runs of it, down to the lair from the north and on from it to the south, what stands behind them, and the yard's ground. o: a look (its pal the colours themselves); yN, yS: where the runs end and
-  // begin; snow: by the land. -> { far: what stands behind the lair, near: what stands before it, yard, x0: where they lie, WX, WT }. (Painted in one go, some 20 ms: a lair is painted once and kept)
-  G.CastleCurtain = (o, W, H, yN, yS) => { const L = Object.assign({ tw: [], fort: 0 }, o), { K, snow, WX, WT, wallH } = castleDims(L, W, H), x0 = WX - 14, B = builders(L, K, snow, []), out = {}; for (const k of ['far', 'near']) { const [c, g] = G.Art.canvas(W + 4 - x0, H); out[k] = c; out['g' + k] = g; }
-    const put = (g, r) => { if (r) g.drawImage(bake(r.Pc, { seed: Math.round(r.key) + 3 }), r.Pc.x0 - x0, r.Pc.y0); }, wards = (g, a, b) => { for (let y = a, k = a > 80 ? 3 : 0; y < b; y += 56 + ((k * 17) % 14), k++) put(g, B.ward(L.ward[k % L.ward.length], W - 18 + (k % 2) * 6, y, 3 + k)); };
-    if (L.ward && L.ward.length) { wards(out.gfar, 34, yN - 6); wards(out.gnear, yS + 34, H + 24); } put(out.gfar, B.wall(WX, WT, wallH, -40, yN, null, null, 10)); put(out.gnear, B.wall(WX, WT, wallH, yS, H + 30, null, null, 11));
-    return { far: out.far, near: out.near, yard: buildYard(L, W, H), x0, WX, WT }; };
   // the fortress of an elite battle (js/terrain.js): the wall's line, where bodies stop and what they fall against stay as js/terrain.js sets them
   G.FortScenery = (T0, E) => { const { pieces, back } = castleScene(T0, E, 'fort:' + E.STYLE), at = T0.baseAt; return { pieces, back, baseAt: () => at }; };
   // ---------------------------------------------------------------- prewarm

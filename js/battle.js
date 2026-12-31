@@ -511,7 +511,7 @@ G.Battle = function (cfg) {
     const infects = !eaten && !!(src && (src.def.infect || src.infected)), overkill = eff / t.maxhp, gib = !o.drop && (o.explode || (overkill >= 0.9 && !infects)); // (drop: its strings are cut, it falls down whole: the Mindspinner's, js/units/celestial.js)
     const fall = () => { if (sto && pd !== 'vanish' && !o.vanish) { FX.gibs(t, 1, src); S.play('shatter', { pitch: t.big ? -3 : 1 }); } else if (t.copy && !(pd === 'vanish' && t.gone) && !o.vanish) { FX.die(t, src, { over: 0 }); S.play('splat'); } /* (a copy: all of it runs back into clay, js/deaths.js) */ else if (pd === 'vanish' || o.vanish) { /* e.g. a severed kraken arm slithering back into the sea; prey swallowed whole by the wurm */ }
     else if (gib) { FX.gibs(t, 1 + Math.min(2.5, overkill), src); S.play('splat'); B.shake = Math.max(B.shake, t.big ? 8 : 2); if (t.big) { B.shake = 10; FX.dust(t.x, t.y, 30); T.trample(t.x, t.y, 22, 1); } }
-    else { FX.die(t, src, { over: o.drop ? 0 : Math.min(1, overkill), heavy: !!(src && (src.heavy || src.big)), ranged: !!(src && src.def && rngd(src)) }); S.play(G.bodyOf(t.def, t.spr) === 'construct' ? 'clank' : 'die'); } }; if (dz) { FX.quiet(fall); G.Deaths.begin(dz, pd); } else { fall(); if (sto && pd !== 'vanish') G.Stone.shatter(B.api, t, sto); } // animated fall / slump / crumble; the big-body thud lands on impact
+    else { FX.die(t, src, { over: o.drop ? 0 : Math.min(1, overkill), heavy: !!(src && (src.heavy || src.big)), ranged: !!(src && src.def && rngd(src)) }); S.play(G.bodyOf(t.def, t.spr) === 'construct' ? 'clank' : 'die'); } }; const t9 = performance.now(); if (dz) { FX.quiet(fall); G.Deaths.begin(dz, pd); } else { fall(); if (sto && pd !== 'vanish') G.Stone.shatter(B.api, t, sto); } did(() => `death of ${t.def.id} T${t.tier || 1}`, t9); // animated fall / slump / crumble; the big-body thud lands on impact
     if (G.Souls) { if (t.soulOf) G.Souls.fade(B.api, t); else if (t._brg) G.Souls.take(B.api, t); } // (it goes free; or it had made a bargain)
     unmask(t); if (G.Rising && pd !== 'vanish') G.Rising.fell(B, t); // (how it lies: js/rising.js)
     if (t.stuckW) dropStuck(t); else if (t._rag && t._rag.stuck) inCorpse(t); // the corpse keeps the weapons stuck in it (js/fx.js die), for whoever threw them to take out; from a body blown apart, crumbling or gone they fall to the ground
@@ -572,7 +572,7 @@ G.Battle = function (cfg) {
   // more than twice his health and attack. User, 30 Dec: "Ensure shapechanger isn't too powerful as an opponent")
   const crowned = G.crowned = (u, v, w) => { const C = u.crown, r = w === 'hp' ? C.rh : C.ra, b = v / Math.max(1, r); return b + Math.min(v - b, C[w] * C.k * G.CROWN2); };
   function doTransform(u, id, o = {}) {
-    const d2 = G.UNITS[id]; if (!d2 || !u.alive) { if (!d2) warnOnce('transform:' + id); return false; }
+    const d2 = G.UNITS[id], t0 = performance.now(); if (!d2 || !u.alive) { if (!d2) warnOnce('transform:' + id); return false; }
     const tier = u.asT || u.card.tier || 1, st = G.tierStats(d2, tier); // (asT: the tier of whoever a Facetaker has copied)
     if (u.stuckW) dropStuck(u); u.scars = null; u.pullA = null; // (out of the old body they fall: the new one is whole)
     if (u.arms && !(d2.fromMount && d2.weapon === u.def.weapon)) { u.arms = null; u.unarmed = u.oneLeft = u.disarmed = false; u.item = null; } // (a new body with arms of its own; but a rider thrown from the saddle has only the spear he had)
@@ -593,7 +593,7 @@ G.Battle = function (cfg) {
     if (d2.fromMount) S.play('thud'); // a rider thrown from its fallen mount: no magic about it (its 'dismounted' passive plays the fall)
     else { FX.smoke(u.x, u.y - 6); FX.smoke(u.x + 4, u.y - 10); FX.dust(u.x, u.y, 14); FX.ring(u.x, u.y, 26, '#ffd060');
       FX.text(u.x, u.y - u.spr.h - 12, G.unitName(d2, tier).toUpperCase(), '#ffd060', 1.1); S.play('roar'); }
-    runPassive(u, 'onStart');
+    runPassive(u, 'onStart'); did(() => `into ${id} T${tier}`, t0);
     return true;
   }
   // ---------- the Facetaker (js/units/facetaker.js): it becomes a grey copy of somebody, with everything they can do and its own health and blows (user, 26 Dec: it used to have a share of theirs, but never less than its own, which was nearly always the case) ----------
@@ -904,7 +904,8 @@ G.Battle = function (cfg) {
     if (!u.manaMax || u.mana < u.manaMax || u.pend || !t || !t.alive || t.gone) { u._mwT = 0; return false; }
     const A = u.def.ability, d = A.near ? reachDist(u, t) - u.range - u.rad - t.rad : 0; if (!A.near || d <= A.near || (A.any && enemiesOf(u).some((v) => !(v.invis > 0) && !v.swallowed && reachDist(u, v) - u.range - u.rad - v.rad <= A.near))) { u._mwT = 0; return true; } /* (any: it takes whoever is near enough) */
     u._mwT = (u._mwT || 0) + dt; if (u._mwT > 1.2) { if (A.far && d <= A.far) { u._mwT = 0; return true; } u._rush = B.time + 0.1; } return false; }
-  function cast(u) { withCtx('a', u, () => atBody(u, () => castU(u))); }
+  const did = (what, t0) => { if (G.Slow) G.Slow.did(what, t0); }; // (js/slowlog.js: what took long in a slow frame; asked for by what is rare: a cast, a death, a change of shape, somebody called)
+  function cast(u) { const t0 = performance.now(), d = u.def; withCtx('a', u, () => atBody(u, () => castU(u))); did(() => `${d.id} casts ${d.ability && d.ability.id}`, t0); }
   function castU(u) {
     const ab = u.def.ability, t = u.tgt, T2 = u.tier >= 2, T3 = u.tier >= 3, AP = u.atk * u.ap; u.mana = 0; u._sap = null; if (B.manaLog) (u._ml || (u._ml = { hit: 0, time: 0, hurt: 0, kill: 0, cast: 0 })).cast++;
     if (u.weave) for (const v of B.units) if (v !== u && v.team === u.team && v.alive && !v.gone && v.weave && !v.channel && v.mana < v.manaMax) { gainMana(v, v.manaMax * u.weave, 'time'); FX.sparkle(v.x, v.y - v.alt - v.z, '#7ab8ff', 5); } // (Mages, the third level: what one of them lets loose, the others draw from)

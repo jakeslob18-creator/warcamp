@@ -410,7 +410,7 @@ G.woundOf = (() => { let m = new WeakMap(), m0 = new WeakMap(), area = 0; G.Mem.
   let made = [], waiting = false; const own = (cv) => { made.push(cv); if (!waiting && G.quietly) { waiting = true; const go = () => G.quietly(() => { const t0 = performance.now(); if (!go.on) { go.on = made; made = []; m = new WeakMap(); m0 = new WeakMap(); area = 0; } while (go.on.length && performance.now() - t0 < 2) G.letGo(go.on.pop()); if (go.on.length) go(); else { go.on = null; waiting = false; } }, 900); go(); } return cv; }; const loose = new Map(); return (c, mat, lvl, bloodC) => {
   if (!lvl || mat === 'spirit') return c;
   let e = m.get(c); if (!e) { e = m0.get(c); if (e) area += c.width * c.height; else e = {}; m.set(c, e); } const key = mat + lvl + (bloodC ? bloodC[1] : ''); if (e[key]) return e[key];
-  const bb = G.bboxOf(c), D = bb.D, W = c.width, H = c.height, op = (x, y) => x >= 0 && y >= 0 && x < W && y < H && D[(y * W + x) * 4 + 3] > 120;
+  const mk0 = performance.now(), bb = G.bboxOf(c), D = bb.D, W = c.width, H = c.height, op = (x, y) => x >= 0 && y >= 0 && x < W && y < H && D[(y * W + x) * 4 + 3] > 120;
   area += W * H; if (area > 9e6 * G.Mem.k) { m0 = m; m = new WeakMap(); area = W * H; m.set(c, e); }
   const g = penOn(D, W, H);
   const col = bloodC || G.BLOODC[mat] || G.BLOODC.flesh, geo = G.Wounds && G.Wounds.geo(c), who = (geo && geo.who) || mat, wide = geo && geo.who ? (geo.size || (geo.size = G.woundOf.size(who, bb))) : bb.w * bb.h;
@@ -453,7 +453,7 @@ G.woundOf = (() => { let m = new WeakMap(), m0 = new WeakMap(), area = 0; G.Mem.
   // a rooted thing: the wounds of the ground part it stands on are that part's own, the same in every picture of it (c._on: { B, x, y }, js/units/plants3.js)
   if (c._on) { const { B, x: X, y: Y } = c._on, b0 = B.of || B, wd = G.woundOf(b0.c, mat, lvl, bloodC), W2 = b0.w, q = new Uint32Array(wd.getContext('2d').getImageData(0, 0, W2, b0.h).data.buffer), src = new Uint32Array(D.buffer, D.byteOffset, W * H), im = g.getImageData(0, 0, W, H), out = new Uint32Array(im.data.buffer);
     for (let y = 0; y < B.h; y++) for (let x = 0; x < W2; x++) { const i = y * W2 + x, j = (y + Y) * W + x + X; if (B.px[i] && src[j] === B.px[i]) out[j] = q[B.of ? y * W2 + W2 - 1 - x : i]; } g.putImageData(im, 0, 0); }
-  return (e[key] = own(g.canvas()));
+  const cv = own(g.canvas()); if (G.Slow) G.Slow.made(() => 'wounds of ' + who, mk0); return (e[key] = cv);
 }; })();
 { const k = [0, 2, 0, 1, 0, 2, 3, 0, 2, 0, 1, 2, 0, 3, 2, 0], per = [0, 0, 0, 0], no = k.map((v) => per[v]++); G.woundOf.DEAL = { k, per, no }; }
 { const Z = new Map(); G.woundOf.size = (who, bb) => { let v = Z.get(who); if (!v) Z.set(who, (v = bb.w * bb.h)); return v; }; } // (how large this kind is: by the first picture of it that was hurt, so the number of its marks doesn't change with its pose)

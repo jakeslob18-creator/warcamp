@@ -890,23 +890,23 @@ G.Ragdoll = (() => {
   const idOf = (f, body) => (f._src && G.Eight && G.Eight.sideId && G.Art.owns(f._src.key) ? G.Eight.sideId(f._src.pose, f._src.tier, f._src.key) + '|' + body : null);
   function cook(key, T, body, bare) {
     const k = key + '|' + T + body + (bare || ''); let p = pots.get(k); try {
-      if (!p) { let S = G.Art.sprite(key, T); if (bare) { if (!G.hasUnarmed(S)) return null; S = G.barePick(S, bare); } if (!S || !S.walk || S.limp) return null; pots.set(k, (p = { S, i: 0, got: new Map() })); }
-      if (body === 'biped' && p.i < p.S.walk.length) { void p.S.walk[p.i++].joints; return undefined; }
+      if (!p) { let S = G.Art.sprite(key, T); if (bare) { if (!G.hasUnarmed(S)) return null; S = G.barePick(S, bare); } if (!S || !S.walk || S.live) return null; pots.set(k, (p = { S, i: 0, got: new Map() })); }
+      if (body === 'biped' && !p.S.limp && p.i < p.S.walk.length) { void p.S.walk[p.i++].joints; return undefined; }
       if (!p.f) { p.f = pick(p.S, body, null); p.L = wants(p.f, body).filter(Boolean); if (!p.L.length && body !== 'serpent') { pots.delete(k); return null; } return undefined; }
       if (p.got.size < p.L.length) { const a = p.L[p.got.size]; p.got.set(a, G.Eight.alone(p.f, a, true)); return undefined; }
       pots.delete(k); COOK = p.got; let r = null; try { r = whole(p.f, body); } finally { COOK = null; p.f._rd = null; } if (!r) return null; r = Object.assign({}, r, { mime: false }); delete r.fc; delete r.bb; return { id: idOf(p.f, body), rig: r };
     } catch (e) { pots.delete(k); COOK = null; console.warn('[warcamp] ragdoll ahead', key, e && e.stack); return null; } }
   const warm = (f, body, img) => { const r = rigFor(f, body); if (r.px) pixFor(r, img); };
-  const give = (r) => { if (r && r.id && r.rig) given.set(r.id, r.rig); };
+  const once = [], give = (r) => { if (r && r.id && r.rig) { given.set(r.id, r.rig); if (r.id[0] === 'x' && once.push(r.id) > 60) given.delete(once.shift()); } }; // (x: worked out for one single picture, js/deaths.js: the last few of those are kept)
   function rigFor(f, body, noLegs) {
     let e = rigs.get(f.c); if (!e) rigs.set(f.c, (e = {}));
     const key = body + (noLegs ? 0 : 1); if (e[key] && !(e[key].mime && given.size)) return e[key];
-    let rig = null; if (given.size && !noLegs) { const g = given.get(f._gid || idOf(f, body)); if (g && g.W === f.c.width && g.own.length === f.c.width * f.c.height && g.ax === f.ax) { g.fc = f.c; g.bb = G.bboxOf(f.c); return (e[key] = g); } } if (e[key]) return e[key];
-    if (body === 'wurm') { rig = buildWurm(f); if (!rig) body = 'serpent'; }
+    let rig = null; if (given.size && !noLegs) { const g = given.get(f._gid || idOf(f, body)); if (g && g.W === f.c.width && g.own.length === f.c.width * f.c.height && g.ax === f.ax) { g.fc = f.c; g.bb = G.bboxOf(f.c); if (f._gid && f._gid[0] === 'x') given.delete(f._gid); /* (of this one picture only: js/deaths.js) */ return (e[key] = g); } } if (e[key]) return e[key];
+    const mk0 = performance.now(), done = (r) => { if (G.Slow) G.Slow.made(() => 'fall ' + ((f._src && f._src.key + ' T' + f._src.tier) || '?') + ' ' + body, mk0); return r; }; if (body === 'wurm') { rig = buildWurm(f); if (!rig) body = 'serpent'; }
     if (!rig) try { rig = whole(f, body); f._rd = null; } catch (e) { console.warn('[warcamp] ragdoll', f._src && f._src.key, e && e.stack); rig = null; }
     if (!rig && body === 'biped') { const old = plan(f, 'biped', false), J = validJ(f, f.joints) || guessJ(f, old); if (J) rig = buildBiped(f, J, old); }
     if (!rig) rig = fromBands(f, plan(f, body, noLegs), body);
-    return (e[key] = rig);
+    return done(e[key] = rig);
   }
   function rigX(f, body) { // blown apart: the body comes apart at its joints, and every part (head, upper arm, forearm with
     // whatever the hand holds, thigh, shin, torso; a beast's neck, body bands, thighs and shins) flies, tumbles and lands on its own
@@ -1336,5 +1336,5 @@ G.Ragdoll = (() => {
   function bends(R) { return R.J.map((j) => ({ role: j.role, rel: R.A[j.b] - R.A[j.a], lo: j.lo, hi: j.hi })); }
   function gap(R) { let g = 0; for (const j of R.J) { const ca = Math.cos(R.A[j.a]), sa = Math.sin(R.A[j.a]), cb = Math.cos(R.A[j.b]), sb = Math.sin(R.A[j.b]);
     g = Math.max(g, Math.hypot(R.X[j.a] + j.rax * ca - j.raz * sa - R.X[j.b] - (j.rbx * cb - j.rbz * sb), R.Z[j.a] + j.rax * sa + j.raz * ca - R.Z[j.b] - (j.rbx * sb + j.rbz * cb))); } return g; }
-  return { ok: (body) => !!KIND[body], plan, rig: rigFor, wants, recipe, cook, give, warm, idOf, pick, make, stick, mark, whereIs, unstick, step, draw, bake, points, bends, gap };
+  return { ok: (body) => !!KIND[body], has: (f, body) => { const e = rigs.get(f.c); return !!(e && e[body + 1]) || given.has(f._gid || idOf(f, body)); }, plan, rig: rigFor, wants, recipe, cook, give, warm, idOf, pick, make, stick, mark, whereIs, unstick, step, draw, bake, points, bends, gap };
 })();

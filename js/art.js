@@ -538,9 +538,9 @@ G.Art = (() => {
     tier = Math.max(1, Math.min(3, tier | 0 || 1));
     const ck = key + '|' + tier;
     if (cache[ck]) return cache[ck];
-    const set = { tier };
+    const set = { tier }, mk0 = performance.now();
     const reg = REG[key]; if (reg && (reg.opts.live || reg.opts.limp)) { set.live = reg.opts.live; set.limp = reg.opts.limp; } // live(u, time, set): a unit that picks its own frame moment by moment (the hydra; G.unitFrame); limp(set): the frame its body falls from (js/ragdoll.js pick)
-    const gen0 = makeGen(key, tier), now = (pose) => withLayers(() => gen0(pose)), idOf = OWN[key] && OWN[key].id, gen = idOf ? (pose) => later(key, tier, pose, () => now(pose), idOf(pose, tier, key), () => set.walk[0]) : now;
+    const gen0 = makeGen(key, tier), now = (pose) => withLayers(() => gen0(pose)), idOf = OWN[key] && OWN[key].id, gen = idOf ? (pose) => later(key, tier, pose, () => now(pose), idOf(pose, tier, key), () => set.walk[0]) : set.live && !OWN[key] ? (pose) => later(key, tier, pose, () => now(pose)) : now; // (live: one that picks its own pictures hardly ever shows these: with a head more or less it had to have a whole new set, painted in one go in the middle of a fight)
     set.walk = [0, 1, 2, 3].map((w) => (w ? gen : now)({ walk: w }));
     set.atk = [gen({ atk: 1 }), gen({ atk: 2 })];
     // extra attack animations (e.g. a dragon's claw swipe and tail lash): opts.atkVars names them, the generator reads pose.atkVar
@@ -557,7 +557,7 @@ G.Art = (() => {
     // shield bearers that block: [raising, shield up] × the four walk frames (the legs keep stepping behind the shield)
     if (reg && reg.opts.block && (typeof reg.opts.block !== 'function' || reg.opts.block(tier))) set.block = [1, 2].map((lv) => lazy((w) => gen({ walk: w, block: lv })));
     set.h = set.walk[0].h;
-    set.face = set.walk[0].face;
+    set.face = set.walk[0].face; if (G.Slow) G.Slow.made('set ' + ck, mk0);
     return (cache[ck] = set);
   }
 

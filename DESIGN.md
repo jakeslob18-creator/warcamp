@@ -1763,6 +1763,13 @@ A place just taken is greyed out under its flag on the map, a beaten boss too. G
 - All nine legendary beasts' dens are rebuilt in the caves' new perspective, as solid pieces of land: the Brood Empress' basalt cleft with her torn web and eggs, the phoenix's nest on coals, the five dragons' lairs, Fourfist's battered cave and the basilisk's coiled hole with its petrified prey.
 - Blows really land: about 45 units step into their foe with their special blows (the Treant's stamp, the Minotaur's horns, the Ironhide's shoulder, the scorpion's sting, the Fire Giant's rising cut and more). Reach, damage and speed are the same.
 
+## v0.9.240
+- Fewer hitches in fights: what a body comes apart into, changes of shape, the hydra's new heads and the result box are now prepared ahead or in the background instead of in the middle of a frame. The list of slow frames also says what caused each one.
+- The dens' walls now fit what you see: nobody stands on the painted rock any more, and the ground before the way in is free to walk on.
+- Old Grizzlebeard no longer shows your relics while he offers his wager.
+- Omvara's main head wears the crown of bones in both phases.
+- More blows that really land: the Goblin King's belly and staff, the Gibbering Mouther, the Bone Colossus' stamp, the Pirate Captain's kick, the Treant's stamp and a few more.
+
 ## Next up / ideas
 - More spells and relics, and more map events
 - Real boss fights for each stage and the demon lord

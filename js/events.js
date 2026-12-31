@@ -219,10 +219,9 @@
           if (phase === 'result') G.txt(c, side === 'heads' ? 'HEADS' : 'TAILS', x, y - 16, '#ffd23a', 11, 'center', true, true);
         }
         if (phase === 'offer') { if (G.Voice) G.Voice.line('oldGoblin', variant === 'money' ? '"Heh heh... a little wager, warlord? Call the coin."' : '"Coins bore me. Let\'s play for trinkets!"');
-          L.keep = variant === 'relic' ? 30 : 0; say(c, L, 'Old Grizzlebeard', (variant === 'money'
+          say(c, L, 'Old Grizzlebeard', (variant === 'money'
             ? `"Heh heh... a little wager, warlord? Call the coin. Right, and I double your purse. Wrong, and it's mine. A hundred at most, either way." You have $${RN.s.money}${RN.s.money > 100 ? ', and $100 of it is at stake' : ''}.`
             : '"Coins bore me. Let\'s play for trinkets! Call it right and you get a relic from my sack. Call it wrong and I keep one of yours."') + (RN.has('dice') ? ` (Loaded Dice: ${Math.round(RN.luck(0.5) * 100)}% that it falls your way.)` : ''));
-          if (variant === 'relic') RN.s.relics.forEach((r, i) => relicIcon(c, r, L.px + i * 22, L.ay + L.ah * S - 62, 18));
           const can = variant === 'relic' || RN.s.money > 0;
           choices(c, L, [{ label: 'Heads', fn: () => flip('heads'), disabled: !can }, { label: 'Tails', fn: () => flip('tails'), disabled: !can }, { label: 'Walk away', col: '#7a4a3a', fn: () => G.go(G.MapScene()) }]);
         } else if (phase === 'flipping') {

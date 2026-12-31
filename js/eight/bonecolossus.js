@@ -15,8 +15,8 @@
 
   // ---------- what it does with itself, in shares of its height: from pose to pose along a blow ----------
   // ln: bent on ahead; tw: the shoulders turned (+ the right one back); py: down into the knees; R L: its hands from the middle of the chest [ahead, its right, up];
-  // uR: its right foot off the ground; bd: the way the blade points, be: the way its edge looks; nod: the head; fR fL: the feet ahead of where they stand; jw: the jaws of all of them open
-  const REST = { ln: 0.3, tw: 0, py: 0, R: [0.16, 0.37, -0.42], L: [0.13, -0.37, -0.3], bd: [0.72, -0.3, -0.5], be: [0.5, 0, -0.8], nod: 0, fR: 0.02, fL: -0.02, uR: 0, jw: 0 };
+  // uR: its right foot off the ground; bd: the way the blade points, be: the way its edge looks; nod: the head; fR fL: the feet ahead of where they stand; jw: the jaws of all of them open; hx: its hips ahead of where it stands
+  const REST = { ln: 0.3, tw: 0, py: 0, R: [0.16, 0.37, -0.42], L: [0.13, -0.37, -0.3], bd: [0.72, -0.3, -0.5], be: [0.5, 0, -0.8], nod: 0, fR: 0.02, fL: -0.02, uR: 0, jw: 0, hx: 0 };
   const P0 = (o) => Object.assign({}, REST, o), mixP = (a, b, t) => { const o = {}; for (const k in REST) o[k] = Array.isArray(REST[k]) ? REST[k].map((_, i) => lerp(a[k][i], b[k][i], t)) : lerp(a[k], b[k], t); return o; };
   const track = (L, s) => { let i = 0; while (i < L.length - 2 && L[i + 1][0] <= s) i++; const [a, P] = L[i], [b, R] = L[i + 1]; return mixP(P, R, clamp((s - a) / (b - a), 0, 1)); };
   // (the skull meets whoever stands there at the height of his body, and only then goes on down to the ground: from the side and from behind; seen from in front he stands lower on the screen, and down is to him)
@@ -42,7 +42,7 @@
     const LC = ['#f4fbff', '#a4d4ff', '#4a86d8', '#22386e']; // (its light, from the heart out)
 
     // ---- where everything is ----
-    const bob = mv ? Q.riseAt(p, 1, 0) * 0.5 : idl * 0.5 * H.br, sway = idl * 0.6 * (H.L && H.L.sw || 0) + (mv ? H.sw * 0.02 * h : 0), ln = P.ln + (mv ? 0.05 : 0) + idl * 0.015 * H.br, hipY = (0.35 - P.py) * h + bob, hips = [0, sway * 0.4, hipY], bk = 0.29 * h, chest = [S0(ln) * bk, sway * 0.8, hipY + C0(ln) * bk + shk];
+    const bob = mv ? Q.riseAt(p, 1, 0) * 0.5 : idl * 0.5 * H.br, sway = idl * 0.6 * (H.L && H.L.sw || 0) + (mv ? H.sw * 0.02 * h : 0), ln = P.ln + (mv ? 0.05 : 0) + idl * 0.015 * H.br, hipY = (0.35 - P.py) * h + bob, hips = [P.hx * h, sway * 0.4, hipY], bk = 0.29 * h, chest = [P.hx * h + S0(ln) * bk, sway * 0.8, hipY + C0(ln) * bk + shk];
     const tw = P.tw + (mv ? H.sw * 0.1 : idl * 0.03 * bs(0.7)), ct = C0(tw), st = S0(tw), up3 = norm([S0(ln * 0.8), 0, C0(ln * 0.8)]), fw3 = perp([ct, st, 0], up3), rt3 = cross(up3, fw3), at3 = (o, f, z, y) => add(add(add(o, fw3, f * h), rt3, z * h), up3, y * h), out = (f, z, y) => at3(chest, f, z, y);
     const feet = [0, 1].map((i) => { const F = p.st && p.st.feet[i], z = (i ? -1 : 1) * 0.15 * h; return F ? [F.x, z, F.h, F.tilt || 0] : [(i ? P.fL : P.fR) * h, z, i ? 0 : P.uR * h, 0]; });
     const AX = [fw3, rt3, up3], SK = {};

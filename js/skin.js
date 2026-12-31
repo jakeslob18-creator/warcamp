@@ -86,7 +86,9 @@ G.Skin = G.Skin || {};
     } else { g.fillStyle = '#c8962e'; g.fillRect(1, 1, 2, 2); g.fillRect(W - 3, 1, 2, 2); g.fillRect(1, H - 3, 2, 2); g.fillRect(W - 3, H - 3, 2, 2); }
     return c;
   }
-  const panelOf = (w, h, col, lite) => memo(`p|${Math.round(w)}|${Math.round(h)}|${col}|${lite || ''}`, () => panelTex(w, h, col, lite));
+  const panelOf = (w, h, col, lite) => memo(`p|${Math.round(w)}|${Math.round(h)}|${col}|${lite || ''}`, () => { const t0 = performance.now(), r = panelTex(w, h, col, lite); if (G.Slow) G.Slow.made('panel', t0); return r; });
+  // a large one that comes up in one go (the end of a battle): made a piece to a frame before it is shown -> true: it is there
+  G.panelReady = (w, h, col, lite) => { const has = (l) => cache.get(`p|${Math.round(w)}|${Math.round(h)}|${col}|${l || ''}`); if (has(lite)) return true; panelOf(w, h, col, has('') ? lite : ''); return !lite && !!has(''); };
   G.panel = (c, x, y, w, h, col = '#2a2030', edge = '#140c10', lite) => {
     if (w < 4 || h < 4) return;
     const tex = panelOf(w, h, col, lite);
