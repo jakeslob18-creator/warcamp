@@ -1838,6 +1838,9 @@ A place just taken is greyed out under its flag on the map, a beaten boss too. G
 ## v0.9.253
 - The Healing stat now counts passive healing too: Roll of Bandages and Field Medic, a hydra's own regeneration, the health a werewolf gets back when it changes, and healing that an enemy's blow sets off.
 
+## v0.9.254
+- The opening story now says "The darkness of the hells got into the last hero who marched under our flag."
+
 ## Next up / ideas
 - More spells and relics, and more map events
 - Real boss fights for each stage and the demon lord
