@@ -1903,7 +1903,7 @@
         u._regrow.splice(i, 1);
         if (growHead(api, u, 2, 'TWO GROW BACK')) api.heal(u, u.maxhp * 0.05);
       }
-      if (!seared && u.hp < u.maxhp) u.hp = Math.min(u.maxhp, u.hp + u.maxhp * 0.006 * dt);
+      if (!seared && u.hp < u.maxhp) { const h0 = u.hp; u.hp = Math.min(u.maxhp, u.hp + u.maxhp * 0.006 * dt); if (api.healed) api.healed(u, h0); }
     },
     onAct: (api, u, dt) => G.HydraCoil.think(api, u, dt), // (instead of a bite it may wind its necks round a larger one)
     onHit(api, u, t) { // the other heads bite too, spreading over enemies in reach

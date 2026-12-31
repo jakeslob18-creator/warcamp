@@ -1835,6 +1835,9 @@ A place just taken is greyed out under its flag on the map, a beaten boss too. G
 ## v0.9.252
 - Wild Boars: the red line across the Tier 2 boar's cheek is gone, and so is a stray dark red dot in front of the snout.
 
+## v0.9.253
+- The Healing stat now counts passive healing too: Roll of Bandages and Field Medic, a hydra's own regeneration, the health a werewolf gets back when it changes, and healing that an enemy's blow sets off.
+
 ## Next up / ideas
 - More spells and relics, and more map events
 - Real boss fights for each stage and the demon lord

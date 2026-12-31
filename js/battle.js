@@ -42,7 +42,8 @@ G.Battle = function (cfg) {
     const rt = statRow(t), rs = statRow(who), k = dmgKind(who, type); if (rt) { rt.tank += raw; rt.by.tank[k] = (rt.by.tank[k] || 0) + raw; }
     if (rs && teamOf(who) !== teamOf(t)) { rs.dmg += dealt; rs.by.dmg[k] = (rs.by.dmg[k] || 0) + dealt; }
   }
-  function statHeal(who, u, amt) { const r = statRow(who || u); if (r && amt > 0 && teamOf(who || u) === teamOf(u)) r.heal += amt; }
+  function statHeal(who, u, amt) { if (!(amt > 0)) return; const w = who && teamOf(who) === teamOf(u) ? who : u, r = statRow(w); if (r) r.heal += amt; } // (set off by a foe's blow or spell it is its own healing: it used to count for nobody)
+  const ownHeal = (u, h0) => { if (!B.over) statHeal(u, u, u.hp - Math.max(0, h0)); }; // (what mends it by itself, a relic too: user, 31 Dec "'Healing' stat should count passive healing that a unit heals in a fight, like healing from bandage relic for example")
   B.statRows = () => { for (const u of B.units) if (u.card) statRow(u); return [...B.stats.values()]; }; // every fielded card has a row, even at 0
   // the same ability doesn't stack on one unit: a second cast (by the same unit or another of its kind) refreshes the
   // buff, keeping the stronger value and the longer time. Different abilities, spells and auras still add up
@@ -589,7 +590,7 @@ G.Battle = function (cfg) {
     u.ls = Math.max(u.ls, d2.lifesteal || 0); u.regen = Math.max(u.regen, d2.regen || 0);
     if (d2.foot) u.foot = d2.foot; if (d2.hover != null) { u.hover = !!d2.hover; }
     if (d2.revive) u.revives = d2.revive.slice();
-    { const full = Math.max(0, u.hp) + (o.heal || 0) * u.maxhp; if (u.shiftHeal && full > u.maxhp) u.maxhp = Math.min(full, u.maxhp * (1 + u.shiftHeal)); /* (the Shapeshifter bonus heals past full health, by no more than its own share: a werewolf is whole again without it) */ u.hp = Math.min(u.maxhp, full); } if (u.hp <= 0) u.hp = 1;
+    { const h0 = u.hp, full = Math.max(0, u.hp) + (o.heal || 0) * u.maxhp; if (u.shiftHeal && full > u.maxhp) u.maxhp = Math.min(full, u.maxhp * (1 + u.shiftHeal)); /* (the Shapeshifter bonus heals past full health, by no more than its own share: a werewolf is whole again without it) */ u.hp = Math.min(u.maxhp, full); if (h0 > 0 && !(/dismount/.test(d2.passive || '') || d2.fromMount)) ownHeal(u, h0); /* (a rider thrown from his saddle isn't healed: his mount fell) */ } if (u.hp <= 0) u.hp = 1;
     clearStatus(u); u.stun = 0; u.channel = null; u.pend = null; u.wounds.length = 0;
     if (d2.fromMount) S.play('thud'); // a rider thrown from its fallen mount: no magic about it (its 'dismounted' passive plays the fall)
     else { FX.smoke(u.x, u.y - 6); FX.smoke(u.x + 4, u.y - 10); FX.dust(u.x, u.y, 14); FX.ring(u.x, u.y, 26, '#ffd060');
@@ -1877,7 +1878,7 @@ G.ELDER = 0.25; // the Elder Wyrm's share of the other Dragonkind's attack and h
     for (const b of u.buffs) if (b.k === 'hot') { healQ(u, b.v * u.maxhp * dt, b.by || u); if (R() < dt * 4) FX.sparkle(u.x, u.y - u.spr.h * 0.6, '#7dff8a', 1); }
     if (u.regen) healQ(u, u.regen * u.maxhp * dt, u);
     if (u.overgrowLv >= 2) { const st = u._ogX != null && Math.abs(u.x - u._ogX) + Math.abs(u.y - u._ogY) < 6 * dt; u._ogT = st ? (u._ogT || 0) + dt : 0; u._ogX = u.x; u._ogY = u.y; if (u._ogT > 0.4) healQ(u, Math.min(u.card && u.card.boss ? G.OVERGROWTH.boss : 1, u.overgrowLv >= 3 ? G.OVERGROWTH.heal3 : G.OVERGROWTH.heal) * u.maxhp * dt, u); } // Overgrowth: a Plant standing still drinks from the ground
-    if (u.team === 0 && MED && u.hp < u.maxhp) u.hp = Math.min(u.maxhp, u.hp + u.maxhp * MED * dt);
+    if (u.team === 0 && MED && u.hp < u.maxhp) { const h0 = u.hp; u.hp = Math.min(u.maxhp, u.hp + u.maxhp * MED * dt); ownHeal(u, h0); }
     if (u.invis > 0) u.invis -= dt;
     if (u.stalk > 0) u.stalk -= dt;
     if (u.after > 0) { u.after -= dt; if (u.after <= 0.2 && u.after > 0 && u.aoe !== 'stomp' && u.alt < 4 && !u.pend && !u.channel && !u.throwA && !u.grab) aoe(u, 'stomp', u.after); /* (up comes the foot again) */ if (u.after <= 0 && u.alt < 4) { if (u.aoe === 'stomp') aoeLand(u, 'stomp'); label(u, 'Aftershock'); doStomp(u, 0.7, 62); } }
@@ -2380,7 +2381,7 @@ G.ELDER = 0.25; // the Elder Wyrm's share of the other Dragonkind's attack and h
     aoe: (u, k, hit, after) => aoe(u, k, hit, after), aoeLand: (u, k, after) => aoeLand(u, k, after), aoeHold: (u, k) => aoeHold(u, k), // how a blow that hits all around is shown: it lands `hit` seconds from now / now / goes on and on (called every step)
     manaHit: (u, k) => manaHit(u, k), // (a blow of its own, for those who pick their own moves)
     damage: (src, t, amt, o) => damage(src, t, amt, o || {}), kill: (u, src, o) => { if (u && u.alive) kill(u, src && src.alive ? src : null, u.maxhp * 0.1, o || {}); }, // (kill: its time is up: js/units/undefeated.js)
-    heal: (u, amt) => heal(u, amt), mend, mendOver, mendRoom, // (mend(healer, who, share): capped by G.HEAL_MAX)
+    heal: (u, amt) => heal(u, amt), healed: (u, h0) => ownHeal(u, h0), /* (its health was h0 a moment ago: what it has gained by itself, for the stats) */ mend, mendOver, mendRoom, // (mend(healer, who, share): capped by G.HEAL_MAX)
     status: applyStatus, atkUp, powUp, might: (u, t) => (u ? buff(u, 'atk') * fervour(u, t) : 1), /* (might: what damage() would multiply its blow on t with, for harm that doesn't go through there: digesting) */ downStill, // (downStill(u, seconds, how fast): frozen solid or of stone, it falls out of the sky)
     shoot: (u, t, o) => shoot(u, t, Object.assign({ kind: 'bolt', dmg: u ? u.atk : 5 }, o || {})),
     explode: (x, y, r, dmg, src, o) => explode(x, y, r, dmg, src, o || {}),
