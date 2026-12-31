@@ -1752,6 +1752,10 @@ A place just taken is greyed out under its flag on the map, a beaten boss too. G
 - The Cyclops stands as near as his arms are long: his fists land in his foe now instead of short of him. His swing comes in at chest height with a step into it, he mows along the ground for small ones, and his uppercut starts in the belly. No stronger and no weaker for it.
 - The travel map: the crosses and tombstones of the little graveyards stand apart, and so do the tombs and obelisks by the Styx.
 
+## v0.9.237
+- Coinheart Golem: he takes 4 / 5 / 6 of your team size by tier (it was 3 / 4 / 5). Nothing else about his strength changed.
+- His near arm swings past in front of his coat of coins when he walks, instead of going into it.
+
 ## Next up / ideas
 - More spells and relics, and more map events
 - Real boss fights for each stage and the demon lord

@@ -208,7 +208,7 @@ G.armorPct = (a) => { const A = G.ARMOR; a = Math.max(0, a || 0); return a <= A.
 G.armorLabel = (a) => { a = Math.round(a); return a <= G.ARMOR.knee ? a + '%' : `${a} (${Math.round(G.armorPct(a))}%)`; }; // "35%", or "100 (73%)" past the knee
 // what a card takes of your team size: its unit's cost; a legendary takes two more with every tier up (6 / 8 / 10),
 // an epic one more at tier 2 and 7 in all at tier 3, a mythic 10.
-// Money units (def.econ) stay at their own cost (2), but the epic and the legendary one (Coin Baron, Coinheart Golem: 3) take one more with every tier up (3 / 4 / 5); and an enemy army's budget still counts the plain def.cost (js/run.js)
+// Money units (def.econ) stay at their own cost (2), but the epic and the legendary one (Coin Baron 3, Coinheart Golem 4) take one more with every tier up (3 / 4 / 5 and 4 / 5 / 6); and an enemy army's budget still counts the plain def.cost (js/run.js)
 G.costOf = (card) => { const d = card && G.UNITS[card.id]; return d ? G.costAt(d, card.tier || 1) : 0; };
 G.MYTHIC_TEAM = 10; G.LEGEND_STEP = 2; G.EPIC_T3 = 7;
 G.costAt = (d, tier) => (d.rarity === 'mythic' ? G.MYTHIC_TEAM : (d.cost || 0) + (d.econ && (d.rarity === 'legendary' || d.rarity === 'epic') ? Math.max(0, Math.min(3, tier) - 1) : d.rarity === 'legendary' && !d.econ && (!d.enemyOnly || d.seaTame) ? G.LEGEND_STEP * Math.max(0, Math.min(3, tier) - 1) : d.rarity === 'epic' && !d.enemyOnly && tier >= 2 ? (tier >= 3 ? Math.max(1, G.EPIC_T3 - (d.cost || 0)) : 1) : 0));

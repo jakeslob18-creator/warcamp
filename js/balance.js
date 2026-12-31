@@ -398,6 +398,7 @@
   if (G.UNITS.planetar) Object.assign(G.UNITS.planetar, { hp: 325, atk: 21, armor: 30 });
   // ===== v0.9.81: every money unit takes one more of the team (user, 23 Dec); what an enemy army pays for one stays =====
   for (const id in G.UNITS) { const d = G.UNITS[id]; if (d.econ && !d.enemyOnly) { d.armyCost = d.armyCost || d.cost; d.cost += 1; } }
+  if (G.UNITS.coinheart_golem) G.UNITS.coinheart_golem.cost = 4; // (user, 30 Dec: "Coinheart should be 4 - 5 - 6 for team size": it was 3 / 4 / 5; nothing else of it changes)
   // ===== THE FINAL BOSSES, both forms: [health, attack] as they stand on the field. v0.9.172 (user, 27 Dec: "make their base stats what your 'balance' changes are, so they dont have a 'xxx -> xxx' in their stats (unless its due to a team
   // comp difference)"): until then these were seven factors one on top of the other (here, a boss's x1.25 / x1.15 in js/battle.js, TUNE.hp2 / atk2 in each one's own file), and the card said the one and the field the other. Now nothing is
   // added to them (js/battle.js makeUnit: def.emperor). "Balance the final bosses to be about as strong as vexhara currently is": measured with work/comp (the same teams against all four), see BALANCE_NOTES.md.
