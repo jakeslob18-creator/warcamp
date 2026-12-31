@@ -1756,6 +1756,9 @@ A place just taken is greyed out under its flag on the map, a beaten boss too. G
 - Coinheart Golem: he takes 4 / 5 / 6 of your team size by tier (it was 3 / 4 / 5). Nothing else about his strength changed.
 - His near arm swings past in front of his coat of coins when he walks, instead of going into it.
 
+## v0.9.238
+- The cards in your hand are bigger, on phones, tablets and PC, and still sit inside the inventory box.
+
 ## Next up / ideas
 - More spells and relics, and more map events
 - Real boss fights for each stage and the demon lord
