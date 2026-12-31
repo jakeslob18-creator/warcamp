@@ -1738,6 +1738,9 @@ A place just taken is greyed out under its flag on the map, a beaten boss too. G
 - Orcs: new legs and feet for all of them. A shin, an ankle, and a foot that stands flat on its sole, both of them the same size; bare, booted or plated by tier.
 - Ironhide Warlord: taller, with longer legs, a neck and a waist. A rope belt at Tier 1, a harness and a belt of skulls at Tier 2, a proper breastplate, spiked shoulders and a red loincloth at Tier 3.
 
+## v0.9.233
+- The Gem Trader only turns up when you have at least two units, so he never asks for your only one.
+
 ## Next up / ideas
 - More spells and relics, and more map events
 - Real boss fights for each stage and the demon lord
