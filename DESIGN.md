@@ -1779,6 +1779,9 @@ A place just taken is greyed out under its flag on the map, a beaten boss too. G
 - Great birds that stand on the ground (Giant Eagle, Roc, the Eagle Knight's eagle) strike with their beaks, both feet on the ground; their talons are for the air.
 - The Ironhide's stray white pixel above the mouth is gone.
 
+## v0.9.243
+- The white dots that drifted over the tier 3 Elven Outrider and its horse are gone.
+
 ## Next up / ideas
 - More spells and relics, and more map events
 - Real boss fights for each stage and the demon lord
