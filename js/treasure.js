@@ -199,8 +199,8 @@
     c.restore();
   };
   // ---------- the map: swap a battle or mystery node for treasure (never a fixed stop, never two treasures in a row) ----------
-  G.placeTreasure = (nodes, edges) => {
-    const R = rngFor('treasure-map'), x = R(); let n = 0; { let a = 0; for (const [k, p] of T.perMap) { a += p; if (x < a) { n = k; break; } } }
+  G.placeTreasure = (nodes, edges, least = 0) => { // (least: at least so many)
+    const R = rngFor('treasure-map'), x = R(); let n = 0; { let a = 0; for (const [k, p] of T.perMap) { a += p; if (x < a) { n = k; break; } } } n = Math.max(n, least);
     const near = (a, b) => edges.some(([p, q]) => (p === a.id && q === b.id) || (p === b.id && q === a.id));
     let cand = nodes.filter((nd) => nd.col >= T.cols[0] && nd.col <= T.cols[1] && !nd.fixed && (nd.type === 'battle' || nd.type === 'event'));
     const put = [];
@@ -382,7 +382,7 @@
   const floatGem = (c, K, cx, y, S) => { const u = Math.max(0, Math.min(1, (K.t - 0.2) / 0.7)), v = u - 1, e = 1 + 2.1 * v * v * v + 1.1 * v * v, z = 8.6 * S, m = c.getTransform ? c.getTransform() : { a: 1, d: 1, e: 0, f: 0 }, kx = m.a || 1, ky = m.d || 1, gy = y + z * 0.4 - e * (z * 0.4 + 7 * S) + Math.sin(K.t * 2.1) * 0.35 * S * u; if (u <= 0) return; if (K.gem === 'prismatic' && G.rays) G.rays(c, cx, gy, 15 * S * u, K.t, '220,170,255');
     const [r, g, b] = hexRGB(G.gemInfo(K.gem).color), h = c.createRadialGradient(cx, gy, 1, cx, gy, z * 1.25), a = u * (0.42 + 0.08 * Math.sin(K.t * 3.1)); h.addColorStop(0, `rgba(${r},${g},${b},${a})`); h.addColorStop(1, `rgba(${r},${g},${b},0)`); c.save(); c.globalCompositeOperation = 'lighter'; c.fillStyle = h; c.fillRect(cx - z * 1.3, gy - z * 1.3, z * 2.6, z * 2.6); c.restore();
     G.drawGem(c, K.gem, (Math.round((cx - z / 2) * kx + m.e) - m.e) / kx, (Math.round((gy - z / 2) * ky + m.f) - m.f) / ky, z, K.t); G.hit(cx - z * 0.6, gy - z * 0.6, z * 1.2, z * 1.2, { info: { item: { type: 'gem', rarity: K.gem } } }); }; // (it is the only one on the screen: under the box there is just its name)
-  const deal = (c, K, cx, y, S) => { if (K.gem) floatGem(c, K, cx, y, S); const n = K.L.length, w = Math.round(8.2 * S), h = Math.round(11.5 * S), gap = n > 2 ? 0.7 * w : 0.78 * w, m = c.getTransform ? c.getTransform() : { a: 1, d: 1, e: 0, f: 0 }, kx = m.a || 1, ky = m.d || 1, order = K.L.map((_, i) => i).sort((a, b) => Math.abs(b - (n - 1) / 2) - Math.abs(a - (n - 1) / 2));
+  const deal = (c, K, cx, y, S) => { if (K.gem) floatGem(c, K, cx, y, S); const n = K.L.length, w = Math.round(6.5 * S), h = Math.round(9.1 * S), gap = w + Math.round(0.45 * S), /* (as many as there are to choose from, side by side, none hiding another: user, 31 Dec: "Cards coming out of a chest can be slightly smaller, and also accurate to the amount they get to choose from") */ m = c.getTransform ? c.getTransform() : { a: 1, d: 1, e: 0, f: 0 }, kx = m.a || 1, ky = m.d || 1, order = K.L.map((_, i) => i).sort((a, b) => Math.abs(b - (n - 1) / 2) - Math.abs(a - (n - 1) / 2));
     for (const i of order) { const off = i - (n - 1) / 2, u = Math.max(0, Math.min(1, (K.t - 0.2 - Math.abs(off) * 0.12) / 0.55)), v = u - 1, e = 1 + 2.1 * v * v * v + 1.1 * v * v, im = G.backPic(K.L[i], w, h); if (u <= 0) continue; // (up it comes, a little too far, and settles)
       const X = cx + off * gap - w / 2 - 4, Y = y + 0.09 * h + (1 - e) * 0.95 * h - h + Math.abs(off) * 0.09 * h - 4 + Math.sin(K.t * 1.7 + i * 1.3) * 0.6 * u; c.drawImage(im, (Math.round(X * kx + m.e) - m.e) / kx, (Math.round(Y * ky + m.f) - m.f) / ky, im.width / kx, im.height / ky); } };
   const drawChest = (c, gi, cx, by, S, open, jx, gem, cards) => {

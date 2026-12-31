@@ -940,7 +940,7 @@
         up: ['T2: 3× damage.', 'T3: 3.5× damage, and the victim freezes in terror.'] } },
     skeleton_minotaur: { name: 'Skeleton Minotaur', race: 'Undead', cls: 'brawler', rarity: 'rare', count: 1, hp: 110, atk: 13, armor: 20,
       range: 16, speed: 25, aspd: 1.45, cost: 3, sprite: 'u_skel_minotaur', weapon: 'greataxe', heavy: true, rad: 10, foot: [4, 'paw'], resist: { poison: 1 }, biomes: ['caves', 'throne'],
-      ability: { id: 'u_gore', mana: 55, name: 'Bone Charge', desc: 'Charges the target, goring it for 2× damage and scattering foes.',
+      ability: { id: 'u_gore', mana: 52, name: 'Bone Charge', desc: 'Charges the target, goring it for 2× damage and scattering foes.',
         up: ['T2: 2.5× damage.', 'T3: 3× damage, and the target is stunned.'] } },
     draugr: { name: 'Draugr', race: 'Undead', cls: 'brawler', rarity: 'rare', count: 1, hp: 72, atk: 11, armor: 30,
       range: 13, speed: 28, aspd: 1.0, cost: 3, sprite: 'u_draugr', weapon: 'axe', shield: [1, 2], foot: [2, 'boot'], dmgType: 'frost', onHit: { status: 'frost', dur: 2, power: 1, chance: 0.35 },
@@ -1061,13 +1061,20 @@
     soulStream(api, u, t, { big: true }); // the whole soul, torn out in one long pull
     api.S.play('zap');
   };
+  // Bone Charge (user, 31 Dec: "... and he uses his horns to use his ability"): he draws back a step and lowers his horns (g.w: how far he is with that), runs at his target head first, and it lands as they meet it: up goes the head with it (the pictures: js/eight.js goreAt)
   AB.u_gore = (api, u, t, tier) => {
-    if (!t || !t.alive || api.flying(t)) return; act(u, 'ud_mcharge', 0.95, { hit: 0.13 });
-    u.vx = (t.x - u.x) * 2.4; u.vy = (t.y - u.y) * 2.4; u.z = Math.max(u.z || 0, 1); u.vz = 70;
-    dmg(api, u, t, u.atk * (tier >= 3 ? 3 : tier >= 2 ? 2.5 : 2) * (u.ap || 1), { knock: 80 });
-    for (const v of near(api, t, api.enemies(u), 18)) if (v !== t) dmg(api, u, v, u.atk * 0.8 * (u.ap || 1), { knock: 60 });
-    if (tier >= 3 && t.alive && !t.stunImm) { stun(t, 1); api.text(t.x, head(t) - 8, 'STUNNED', '#ffd23a', 0.9); }
-    api.FX.dust(u.x, u.y, 14); if (api.B) api.B.shake = Math.max(api.B.shake || 0, 4); api.S.play('roar');
+    if (!t || !t.alive || api.flying(t)) return; const g = (u._gore = { t0: api.B.time, hit: null, w: 0 }), wind = 0.14; api.S.play('roar');
+    const land = () => { g.hit = api.B.time;
+      dmg(api, u, t, u.atk * (tier >= 3 ? 3 : tier >= 2 ? 2.5 : 2) * (u.ap || 1), { knock: 80 });
+      for (const v of near(api, t, api.enemies(u), 18)) if (v !== t) dmg(api, u, v, u.atk * 0.8 * (u.ap || 1), { knock: 60 });
+      if (tier >= 3 && t.alive && !t.stunImm) { stun(t, 1); api.text(t.x, head(t) - 8, 'STUNNED', '#ffd23a', 0.9); }
+      api.FX.dust(u.x, u.y, 14); if (api.B) api.B.shake = Math.max(api.B.shake || 0, 4); };
+    api.channel(u, 0.95, (a2, uu, dt, el) => { if (g.hit != null) { const q = t.alive && !t.gone ? Math.min(170 * dt, Math.max(0, api.gap(uu, t) - uu.rad - (t.rad || 6) - 2)) : 0; uu.x += g.vx * q; uu.y += g.vy * q; if (api.clamp) api.clamp(uu); return; } // (he drives on after it, as far as it is thrown)
+      if (!t.alive || t.gone || api.flying(t)) { const n = near(api, uu, api.enemies(uu), 70).filter((v) => !api.flying(v) && !(v.invis > 0)).sort((p, q) => api.gap(uu, p) - api.gap(uu, q))[0]; if (!n) { u._gore = null; uu.channel.t = 0; return; } t = n; } // (it fell, or took wing, before he was there: the next one)
+      const dx = t.x - uu.x, dy = t.y - uu.y, d = Math.hypot(dx, dy) || 1, far = api.gap(uu, t) - uu.rad - (t.rad || 6); if (Math.abs(dx) > 1) uu.face = dx > 0 ? 1 : -1;
+      if (el < wind) { g.w = el / wind; const b = Math.min(1, 14 / Math.max(14, far)) * 26 * dt; uu.x -= dx / d * b; uu.y -= dy / d * b; if (api.clamp) api.clamp(uu); return; } g.w = 1;
+      const shut = g.d != null && far < 40 && d > g.d - 60 * dt; g.d = d; if (far <= 4 || shut /* (large bodies are kept apart by their length: he comes no nearer) */) { g.vx = dx / d; g.vy = dy / d; land(); uu.channel.t = Math.min(uu.channel.t, 0.16); return; } // (and the toss of the head goes on over whatever he does next)
+      const s = Math.min(280 * dt, Math.max(0, far - 2)); uu.x += dx / d * s; uu.y += dy / d * s; uu.moving = true; uu.anim += dt * 14; if (api.R() < 0.6) api.FX.dust(uu.x, uu.y, 2); });
   };
   AB.u_gravecleave = (api, u, t, tier) => { act(u, 'ud_dwhirl', 0.66, { hit: 0 });
     const r = tier >= 2 ? 30 : 24; u.spinFor = 0.28; u.spinRate = 22; u.spinTrail = 1; // one whirling turn of the blade

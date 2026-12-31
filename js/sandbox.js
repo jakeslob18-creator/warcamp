@@ -109,8 +109,8 @@ G.SandboxScene = () => {
     if (G.Skin && G.Skin.woodBar) G.Skin.woodBar(c, 0, FH, G.W, G.H - FH); else { c.fillStyle = '#2a1e18'; c.fillRect(0, FH, G.W, G.H - FH); }
     const y0 = FH + 8;
     if (st.phase === 'fight') {
-      // speed, pause / resume and the clock: the very controls of a real battle, where they are there; Reset, which only the sandbox has, on the left
-      const K = G.handK(), TCH = Math.round(G.HAND_H * K), TY = FH + 80 - TCH;
+      // speed, pause / resume and the clock: the very controls of a real battle, in the same corner; Reset, which only the sandbox has, on the left
+      const TY = FH + 9, TCH = 75; // (all of them on the board, under its golden edge: there are no cards standing up over it here. User, 31 Dec: "ensure the speed and pause buttons dont sit outside of the UI in sandbox")
       G.fightCtl(c, { TY, TCH, FH, speed: st.speed, paused: st.paused, B, speedTo: (v) => (st.speed = v), pause: () => (st.paused = !st.paused) });
       G.button(c, 'Reset', 12, y0 + 20, 88, 34, '#c0602a', reset, { size: 13 });
       G.txt(c, B.over ? 'Reset to change the setup and fight again' : st.paused ? 'Paused: hover or hold a unit for its details' : 'Battle in progress...', 112, y0 + 37, '#cfc6d8', 11, 'left');

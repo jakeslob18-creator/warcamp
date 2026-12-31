@@ -766,6 +766,7 @@ G.Terrain = function (biomeIdx, seed, opts = {}) {
     for (const arr of [T.decor, T.trees]) for (const o of arr) { if (o.burning || o.far) continue; const dx = o.x - x, dy = o.y - y; if (dx * dx + dy * dy > r * r) continue;
       const L = T.liftOf(o); if (L && L.mass <= maxMass) out.push({ o, x: o.x, y: o.y, kind: L.kind, mass: L.mass }); }
     return out; };
+  T.imgOf = (o) => (o.sp ? (o.fallen ? logImg(o) : treeImg(o)) : propImg(o)); // (its picture, before anybody has lifted it)
   T.props = () => T.pickables(0, 0, 1e5, 99).map((p) => ({ x: p.x, y: p.y, size: p.mass, kind: p.kind, taken: false }));
   // lift it out of the field: it stops being drawn there. Returns what the lifter holds (its picture and what it is)
   T.takeProp = (o) => { const L = T.liftOf(o); if (!L) return null;

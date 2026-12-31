@@ -362,8 +362,10 @@ G.Run = (() => {
       const S = (id) => sig[id] || (sig[id] = kind(id) + '(' + [...new Set(out[id].map(S))].sort().join('|') + ')'), bad = [];
       for (const n of map.nodes) out[n.id].forEach((a, i) => { for (const b of out[n.id].slice(i + 1)) if (S(a) === S(b) || (kind(a) === kind(b) && (within(a, b) || within(b, a)))) bad.push([n.id, a, b]); }); return bad;
     },
-    genMap() { let best = null, few = 1e9; for (let i = 0; i < 80 && few; i++) { const m = RN.drawMap(), k = RN.samePaths(m).length; if (k < few) { best = m; few = k; } } RN.s.map = best; RN.s.node = 'start'; RN.s.visited = ['start']; },
-    drawMap() {
+    // (while Nib still shows a new player round, js/guide.js, the first map has a place of every kind on it, so that he can point at each)
+    KINDS: ['battle', 'elite', 'tame', 'event', 'shop', 'chest', 'boss'],
+    genMap() { const teach = !RN.s.stage && !!(G.Guide && G.Guide.on && G.Guide.on()); let best = null, few = 1e9; for (let i = 0; i < (teach ? 400 : 80) && few; i++) { const m = RN.drawMap(teach), k = RN.samePaths(m).length + (teach ? 20 * RN.KINDS.filter((t) => !m.nodes.some((n) => n.type === t)).length : 0); if (k < few) { best = m; few = k; } } RN.s.map = best; RN.s.node = 'start'; RN.s.visited = ['start']; },
+    drawMap(teach) {
       const cols = 8, nodes = [], edges = [];
       nodes.push({ id: 'start', col: 0, y: 0.5, type: 'camp' });
       const typeW = [['battle', 42], ['event', 18], ['tame', 15], ['shop', 14], ['elite', 11]];
@@ -390,7 +392,7 @@ G.Run = (() => {
       // earlier one) becomes a battle, an event or an elite fight instead
       const byId = Object.fromEntries(nodes.map((nd) => [nd.id, nd])), notShop = () => { let x = rnd() * 71; for (const [t, w] of [['battle', 42], ['event', 18], ['elite', 11]]) { x -= w; if (x <= 0) return t; } return 'battle'; };
       for (let pass = 0; pass < 3; pass++) for (const [a, b2] of edges) { const A = byId[a], Bn = byId[b2]; if (A.type === 'shop' && Bn.type === 'shop') { if (!Bn.fixed) Bn.type = notShop(); else if (!A.fixed) A.type = notShop(); else Bn.type = 'event'; } }
-      if (G.placeTreasure) G.placeTreasure(nodes, edges); // Treasure Troves and Treasure Chests (js/treasure.js): never on a fixed stop, never two in a row
+      if (G.placeTreasure) G.placeTreasure(nodes, edges, teach ? 1 : 0); // Treasure Troves and Treasure Chests (js/treasure.js): never on a fixed stop, never two in a row
       for (const nd of nodes) delete nd.fixed;
       return { nodes, edges };
     },

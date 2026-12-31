@@ -119,28 +119,29 @@
   const U = {
     goblin_pickpockets: { name: 'Goblin Pickpockets', race: 'Goblins', cls: 'assassin', rarity: 'uncommon', count: 2, hp: 14, atk: 4, armor: 0,
       range: 10, speed: 40, aspd: 0.75, cost: 1, armyCost: 2, sprite: 'goblin_cutpurse', weapon: 'shank', rogue: true, foot: [2, 'bare'], econ: 'pick', passive: 'econ_pick',
-      ability: { id: 'econ_cutpurse', mana: 45, name: 'Cutpurse', desc: 'Snatches $1 from the nearest enemy and hides. Every win pays $2*. Every 3rd hit and every kill steals $1 more, up to $3* a fight, lost if the thief falls.',
-        up: ['T2: Every win pays $3*. Every 2nd hit steals, up to $4*. Cutpurse also heals 15%.', 'T3: Every win pays $4*. Kills steal $2, up to $6*, and Cutpurse hides them longer.'] } },
+      ability: { id: 'econ_cutpurse', mana: 45, name: 'Cutpurse', desc: 'Snatches $1 from the nearest enemy and hides. Every win pays ${2|3|4}*. Every {3rd|2nd|2nd} hit steals $1 more and every kill ${1|1|2}, up to ${3|4|6}* a fight, lost if the thief falls.',
+        up: ['T2: Cutpurse also heals 15%.', 'T3: Cutpurse hides them longer.'],
+        gain: ['T2: Every win pays $3*. Every 2nd hit steals, up to $4*. Cutpurse also heals 15%.', 'T3: Every win pays $4*. Kills steal $2, up to $6*, and Cutpurse hides them longer.'] } },
     camp_paymaster: { name: 'Camp Paymaster', race: 'Humans', cls: 'support', rarity: 'uncommon', count: 1, hp: 30, atk: 4, armor: 5,
       range: 105, speed: 26, aspd: 1.6, cost: 1, armyCost: 2, sprite: 'hu_paymaster', ranged: true, kite: true, proj: 'arrow', foot: [2, 'boot'], econ: 'wages',
-      ability: { id: 'econ_bonuspay', mana: 60, name: 'Bonus Pay', desc: 'Nearby allies attack 25% faster for 4s. If he is alive when you win, he pays $3*.',
-        up: ['T2: Pays $4*. Bonus Pay +35% for 5s.', 'T3: Pays $6*. Bonus Pay also gives +10 armor.'] } },
+      ability: { id: 'econ_bonuspay', mana: 60, name: 'Bonus Pay', desc: 'Nearby allies attack 25% faster for 4s. If he is alive when you win, he pays ${3|4|6}*.',
+        up: ['T2: Bonus Pay +35% for 5s.', 'T3: Bonus Pay also gives +10 armor.'], gain: ['T2: Pays $4*. Bonus Pay +35% for 5s.', 'T3: Pays $6*. Bonus Pay also gives +10 armor.'] } },
     orc_bounty_taker: { name: 'Orc Bounty Taker', race: 'Orcs', cls: 'brawler', rarity: 'rare', count: 1, hp: 88, atk: 9, armor: 10,
       range: 12, speed: 28, aspd: 1.2, cost: 1, armyCost: 3, sprite: 'orc_bounty', weapon: 'axe', foot: [3, 'boot'], econ: 'bounty', brave: true, passive: 'econ_bounty', // (brave: he never runs; user, 26 Dec: "Ensure bounty hunter orc doesn't run away, as he needs kills to make money")
-      ability: { id: 'econ_mark', mana: 50, name: 'Mark the Bounty', desc: 'Marks the toughest enemy and hunts it with +30% damage; if it falls within 8s, +$1. Every win pays $3*. Each enemy he finishes adds $1 ($2 for a big one), up to $3* a fight, if he survives.',
-        up: ['T2: Every win pays $4*, bounties up to $4*. +50% damage on the hunt.', 'T3: Every win pays $5*, bounties up to $6*. A thrown bola stuns the mark for 1.5s.'] } },
+      ability: { id: 'econ_mark', mana: 50, name: 'Mark the Bounty', desc: 'Marks the toughest enemy and hunts it with +30% damage; if it falls within 8s, +$1. Every win pays ${3|4|5}*. Each enemy he finishes adds $1 ($2 for a big one), up to ${3|4|6}* a fight, if he survives.',
+        up: ['T2: +50% damage on the hunt.', 'T3: A thrown bola stuns the mark for 1.5s.'], gain: ['T2: Every win pays $4*, bounties up to $4*. +50% damage on the hunt.', 'T3: Every win pays $5*, bounties up to $6*. A thrown bola stuns the mark for 1.5s.'] } },
     goblin_moneylender: { name: 'Goblin Moneylender', race: 'Goblins', cls: 'support', rarity: 'rare', count: 1, hp: 44, atk: 6, armor: 5,
       range: 92, speed: 26, aspd: 1.5, cost: 1, armyCost: 3, sprite: 'goblin_lender', ranged: true, kite: true, proj: 'bolt', projColor: GOLD, foot: [2, 'boot'], econ: 'lend',
-      ability: { id: 'econ_debt', mana: 50, name: 'Debt Collector', desc: 'Hurls a heavy purse at the toughest enemy in range: 2.2× damage and a 1s stun. If he is alive when you win, he pays $2, plus $1 for every $10 you hold (up to $5).',
-        up: ['T2: Pays $3, plus $1 for every $8 you hold. 1.5s stun.', 'T3: Pays $4, plus $1 for every $6 you hold. The purse bursts, hitting everything near the target.'] } },
+      ability: { id: 'econ_debt', mana: 50, name: 'Debt Collector', desc: 'Hurls a heavy purse at the toughest enemy in range: 2.2× damage and a 1s stun. If he is alive when you win, he pays ${2|3|4}, plus $1 for every ${10|8|6} you hold (up to $5).',
+        up: ['T2: 1.5s stun.', 'T3: The purse bursts, hitting everything near the target.'], gain: ['T2: Pays $3, plus $1 for every $8 you hold. 1.5s stun.', 'T3: Pays $4, plus $1 for every $6 you hold. The purse bursts, hitting everything near the target.'] } },
     coin_baron: { name: 'Coin Baron', race: 'Humans', cls: 'summoner', rarity: 'epic', count: 1, hp: 120, atk: 10, armor: 10,
       range: 12, speed: 24, aspd: 1.3, cost: 2, armyCost: 4, sprite: 'hu_baron', weapon: 'sword', foot: [3, 'boot'], econ: 'dividend',
-      ability: { id: 'econ_hire', mana: 60, name: 'Hire Sellswords', desc: 'Two sellswords join the fight. If he is alive when you win, he pays $6**.',
-        up: ['T2: Pays $8**, and better-armed sellswords.', 'T3: Pays $10**, and three veteran sellswords.'] } },
+      ability: { id: 'econ_hire', mana: 60, name: 'Hire Sellswords', desc: 'Two sellswords join the fight. If he is alive when you win, he pays ${6|8|10}**.',
+        up: ['T2: Better-armed sellswords.', 'T3: Three veteran sellswords.'], gain: ['T2: Pays $8**, and better-armed sellswords.', 'T3: Pays $10**, and three veteran sellswords.'] } },
     coinheart_golem: { name: 'Coinheart Golem', tierNames: ['Coinheart Golem', 'Gilded Coinheart', 'Hoardheart Titan'], race: 'Constructs', cls: 'tank', rarity: 'legendary', count: 1, hp: 300, atk: 16, armor: 30,
       range: 16, speed: 15, aspd: 1.8, cost: 2, armyCost: 5, sprite: 'econ_golem', weapon: 'fists', heavy: true, rad: 13, poise: 120, foot: [7, 'bare'], resist: { poison: 1 }, brave: true /* (user, 26 Dec: "Coinheart should also not run") */, econ: 'golem', passive: 'econ_golem',
-      ability: { id: 'econ_coinburst', mana: 70, name: 'Coin Burst', desc: 'Blasts coins outward, hurting and throwing back nearby enemies. If it is standing when you win, it pays $3, plus $1 for every 2nd blow it took (up to $8**).',
-        up: ['T2: Pays $4, coins up to $12**. The burst stuns for 0.8s.', 'T3: Pays $5, a coin for every blow, up to $18**. The burst slows for 3s and shakes $2 loose.'] } },
+      ability: { id: 'econ_coinburst', mana: 70, name: 'Coin Burst', desc: 'Blasts coins outward, hurting and throwing back nearby enemies. If it is standing when you win, it pays ${3|4|5}, plus $1 for every {2nd blow|2nd blow|blow} it took (up to ${8|12|18}**).',
+        up: ['T2: The burst stuns for 0.8s.', 'T3: The burst slows for 3s and shakes $2 loose.'], gain: ['T2: Pays $4, coins up to $12**. The burst stuns for 0.8s.', 'T3: Pays $5, a coin for every blow, up to $18**. The burst slows for 3s and shakes $2 loose.'] } },
     // the Coin Baron's hired help (a summon: never in shops, packs or enemy armies)
     econ_sellsword: { name: 'Sellsword', race: 'Humans', cls: 'brawler', rarity: 'common', count: 1, hp: 26, atk: 5, armor: 10,
       range: 12, speed: 30, aspd: 1.1, cost: 1, sprite: 'hu_sellsword', weapon: 'sword', hidden: true, foot: [2, 'boot'],
@@ -148,8 +149,10 @@
   };
   for (const k in U) G.UNITS[k] = Object.assign(U[k], { id: k });
   // what they say they pay is what they pay in the world you are in ('$3*' in a text above: and $1 more in each later world, '$8**': $2 more). (user, 31 Dec: "Econ units for example have a lot of bloat text, so lets remove the part that talks about their increasing econ per stage")
-  const pays = (t) => t.replace(/\$(\d+)(\*\*?)/g, (m, n, k) => '$' + (+n + world() * (k.length > 1 ? E.perWorldBig : E.perWorld)));
-  for (const k in U) { const a = U[k].ability; if (!a || !U[k].econ) continue; const d = a.desc, up = a.up; Object.defineProperty(a, 'desc', { get: () => pays(d), enumerable: true, configurable: true }); if (up) Object.defineProperty(a, 'up', { get: () => up.map(pays), enumerable: true, configurable: true }); }
+  // {3|4|6} in a text: what it is at Tier 1, 2 and 3, and the text always names the one of the card at hand (ability.at(tier): js/balance.js G.abDesc); `up` then only says what else is new, `gain` (on a card that evolves it) also what it will pay. (user, 31 Dec: "Instead of the econ
+  // units saying "pay out $3 (plus 1 per world)' lets just have them say the real number associated with their payout plus the world ... while also properly updating as the unit tiers up")
+  const pays = (t, T = 1) => t.replace(/\{([^}]*)\}/g, (m, v) => v.split('|')[T - 1]).replace(/\$(\d+)(\*\*?)/g, (m, n, k) => '$' + (+n + world() * (k.length > 1 ? E.perWorldBig : E.perWorld)));
+  for (const k in U) { const a = U[k].ability; if (!a || !U[k].econ) continue; const d = a.desc, gain = a.gain; a.at = (T) => pays(d, Math.max(1, Math.min(3, T || 1))); Object.defineProperty(a, 'desc', { get: () => pays(d), enumerable: true, configurable: true }); Object.defineProperty(a, 'gain', { get: () => gain.map((t) => pays(t)), enumerable: true, configurable: true }); }
 
   // ---------- passives: where the coins come from ----------
   const PS = G.PASSIVES, AB = G.ABILITIES;

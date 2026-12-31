@@ -52,7 +52,7 @@ G.drawEvolve = (c, owned, x, y, w, t) => {
     if (v1 > v0) G.txt(c, `+${Math.round((v1 - v0) * 10) / 10}`, cx + 108, cy, '#4cc05a', 9);
   });
   y += 34;
-  const up = def.ability && def.ability.up && def.ability.up[t1 - 2];
+  const up = def.ability && (def.ability.gain || def.ability.up || 0)[t1 - 2];
   if (up) { G.txt(c, `${def.ability.name} upgrade`, x, y, '#9ad0ff', 11); y = G.wrap(c, up.replace(/^T\d:\s*/, ''), x, y + 14, w, 10, '#d8f0ff'); }
   return y;
 };
@@ -201,7 +201,7 @@ G.unitInfo = (c, card, w, o = {}) => {
     const upLines = ups.map((u) => wrapLines(c, u.replace(/^T(\d):\s*/, 'Tier $1: '), w - 22, UZ)), cast = spell ? wrapLines(c, 'Cast once per battle: tap it, then tap the field.', w - 14, NZ) : [];
     const nUp = upLines.reduce((a, l) => a + l.length, 0), hh = S(17) + lines.length * LB + nUp * UB + cast.length * NZ * 1.25 + 6;
     add(hh + 4, (x, yy) => { inset(c, x, yy, w, hh, 'rgba(154,208,255,0.35)');
-      G.txt(c, ab.name, x + 7, yy + S(10), '#9ad0ff', S(12), 'left', true, true);
+      G.txt(c, ab.name, x + 7, yy + S(10), '#9ad0ff', G.fitPx(c, ab.name, w - 14 - (tier > 1 ? 26 : 0), S(12), true), 'left', true, true); // (a long name a size smaller, clear of the tier's mark)
       if (tier > 1) chip(c, tier === 3 ? 'III' : 'II', x + w - 26, yy + 3, '#ffd23a', 'rgba(60,40,0,0.85)', S(9));
       let ly = yy + S(17) + LB * 0.5; for (const l of lines) { G.txt(c, l, x + 7, ly, '#f0e6d6', BZ, 'left', true); ly += LB; }
       for (const ul of upLines) { c.fillStyle = '#ffd23a'; c.fillRect(x + 8, ly - 2, 3, 3); for (const l of ul) { G.txt(c, l, x + 15, ly, '#bfe3ff', UZ, 'left', true); ly += UB; } }
@@ -217,7 +217,7 @@ G.unitInfo = (c, card, w, o = {}) => {
       let ly = yy + S(35) + UB * 0.5; for (const l of L) { G.txt(c, l, x + 7, ly, '#c8f0ff', UZ, 'left', true); ly += UB; } });
   }
   if (ev && !spell) {
-    const d2 = G.UNITS[ev.id], t0 = ev.tier || 1, a = G.tierStats(d2, t0), b = G.tierStats(d2, t0 + 1), up = d2.ability && d2.ability.up && d2.ability.up[t0 - 1];
+    const d2 = G.UNITS[ev.id], t0 = ev.tier || 1, a = G.tierStats(d2, t0), b = G.tierStats(d2, t0 + 1), up = d2.ability && (d2.ability.gain || d2.ability.up || 0)[t0 - 1];
     const upL = up ? wrapLines(c, '\u2726 ' + (d2.ability.name || 'Ability') + ': ' + up.replace(/^T\d:\s*/, ''), w - 14, UZ) : [], hh = S(46) + (upL.length ? S(7) : 0) + upL.length * UB;
     add(hh + 4, (x, yy) => { inset(c, x, yy, w, hh, 'rgba(125,255,138,0.55)');
       G.txt(c, `EVOLVES YOUR COPY · TIER ${t0} → ${t0 + 1}`, x + 7, yy + S(10), '#7dff8a', S(10.5), 'left', true, true);
@@ -326,7 +326,7 @@ function tipLines(c, info, w) {
     const d2 = G.UNITS[ev.id], t0 = ev.tier || 1, a = G.tierStats(d2, t0), b = G.tierStats(d2, t0 + 1); y += 3;
     T(`Evolves yours: Tier ${t0} → ${t0 + 1}`, '#ffd23a', 11, true);
     T(`ATK ${Math.round(a.atk)}→${Math.round(b.atk)}  ARMOR ${a.armor}→${b.armor}  HP ${a.hp}→${b.hp}  ×${a.count}→${b.count}`, '#7dff8a', 10); { const k0 = G.costAt(d2, t0), k1 = G.costAt(d2, t0 + 1); if (k1 !== k0) T(`Team size ${k0} → ${k1}`, '#9ac0ff', 10); }
-    const up = d2.ability && d2.ability.up && d2.ability.up[t0 - 1]; if (up) W(up, '#c8f0ff', 9);
+    const up = d2.ability && (d2.ability.gain || d2.ability.up || 0)[t0 - 1]; if (up) W(up, '#c8f0ff', 9);
   }
   if (card.enemy) T(card.turncoat ? 'Traitor' : card.boss || card.lead ? 'Enemy leader' : 'Enemy', '#ff8a8a', 10);
   return { ops, h: y };
@@ -831,7 +831,7 @@ G.TitleScene = () => {
         G.prose(c, `Your current run${info ? ` (at ${info.where}, ${info.units} unit${info.units === 1 ? '' : 's'}, $${info.money})` : ''} will be deleted. This can't be undone.`, PX + 18, PY + 45, PW - 36, { col: '#f0e4c8', h: 54 });
         G.button(c, 'Keep my run', PX + 18, PY + PH - 50, 147, 38, '#3d6bff', () => { confirmNew = false; }, { size: 15 });
         G.button(c, 'Start new', PX + PW - 165, PY + PH - 50, 147, 38, '#c0402a', startNew, { size: 15 });
-        G.txt(c, 'v0.9.246', G.W / 2, G.H - 12, '#a098b0', 10, 'center'); return;
+        G.txt(c, 'v0.9.247', G.W / 2, G.H - 12, '#a098b0', 10, 'center'); return;
       }
       if (has) { // a run in progress: Continue is the big button; New Run sits apart below it, smaller, and asks first
         G.button(c, 'Continue', G.W / 2 - 90, 182 + oy, 180, 36, '#3d6bff', () => G.continueRun(), { size: 15 }); // (js/resume.js)
@@ -844,7 +844,7 @@ G.TitleScene = () => {
       // the three saves, bottom right: small tabs like those of the records page; over them what the chosen one holds
       { const w = 62, h = 22, y = G.H - h - 9; let x = G.W - 8 - RN.slots * (w + 4) + 4; const I = RN.saveInfo(), note = I ? (I.over ? `Fallen at ${I.where}` : `${I.where} · ${I.units} unit${I.units === 1 ? '' : 's'} · $${I.money}`) : 'Empty'; G.txt(c, note, G.W - 9, y - 9, I ? '#e8dcc0' : '#a89cb4', G.bodyPx('note', 10), 'right');
         for (let k = 1; k <= RN.slots; k++, x += w + 4) { const on = k === RN.slot; G.button(c, `Save ${k}`, x, y, w, h, on ? '#b08a2a' : '#4a3e58', () => { if (!on) RN.useSlot(k); }, { size: 11 }); if (!on && RN.hasSave(k)) { c.fillStyle = '#140c10'; c.fillRect(x + w - 8, y - 2, 6, 6); c.fillStyle = '#ffd23a'; c.fillRect(x + w - 7, y - 1, 4, 4); } } } // (a gold stud: a run waits in there)
-      G.txt(c, 'v0.9.246', G.W / 2, G.H - 12, '#a098b0', 10, 'center'); if (G.Menu.slow) G.hit(G.W / 2 - 34, G.H - 22, 68, 22, { click: () => G.Menu.slow() }); // (js/slowlog.js)
+      G.txt(c, 'v0.9.247', G.W / 2, G.H - 12, '#a098b0', 10, 'center'); if (G.Menu.slow) G.hit(G.W / 2 - 34, G.H - 22, 68, 22, { click: () => G.Menu.slow() }); // (js/slowlog.js)
     },
   };
 };

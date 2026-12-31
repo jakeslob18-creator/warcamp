@@ -143,7 +143,7 @@ G.Battle = function (cfg) {
       blocker: G.shieldBlocks(def, tier), blockT: 0, blockK: 0, blockDir: 1, blocks: 0, fighting: false, // shield block: raise time left, impact recoil, side the shot came from
       status: {}, resist: def.resist || {}, revives: def.revive ? def.revive.slice() : null, gone: null, burrowCd: 2 + R() * 2,
       // trait-driven stats (filled by applyTraits)
-      aspdMul: 1, ap: def.pow || 1, pow0: def.pow || 1, critC: 0, backMul: 3, backBonus: 0, dodge: 0, fireRes: 0, burnHit: 0, ls: def.lifesteal || 0, bloodrage: 0, regen: def.regen || 0, stunImm: false, rangerK: 0, gobFrenzy: false,
+      aspdMul: 1, ap: def.pow || 1, pow0: def.pow || 1, critC: 0, backMul: def.backstab || 3, backBonus: 0, dodge: 0, fireRes: 0, burnHit: 0, ls: def.lifesteal || 0, bloodrage: 0, regen: def.regen || 0, stunImm: false, rangerK: 0, gobFrenzy: false,
     };
   }
   function spawnCard(c, team, idx) {
@@ -185,7 +185,7 @@ G.Battle = function (cfg) {
     if (c === 'brawler' && v.brawler) { u.maxhp *= 1 + v.brawler; u.hp = u.maxhp; u.atk *= 1 + v.brawler; }
     if (c === 'ranger' && v.ranger) { u.rangerK = v.ranger; u.farPierce = lv.ranger >= 3; }
     if (c === 'marksman' && v.marksman) { u.aspdMul *= 1 + v.marksman; if (lv.marksman >= 3) u.shot4 = B.units.indexOf(u) % 4; } // (shot4: counts its shots; the fourth is a sure critical hit. A squad's don't all fall together)
-    if (c === 'assassin' && v.assassin) { u.critC = v.assassin; if (lv.assassin >= 2) u.backMul = 4; u.stabOn = lv.assassin >= 3; } // (stabOn: a kill readies another backstab, stabNext)
+    if (c === 'assassin' && v.assassin) { u.critC = v.assassin; if (lv.assassin >= 2) u.backMul++; u.stabOn = lv.assassin >= 3; } // (stabOn: a kill readies another backstab, stabNext)
     if (c === 'mage' && v.mage) { u.ap *= 1 + v.mage; u.mana = u.manaMax * G.MAGE_MANA[Math.min(3, lv.mage) - 1]; u.weave = lv.mage >= 3 ? G.WEAVE : 0; } // (weave: a spell of one of them feeds the others, castU)
     if (c === 'summoner' && lv.summoner >= 2) u.mana = Math.max(u.mana, u.manaMax * 0.3);
     if (c === 'shapeshifter' && v.shapeshifter) { u.shiftEarly = v.shapeshifter; { const i = Math.min(3, lv.shapeshifter) - 1, k = u.def.druid || u.def.id === 'facetaker' ? 0.5 : 1; u.shiftHeal = [0.12, 0.2, 0.25][i] * k; u.shiftDmg = [0.12, 0.18, 0.24][i] * k; } /* (druids, Facetakers: half. Half of the health they had from it, 25 / 40 / 50 %, is harder blows in the new shape now: user, 26 Dec) */ if (u.def.id === 'facetaker') u.mana = u.manaMax * 2 * v.shapeshifter; /* (it turns by its mana, not by its health) */ u.shiftBack = lv.shapeshifter >= 3 ? 1 : 0; }
@@ -671,10 +671,12 @@ G.Battle = function (cfg) {
     t.charm = { t: d, team: t.charm ? t.charm.team : t.team, by: src.team }; if (o) { t.charm.own = o.own; t.charm.fast = o.fast; t.charm.off = o.off; } t.team = src.team; t.tgt = null; t.retarget = 0; t.pend = null;
     FX.text(t.x, t.y - (t.alt || 0) - t.spr.h - 12, (o && o.say) || 'CHARMED', (o && o.col) || '#ff8aff', 1.1); FX.ring(t.x, t.y, 14, (o && o.col) || '#ff8aff');
   }
+  const unstring = (t) => { if (t.charm) { t.team = t.charm.team; t.charm = null; } };
   function swallow(u, t) {
     if (!t || !t.alive || t.gone || !u || !u.alive) return false;
-    if (t.big || (t.wrad || t.rad) > 7.5 || t.shroud) { damage(u, t, u.atk * u.ap * 2.5, { knock: 40 }); return false; }
-    t.gone = 'swallowed'; t.swallowed = { by: u, t: 0 }; t.tgt = null; t.channel = null; t.pend = null; t.charm = null;
+    // (one of its own, on somebody's strings: bitten, not eaten. And whoever is swallowed is nobody's puppet any more: he is on his own side again. Until v0.9.246 he stayed on the other one for good, a Facetaker too, who bursts out with a new face. User, 31 Dec: "Ensure facetaker doesn't fight for the wrong side after transforming")
+    if (t.big || (t.wrad || t.rad) > 7.5 || t.shroud || (t.charm && t.charm.team === u.team)) { damage(u, t, u.atk * u.ap * 2.5, { knock: 40 }); return false; }
+    t.gone = 'swallowed'; t.swallowed = { by: u, t: 0 }; t.tgt = null; t.channel = null; t.pend = null; unstring(t);
     u.belly = (u.belly || 0) + 1;
     FX.blood(t.x, t.y, 6, 12, 0, t); FX.text(t.x, t.y - 14, 'GULP!', '#ff8a8a', 1.3); S.play('splat');
     return true;
@@ -1384,6 +1386,7 @@ G.Battle = function (cfg) {
   // altitude of a winged unit, one step: true while it is gathered for the jump
   function flightTick(u, want, rate, dt) {
     if (u.grounded > 0) { u.sw = u.tk = null; u.aloft = false; u.alt = Math.max(0, u.alt - dt * 60); return false; }
+    if (u._plant > B.time && !u.aloft && !u.tk) { u.alt = 0; return false; } // (all its weight on the ground in the middle of a blow: js/moves/dragons.js quake)
     if (u.alt > 6) u.aloft = true; else if (u.aloft && u.alt < 0.4 && !u.tk && !u.sw) u.aloft = false; // (however it got up there, or down)
     if (u.sw && (u.channel || u.snatch || u.grab || rngd(u) || !u.tgt || !u.tgt.alive || flying(u.tgt))) u.sw = null;
     if (u.sw) return false;
@@ -1461,7 +1464,9 @@ G.Battle = function (cfg) {
   const GRABBERS = new Set(['ogre', 'hill_giant', 'frost_giant', 'fire_giant', 'storm_giant', 'forest_troll', 'cyclops', 'yeti', 'minotaur', 'skeleton_minotaur', 'ent', 'colossus',
     'red_dragon', 'white_dragon', 'green_dragon', 'blue_dragon', 'black_dragon', 'wyvern', 'wyvern_rider', 'chimera', 'owlbear', 'werewolf_beast', 'black_orc', 'war_elephant', 'goblin_king', 'goblin_mech', 'roc', 'giant_eagle']);
   const FULL = new Set(['balor']); // whose hands are full: he never picks anybody up (user, 29 Dec: "Balor doesn't need to pick up units, as it is dual wielding")
-  const canSeize = (u, v) => !rngd(u) && !FULL.has(u.def.id) && !u.grab && !((flying(v) && !MAWS.has(u.def.id) ? u._plkOff > B.time : u.grabCD > 0) && !(!(u._tearOff > B.time) && tears(u, v))) && !u.charm && (GRABBERS.has(u.def.id) || (u.big && G.bodyOf(u.def, u.spr) !== 'construct') || (MAWS.has(u.def.id) && flying(v))) && (fits(u, v) || (v && !v.gone && v.alive && !v.held && !v.grab && !v.swallowed && !v.heavy && tears(u, v)));
+  // a dragon past its wyrmling days is beyond picking anybody up: it has its tail, its breath and its forefeet for them all at once (js/moves/dragons.js quake). (user, 31 Dec: "It doesn't really make sense for young and adult dragon's to pick up units / snatch them, when they could use their tail swipe instead for aoe damage")
+  const WYRM = /^(red|white|green|blue|black)_dragon$/, grown = (u) => u.tier >= 2 && WYRM.test(u.def.id);
+  const canSeize = (u, v) => !rngd(u) && !FULL.has(u.def.id) && !grown(u) && !u.grab && !((flying(v) && !MAWS.has(u.def.id) ? u._plkOff > B.time : u.grabCD > 0) && !(!(u._tearOff > B.time) && tears(u, v))) && !u.charm && (GRABBERS.has(u.def.id) || (u.big && G.bodyOf(u.def, u.spr) !== 'construct') || (MAWS.has(u.def.id) && flying(v))) && (fits(u, v) || (v && !v.gone && v.alive && !v.held && !v.grab && !v.swallowed && !v.heavy && tears(u, v)));
   const fits = (u, v) => v && v.alive && !v.gone && !v.held && !v.grab && !v.swallowed && !v.stunImm && !v.big && !v.heavy && !(v.card && v.card.boss)
     && G.matOf(v.def) !== 'spirit' && ((v.wrad || v.rad) <= (u.wrad || u.rad) * (flying(v) ? 0.7 : 0.6) || v.spr.h * (v.wrad || v.rad) / v.rad <= u.spr.h * (u.wrad || u.rad) / u.rad * (flying(v) ? 0.78 : 0.65)); // (by weight class: a shrunk giant still grabs what it used to)
   // whose wings it can tear off (user, 27 Dec: "Make it so the larger creatures that can rip wings off can also rip wings off of grabbed and overkilled creatures like the horned devil, wyrmfiend, and wyrmsworn ... I want it usable more often"):
@@ -1788,7 +1793,8 @@ G.ELDER = 0.25; // the Elder Wyrm's share of the other Dragonkind's attack and h
       out.push(v); }
     return out;
   }
-  const swAs = (u) => u.def.sweepAs || G.SWEEP; // (a def's own terms for it, js/units/celestial.js planetar: { dmg, slow, min, any: foes of every size count })
+  G.SWEEP_WYRM = G.SWEEP_WYRM || { dmg: 0.6, slow: 1.25, min: 2 }; // (a grown dragon's tail: two of them are enough)
+  const swAs = (u) => u.def.sweepAs || (grown(u) ? G.SWEEP_WYRM : G.SWEEP); // (a def's own terms for it, js/units/celestial.js planetar: { dmg, slow, min, any: foes of every size count })
   const swSmall = (u, v) => !v.big && (v.wrad || v.rad) <= (u.wrad || u.rad) * G.SWEEP.smaller;
   // at the moment of a melee swing: mobbed? then sweep (or throw one of them into the rest). Returns true if it took over.
   function sweepTry(u, t, aspd) {
@@ -2382,7 +2388,7 @@ G.ELDER = 0.25; // the Elder Wyrm's share of the other Dragonkind's attack and h
     summon, transform: (u, id, o) => doTransform(u, id, o || {}), mimic, copyable, faceWorth, finalOne: (id) => ENDS.has(id), copyOf: (v) => [FIRST[v.def.id] || v.def.id, Math.max(1, Math.min(3, v.asT || (v.card && v.card.tier) || v.tier || 1))],
     channel: (u, dur, fn) => { u.channel = { id: 'custom', t: dur, tick: 0, fn, el: 0 }; },
     buff: (u, k, v, t, src) => addBuff(u, k === 'hot' ? { k, v, t, by: CREDIT || ACTOR || undefined } : { k, v, t }, src === undefined ? abilSrc() : src), // heal-over-time remembers its healer (stats); the same ability's buff refreshes rather than stacks
-    charm, swallow, burrow, sapMana, fear, hug, skyPrey, skyLeap,
+    charm, unstring, swallow, burrow, sapMana, fear, hug, skyPrey, skyLeap,
     toss: (src, v, vx, vy, vz) => { if (!v || !v.alive || v.pin) return; v.vx = vx; v.vy = vy; v.vz = vz; v.z = Math.max(v.z, 1); v.tossBy = src || null; v._imp = 0; if (v.spr && Math.hypot(vx, vy) + Math.abs(vz) * 0.5 > 100) v._fg = G.tumble(B, v, src && src.spr ? src : null, null); }, // hurl a unit: it crashes into its friends where it lands
     flat: (u, v, x, y, vz, sooner) => { flat(v, x, y, vz, { W: sooner, K: 0, jaws: 1 }); v._fg = G.tumble(B, v, u, { face: u.face }, null, 1); }, // (thrown at x, y, flat and hard, there `sooner` than with a lob that goes up with vz: js/units/fourarm.js)
     enemies: enemiesOf, allies: alliesOf, dist, gap: reachDist, flying, // (gap: how far apart for a blow. Two large bodies are kept apart by their length, not by their rad: whoever asks 'is it in my reach?' asks this, or a whirl beside a hydra cuts nothing, user 26 Dec)

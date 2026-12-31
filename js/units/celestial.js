@@ -897,7 +897,7 @@
       range: 12, speed: 18, aspd: 1.2, cost: 2, sprite: 'cel_mouther', weapon: 'bite', tierMul: [1, 1.5, 2.15], rad: [9, 10, 11], poise: 14, biomes: ['caves', 'styx'],
       ability: { id: 'gibber', mana: 50, name: 'Gibbering', desc: 'Babbles madness: nearby enemies are stunned briefly.', up: ['T2: Longer stun and a wider babble.', 'T3: Also spits acid that poisons everyone it babbles at.'] } },
     intellect_devourer: { name: 'Skull Hermits', tierNames: ['Skull Hermits', 'Horned Hermits', 'Crowned Hermits'], race: 'Aberrations', cls: 'assassin', rarity: 'common', count: 3, hp: 12, atk: 3.2, armor: 10,
-      range: 10, speed: 44, aspd: 0.8, cost: 1, sprite: 'cel_devourer', weapon: 'bite', tierMul: [1, 1.42, 2.0], biomes: ['caves'],
+      range: 10, speed: 44, aspd: 0.8, cost: 1, sprite: 'cel_devourer', weapon: 'bite', rogue: true, backstab: 1.5, /* (just an old skull on the ground, till it bites: js/balance.js) */ tierMul: [1, 1.42, 2.0], biomes: ['caves'],
       ability: { id: 'devour_mind', mana: 60, name: 'Penny for Your Thoughts', desc: 'Lands on the head of the enemy with the most mana and sips it all up.', up: ['T2: The hit stuns for 1s.', 'T3: The sip heals it for 30%. If the hit kills, one more Skull Hermit crawls out.'] } },
     beholder: { name: 'Gallows Squid', tierNames: ['Gibbet Squid', 'Gallows Squid', 'Hanging Judge'], race: 'Aberrations', cls: 'mage', rarity: 'epic', count: 1, hp: 72, atk: 10, armor: 15,
       range: 115, speed: 18, aspd: 1.35, cost: 4, sprite: 'cel_beholder', ranged: true, proj: 'arcane', projColor: '#b8ff8a', hover: true, poise: 22, tierMul: [1, 1.75, 3.1], rad: [8, 10, 13], passive: 'beholder', biomes: ['caves', 'grotto'],

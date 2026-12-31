@@ -61,9 +61,10 @@
     R.on(0, 0.04); R.limb(at(m - 4.6), at(m + 5), 3 * k, 3 * k, (t) => (T >= 3 ? [t < 0.18 || t > 0.82 ? BRONZE : IROND, 0.06] : t < 0.16 || t > 0.84 ? [IRONP, 0.1] : IROND)); R.off(); }
 
   // ---------- his head ----------
-  // (his head holds still in itself, set down on whole pixels, as the ogre's does, js/eight/brutes.js steady: brow, eyes, tusks, beard and crest had each gone to the next pixel at a moment of its own, and the stripe of paint swam over his skull.
+  // (his head holds still in itself, set down on whole pixels, as the ogre's does, js/eight/brutes.js steady: brow, eyes, tusks, beard and crest had each gone to the next pixel at a moment of its own, and the stripe of paint swam over his skull. Turned (yaw) just so far that from the side his far eye stands at the
+  // front rim of his face, as it always did: further round, the two of them read as one. User, 31 Dec: "Pit fighter now looks like he has a single eye when from the side perspective. Lets get his old eyes back".
   // User, 31 Dec: "Ensure pit champions face animations and idle animations look smooth")
-  function head(R, J) { if (GR.steady) GR.steady(R, J, { yaw: 0.36, pit: 0.04, go: 0.5 }); const { H: h, hr: r, F, T, open, I } = J, m = SKIN, e = (p, q, mm, t) => ELL(R, h, sc(p, r), sc(q, r), mm, t), n = J.n; R.layer('head');
+  function head(R, J) { if (GR.steady) GR.steady(R, J, { yaw: 0.2, pit: 0.04, go: 0.5 }); const { H: h, hr: r, F, T, open, I } = J, m = SKIN, e = (p, q, mm, t) => ELL(R, h, sc(p, r), sc(q, r), mm, t), n = J.n; R.layer('head');
     for (const d of [-1, 1]) { const tw = I && d > 0 && I.t > 0.5 && I.t < 0.6 ? 0.2 : 0; R.on(0.7, d < 0 ? -0.05 : 0); R.limb(F(-0.05, d * 0.78, 0.06), n === 'ne' && d > 0 ? F(0.1 - tw, 1.36, 0.56 - tw) : F(-0.42 - tw, d * (d > 0 ? 1.3 : 1.56), (d > 0 ? 0.4 : 0.56) - tw), 0.3 * r, (d > 0 ? 0.13 : 0.05) * r, (t, u) => (Math.abs(u) < 0.42 && t > 0.2 && t < 0.72 ? [m, -0.16] : m)); R.off(); if (T >= 2 && d < 0) stud(R, F(-0.3, d * 1.3, 0.24), 0.14 * r, T >= 3 ? GOLD : IRONP, 0.06); } // (the right one lost its tip long ago)
     R.on(2); e([-0.1, 0, 0.18], [0.92, 0.84, 0.88], m); e([0.26, 0, -0.5], [0.74, 0.86, 0.52], m); for (const d of [-1, 1]) e([0.44, d * 0.52, -0.16], [0.36, 0.3, 0.26], m); R.off();
     // his face, plain to read (user, 30 Dec: "Lets also clean up the pit champion and his tiers' face, as its confusing"): two eyes under one heavy brow, a broad nose, a mouth, and a tusk at each corner of it that ends below the eyes. Until then: whiskers from ear to ear

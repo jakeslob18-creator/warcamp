@@ -1804,6 +1804,20 @@ A place just taken is greyed out under its flag on the map, a beaten boss too. G
 - Bag of Rusty Nails: new picture. A tied bag with three small nail heads peeping out, in the middle of its square.
 - In the menu, Resume, Encyclopedia and Main Menu are written in letters of the same size on every screen.
 
+## v0.9.247
+- Young and Adult Dragons no longer pick anybody up. Instead they sweep with the tail as soon as two smaller foes stand close, and they have a new attack: up on the hind legs, wings wide, a roar, and down with both forefeet. The slam hits everybody around, throws the small ones back and dazes them, with a crater and a cloud of dust. Wyrmlings still snatch and drop.
+- The Vampire is painted anew in all three tiers, with a steady face and cape in every movement.
+- Units that fight with a tree swing it in time with the damage, from every side, and carry it on the shoulder. The Goreback most of all.
+- The Skeleton Minotaur moves like the living one, holds the axe with both hands, and Bone Charge is a real charge with the horns first.
+- The Pit Champion has both his eyes back when seen from the side.
+- Skull Hermits are stealthy now: nobody minds an old skull until it bites. They bite less hard for it, so they are fairer one to one and useful in an army.
+- Money units say what they really pay: the amount for their tier in the world you are in.
+- Chests: smaller cards rise out of them, side by side, as many as you can choose from.
+- The tutorial's first map always has every kind of place on it, and Nib explains the merchant and the treasure, too.
+- Sandbox: the speed and pause buttons sit inside the board.
+- Whoever is swallowed while under somebody else's spell is back on his own side afterwards, a Facetaker too, and nobody swallows a friend who is under a spell.
+- Long ability names no longer run into the tier mark.
+
 ## Next up / ideas
 - More spells and relics, and more map events
 - Real boss fights for each stage and the demon lord

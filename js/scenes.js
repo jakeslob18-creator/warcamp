@@ -7,8 +7,8 @@ G.speedPicks = (c, x, y, h, speed, set) => [0.5, 1, 2, 3].forEach((v, k) => { co
   G.button(c, `${v === 0.5 ? '½' : v}×`, bx, y, 20, h, on ? '#b07a1e' : '#4a3e58', () => { set(v); G.battleSpeed(v); G.Sfx.play('cardSelect'); }, { size: on ? 12 : 11 });
   if (on) { c.strokeStyle = '#ffd23a'; c.lineWidth = 1; c.strokeRect(bx - 0.5, y - 0.5, 21, h + 2); } });
 G.fightCtl = (c, { TY, TCH, FH, speed, paused, B, speedTo, pause }) => { const CW = 92, px = G.W - 8 - CW, ph = G.fightPouch(c, px, TY, TCH, FH, CW), by = TY + 3, bh = Math.floor((ph - 26) / 2); // in it: speed, pause, the clock
-  G.button(c, `${speed === 0.5 ? '½' : speed}× speed`, px + 5, by, CW - 10, bh, '#5a4a6a', () => { const v = { 0.5: 1, 1: 2, 2: 3, 3: 0.5 }[speed] || 1; speedTo(v); G.battleSpeed(v); G.Sfx.play('cardSelect'); }, { size: 12, disabled: !!B.over });
-  G.button(c, paused ? 'Resume' : 'Pause', px + 5, by + bh + 4, CW - 10, bh, paused ? '#3d8b4a' : '#4a3e58', () => { pause(); G.Sfx.play('cardSelect'); }, { size: 12, disabled: !!B.over });
+  const sp = `${speed === 0.5 ? '½' : speed}× speed`; G.button(c, sp, px + 5, by, CW - 10, bh, '#5a4a6a', () => { const v = { 0.5: 1, 1: 2, 2: 3, 3: 0.5 }[speed] || 1; speedTo(v); G.battleSpeed(v); G.Sfx.play('cardSelect'); }, { size: 12, disabled: !!B.over });
+  G.button(c, paused ? 'Resume' : 'Pause', px + 5, by + bh + 4, CW - 10, bh, paused ? '#3d8b4a' : '#4a3e58', () => { pause(); G.Sfx.play('cardSelect'); }, { size: 12, disabled: !!B.over, as: [sp, CW - 10] }); // (both in letters of one size)
   G.txt(c, `${Math.floor(B.time)}s`, px + CW / 2, TY - 2 + ph - 9, B.time > (G.SUDDEN_DEATH || 120) ? '#ff6a5a' : '#e0d8ea', 13, 'center'); return px; };
 G.FIELD_H = G.FIELD_H || 272; G.ZONE_X = 300; // ZONE_X is for a 640-wide field; battles scale it to their width
 
