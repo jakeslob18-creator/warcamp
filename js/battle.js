@@ -433,6 +433,7 @@ G.Battle = function (cfg) {
     const arm = G.armorPct(armNow(t)) * (o.pierce ? 0.5 : 1); // pierce halves what the armor blocks
     let eff = amt * (src && !o.sr ? buff(src, 'atk') : 1) * (1 - arm / 100); // (o.sr: a share of a blow that has landed, which had all of this in it: not twice)
     if (src && !o.sr) eff *= fervour(src, t);
+    if (src && src.sr && !o.sr) eff *= G.SR.more(src, t); // (the Goblins' nails: js/relics.js)
     if (src && src.solo && !o.fire && !o.sr) eff *= soloMul(src, t, o.solo);
     if (t.status.frozen > 0) eff *= t.status.stone > 0 && G.Stone ? G.Stone.hurt(src, o) : o.saved ? 1.2 : 1.5; // frozen solid: frail, every blow hits half again as hard (one saved up on the wing: a fifth) (turned to stone: js/units/basilisk.js)
     if (o.crit) eff *= o.crit;
@@ -471,7 +472,7 @@ G.Battle = function (cfg) {
     if (src && src.alive) {
       const ls = src.ls + buffSum(src, 'ls'); if (ls) healQ(src, eff * ls, src);
       if (src.burnHit && !o.fire && t.alive) applyStatus(t, 'burn', src.burnHit, 0, src);
-      if (src.manaDrain && t.manaMax && !o.again) { /* (again: the same breath still pouring over it, js/units/celestial.js: that is one hit, not ten) */ const got = sapMana(src, t, src.manaDrain); if (got && src.mindBreak && t.mana <= 0 && t.hp > 0 && !t.stunImm && !(t._mindT > B.time)) { t._mindT = B.time + 5; stunU(t, 1.5); FX.text(t.x, t.y - t.alt - t.z - t.spr.h - 8, 'MIND BROKEN', '#d08aff', 1); } } // (at most once in 5 s)
+      if (src.manaDrain && t.manaMax && !o.again) { /* (again: the same breath still pouring over it, js/units/celestial.js: that is one hit, not ten) */ const m0 = t.mana, got = sapMana(src, t, src.manaDrain); if (got && src.sr === 'jar') gainMana(src, (m0 - t.mana) * G.SRN.sap, 'sap'); /* (the Jar of Whispers) */ if (got && src.mindBreak && t.mana <= 0 && t.hp > 0 && !t.stunImm && !(t._mindT > B.time)) { t._mindT = B.time + 5; stunU(t, 1.5); FX.text(t.x, t.y - t.alt - t.z - t.spr.h - 8, 'MIND BROKEN', '#d08aff', 1); } } // (at most once in 5 s)
       if (src.sr && t !== src) G.SR.hit(B.api, src, t, eff, o);
     }
     { const f = () => runPassive(t, 'onDamaged', src, eff); if (o.dust && t.hp <= 0 && t._heads && G.Deaths) { o = Object.assign({}, o, { dz: G.Deaths.dust(B, t, src, o, t.hp + eff) }); FX.quiet(f); } else f(); } // (a hydra goes to dust with all the heads it had)

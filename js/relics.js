@@ -3,46 +3,51 @@
 // species' trait details as an extra last line (G.relicOf). The data and icons are here; js/battle.js calls G.SR.unit when a unit is
 // made ready, G.SR.hit after a blow has landed and G.SR.kill when somebody falls.
 (() => {
+  // (user, 30 Dec: "I want you to ensure there are no trait relics that are simply duplicates of their trait buff, and balance them around those", with the Dragon Eye and the Bloodied Tusk as his examples of good ones: each does something its species' bonus
+  // doesn't, and goes well with what the bonus does. New since then: the Goblins' nails (bombs before, like their third level), the Giants' weight (shaken ground), the Undead's cold (risen dead), the Constructs' winding up (repairs), the Aberrations'
+  // stolen mana (stuns), and the ring gives something to the Elves who fight up close too)
+  // The numbers, measured with and without in the same fights (work/species/relic.js), brought to about the same worth:
+  const N = G.SRN = { nail: 0.03, nails: 15, weight: 0.05, chill: 0.4, chillBoss: 0.2, chillT: 3, cog: 0.15, cogs: 8, cogEvery: 2, sap: 0.6, ringAspd: 0.2, ringReach: 0.25, ringBlade: 0.2, oath: 0.16, eye: 0.05, fang: 0.07, haloHp: 0.25, haloHeal: 0.3 }, pc = (v) => Math.round(v * 1000) / 10 + '%';
   const S = G.SPECIES_RELICS = {
-    fusebox:    { race: 'Goblins', name: 'Short Fuse', desc: 'Goblins go out with a bang: each one that falls blows up for 2.5x its attack.' },
+    fusebox:    { race: 'Goblins', name: 'Bag of Rusty Nails', desc: `Every hit by a Goblin leaves a nail in the wound: for each one the enemy takes ${pc(N.nail)} more damage from your Goblins (up to ${pc(N.nail * N.nails)}).` },
     bloodtusk:  { race: 'Orcs', name: 'Bloodied Tusk', desc: 'Orcs refuse to die: the first deadly blow leaves an Orc at 1 HP, and nothing can kill it for 1.2s.' },
-    realmoath:  { race: 'Humans', name: 'Oath of the Realm', desc: 'Humans +15% health and +15% damage.' },
-    moonring:   { race: 'Elves', name: 'Moonstone Ring', desc: 'Elves attack 20% faster, and their bows and spells reach 25% farther.' },
-    dragoneye:  { race: 'Dragonkind', name: 'Dragon Eye', desc: 'Dragonkind +15% damage, and they start every battle with half their mana.' },
-    kneebone:   { race: 'Giants', name: "Mountain's Knucklebone", desc: "Giants' melee blows shake the ground: enemies beside the target take 35% of the damage." },
-    alphafang:  { race: 'Beasts', name: "Alpha's Fang", desc: 'Each kill by a Beast gives all your Beasts +5% damage for the rest of the battle (up to +50%).' },
-    blackcandle:{ race: 'Undead', name: 'Black Candle', desc: 'The first 4 enemies your Undead slay in a battle rise and fight for you.' },
-    contract:   { race: 'Demons', name: 'Infernal Contract', desc: 'Demons +20% damage. A life for a life: whoever slays one of your Demons pays for it on the spot, with 40% of that Demon\'s full health taken out of their own.' },
-    brokenhalo: { race: 'Angels', name: 'Broken Halo', desc: 'Angels +20% health. When an Angel falls, its light heals all your units for 25% of their health.' },
-    whisperjar: { race: 'Aberrations', name: 'Jar of Whispers', desc: "Aberrations' hits have a 15% chance to stun for 0.8s, and their abilities are 20% stronger." },
-    evercog:    { race: 'Constructs', name: 'Ever-Turning Cog', desc: 'Constructs mend themselves: 1% of their health every second.' },
+    realmoath:  { race: 'Humans', name: 'Oath of the Realm', desc: `Humans +${pc(N.oath)} health and +${pc(N.oath)} damage.` },
+    moonring:   { race: 'Elves', name: 'Moonstone Ring', desc: `Elves attack ${pc(N.ringAspd)} faster. Those with bows and spells reach ${pc(N.ringReach)} farther, those who fight up close take ${pc(N.ringBlade)} less damage.` },
+    dragoneye:  { race: 'Dragonkind', name: 'Dragon Eye', desc: `Dragonkind +${pc(N.eye)} damage, and they start every battle with half their mana.` },
+    kneebone:   { race: 'Giants', name: "Mountain's Knucklebone", desc: `Giants put their whole weight behind every blow: ${pc(N.weight)} of their max health is added to their attack.` },
+    alphafang:  { race: 'Beasts', name: "Alpha's Fang", desc: `Each kill by a Beast gives all your Beasts +${pc(N.fang)} damage for the rest of the battle (up to +${pc(N.fang * 10)}).` },
+    blackcandle:{ race: 'Undead', name: 'Black Candle', desc: `The living grow cold in its light: whoever an Undead hits attacks ${pc(N.chill)} slower for ${N.chillT}s (a boss ${pc(N.chillBoss)}).` },
+    contract:   { race: 'Demons', name: 'Infernal Contract', desc: 'Demons +20% damage. A life for a life: whoever slays one of your Demons pays for it on the spot, with 50% of that Demon\'s full health taken out of their own.' },
+    brokenhalo: { race: 'Angels', name: 'Broken Halo', desc: `Angels +${pc(N.haloHp)} health. When an Angel falls, its light heals all your units for ${pc(N.haloHeal)} of their health.` },
+    whisperjar: { race: 'Aberrations', name: 'Jar of Whispers', desc: `Aberrations drink the minds they empty: ${pc(N.sap)} of the mana they drain becomes their own.` },
+    evercog:    { race: 'Constructs', name: 'Ever-Turning Cog', desc: `Constructs wind themselves up: +${pc(N.cog)} attack speed every ${N.cogEvery}s of battle (up to +${pc(N.cog * N.cogs)}).` },
     goldacorn:  { race: 'Plants', name: 'Golden Acorn', desc: 'Where a Plant falls, a Sproutling springs up and fights on.' },
   };
   const BY = {}; for (const k in S) { const r = S[k]; r.id = k; r.species = r.race; r.icon = 'sr_' + k; G.RELICS[k] = r; BY[r.race] = r; }
   // the species relic of a trait, if you own it (null otherwise: nothing in the trait hints at it before)
   G.relicOf = (id) => { const r = BY[id], s = G.Run && G.Run.s; return r && s && s.relics && s.relics.includes(r.id) ? r : null; };
-  Object.assign(G.FLAVOR && G.FLAVOR.i ? G.FLAVOR.i : {}, { fusebox: 'Something in this box is ticking. Everything in this box is ticking.', bloodtusk: 'The owner would like it back. The owner is still coming.', realmoath: 'Sworn, signed, sealed, and slightly stained.',
-    moonring: 'It hums when nobody is looking.', dragoneye: 'It blinked. You are almost sure it blinked.', kneebone: 'Do not ask where the rest of the mountain went.', alphafang: 'First bite, first pick, first in line.', blackcandle: 'Burns down a little more every time somebody else does.',
+  Object.assign(G.FLAVOR && G.FLAVOR.i ? G.FLAVOR.i : {}, { fusebox: 'Pulled out of three fences, two boats and one mayor.', bloodtusk: 'The owner would like it back. The owner is still coming.', realmoath: 'Sworn, signed, sealed, and slightly stained.',
+    moonring: 'It hums when nobody is looking.', dragoneye: 'It blinked. You are almost sure it blinked.', kneebone: 'Do not ask where the rest of the mountain went.', alphafang: 'First bite, first pick, first in line.', blackcandle: 'It gives no light. It only takes yours.',
     contract: 'The small print is also on fire.', brokenhalo: 'Still glows. Mostly out of spite.', whisperjar: 'Do not open. Do not listen. Do not answer.', evercog: 'It was running before there were machines to run.', goldacorn: 'Plant it and stand well back.', silvercoin: 'Not gold. Do not tell Snik.', napkin: 'There is soup on the contract. It is still binding.', clover3: 'One leaf short of a miracle.', strongbox: 'Strong for its size. It is not a big size.', token: 'Good for ten percent and one dirty look.', trophynail: 'A start.', barkchips: 'Whoever cut these went through nine axes.', shovel: 'Somebody has to. Somebody gets paid.', loupe: 'It makes every stone look bigger. That is the trick.', medal: 'Awarded for surviving the last idea.', pennant: 'Small flag, big plans.', echo: 'Cast it once. Cast it once.', roughstone: 'Sharpens swords. Also chips them.', bandage: 'One size fits nobody.', chalice: 'Hand wash only.', thunderstone: 'It is never the first bolt that gets you.', feather: 'Warm to the touch, a week later.', pack_relic: 'It does not rattle. It hums.' });
 
   // ---------- in battle ----------
   // the other battle relics are here too: G.SR.start when the horn sounds
-  G.PACT = { share: 0.4, most: 0.6, boss: 0.15 }; // the Infernal Contract: how much of the fallen Demon's full health its killer loses; at most this much of its own (a boss: far less)
-  const KILLS = 10, melee = (u) => !u.def.ranged || u.def.hybrid;
+  G.PACT = { share: 0.5, most: 0.6, boss: 0.15 }; // the Infernal Contract: how much of the fallen Demon's full health its killer loses; at most this much of its own (a boss: far less)
+  const KILLS = 10;
   G.SR = {
     unit(u, R) { // (your units only)
       const r = u.def.race, has = (k) => R.has(k) && S[k].race === r; u.sr = null;
-      if (has('fusebox')) u.sr = 'fuse'; else if (has('bloodtusk')) u.sr = 'tusk'; else if (has('kneebone')) u.sr = 'quake'; else if (has('alphafang')) u.sr = 'pack'; else if (has('blackcandle')) u.sr = 'candle'; else if (has('brokenhalo')) u.sr = 'halo'; else if (has('whisperjar')) u.sr = 'jar'; else if (has('goldacorn')) u.sr = 'acorn';
-      if (has('realmoath')) { u.atk *= 1.15; u.maxhp *= 1.15; u.hp = u.maxhp; }
-      if (has('moonring')) { u.aspdMul *= 1.2; if (u.def.ranged) u.range *= 1.25; }
-      if (has('dragoneye')) { u.atk *= 1.15; u.mana = Math.max(u.mana, u.manaMax * 0.5); }
-      if (has('brokenhalo')) { u.maxhp *= 1.2; u.hp = u.maxhp; }
+      if (has('fusebox')) u.sr = 'nail'; else if (has('bloodtusk')) u.sr = 'tusk';  else if (has('alphafang')) u.sr = 'pack'; else if (has('blackcandle')) u.sr = 'candle'; else if (has('evercog')) u.sr = 'cog'; else if (has('brokenhalo')) u.sr = 'halo'; else if (has('whisperjar')) u.sr = 'jar'; else if (has('goldacorn')) u.sr = 'acorn';
+      if (has('realmoath')) { u.atk *= 1 + N.oath; u.maxhp *= 1 + N.oath; u.hp = u.maxhp; }
+      if (has('moonring')) { u.aspdMul *= 1 + N.ringAspd; if (u.def.ranged) u.range *= 1 + N.ringReach; else u.dmgRed = 1 - (1 - (u.dmgRed || 0)) * (1 - N.ringBlade); }
+      if (has('kneebone')) u.atk += u.maxhp * N.weight; // (the more health their own bonus gives them, the harder they hit)
+      if (has('dragoneye')) { u.atk *= 1 + N.eye; u.mana = Math.max(u.mana, u.manaMax * 0.5); }
+      if (has('brokenhalo')) { u.maxhp *= 1 + N.haloHp; u.hp = u.maxhp; }
       if (has('contract')) { u.atk *= 1.2; u.sr = 'pact'; } // (user, 26 Dec: "Infernal contract is the same as the trait buff, so give it uniqueness but keep the 20% dmg": no more fires, those are the Demons' own bonus; now somebody pays for every Demon that falls)
-      if (has('whisperjar')) u.ap *= 1.2;
-      if (has('evercog')) u.regen = Math.max(u.regen, 0) + 0.01;
       if (R.has('chalice')) u.ls += 0.07;
     },
     start(api, R) { const B = api.B;
+      if (R.has('evercog')) { let at = B.time + N.cogEvery; (B.tickers || (B.tickers = [])).push(() => { if (B.over) return false; if (B.time < at) return true; at += N.cogEvery; for (const u of B.units) if (u.alive && u.sr === 'cog' && u.team === 0) { const n = u._cog || 0; if (n >= N.cogs) continue; u._cog = n + 1; u.aspdMul *= (1 + N.cog * (n + 1)) / (1 + N.cog * n); if (n + 1 === N.cogs) api.FX.text(u.x, u.y - u.alt - u.z - u.spr.h - 8, 'FULLY WOUND', '#ffd86a', 0.9); } return true; }); }
       if (R.has('thunderstone')) { // every 6 s a little storm gathers over one of the enemy, only just before its bolt falls, and is gone again (its look: G.SpellFx.stormlet, js/spells_storm.js).
         // The bolt is as real as the spell's: who stands close gets a share of it (G.THUNDER.near), dry ground catches fire, and a black mark stays where it struck
         const K = G.THUNDER, st = (G.Run && G.Run.s && G.Run.s.stage) || 0, foes = () => B.units.filter((u) => u.alive && u.team === 1 && !u.gone); let at = B.time + K.first, v = null, o = null, topOf = null;
@@ -56,10 +61,11 @@
           api.S.play('zap', { vol: 0.6 }); B.shake = Math.max(B.shake || 0, 2); o.end = now + 0.12; o.charge = 0; o = v = null; at = now + K.every; return true; }); }
     },
     hit(api, u, t, eff, o) { // u's blow has landed on t for eff
-      if (u.sr === 'quake' && !o.fire && !o.type && !o.explode && !o.sr && melee(u) && api.dist(u, t) < u.range + u.rad + t.rad + 14) {
-        const near = api.enemies(u).filter((v) => v !== t && !api.flying(v) && Math.hypot(v.x - t.x, v.y - t.y) < 24 + v.rad); if (near.length) { api.FX.dust(t.x, t.y, 5); for (const v of near) api.damage(u, v, eff * 0.35, { sr: true }); } }
-      if (u.sr === 'jar' && !o.sr && !o.again && t.alive && !t.stunImm && !(t._jar > api.B.time) && api.R() < 0.15) { t._jar = api.B.time + 2; t.stun = Math.max(t.stun, 0.8); api.FX.text(t.x, t.y - t.alt - t.z - t.spr.h - 8, '?!', '#d0a0ff', 1.2); }
+      if (o.sr || o.fire || o.again || !t.alive) return; // (a blow, a shot or a spell of its own: not what burns on, nor a share of another)
+      if (u.sr === 'nail') { const n = t._nails || 0; if (n < N.nails) t._nails = n + 1; }
+      else if (u.sr === 'candle') { api.buff(t, 'aspd', 1 - (t.card && t.card.boss ? N.chillBoss : N.chill), N.chillT, 'candle'); if (!(t._cold > api.B.time)) { t._cold = api.B.time + 1.4; api.FX.sparkle(t.x, t.y - (t.alt || 0) - (t.z || 0) - t.spr.h * 0.6, '#8affb0', 3); } } // (the same one's again: it lasts on, it doesn't add up)
     },
+    more(u, t) { return u.sr === 'nail' && t._nails ? 1 + N.nail * t._nails : 1; }, // (how much more t takes from u: js/battle.js damage)
     // a deadly blow: true when the unit holds on (the Bloodied Tusk)
     deny(api, t, R) { const B = api.B, now = B.time;
       if (R.has('feather') && !B._feather && !t.summoned) { B._feather = true; t.hp = t.maxhp * 0.5; t.stun = 0; t.burn = 0; t.flash = 0.2; api.FX.ring(t.x, t.y, 30, '#ffb040'); api.FX.sparkle(t.x, t.y - t.spr.h * 0.5, '#ffd060', 14); api.FX.text(t.x, t.y - t.alt - t.spr.h - 14, 'REBORN', '#ffd060', 1.4); api.S.play('heal'); return true; }
@@ -67,19 +73,17 @@
       if (!t._tusk) { t._tusk = now + 1.2; t.hp = 1; api.FX.text(t.x, t.y - t.alt - t.spr.h - 14, 'NOT YET!', '#ff5a3a', 1.3); api.FX.ring(t.x, t.y, 20, '#ff5a3a'); api.S.play('roar', { vol: 0.5 }); return true; }
       if (t._tusk > now) { t.hp = 1; return true; } return false; },
     kill(api, t, src, R) {
-      const B = api.B, E = B.srE || (B.srE = { pack: 0, candle: 4 });
+      const B = api.B, E = B.srE || (B.srE = { pack: 0 });
       if (t.team === 0) {
-        if (t.sr === 'fuse') { t.sr = null; api.explode(t.x, t.y, 24, t.atk * 2.5, t, { knock: 40 }); }
-        else if (t.sr === 'pact') { t.sr = null; if (src && src.alive && !src.gone && src.team === 1) { // the forfeit: a red thread from the fallen to whoever did it
+        if (t.sr === 'pact') { t.sr = null; if (src && src.alive && !src.gone && src.team === 1) { // the forfeit: a red thread from the fallen to whoever did it
           const x0 = t.x, y0 = t.y - (t.alt || 0) - (t.z || 0) - t.spr.h * 0.5, x1 = src.x, y1 = src.y - (src.alt || 0) - (src.z || 0) - src.spr.h * 0.5, due = Math.min(t.maxhp * G.PACT.share, src.maxhp * (src.card && src.card.boss ? G.PACT.boss : G.PACT.most));
           api.FX.beam(x0, y0, x1, y1, '#ff4a1c', 2.5); api.FX.sparkle(x1, y1, '#ff8a2a', 7); api.FX.ring(src.x, src.y, src.rad + 9, '#ff4a1c'); if (due > src.maxhp * 0.08 && !(B._pactT > B.time)) { B._pactT = B.time + 0.35; api.FX.text(x1, y1 - src.spr.h * 0.5 - 12, 'PAID IN BLOOD', '#ff7a4a', 1.1); api.S.play('sizzle', { vol: 0.6 }); }
           api.damage(null, src, due, { pierce: true, sr: true, noStatus: true, knock: 0 }); } }
-        else if (t.sr === 'halo') { t.sr = null; api.FX.ring(t.x, t.y, 60, '#ffe9a0'); for (const v of B.units) if (v.alive && v.team === 0 && !v.gone) { api.heal(v, v.maxhp * 0.25); api.FX.sparkle(v.x, v.y - v.spr.h * 0.6, '#ffe9a0', 6); } }
+        else if (t.sr === 'halo') { t.sr = null; api.FX.ring(t.x, t.y, 60, '#ffe9a0'); for (const v of B.units) if (v.alive && v.team === 0 && !v.gone) { api.heal(v, v.maxhp * N.haloHeal); api.FX.sparkle(v.x, v.y - v.spr.h * 0.6, '#ffe9a0', 6); } }
         else if (t.sr === 'acorn' && !t.sprout && G.UNITS.sproutlings) { const x = t.x, y = t.y; t.sr = null; later(api, 0.7, () => { const u = api.summon(t, 'sproutlings', Math.max(1, t.tier || 1), x, y); if (u) { u.sprout = true; u.sr = null; api.FX.dust(x, y, 6); if (api.S) api.S.play('leaves'); } }); }
         return; }
       if (src && src.team === 0) {
-        if (src.sr === 'pack' && E.pack < KILLS) { E.pack++; for (const v of B.units) if (v.alive && v.team === 0 && v.def.race === 'Beasts') { const k = 1 + 0.05 * (E.pack - 1); v.atk *= (k + 0.05) / k; if (E.pack % 2) api.FX.text(v.x, v.y - v.alt - v.spr.h - 8, 'PACK!', '#ffb060', 0.8); } }
-        if (src.sr === 'candle' && E.candle > 0 && !t.eaten && !t.summoned && !['Constructs', 'Undead', 'Angels', 'Plants'].includes(t.def.race) && (!t.def.hidden || t.def.seaTame) && (!t.def.enemyOnly || t.def.seaTame || t.def.race === 'Humans') && !t.big) { E.candle--; B.rises.push({ t: 1.2, x: t.x, y: t.y, id: t.def.id, tier: t.tier, team: 0, uid: (src.card && src.card.uid) || 'z', u: t, by: 'candle' }); api.FX.text(t.x, t.y - t.spr.h - 8, 'RISE', '#8affb0', 1); }
+        if (src.sr === 'pack' && E.pack < KILLS) { E.pack++; for (const v of B.units) if (v.alive && v.team === 0 && v.def.race === 'Beasts') { const k = 1 + N.fang * (E.pack - 1); v.atk *= (k + N.fang) / k; if (E.pack % 2) api.FX.text(v.x, v.y - v.alt - v.spr.h - 8, 'PACK!', '#ffb060', 0.8); } }
       }
     },
   };
@@ -87,7 +91,8 @@
 
   // ---------- icons, 16 x 16 ----------
   const ICON = {
-    fusebox(P) { P.r(2, 8, 12, 6, '#7a4a22'); P.r(2, 8, 12, 1, '#a8743c'); P.r(2, 11, 12, 1, '#54300f'); P.r(4, 9, 1, 5, '#c89a50'); P.r(11, 9, 1, 5, '#c89a50'); for (const [x, y, c] of [[3, 3, '#e0402c'], [6, 2, '#c8301e'], [9, 3, '#e0402c'], [12, 4, '#c8301e']]) { P.r(x, y, 2, 8 - y, c); P.px(x, y, '#ff8a70'); } P.px(7, 1, '#d8c8a0'); P.px(8, 0, '#ffe060'); P.px(9, 1, '#ff8a2a'); P.px(4, 2, '#d8c8a0'); },
+    fusebox(P) { for (const [h, x0, y0, x1, y1] of [[1, 2, 3, 4, 7], [7, 8, 1, 8, 6], [12, 13, 3, 11, 7]]) { P.l(x0, y0, x1, y1, 1, '#b4bcc8'); P.px(x1, y1 - 1, '#b0683a'); P.r(h, y0 - 1, 3, 1, '#e8eef6'); } // (a bag, tied loosely, three rusty nails sticking out of it, one through its side)
+      P.e(8, 11, 6, 4.4, '#8a6a3c'); P.e(7.4, 10.4, 5, 3.6, '#b08c54'); P.r(4, 6, 8, 2, '#7a5a30'); P.r(4, 6, 8, 1, '#a07c46'); P.r(3, 8, 10, 1, '#c03a28'); P.px(12, 9, '#c03a28'); P.px(13, 10, '#8a2418'); for (const [x, y] of [[5, 11], [7, 13], [9, 11], [6, 9], [10, 13]]) P.px(x, y, '#8a6a3c'); P.px(5, 9, '#d0ac70'); P.l(12, 13, 15, 14, 1, '#b4bcc8'); P.px(15, 14, '#e8eef6'); },
     bloodtusk(P) { P.p([[3, 2], [6, 1], [9, 4], [12, 8], [13, 14], [9, 12], [6, 8]], '#efe4c8'); P.p([[3, 2], [5, 2], [8, 6], [11, 11], [12, 14], [9, 12], [6, 8]], '#c9b98e'); P.p([[10, 9], [12, 9], [13, 14], [10, 12]], '#c02a20'); P.px(12, 10, '#ff6a50'); P.r(2, 2, 4, 2, '#6b4a2e'); P.r(3, 4, 4, 1, '#8a6238'); P.px(4, 1, '#fff8e0'); },
     realmoath(P) { P.r(3, 2, 10, 11, '#ecdcae'); P.r(3, 2, 10, 1, '#fff4d0'); P.r(2, 1, 12, 2, '#c8a870'); P.r(2, 12, 12, 2, '#c8a870'); for (const y of [5, 7]) P.r(5, y, 6, 1, '#7a5a34'); P.r(5, 9, 3, 1, '#7a5a34'); P.e(10.5, 10.5, 2.4, 2.4, '#c02a2a'); P.px(10, 10, '#ff8a7a'); P.r(10, 13, 1, 2, '#3d6bff'); P.r(12, 13, 1, 2, '#3d6bff'); },
     moonring(P, g) { P.e(8, 10, 5, 4.8, '#aeb6c8'); P.e(7.4, 9.4, 4.4, 4.2, '#dfe6f2'); g.globalCompositeOperation = 'destination-out'; P.e(8, 10.4, 3, 2.9, '#000'); g.globalCompositeOperation = 'source-over'; P.e(8, 4, 3.4, 3, '#5a86c8'); P.e(7.8, 3.8, 2.8, 2.4, '#9ad8ff'); P.r(6, 2, 2, 1, '#ffffff'); P.px(9, 5, '#d0f0ff'); P.r(5, 6, 1, 1, '#f0d070'); P.r(10, 6, 1, 1, '#f0d070'); },

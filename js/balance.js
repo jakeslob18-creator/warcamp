@@ -161,7 +161,7 @@
     glabrezu: { tierMul: [0.835, 1.394, 2.506] },
     orc_warchief: { tierMul: [1.109, 1.796, 2.85] },
     minotaur: { tierMul: [0.926, 1.537, 2.5] },
-    worg_riders: { tierMul: [1, 1.678, 2.76] },
+    worg_riders: { tierMul: [1.05, 1.678, 2.82] },
     goblin_stomper: { tierMul: [0.88, 1.553, 2.687] },
     elven_spellweaver: { tierMul: [1, 1.596, 2.498] },
     lava_golem: { tierMul: [0.727, 1.167, 1.887] },

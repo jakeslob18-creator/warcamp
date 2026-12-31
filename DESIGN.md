@@ -1770,6 +1770,11 @@ A place just taken is greyed out under its flag on the map, a beaten boss too. G
 - Omvara's main head wears the crown of bones in both phases.
 - More blows that really land: the Goblin King's belly and staff, the Gibbering Mouther, the Bone Colossus' stamp, the Pirate Captain's kick, the Treant's stamp and a few more.
 
+## v0.9.241
+- Species relics no longer copy their species' trait, and all thirteen are now worth about the same. New: the Goblins' Bag of Rusty Nails (every hit makes the enemy take more from Goblins), the Giants' Knucklebone (part of their health becomes attack), the Undead's Black Candle (whoever they hit attacks slower), the Constructs' Ever-Turning Cog (faster the longer the battle lasts) and the Aberrations' Jar of Whispers (the mana they drain becomes theirs).
+- The Moonstone Ring helps every Elf: those who fight up close take 20% less damage. Dragon Eye: +5% damage instead of +15%, still half their mana at the start. Oath of the Realm, Alpha's Fang, Broken Halo and Infernal Contract are a little stronger.
+- Worg Riders: 5% stronger at tier 1 and 2% at tier 3.
+
 ## Next up / ideas
 - More spells and relics, and more map events
 - Real boss fights for each stage and the demon lord
