@@ -3,7 +3,7 @@
 // For the eye only: nothing here changes who is hit, when, or for how much. Each family's moves are named and painted in js/moves/<family>.js.
 //   G.Moves.reg(sprite, { hits: [ { v, w, on, after, T, self, st } ... ], acts: { name: { n } }, big, shot })
 //     hits: its blows. v: the name of its picture (p.var in its painter; '' = the blow it always had), w: how often (1), on: what it is for, one or more of the words below ('air big'): it is struck only then, and then four times as gladly
-//           (also: w2, how often otherwise); after: 'x': only right after its blow x, and then nearly always (a combination); T: from this tier on; self: 'air' | 'ground': only on the wing / on its feet; st: how the body lunges with it (js/motion.js ST)
+//           (also: w2, how often otherwise); no: 'small': never then; after: 'x': only right after its blow x, and then nearly always (a combination); T: from this tier on; self: 'air' | 'ground': only on the wing / on its feet; st: how the body lunges with it (js/motion.js ST)
 //       air  its foe flies        big    its foe is much larger       small  much smaller, and low      mob   three or more foes about it        one   just the one
 //       first  the first blow after coming a way      finish  its foe is nearly dead      down  its foe is dazed or caught      back  its foe looks the other way      near / far  how much of its reach lies between them
 //       hurt   it is badly hurt itself                shot / hand   a shot from afar / a blow by hand (those who do both)
@@ -15,7 +15,7 @@
 //   G.Moves.time({ unit: [till it lands, after] | { blow, shot } })   how long a blow takes (js/battle.js blowOf: how often it strikes stays as it is), for those who have no time of their own yet
 G.Moves = (() => {
   let SEED = 0; const REG = {}, hash = (a, b) => { let t = (Math.imul(a + 1, 374761393) + Math.imul(b + 7, 668265263)) | 0; t = Math.imul(t ^ (t >>> 13), 1274126177); return ((t ^ (t >>> 16)) >>> 0) / 4294967296; };
-  const reg = (keys, o) => { for (const k of [].concat(keys)) { const R = REG[k] || (REG[k] = { hits: [], acts: {}, big: 0 }); if (o.hits) R.hits = o.hits.map((h) => Object.assign({ w: 1 }, h, { on: h.on ? h.on.split(' ') : null })); if (o.low) for (const h of R.hits) if (o.low.split(' ').includes(h.v)) h.low = 1; if (o.acts) Object.assign(R.acts, o.acts); if (o.big) R.big = 1; if (o.cut) R.cut = o.cut; if (o.shot) R.shot = 1; } };
+  const reg = (keys, o) => { for (const k of [].concat(keys)) { const R = REG[k] || (REG[k] = { hits: [], acts: {}, big: 0 }); if (o.hits) R.hits = o.hits.map((h) => Object.assign({ w: 1 }, h, { on: h.on ? h.on.split(' ') : null, no: h.no ? h.no.split(' ') : null })); if (o.low) for (const h of R.hits) if (o.low.split(' ').includes(h.v)) h.low = 1; if (o.acts) Object.assign(R.acts, o.acts); if (o.big) R.big = 1; if (o.cut) R.cut = o.cut; if (o.shot) R.shot = 1; } };
   const keyOf = (u) => (u.spr && (u.spr.key || (u.spr.walk && u.spr.walk[0] && u.spr.walk[0]._src && u.spr.walk[0]._src.key))) || (u.def && u.def.sprite), of = (k) => REG[k] || null;
   // Is it really low before this one, so that a blow may go down to the ground after it? By how high the two are drawn, not by how wide they are (a gibbering mouther is narrow and as tall as an ogre). Somebody dazed or caught still stands, so he is
   // struck like that only if he is no taller than a man. (user, 29 Dec: "Ensure units that seem to attacking 'short' units don't look like theyre attacking the ground. My Basilisk was fighting a gibbering mouther and biting near the ground,
@@ -28,7 +28,7 @@ G.Moves = (() => {
     return W; }
   // which blow comes now ('' : the usual one; undefined: it has no others, all as before)
   function pick(u, B) { const R = REG[keyOf(u)]; if (!R || !R.hits.length || !B) return undefined; const t = (u.pend && u.pend.tgt) || u.tgt, W = words(u, t, B), M = u._mv, T = u.tier || 1, up = (u.alt || 0) + (u.z || 0) > 6, soon = B.time - M.at < 2.6; let sum = 0; const L = [];
-    for (const h of R.hits) { if ((h.T || 1) > T || (h.self && (h.self === 'air') !== up)) continue; let w = h.w; if (h.after != null) { if (!(soon && M.l === h.after)) continue; w *= 8; } if (h.low && !(t && lowTo(u, t, W.has('down')))) continue; if (h.on) { if (h.on.every((k) => W.has(k))) w *= 4; else if (h.w2) w = h.w2; else continue; } if (M.l === h.v && M.l2 === h.v) w *= 0.04; else if (M.l === h.v) w *= 0.45; L.push([h, w]); sum += w; }
+    for (const h of R.hits) { if ((h.T || 1) > T || (h.self && (h.self === 'air') !== up)) continue; let w = h.w; if (h.no && h.no.some((k) => W.has(k))) continue; if (h.after != null) { if (!(soon && M.l === h.after)) continue; w *= 8; } if (h.low && !(t && lowTo(u, t, W.has('down')))) continue; if (h.on) { if (h.on.every((k) => W.has(k))) w *= 4; else if (h.w2) w = h.w2; else continue; } if (M.l === h.v && M.l2 === h.v) w *= 0.04; else if (M.l === h.v) w *= 0.45; L.push([h, w]); sum += w; }
     if (!L.length) return ''; let q = hash(M.s, M.n++) * sum, c = L[0][0]; for (const [h, w] of L) { c = h; if ((q -= w) < 0) break; } M.l2 = M.l; M.l = c.v; M.at = B.time; M.st = c.st || null; return c.v; }
   // ---------- what it does besides ----------
   const act = (u, v, dur, o) => { if (!u || !u.alive) return; u._act = Object.assign({ v, dur: dur || 0.8, t0: null }, o); u._act.ch = u.channel || null; };

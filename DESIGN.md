@@ -1748,6 +1748,10 @@ A place just taken is greyed out under its flag on the map, a beaten boss too. G
 - The Orc's Dice: his tent goes on to the top of the picture; no more pole and straps with everything hanging from them.
 - Gorzug's tusks stand in his lower lip and go down with his jaw when he opens his mouth.
 
+## v0.9.236
+- The Cyclops stands as near as his arms are long: his fists land in his foe now instead of short of him. His swing comes in at chest height with a step into it, he mows along the ground for small ones, and his uppercut starts in the belly. No stronger and no weaker for it.
+- The travel map: the crosses and tombstones of the little graveyards stand apart, and so do the tombs and obelisks by the Styx.
+
 ## Next up / ideas
 - More spells and relics, and more map events
 - Real boss fights for each stage and the demon lord
