@@ -1821,6 +1821,9 @@ A place just taken is greyed out under its flag on the map, a beaten boss too. G
 ## v0.9.248
 - Clouds of dust (a dragon's slam, every big flyer that lands) cost the graphics chip about a tenth of the strokes they did. They look the same.
 
+## v0.9.249
+- The Skeleton Dragon no longer picks anybody up either. Like the grown dragons it sweeps with its tail as soon as two smaller foes stand close, and it rears up and slams down with both forefeet.
+
 ## Next up / ideas
 - More spells and relics, and more map events
 - Real boss fights for each stage and the demon lord

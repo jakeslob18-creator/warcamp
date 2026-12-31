@@ -568,7 +568,7 @@
     if (blow && c > 0.5) for (let i = 0; i < 11; i++) { const q = S.p3(...F.R(20 + rnd(i + M.s * 40) * 20, (rnd(i * 3 + 2) - 0.5) * 8, -9 - open * 4 + (rnd(i * 5 + M.s * 30) - 0.5) * 9)); S.spark(q[0], q[1], i % 3 ? NEC : '#e8ffd8'); }
     const f = S.done(), q = S.p3(...hp), at0 = S.on(q[0], q[1]), up0 = E1 ? Math.round(4 * k) : 0; let ropes = null; const old = A.measure('u_skel_dragon', T).walk[0].ropes; if (old && old[0]) { const w = S.p3(...add3(NV[1], [0, side ? 3 : 0, -5])), r = S.on(w[0], w[1]); ropes = [{ x: r[0], y: r[1], a: PI / 2, s: old[0].s }]; } f.ropes = ropes; f.tr = [-(46 + up) * k - up0, -(24 + up) * k - up0]; if (fly) f.legL = 29 * k; if (S.cw && S.cw.length === 2) f.claw = [(S.cw[0][0] + S.cw[1][0]) / 2, (S.cw[0][1] + S.cw[1][1]) / 2 - up0 - f.legL * 0.2]; // (its broken chain is a rope of the battle's own)
     f.ay += up0; if (G.DBG && (S.off[0] < 2 || S.off[1] < 2 || S.off[0] + f.c.width > S.w - 2 || S.off[1] + f.c.height > S.h - 2)) G.DBG('bone' + T + n, S.off, S.w, S.h, f.c.width, f.c.height); f.h = heightOf('u_skel_dragon', T); f.face = { x: at0[0], y: at0[1], r: 15 * k }; { const mo = S.p3(...mix3(hd.F.R(20, 0, -2), hd.J.R(17, 0, 1), 0.5)); f.mouth = S.on(mo[0], mo[1]); } return f; }
-  E.reg('u_skel_dragon', (V, p, T) => boneDragon(V, p, T), LIVE);
+  E.reg('u_skel_dragon', (V, p, T) => boneDragon(V, p, T), { live: Object.assign({ aoes: ['dr_quake'], aoeV: ['e', 'se'], aoeN: { dr_quake: 19 } }, LIVE.live) });
 
   /*BONED1*/
   E.reg('dragon', (V, p) => dragon(V, p, 3, DR.red), LIVE); // (the old name some pictures still ask for: the grown red one)
