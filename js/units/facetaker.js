@@ -7,7 +7,7 @@
   Object.assign(G.CARD_SHORT || (G.CARD_SHORT = {}), { 'Facetaker of Many': 'Many Faces', 'Crown of Faces': 'Face Crown' }); // (on small cards; else they would read 'of Many' and 'of Faces')
   G.UNITS.facetaker = { id: 'facetaker', name: 'Facetaker', tierNames: ['Facetaker', 'Facetaker of Many', 'Crown of Faces'], race: 'Aberrations', cls: 'shapeshifter', rarity: 'legendary', count: 1,
     hp: 350, atk: 28, armor: 20, tierMul: [1, 2.1, 3.4], range: 18, speed: 30, aspd: 1.15, cost: 6, sprite: 'facetaker', weapon: 'claws', body: 'biped', rad: 8, foot: [4, 'bare'], poise: 60, biomes: ['caves', 'styx'],
-    ability: { id: 'take_face', mana: 30, name: 'Take Face', desc: 'Takes the face of the strongest enemy near it and becomes a grey copy that can do all the original can, with the Facetaker\u2019s own health and damage (as a mythic, 65% of them).' /* (what it can copy, a final boss too: the player's to find out. User, 25 Dec) */,
+    ability: { id: 'take_face', mana: 30, name: 'Take Face', desc: 'Becomes a grey copy of the strongest enemy near it and can do all it can, with its own health and damage (65% of them as a Mythic).' /* (what it can copy, a final boss too: the player's to find out. User, 25 Dec) */,
       up: ['T2: Taking a face heals it 25%.', 'T3: Slain in a borrowed face, it sheds it and fights on as itself with 40% health, once.'] } };
   const pick = (api, u) => { const R = NEAR + 14 * (api.B.time || 0) + u.rad; let best = null, bw = 0; for (const v of api.enemies(u)) { if (!api.copyable(v) || Math.hypot(v.x - u.x, v.y - u.y) - v.rad > R) continue; const w = api.faceWorth(v); if (w > bw) { bw = w; best = v; } } return best; };
   G.ABILITIES.take_face = (api, u, t, tier) => {

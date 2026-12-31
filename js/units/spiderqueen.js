@@ -225,8 +225,8 @@
       // hybrid: webs from afar, the venomous bite once a foe on the ground gets close (ground: flyers overhead don't make her switch;
       // her webs drag them down to her instead). v0.9.15 round robin vs every legendary: T1 48% · T3 57% (8 seeds), T2 58% (4 seeds)
       hybrid: { range: 20, on: 48, off: 80, shot: 0.95, melee: 1.1, ground: true, weigh: false }, passive: 'spider_queen', _mgk: 0, /* (nothing of hers counts as magic in the tally of a fight) */ tameable: true, resist: { poison: 1 }, biomes: ['caves', 'forest', 'styx'],
-      ability: { id: 'brood_burst', mana: 70, name: 'Brood Burst', desc: 'Bursts an egg sac, unleashing 2 spiderlings that skitter for the enemy\'s backline. From afar she spits webs that burst over a foe and those beside it, slow them and drag flyers out of the sky; up close she bites with venom. She lays a new spiderling every few seconds (up to 2 at once).',
-        up: ['T2: 4 venomous spiderlings, and her brood grows to 4.', 'T3: 5 spiderlings, venom-soaked webs, and a web net that roots the thickest knot of enemies for 2.5s.'] } },
+      ability: { id: 'brood_burst', mana: 70, name: 'Brood Burst', desc: 'Unleashes 2 spiderlings at the enemy\'s backline, and lays another every few seconds (up to 2 at once). Her webs slow and drag flyers down; her bite is venomous.',
+        up: ['T2: 4 venomous spiderlings, and her brood grows to 4.', 'T3: 5 spiderlings, venomous webs, and a web net that roots a group for 2.5s.'] } },
     spiderling: { name: 'Spiderling', race: 'Beasts', cls: 'brawler', rarity: 'common', hidden: true, count: 1, hp: 16, atk: 3.6, armor: 0, range: 9, speed: 54, aspd: 0.75, cost: 1, tierMul: [1, 1.8, 3.2],
       sprite: 'beast_spiderling', weapon: 'bite', rad: 4, body: 'spider', foot: [1, 'claw'], passive: 'spiderling', resist: { poison: 1 }, onHit: { status: 'poison', dur: 2, power: 0.6, chance: 0.3 },
       ability: { id: 'scurry', mana: 45, name: 'Plague Scurry', desc: 'Darts at the most wounded enemy nearby and bites, poisoning it.' } },

@@ -335,7 +335,7 @@
     eagle_knight: { name: 'Eagle Knight', tierNames: ['Eagle Knight', 'Eagle Lord', 'Sky Marshal'], race: 'Elves', cls: 'brawler', rarity: 'rare', count: 1, hp: 66, atk: 10.5, armor: 15,
       range: 18, speed: 46, aspd: 1.2, cost: 3, tierMul: [1, 1.74, 2.92], sprite: 'elf_eagleknight', weapon: 'spear', fly: true, hover: true, poise: 30, rad: 11, body: 'quad', foot: [3, 'claw'], biomes: ['forest', 'tundra'],
       transform: { at: 0, into: 'eagle_knight_foot', heal: 1 },
-      ability: { id: 'elf_divinglance', mana: 50, name: 'Diving Lance', desc: 'Soars up and plunges onto the farthest enemy, lancing it for 2.4× damage and stunning it. When the eagle falls, the knight drops to the ground and fights on with the lance.', up: ['T2: The impact also strikes the enemies around it.', 'T3: Climbs again and dives on a second target.'] } },
+      ability: { id: 'elf_divinglance', mana: 50, name: 'Diving Lance', desc: 'Dives onto the farthest enemy, lancing it for 2.4× damage and stunning it. When the eagle falls, the knight fights on.', up: ['T2: The impact also strikes the enemies around it.', 'T3: Climbs again and dives on a second target.'] } },
     hawk_rider_foot: { name: 'Grounded Hawk Rider', tierNames: ['Grounded Hawk Rider', 'Grounded Skywatch', 'Grounded Gyrfalcon'], race: 'Elves', cls: 'ranger', rarity: 'uncommon', hidden: true, count: 1, hp: 6, atk: 2.4, armor: 5,
       range: 110, speed: 34, aspd: 1.15, cost: 2, tierMul: [1, 1.9, 3.4], sprite: 'elf_hawkrider_foot', ranged: true, hover: false, kite: true, proj: 'arrow', foot: [2, 'boot'], passive: 'dismounted',
       fromMount: { sprite: 'elf_hawkrider', unarmed: true, race: 'Beasts', body: 'quad', rad: 8, off: 3 } },
@@ -345,13 +345,13 @@
     roc: { name: 'Roc Rider', tierNames: ['Roc Rider', 'Roc Captain', 'Storm Rider'], race: 'Elves', cls: 'brawler', rarity: 'epic', count: 1, hp: 250, atk: 20, armor: 25,
       range: 20, speed: 40, aspd: 1.25, cost: 5, tierMul: [1, 1.66, 2.85], sprite: 'elf_roc', weapon: 'bite', fly: true, hover: true, poise: 70, rad: [15, 16, 17], body: 'quad', foot: [5, 'claw'], biomes: ['forest', 'tundra'],
       transform: { at: 0, into: 'roc_rider_foot', heal: 1 },
-      ability: { id: 'elf_skysnatch', mana: 60, name: 'Sky Snatch', desc: 'Swoops on a smaller enemy, carries it high into the sky — helpless — and drops it for heavy fall damage. When the roc falls, its rider drops to the ground and fights on with both blades.', up: ['T2: Climbs higher and drops it onto its friends, crushing them too.', 'T3: Lifts bigger prey, and snatches a second victim straight after.'] } },
+      ability: { id: 'elf_skysnatch', mana: 60, name: 'Sky Snatch', desc: 'Carries a smaller enemy high into the sky and drops it for heavy damage. When the roc falls, its rider fights on.', up: ['T2: Climbs higher and drops it onto its friends.', 'T3: Lifts bigger prey, and snatches a second victim straight after.'] } },
     roc_rider_foot: { name: 'Grounded Roc Rider', tierNames: ['Grounded Roc Rider', 'Grounded Roc Captain', 'Grounded Storm Rider'], race: 'Elves', cls: 'brawler', rarity: 'epic', hidden: true, count: 1, hp: 59, atk: 8.8, armor: 28,
       range: 14, speed: 40, aspd: 1, cost: 5, tierMul: [1, 2.17, 2.94], sprite: 'elf_rocrider_foot', weapon: 'twinblades', hover: false, foot: [2, 'boot'], passive: 'dismounted',
       fromMount: { sprite: 'elf_roc', unarmed: true, race: 'Beasts', body: 'quad', rad: 16, off: 6, big: true } },
     giant_eagle: { name: 'Giant Eagle', tierNames: ['Giant Eagle', 'Mountain Eagle', 'King of the Peaks'], race: 'Beasts', cls: 'brawler', rarity: 'rare', count: 1, hp: 77, atk: 11.2, armor: 10,
       range: 18, speed: 45, aspd: 1.15, cost: 3, tierMul: [1, 1.74, 2.8], sprite: 'beast_eagle', weapon: 'bite', fly: true, hover: true, poise: 30, rad: [12, 12.5, 13], body: 'quad', foot: [4, 'claw'], grabP: 0.08, tameable: true, biomes: ['forest', 'tundra'],
-      ability: { id: 'eagle_drop', mana: 60, name: 'Talon Drop', desc: 'Seizes an enemy no bigger than a man, carries it up into the sky, helpless, and drops it onto its friends: heavy damage to the one that falls and to everyone it lands on. With nothing it can lift, it rakes its target with its talons.', up: ['T2: Climbs higher: a harder fall.', 'T3: Higher still, and it wheels round for a second victim at once.'] } },
+      ability: { id: 'eagle_drop', mana: 60, name: 'Talon Drop', desc: 'Carries a smaller enemy up into the sky and drops it onto its friends, hurting them all. With nothing to lift, it rakes its target.', up: ['T2: Climbs higher: a harder fall.', 'T3: Higher still, and it wheels round for a second victim.'] } },
   };
   for (const k in U) G.UNITS[k] = Object.assign(U[k], { id: k });
 

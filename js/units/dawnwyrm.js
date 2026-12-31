@@ -14,7 +14,7 @@
 
   G.UNITS.dawnwyrm = { id: 'dawnwyrm', name: 'Dawnwyrm', tierNames: ['Dawnwyrm', 'Dawnwyrm', 'Dawnwyrm'], race: 'Dragonkind', cls: 'support', rarity: 'mythic', count: 1, hp: 1290, atk: 82, armor: 50,
     range: 30, speed: 26, aspd: 1.5, cost: 9, sprite: 'dragon_dawn', weapon: 'bite', fly: true, big: true, body: 'quad', poise: 130, rad: 36, foot: [9, 'claw'], resist: { fire: 0.3, frost: 0.25, poison: 0.25, acid: 0.25 }, passive: 'dawnwyrm', biomes: ['forest', 'tundra', 'throne'],
-    ability: { id: 'first_light', mana: 100, name: 'First Light', desc: 'The sun rises on its side and a wave of light rolls over the whole field: enemies are burned and blinded (their blows miss for 2s), its allies (not itself) heal 15% and get a shield of light. Once a battle, up to 3 allies who just fell stand up again. Also breathes rays of light.',
+    ability: { id: 'first_light', mana: 100, name: 'First Light', desc: 'Light rolls over the whole field: enemies are burned and blinded (their blows miss for 2s), allies heal 15% and get a shield. Once a battle, up to 3 fallen allies stand up again.',
       up: ['Mythic: always fights at full strength.', 'Mythic: cannot evolve.'] } };
 
   const rr = (a, b) => a + Math.random() * (b - a), ez = (t) => (t < 0 ? 0 : t > 1 ? 1 : t * t * (3 - 2 * t)), hgt = (v) => (v.alt || 0) + (v.z || 0), here = (v) => v && v.alive && !v.gone && !v.swallowed, seen = (v) => here(v) && !(v.invis > 0) && !v.held;

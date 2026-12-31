@@ -884,7 +884,7 @@
     human_druid: { name: 'Human Druid', tierNames: ['Hedge Druid', 'Circle Druid', 'Archdruid'], race: 'Humans', cls: 'shapeshifter', rarity: 'uncommon', count: 1, hp: 30, atk: 5, armor: 5,
       range: 95, speed: 27, aspd: 1.3, cost: 2, sprite: 'hdruid', ranged: true, kite: true, proj: 'bolt', projColor: '#9adf5a', druid: true, foot: [2, 'bare'], biomes: ['forest'],
       transform: { at: 0.35, into: 'druid_bear', heal: 0.5 },
-      ability: { id: 'hum_barkskin', mana: 55, name: 'Barkskin', desc: 'Bark armor (+20) and slow healing for the druid and the 2 most wounded allies. Becomes a bear at half health.', up: ['T2: Covers 3 allies with thicker bark (+25).', 'T3: +30 bark for 4 allies, and roots the target for 1.2s.'] } },
+      ability: { id: 'hum_barkskin', mana: 55, name: 'Barkskin', desc: '+20 armor and slow healing for the druid and the 2 most wounded allies. Becomes a bear at half health.', up: ['T2: 3 allies, +25 armor.', 'T3: 4 allies, +30 armor, and roots the target for 1.2s.'] } },
     druid_bear: { name: 'Bear Form', tierNames: ['Bear Form', 'Thornhide Bear', 'Elder Grove Bear'], race: 'Humans', cls: 'shapeshifter', rarity: 'uncommon', count: 1, hp: 62, atk: 7, armor: 20,
       range: 12, speed: 30, aspd: 1.0, cost: 2, sprite: 'druid_bear', weapon: 'bite', hidden: true, druid: true, foot: [3, 'paw'],
       ability: { id: 'hum_maul', mana: 45, name: 'Maul', desc: 'A crushing swipe for 2.2× damage that stuns for 0.8s.', up: ['T2: Roars, weakening nearby enemies\u2019 attacks.', 'T3: Feral fury heals the bear 20%.'] } },
@@ -894,7 +894,7 @@
     war_elephant: { name: 'War Elephant', tierNames: ['War Elephant', 'Armored War Elephant', 'Siege Elephant'], race: 'Humans', cls: 'tank', rarity: 'epic', count: 1, hp: 250, atk: 18, armor: 30,
       range: 22, speed: 22, aspd: 1.6, cost: 5, sprite: 'war_elephant', weapon: 'fists', big: true, heavy: true, rad: [14, 15, 16], foot: [7, 'bare'], passive: 'hum_howdah',
       transform: { at: 0, into: 'elephant_crew', heal: 1 },
-      ability: { id: 'hum_trample', mana: 60, name: 'Trample', desc: 'Charges through the enemy line, trampling and stunning everything in its path. Howdah archers shoot from its back, and when the elephant falls they jump clear and fight on with their bows.', up: ['T2: Harder trample; the crew looses a volley when it stops.', 'T3: Longer charge, 1s stuns and a bigger volley.'] } },
+      ability: { id: 'hum_trample', mana: 60, name: 'Trample', desc: 'Charges through the enemy line, trampling and stunning everything in its path. Archers shoot from its back, and fight on when it falls.', up: ['T2: Harder trample; the crew looses a volley when it stops.', 'T3: Longer charge, 1s stuns and a bigger volley.'] } },
     // the howdah crew on foot (hidden): the elephant's card fights on as its archers, 1 / 2 / 3 of them by tier
     elephant_crew: { name: 'Howdah Archers', tierNames: ['Howdah Archers', 'Howdah Bowmen', 'Tower Marksmen'], race: 'Humans', cls: 'ranger', rarity: 'epic', hidden: true, count: 1,
       hp: 26, atk: 5.5, armor: 5, range: 115, speed: 34, aspd: 1.1, cost: 5, sprite: 'archer', ranged: true, kite: true, proj: 'arrow', foot: [2, 'boot'], passive: 'dismounted',
@@ -902,7 +902,7 @@
     colossus: { name: 'Colossus', tierNames: ['Colossus', 'Bronze-Bound Colossus', 'Gilded Colossus'], race: 'Humans', cls: 'tank', rarity: 'legendary', count: 1, hp: 440, atk: 32, armor: 55,
       range: 22, speed: 16, aspd: 2.0, cost: 6, sprite: 'colossus', weapon: 'club', noThrow: true, big: true, heavy: true, rad: [13, 14, 15], foot: [8, 'bare'], passive: 'hum_colossus',
       resist: { poison: 1, fire: 0.4, lightning: 0.3 },
-      ability: { id: 'hum_titanslam', mana: 65, name: 'Titan Slam', desc: 'Brings his greathammer down, cratering the ground and stunning everyone nearby. A living statue: it cannot be stunned and shrugs off poison.', up: ['T2: Wider slam and longer stuns.', 'T3: A second shockwave follows, and the statue hardens (+25 armor, 5s).'] } },
+      ability: { id: 'hum_titanslam', mana: 65, name: 'Titan Slam', desc: 'His greathammer craters the ground and stuns everyone nearby. He cannot be stunned and shrugs off poison.', up: ['T2: Wider slam and longer stuns.', 'T3: A second shockwave follows, and he hardens (+25 armor, 5s).'] } },
     // ===== ELVES =====
     glade_sentinels: { name: 'Glade Sentinels', tierNames: ['Glade Sentinels', 'Barkguard Sentinels', 'Heartwood Wardens'], race: 'Elves', cls: 'tank', rarity: 'common', count: 2, hp: 16, atk: 3, armor: 15,
       range: 16, speed: 30, aspd: 1.1, cost: 1, sprite: 'sentinel', weapon: 'spear', shield: true, foot: [2, 'boot'], biomes: ['forest'],

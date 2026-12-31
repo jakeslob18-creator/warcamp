@@ -1790,6 +1790,14 @@ A place just taken is greyed out under its flag on the map, a beaten boss too. G
 - Treasure troves: the round shield by the wall no longer has a dark line across it.
 - Snik's shop: the lantern on the left hangs from a rope tied under the roof.
 
+## v0.9.245
+- Unit descriptions are about a third shorter: about eighty of them say only what matters now. The gold units show what they pay in the world you are in, without the list of later worlds.
+- Chests: one with a unit or a spell in it holds no gold any more. A small card rises out of it, showing its back: red for a unit, blue for a spell. One with only a gem has the gem floating out of it.
+- Ember Feather: flames lick up round whoever it brings back, and as they stand, fire flares from their shoulders like a phoenix's wings.
+- Pit Champion: his face holds still while he stands and walks. His brow, eyes, tusks, paint and crest used to shift against each other, and he shook his head in quick jerks. Now he rolls his neck once, slowly.
+- The Plague Village: the house stands whole in the picture, and the lantern's green light in the doctor's goggles stays on the glass, off the brass rims.
+- The Zombie no longer has a dark dot on his neck.
+
 ## Next up / ideas
 - More spells and relics, and more map events
 - Real boss fights for each stage and the demon lord

@@ -69,7 +69,7 @@
     return {
       band: true, rests: 6, update(dt) { ot += dt; },
       draw(c, t) {
-        const strip = ch.opened && full(); D0 = drop(strip, !ch.opened ? 170 : ch.type === 'card' ? (ch.tame ? 200 : 256) : ch.boss ? 267 : 254);
+        const strip = ch.opened && full(); D0 = drop(strip, !ch.opened ? 170 : ch.type === 'card' ? (ch.tame ? 200 : 256) : ch.boss ? 267 : ch.type === 'gem' && !ch.amount ? 220 : 254);
         if (G.envBackdrop) G.envBackdrop(c, t, 'fort:' + s.node); else { const B = G.BIOMES[Math.min(G.BIOMES.length - 1, s.stage)]; c.fillStyle = B.sky; c.fillRect(0, 0, G.W, G.H); }
         c.fillStyle = 'rgba(14,8,12,0.25)'; c.fillRect(0, 0, G.W, G.H); // dusk in the taken fort's yard
         const gy = G.H / 2 - 84 + D0, gr = c.createRadialGradient(G.W / 2, gy, 4, G.W / 2, gy, 200); gr.addColorStop(0, `rgba(255,200,110,${ch.opened ? 0.34 : 0.2})`); gr.addColorStop(1, 'rgba(0,0,0,0)'); c.fillStyle = gr; c.fillRect(0, 0, G.W, G.H);
@@ -91,7 +91,7 @@
           G.hit(cx - 60, 52, 120, 96 + D, { label: 'Open strongbox', click: open });
           return;
         }
-        const op = Math.min(1, ot * 3.2); if (!ch.tame) G.drawTreasureChest(c, 1, cx, by, CS, op, 0, ch.type === 'gem' ? ch.rarity : null);
+        const op = Math.min(1, ot * 3.2); if (!ch.tame) G.drawTreasureChest(c, 1, cx, by, CS, op, 0, ch.type === 'gem' ? ch.rarity : null, ch.type === 'gem' && !ch.amount ? { L: [], gem: ch.rarity, t: ot } : ch.type === 'card' ? { L: [ch.card.kind === 'spell' ? 'spell' : 'unit'], t: ot } : null);
         if (ot < 1.2) for (let i = 0; i < 10; i++) { const a = -Math.PI / 2 + (i - 4.5) * 0.22, d = ot * 70 * (0.6 + (i % 3) * 0.2); // a puff of glints as it opens
           c.globalAlpha = Math.max(0, 1 - ot / 1.2); c.fillStyle = i % 2 ? '#ffd23a' : '#fff4dc'; c.fillRect(Math.round(cx + Math.cos(a) * d), Math.round(by - 36 + Math.sin(a) * d), 2, 2); c.globalAlpha = 1; }
         if (ch.type === 'gold') {
@@ -99,13 +99,14 @@
           G.txt(c, `+$${ch.amount} gold`, cx - 24, 146 + D, '#ffd23a', 18, 'left', true, true);
           G.button(c, 'Onward', cx - 55, 172 + D, 110, 26, '#3d8b4a', leave, { size: 13 });
         } else if (ch.type === 'gem') {
+          const alone = !ch.amount, U = alone ? D - 34 : D; // (alone: it hangs over the box itself, js/treasure.js drawChest, and what is said of it comes up right under that)
           const gi = G.gemInfo(ch.rarity), pz = ch.rarity === 'prismatic', gs = pz ? 40 : 32, pop = Math.min(1, ot * 2.6), gy = Math.round(128 + D - (pz ? 6 : 0) - (1 - pop) * 14 + (pz ? Math.sin(t * 2.4) * 1.5 : 0));
-          if (pz && G.rays) G.rays(c, cx, gy + gs / 2, 46 * pop, t, '220,170,255'); G.drawGem(c, ch.rarity, cx - gs / 2, gy, gs, t);
-          G.hit(cx - 22, 120 + D, 44, 44, { info: { item: { type: 'gem', rarity: ch.rarity } } });
-          G.txt(c, `${gi.name} Gemstone`, cx, 174 + D, gi.color, 14, 'center', true, true);
-          G.txt(c, pz ? 'Evolves one unit or spell of any rarity a tier. Tap it in your hand to use.' : 'Evolves one unit or spell of that rarity a tier. Tap it in your hand to use.', cx, 190 + D, '#e0d8ea', G.bodyPx(), 'center');
+          if (!alone) { if (pz && G.rays) G.rays(c, cx, gy + gs / 2, 46 * pop, t, '220,170,255'); G.drawGem(c, ch.rarity, cx - gs / 2, gy, gs, t);
+            G.hit(cx - 22, 120 + D, 44, 44, { info: { item: { type: 'gem', rarity: ch.rarity } } }); }
+          G.txt(c, `${gi.name} Gemstone`, cx, 174 + U, gi.color, 14, 'center', true, true);
+          G.txt(c, pz ? 'Evolves one unit or spell of any rarity a tier. Tap it in your hand to use.' : 'Evolves one unit or spell of that rarity a tier. Tap it in your hand to use.', cx, 190 + U, '#e0d8ea', G.bodyPx(), 'center');
           if (ch.amount) { c.font = `700 14px ${G.FONT_H}`; const s2 = `+$${ch.amount} gold`, w2 = c.measureText(s2).width; c.drawImage(G.icons.coin, Math.round(cx - w2 / 2 - 11), 203 + D, 16, 16); G.txt(c, s2, cx + 10, 211 + D, '#ffd23a', 14, 'center', true, true); }
-          G.button(c, 'Onward', cx - 55, (ch.amount ? 228 : 206) + D, 110, 26, '#3d8b4a', leave, { size: 13 });
+          G.button(c, 'Onward', cx - 55, (ch.amount ? 228 : 206) + U, 110, 26, '#3d8b4a', leave, { size: 13 });
         } else {
           const cd = ch.card, x = Math.round(cx - 36), y = ch.tame ? 92 : 148 + Math.min(D, 4); // (picked, its lift and crest stay clear of the line)
           G.txt(c, ch.tame ? 'Sell a card below, then take it along' : 'A prisoner in the cells offers to join you', cx, ch.tame ? 66 : 126 + Math.min(D, 7), '#e0d8ea', G.bodyPx(), 'center');

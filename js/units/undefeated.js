@@ -11,8 +11,8 @@
   const N = { grow: { max: 6, size: 0.03, aspd: 0.025, atk: 0.025, squad: 1 / 3 }, stand: { sec: 5, aspd: 1.4, spd: 1.25, up: [0.35, 0.45, 0.6], times: [1, 1, 2], down: 0.72 }, storm: { far: [105, 120, 135], r: [27, 30, 33], sec: [1.2, 1.5, 1.8], every: 0.3, dm: [0.18, 0.18, 0.15], land: [3.4, 0.2] } };
   G.UNITS[ID] = { id: ID, name: 'The Undefeated', tierNames: ['Old Pit Champion', 'Breaker of Champions', 'The Undefeated'], race: 'Orcs', cls: 'brawler', rarity: 'legendary', count: 1,
     hp: 390, atk: 28, armor: 20, tierMul: [0.88, 1.62, 3.28], range: 22, speed: 34, aspd: 1.1, cost: 6, sprite: ID, weapon: 'greataxe', body: 'biped', big: true, heavy: true, rad: [11, 12, 13], foot: [6, 'bare'], poise: 65, swats: 0.7, softFlash: true, noThrow: true, liftProps: true, passive: ID, biomes: ['volcano', 'magma', 'caves'],
-    ability: { id: 'axe_storm', mana: 60, name: 'Storm of Axes', desc: 'Leaps into the thick of the enemy and spins with both axes held out. Every kill makes him bigger, faster and stronger, up to 6 times (it takes three small creatures to count as one). The blow that should kill him doesn\u2019t: he fights on for 5s, striking 40% faster, and a kill in that time puts him back on his feet with 35% of his health. Once a battle.',
-      up: ['T2: Leaps further and spins longer. Gets up with 45% of his health.', 'T3: Gets up with 60%, and can do so twice a battle.'] } };
+    ability: { id: 'axe_storm', mana: 60, name: 'Storm of Axes', desc: 'Leaps into the thick of the enemy and spins with both axes. Every kill makes him stronger, up to 6 times. Once a battle the killing blow doesn\'t stop him: he fights on for 5s, and a kill in that time puts him back on his feet at 35% health.',
+      up: ['T2: Leaps further and spins longer. Gets up with 45% health.', 'T3: Gets up with 60%, and can do so twice a battle.'] } };
   const here = (v) => v && v.alive && !v.gone && !v.swallowed, top = (u) => u.y - (u.alt || 0) - (u.z || 0) - u.spr.h * (u.elderK || 1), tr = (u) => Math.max(1, Math.min(3, u.tier || 1)) - 1;
 
   // ---------- his blows: the hook, the broad axe, the hook ..., now and then both ----------

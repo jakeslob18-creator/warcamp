@@ -29,12 +29,12 @@
     miasmar: { name: 'Miasmar the Plague', cardName: 'Miasmar', race: 'Undead', material: 'infernal', cls: null, rarity: 'mythic', count: 1, hp: 1000, atk: 38, armor: 38,
       range: 32, speed: 21, aspd: 1.6, cost: 10, sprite: 'miasmar', weapon: 'club', big: true, rad: 22, poise: 400, foot: [6, 'bare'], body: 'biped',
       hidden: true, enemyOnly: true, dmgType: 'poison', resist: { poison: 1, frost: 0.5 }, passive: 'miasmar', biomes: ['throne'],
-      passiveDesc: 'Shepherd of the Dead: his flies settle on every one of your troops that falls. When his mask breaks, all of them rise again and fight for him, at 75% strength, his flies thick about them: for their first moments on their feet little hurts them.',
-      ability: { id: 'miasmar_censer', mana: 60, name: 'Censer of Plague', desc: 'Demon Lord of Pestilence. In turn: leaves a cloud of plague that hangs over your troops, sends swarms of flies that sicken whoever they find, and calls the damned to his side. Beware: every one of your troops that falls while he wears his mask will rise and fight for him, at 75% strength, once it breaks.' } },
+      passiveDesc: 'His flies settle on every one of your troops that falls. When his mask breaks, they all rise and fight for him at 75% strength.',
+      ability: { id: 'miasmar_censer', mana: 60, name: 'Censer of Plague', desc: 'In turn: a hanging cloud of plague, swarms of flies, and the damned called to his side.' } },
     miasmar_unmasked: { name: 'Miasmar Unmasked', race: 'Undead', material: 'infernal', cls: null, rarity: 'mythic', count: 1, hp: 1350, atk: 70, armor: 42,
       range: 34, speed: 24, aspd: 1.35, cost: 10, sprite: 'miasmar2', weapon: 'club', big: true, rad: 25, poise: 600, foot: [7, 'bare'], body: 'biped',
       hidden: true, enemyOnly: true, dmgType: 'poison', resist: { poison: 1, frost: 0.75, fire: 0.25 }, passive: 'miasmar2', biomes: ['throne'],
-      ability: { id: 'miasmar_harvest', mana: 48, name: 'The Harvest', desc: 'The mask is broken and his flock has risen: your own fallen, at 75% strength. In turn: the Last Toll (his bell shakes the ground, sickening all around him and freezing the weak in terror), a great swarm of flies, a wide cloud of plague, and the Harvest: he drinks the sickness out of every poisoned foe, hurting them and healing himself.' } },
+      ability: { id: 'miasmar_harvest', mana: 48, name: 'The Harvest', desc: 'In turn: a toll of his bell that sickens and terrifies, a great swarm of flies, a wide cloud of plague, and the Harvest: he drinks the sickness out of your troops and heals.' } },
   };
   for (const k in U) G.UNITS[k] = Object.assign(U[k], { id: k });
   const addFlavor = () => { const F = G.FLAVOR && G.FLAVOR.u; if (!F) return;

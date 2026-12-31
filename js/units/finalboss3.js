@@ -28,11 +28,11 @@
     chain_queen: { name: 'Vexhara', race: 'Demons', cls: null, rarity: 'mythic', count: 1, hp: 1900, atk: 62, armor: 38,
       range: 40, speed: 26, aspd: 1.4, cost: 10, sprite: 'chainqueen', weapon: 'whip', big: true, rad: 22, poise: 380, foot: [7, 'boot'], body: 'biped',
       hidden: true, enemyOnly: true, dmgType: 'fire', resist: { fire: 0.75, frost: 0.5 }, passive: 'chain_queen', biomes: ['throne'],
-      ability: { id: 'chain_queen_will', mana: 60, name: 'The Binding', desc: 'The Chain Queen of the burning river. Lashes with a barbed chain whip and, in turn: hooks the farthest enemy and drags it to her feet, stunned; sweeps the front rank with a burning chain; and calls up her bound (a chain devil, then lemures). Chains drag at whoever stands near her.' } },
+      ability: { id: 'chain_queen_will', mana: 60, name: 'The Binding', desc: 'In turn: hooks the farthest enemy and drags it to her feet, sweeps the front rank with a burning chain, and calls up her bound. Chains drag at whoever stands near her.' } },
     chain_queen2: { name: 'Vexhara Unchained', race: 'Demons', cls: null, rarity: 'mythic', count: 1, hp: 1500, atk: 70, armor: 42,
       range: 46, speed: 28, aspd: 1.25, cost: 10, sprite: 'chainqueen2', weapon: 'whip', big: true, rad: 25, poise: 560, foot: [8, 'boot'], body: 'biped',
       hidden: true, enemyOnly: true, dmgType: 'fire', resist: { fire: 1, frost: 0.6 }, passive: 'chain_queen2', biomes: ['throne'],
-      ability: { id: 'chain_queen_doom', mana: 48, name: 'Unchained', desc: 'Her chains broken, she burns. In turn: Chain Storm (burning chains burst out all around her and haul everyone in), a Hellfire Brand under the thickest crowd, three hooks that drag the back line to her, and her greater bound. Her lashes splash wider and set her foes alight.' } },
+      ability: { id: 'chain_queen_doom', mana: 48, name: 'Unchained', desc: 'In turn: burning chains haul everyone in, a brand of hellfire falls on the thickest crowd, three hooks drag in the back line, and her greater bound rise. Her lashes burn.' } },
   };
   for (const k in U) G.UNITS[k] = Object.assign(U[k], { id: k });
   const addFlavor = () => { const F = G.FLAVOR && G.FLAVOR.u; if (!F) return;

@@ -32,7 +32,7 @@
     hound_rider: { name: 'Hellhound Rider', race: 'Demons', cls: 'brawler', rarity: 'rare', count: 1, hp: 60, atk: 8.5, armor: 25,
       range: 18, speed: 40, aspd: 1.1, cost: 3, tierMul: [0.88, 1.65, 2.85], sprite: 'dm_rider', weapon: 'spear', rad: 11, foot: [4, 'paw'],
       dmgType: 'fire', resist: { fire: 0.75 }, biomes: FIRE, transform: { at: 0, into: 'hound_rider_foot', heal: 1 },
-      ability: { id: 'infernal_charge', mana: 55, name: 'Infernal Charge', desc: 'Charges through the enemy line, goring and burning everything in its path. When the hound falls, its rider steps off and fights on with his burning polearm.',
+      ability: { id: 'infernal_charge', mana: 55, name: 'Infernal Charge', desc: 'Charges through the enemy line, burning everything in its path. When the hound falls, its rider fights on.',
         up: ['T2: Hits much harder and knocks enemies aside.', 'T3: Leaves a trail of fire behind the charge.'] } },
     hound_rider_foot: { name: 'Houndless Rider', tierNames: ['Houndless Rider', 'Houndless Reaver', 'Houndless Warlord'], race: 'Demons', cls: 'brawler', rarity: 'rare', hidden: true, count: 1,
       hp: 14, atk: 4.6, armor: 25, range: 16, speed: 32, aspd: 1.05, cost: 3, tierMul: [0.85, 1.8, 3.1], sprite: 'dm_rider_foot', weapon: 'spear', foot: [2, 'boot'], dmgType: 'fire', resist: { fire: 0.75 }, passive: 'dismounted',
@@ -49,7 +49,7 @@
     balor: { name: 'Balor', race: 'Demons', cls: 'brawler', rarity: 'mythic', count: 1, hp: 1100, atk: 72, armor: 45,
       range: 28, speed: 30 /* (user, 29 Dec: "Balors fly speed can be increased a little bit"; until v0.9.211 26) */, aspd: 1.4, cost: 9, sprite: 'dm_balor', weapon: 'sword', fly: true, poise: 220, big: true, rad: 24, foot: [7, 'claw'],
       dmgType: 'fire', resist: { fire: 1, lightning: 0.5 }, passive: 'balor', biomes: ['throne', 'hell'],
-      ability: { id: 'balor_wrath', mana: 70, name: "Balor's Wrath", desc: 'Takes wing, crosses its burning blades and sends hellfire racing over the ground to the back line: it leaps from one archer or caster to the next and bursts up in a pillar of flame under each. Then it cuts a storm of fire with both blades and lands in an explosion. Wreathed in fire.',
+      ability: { id: 'balor_wrath', mana: 70, name: "Balor's Wrath", desc: 'Sends hellfire racing to the back line, where it leaps between archers and casters and bursts under each. Then cuts a storm of fire with both blades and lands in an explosion. Wreathed in fire.',
         up: ['T2: The hellfire reaches 2 more foes; the storm of blades drags enemies in.', 'T3: A bigger landing explosion.'] } },
   };
   for (const k in U) G.UNITS[k] = Object.assign(U[k], { id: k });
@@ -1101,20 +1101,20 @@
       // hybrid: on the wing it hurls small bursting fireballs while foes are far, and stoops on them with the pitchfork once one closes in (like the Solar)
       hybrid: { range: 18, on: 30, off: 60, shot: 0.6, melee: 1.2, weigh: false },
       dmgType: 'fire', resist: { fire: 1 }, passive: 'horned_devil', biomes: HELL,
-      ability: { id: 'hellfork', mana: 55, name: 'Hellfire & Fork', desc: 'Flies on leathery wings, raining small fireballs that burst on whoever they hit, and swoops in to stab with its pitchfork up close. Its ability: at range, a big hellfire orb that bursts and sets the ground ablaze; up close, it impales its foe on the fork, hoists it into the air and flings it away burning.',
+      ability: { id: 'hellfork', mana: 55, name: 'Hellfire & Fork', desc: 'From afar, a hellfire orb that bursts and sets the ground ablaze. Up close, it impales its foe on the fork and flings it away burning.',
         up: ['T2: A bigger orb; the impaled foe is flung into its friends.', 'T3: The orb splits in three; the impaled foe is stunned for 1.5s.'] } },
     glabrezu: { name: 'Hellfarrier', tierNames: ['Hellfarrier', 'Brandsmith', 'Anvil Lord'], race: 'Demons', cls: 'brawler', rarity: 'rare', count: 1, hp: 122, atk: 11, armor: 22, tierMul: [1, 1.75, 3.0],
       range: 16, speed: 30, aspd: 1.3, cost: 3, sprite: 'dm_glabrezu', weapon: 'fists', rad: 11, foot: [5, 'hoof'], body: 'biped', poise: 34, resist: { fire: 0.5 }, biomes: HELL,
-      ability: { id: 'pincer_crush', mana: 55, name: 'Red-Hot Shoeing', desc: 'Seizes its target in red-hot tongs, lays it across its own head, which is an anvil, strikes it for 2.2× damage and hurls it into its friends. Whoever is too big to lift just gets the hammer.',
-        up: ['T2: Strikes for 2.8× damage and throws farther.', 'T3: Tongs on both hands: a second enemy goes on the anvil at the same time.'] } },
+      ability: { id: 'pincer_crush', mana: 55, name: 'Red-Hot Shoeing', desc: 'Seizes its target in red-hot tongs, strikes it on the anvil of its own head for 2.2× damage and hurls it into its friends. The big ones just get the hammer.',
+        up: ['T2: Strikes for 2.8× damage and throws farther.', 'T3: Tongs on both hands: two enemies at once.'] } },
     pit_fiend: { name: 'Pit Fiend', race: 'Demons', cls: 'mage', rarity: 'legendary', count: 1, hp: 215, atk: 19, armor: 30,
       tierMul: [0.92, 2.0, 4.35], // a lord of the Hells grows into its power: weak-ish as it arrives, a match for an adult dragon at T3
       range: 120, speed: 30, aspd: 1.3, cost: 6, sprite: 'dm_pitfiend', weapon: 'club', ranged: true, proj: 'firebolt', fly: true, hover: true, poise: 80, rad: 13, big: true, foot: [6, 'claw'], body: 'biped',
       // hybrid: hurls fire from afar on its great wings, then swings the flaming mace once a foe closes in
       hybrid: { range: 22, on: 34, off: 64, shot: 0.55, melee: 1.2 },
       dmgType: 'fire', resist: { fire: 1 }, passive: 'pit_fiend', biomes: ['throne', 'hell'],
-      ability: { id: 'pit_inferno', mana: 60, name: 'Infernal Wrath', desc: 'Flies on great wings, hurling fire at range and crushing foes with its flaming mace up close. Its wrath: a huge fireball from afar, or a mace slam that erupts in flame all around it.',
-        up: ['T2: Bigger blasts; the slam knocks foes off their feet.', 'T3: A second fireball follows the first, and a fear aura makes nearby foes falter.'] } },
+      ability: { id: 'pit_inferno', mana: 60, name: 'Infernal Wrath', desc: 'From afar, a huge fireball. Up close, a mace slam that erupts in flame all around it.',
+        up: ['T2: Bigger blasts; the slam knocks foes off their feet.', 'T3: A second fireball follows, and a fear aura makes nearby foes falter.'] } },
   };
   for (const k in UA) G.UNITS[k] = Object.assign(UA[k], { id: k });
 
@@ -1578,15 +1578,15 @@
     gorehowler: { name: 'Gorehowler', race: 'Demons', cls: 'brawler', rarity: 'uncommon', count: 1, hp: 47, atk: 7.8, armor: 12,
       range: 13, speed: 36, aspd: 1.15, cost: 2, sprite: 'dm_gorehowler', weapon: 'fists', body: 'biped', foot: [4, 'paw'], rad: 9, poise: 30,
       passive: 'gorehowler', resist: { fire: 0.5 }, biomes: HELL,
-      ability: { id: 'gore_leap', mana: 50, name: 'Savage Leap', desc: 'Bounds across the field onto the enemy farthest back in reach and pummels it on landing (1.5× damage).',
-        up: ['T2: The landing slam knocks nearby enemies back and stuns them briefly.', 'T3: Howls on landing: attacks 60% faster and feeds on the blood it spills (30% lifesteal) for 5s.'] } },
+      ability: { id: 'gore_leap', mana: 50, name: 'Savage Leap', desc: 'Leaps onto the enemy farthest back in reach and pummels it (1.5× damage).',
+        up: ['T2: The landing knocks nearby enemies back and stuns them.', 'T3: Howls on landing: attacks 60% faster with 30% lifesteal for 5s.'] } },
     stormhoof: { name: 'Stormhoof', race: 'Demons', cls: 'marksman', rarity: 'rare', count: 1, hp: 62, atk: 7.4, armor: 15,
       range: 95, speed: 42, aspd: 1.0, cost: 3, sprite: 'dm_stormhoof', ranged: true, proj: 'lightning', projColor: '#9ad8ff',
       body: 'quad', rad: 11, foot: [4, 'boot'], poise: 50, passive: 'stormhoof',
       // hybrid, like the Solar: throws sparks while foes are far, lashes with its serrated tail once one gets close
       hybrid: { range: 16, on: 30, off: 60, shot: 0.7, melee: 1.2 },
       resist: { lightning: 1, fire: 0.25 }, biomes: HELL,
-      ability: { id: 'storm_lash', mana: 100, name: 'Storm Lash', desc: 'Throws crackling sparks that can shock their target and lashes with its serrated tail up close. At range its lash is a lightning bolt hurled in a straight line through everything in its path; in melee it spins its charged tail, shocking everything around it.',
+      ability: { id: 'storm_lash', mana: 100, name: 'Storm Lash', desc: 'From afar, a lightning bolt through everything in its path. Up close, it spins its charged tail, shocking everything around it.',
         up: ['T2: A harder bolt and a wider spin.', 'T3: The bolt forks into the two nearest enemies; the spin stuns longer.'] } },
   };
   for (const k in U) G.UNITS[k] = Object.assign(U[k], { id: k });

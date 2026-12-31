@@ -249,7 +249,7 @@
     hoardWaiting() { const t = here(); return !!(t && t.phase === 'loot'); },
     hoardScene: () => hoardScene(),
     // shared chest art for other chest screens (e.g. the fortress strongbox): drawChest(c, look 0 wood | 1 iron | 2 red-gold, centre x, bottom y, scale (its width / 24), lid open 0..1, x jitter)
-    drawChest: (c, gi, cx, by, S, open, jx, gem) => drawChest(c, gi, cx, by, S, open, jx, gem),
+    drawChest: (c, gi, cx, by, S, open, jx, gem, cards) => drawChest(c, gi, cx, by, S, open, jx, gem, cards),
     roll, // (tests)
   };
 
@@ -340,14 +340,15 @@
       for (const x0 of Z.band) { for (let y = 1; y < h; y++) for (let i = 0; i < Z.bw; i++) p(x0 + i, y, R(C.m, y <= rim ? 5 - i : (i === 0 ? 2.4 : 1.2) + (y > h - (big ? 5 : 4) ? 1.6 : 0))); p(x0 - 1, h - (big ? 3 : 2), R(C.m, 0.6), Z.bw + 2, big ? 3 : 2); p(x0, h - (big ? 3 : 2), R(C.m, 4.6), Z.bw, 1); } });
 
     // ---- inside: a lined back wall and the heap of coin that fills it ----
-    const inside = sheet(BW - 4, Math.round(8 * g), (p) => { const w = BW - 4, h = Math.round(8 * g), wall = Math.round(2.4 * g); for (let y = wall; y < h; y++) for (let x = 0; x < w; x++) { const fold = Math.sin(x / (1.35 * g) + Math.sin(x * 0.31) * 1.2); p(x, y, x === 0 || x === w - 1 ? INK : y === wall ? R(C.w, 4.6) : C.l[fold > 0.55 ? 2 : fold < -0.4 ? 0 : 1]); }
+    const hollow = (bare) => sheet(BW - 4, Math.round(8 * g), (p) => { const w = BW - 4, h = Math.round(8 * g), wall = Math.round(2.4 * g); for (let y = wall; y < h; y++) for (let x = 0; x < w; x++) { const fold = Math.sin(x / (1.35 * g) + Math.sin(x * 0.31) * 1.2); p(x, y, x === 0 || x === w - 1 ? INK : y === wall ? R(C.w, 4.6) : C.l[fold > 0.55 ? 2 : fold < -0.4 ? 0 : 1]); }
+      if (bare) { for (let x = 1; x < w - 1; x++) for (let j = 0; j < 3 * g; j++) if (j < g || (x + j) & 1) p(x, h - 1 - j, C.l[0]); return; } // (no coin: what lies in it comes out by itself, drawChest. It darkens toward its floor)
       const GC = ['#5a3608', '#8a5a10', '#b8801a', '#dca428', '#ffd23a', '#ffe88a', '#fff9d8'], tp = (x) => { const u = (x - w / 2) / (w / 2); return h - Math.round((4.9 * (1 - Math.pow(Math.abs(u), 2.4)) + 0.7 * Math.sin(x * 0.55) + 0.5 * Math.sin(x * 1.3 + 2)) * g) - 1; };
       for (let y = 0; y < h; y++) for (let x = 1; x < w - 1; x++) { const t = tp(x); if (y >= t) p(x, y, y === t ? '#3e2604' : R(GC, 2 + (y - t < 2 ? 1 : 0) + side(x))); }
       const rn = G.Art.rng(S0 + 77), coin = (x, y, v) => { const cw = big ? 5 : 4; p(x, y + 1, GC[0], cw, big ? 2 : 1); p(x, y, R(GC, v - 1), cw, big ? 2 : 1); p(x + 1, y - 1, R(GC, v + 1), cw - 2, 1); p(x + 1, y, R(GC, v), cw - 2, 1); p(x + 1, y - 1, R(GC, v + 2)); };
       for (let y = Math.round(2.6 * g); y < h + 2; y += big ? 2 : 2) for (let x = 1 + ((y >> 1) % 2) * 2; x < w - 6; x += big ? 4 : 3) { const xx = Math.round(x + (rn() - 0.5) * 2); if (y > tp(xx + 2) + 1 && rn() < 0.9) coin(xx, y, 3 + (rn() < 0.3 ? 1 : 0) + side(xx) * 1.4 - (rn() < 0.2 ? 1 : 0)); }
       for (const [fx, d] of [[0.3, 0], [0.64, 1]]) { const x = Math.round(w * fx), y = tp(x), r = big ? 2.4 : 1.7; for (let j = -3; j <= 3; j++) for (let i = -2; i <= 2; i++) { const m = Math.hypot(i * (d ? 1.25 : 1.5), j) / r; if (m <= 1.02) p(x + i, y - (big ? 1 : 0) + j, m > 0.72 ? R(GC, i + j < 0 ? 5 : 2) : R(GC, i + j < 0 ? 4 : 3)); } } // two stood on edge // (no stones among the coin: a gem lies in there only when there is one to be had, drawChest)
-    });
-    return { body: sheet(BW, BH, box), lid: sheet(BW, LH, top), wood: sheet(BW, BH, (p) => box(p, 1)), woodL: sheet(BW, LH, (p) => top(p, 1)), lidIn, inside, LY: Z.LY }; // (wood, woodL: the bare boards, for its back and its ends: js/eight/bosses.js)
+    }), inside = hollow(0), lined = hollow(1);
+    return { body: sheet(BW, BH, box), lid: sheet(BW, LH, top), wood: sheet(BW, BH, (p) => box(p, 1)), woodL: sheet(BW, LH, (p) => top(p, 1)), lidIn, inside, lined, LY: Z.LY }; // (wood, woodL: the bare boards, for its back and its ends: js/eight/bosses.js)
   };
   G.chestArt = chestArt; // (js/mimic.js: a mimic is one of these with teeth)
   // the light out of an opened chest: a warm haze welling up from its mouth, soft beams fanning up and swaying, glints
@@ -375,15 +376,24 @@
   G.chestFit = chestFit;
   // x, bottom y, scale (S: a 24th of its width), how far the lid has swung back (0..1), jitter
   // gem: the rarity of the gemstone that is really in it (nothing given: gold, cards or scrolls, and no stone to be seen)
-  const drawChest = (c, gi, cx, by, S, open, jx, gem) => {
+  // cards: { L: what cards lie in it ('unit' | 'spell' each; none: it is empty now), gem: the rarity of the one stone in it, t: seconds since it was opened }. Then there is no coin in it: the cards come up out of it, small, their backs to you, red for a unit, blue for a spell. (user, 31 Dec: "ensure there's no gold in the chest,
+  // but rather a small card coming out that looks like a mini version of the back of the respective card (red for unit and blue for spell)")
+  // (and a gem by itself: no coin either, it comes up and hangs over the box, turning in its own light. User, 31 Dec: "Remove the gold from the chests that only contain gems as well, and just have the respective gem floating out")
+  const floatGem = (c, K, cx, y, S) => { const u = Math.max(0, Math.min(1, (K.t - 0.2) / 0.7)), v = u - 1, e = 1 + 2.1 * v * v * v + 1.1 * v * v, z = 8.6 * S, m = c.getTransform ? c.getTransform() : { a: 1, d: 1, e: 0, f: 0 }, kx = m.a || 1, ky = m.d || 1, gy = y + z * 0.4 - e * (z * 0.4 + 7 * S) + Math.sin(K.t * 2.1) * 0.35 * S * u; if (u <= 0) return; if (K.gem === 'prismatic' && G.rays) G.rays(c, cx, gy, 15 * S * u, K.t, '220,170,255');
+    const [r, g, b] = hexRGB(G.gemInfo(K.gem).color), h = c.createRadialGradient(cx, gy, 1, cx, gy, z * 1.25), a = u * (0.42 + 0.08 * Math.sin(K.t * 3.1)); h.addColorStop(0, `rgba(${r},${g},${b},${a})`); h.addColorStop(1, `rgba(${r},${g},${b},0)`); c.save(); c.globalCompositeOperation = 'lighter'; c.fillStyle = h; c.fillRect(cx - z * 1.3, gy - z * 1.3, z * 2.6, z * 2.6); c.restore();
+    G.drawGem(c, K.gem, (Math.round((cx - z / 2) * kx + m.e) - m.e) / kx, (Math.round((gy - z / 2) * ky + m.f) - m.f) / ky, z, K.t); G.hit(cx - z * 0.6, gy - z * 0.6, z * 1.2, z * 1.2, { info: { item: { type: 'gem', rarity: K.gem } } }); }; // (it is the only one on the screen: under the box there is just its name)
+  const deal = (c, K, cx, y, S) => { if (K.gem) floatGem(c, K, cx, y, S); const n = K.L.length, w = Math.round(8.2 * S), h = Math.round(11.5 * S), gap = n > 2 ? 0.7 * w : 0.78 * w, m = c.getTransform ? c.getTransform() : { a: 1, d: 1, e: 0, f: 0 }, kx = m.a || 1, ky = m.d || 1, order = K.L.map((_, i) => i).sort((a, b) => Math.abs(b - (n - 1) / 2) - Math.abs(a - (n - 1) / 2));
+    for (const i of order) { const off = i - (n - 1) / 2, u = Math.max(0, Math.min(1, (K.t - 0.2 - Math.abs(off) * 0.12) / 0.55)), v = u - 1, e = 1 + 2.1 * v * v * v + 1.1 * v * v, im = G.backPic(K.L[i], w, h); if (u <= 0) continue; // (up it comes, a little too far, and settles)
+      const X = cx + off * gap - w / 2 - 4, Y = y + 0.09 * h + (1 - e) * 0.95 * h - h + Math.abs(off) * 0.09 * h - 4 + Math.sin(K.t * 1.7 + i * 1.3) * 0.6 * u; c.drawImage(im, (Math.round(X * kx + m.e) - m.e) / kx, (Math.round(Y * ky + m.f) - m.f) / ky, im.width / kx, im.height / ky); } };
+  const drawChest = (c, gi, cx, by, S, open, jx, gem, cards) => {
     const A = chestArt(gi, 2), { q, x, y: yb } = chestFit(c, cx, by, S, jx), y = yb - 24 * q, put = (im, dx, dy, h) => c.drawImage(im, x + dx * q, y + dy * q, im.width * q, (h || im.height) * q),
-      hold = () => { put(A.inside, 2, -14); if (gem) { G.drawGem(c, gem, x + 25 * q, y - 14 * q, 12 * q); c.save(); c.beginPath(); c.rect(x + 25 * q, y - 5 * q, 12 * q, 7 * q); c.clip(); put(A.inside, 2, -14); c.restore(); } }; // (its foot sunk in the coin)
+      hold = () => { if (cards) { put(A.lined, 2, -14); openGlow(c, cx, y, S, open, gi); deal(c, cards, cx, y, S); return; } put(A.inside, 2, -14); if (gem) { G.drawGem(c, gem, x + 25 * q, y - 14 * q, 12 * q); c.save(); c.beginPath(); c.rect(x + 25 * q, y - 5 * q, 12 * q, 7 * q); c.clip(); put(A.inside, 2, -14); c.restore(); } }; // (its foot sunk in the coin)
     c.save(); c.imageSmoothingEnabled = false;
     for (const [k, a] of [[14.6, 0.16], [13.2, 0.26]]) { c.fillStyle = `rgba(0,0,0,${a})`; c.beginPath(); c.ellipse(cx, by + S * 0.4, k * S, k * 0.17 * S, 0, 0, 7); c.fill(); }
     if (open > 0) { // the lid swings up and back on its hinge: it rises and shows less and less of its face, then its hollow underside, standing open behind the heap of coin
       if (open < 0.5) { const t = open * 2; hold(); put(A.body, 0, 0); put(A.lid, 0, -9 * t - 16 * (1 - 0.72 * t) + 2, 16 * (1 - 0.72 * t)); }
       else { const k = (open - 0.5) * 2, h = 4.5 + 11.5 * k; put(A.lidIn, 0, -7 + 3 * k - h, h); hold(); put(A.body, 0, 0); }
-      openGlow(c, cx, y, S, open, gi); }
+      if (!cards) openGlow(c, cx, y, S, open, gi); }
     else { put(A.body, 0, 0); put(A.lid, 0, -A.LY); }
     c.restore(); };
   G.drawTreasureChest = drawChest; // (the supply cache in ui.js, the strongbox in js/fortchest.js and the mimics' screens open the same chests)
@@ -507,7 +517,7 @@
         for (let i = 0; i < n; i++) {
           const [dx, by] = spots[i], x = cx + dx, S = trove ? 3 : 4, im = trove ? i : 0;
           const o = t.open[i], twitch = !o && t.trap && Math.sin(tm * 1.3 + i * 2.1) > 0.985 ? -3 : 0; // the only tell: now and then a lid twitches
-          drawChest(c, im, x, by + twitch, S, o ? Math.min(1, ot[i] * 3) : 0, !o ? Math.sin(tm * 8 + i) * 0.8 : 0, t.prizes[i].type === 'gem' ? t.prizes[i].rarity : null);
+          drawChest(c, im, x, by + twitch, S, o ? Math.min(1, ot[i] * 3) : 0, !o ? Math.sin(tm * 8 + i) * 0.8 : 0, t.prizes[i].type === 'gem' ? t.prizes[i].rarity : null, t.prizes[i].type === 'gem' && !t.prizes[i].extra ? { L: [], gem: t.prizes[i].rarity, t: ot[i] } : t.prizes[i].type === 'cards' ? { L: t.prizes[i].taken ? [] : t.prizes[i].cards.map((q) => (q.kind === 'spell' ? 'spell' : 'unit')), t: ot[i] } : null);
           if (trove && i === n - 1) drawHoard(c, cx, 152, tm, true); // (after the last chest: the loose coins lie over their feet)
           if (!o) { G.hit(x - 13 * S, by - 20 * S, 26 * S, 21 * S, { label: trove ? 'Open chest ' + (i + 1) : 'Open chest', click: () => open(i) }); continue; }
         }
@@ -524,6 +534,7 @@
       const P = t.prizes[i], age = ot[i];
       if (age < 1.1) for (let k = 0; k < 10; k++) { const a = -Math.PI / 2 + (k - 4.5) * 0.22, d = age * 60 * (0.6 + (k % 3) * 0.2); c.globalAlpha = Math.max(0, 1 - age / 1.1); c.fillStyle = k % 2 ? '#ffd23a' : '#fff4dc'; c.fillRect(Math.round(x + Math.cos(a) * d), Math.round(y - 70 + Math.sin(a) * d), 2, 2); c.globalAlpha = 1; }
       if (P.type === 'gold') { c.drawImage(G.icons.coin, x - 34, y - 2, 20, 20); G.txt(c, `+$${P.amount}`, x - 10, y + 8, '#ffd23a', 16, 'left', true, true); return; }
+      if (P.type === 'gem' && !P.extra) { const gi = G.gemInfo(P.rarity); G.txt(c, `${gi.name} Gemstone`, x, y + 6, gi.color, 13, 'center', true, true); return; }
       if (P.type === 'gem') { const gi = G.gemInfo(P.rarity); G.drawGem(c, P.rarity, x - 13, y - 4, 26, tm); G.hit(x - 14, y - 5, 28, 28, { info: { item: { type: 'gem', rarity: P.rarity } } });
         G.txt(c, gi.name, x, y + 30, gi.color, 11, 'center', true, true); if (P.extra) G.txt(c, `+$${P.extra}`, x, y + 44, '#ffd23a', 10, 'center'); return; }
       // cards: pick one (or leave them)

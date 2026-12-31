@@ -11,8 +11,8 @@
   G.UNITS.wyrmsworn = { id: 'wyrmsworn', name: 'Wyrmsworn', tierNames: ['Wyrmsworn', 'Wyrmsworn Glaives', 'Wyrmsworn Honor Guards'], race: 'Dragonkind', cls: 'assassin', rarity: 'rare', count: 2,
     hp: 60, atk: 8.3, armor: 25, tierMul: [1, 1.8, 3.25], range: 16, speed: 38, aspd: 1.05, cost: 3, sprite: 'wyrmsworn', weapon: 'glaive', body: 'biped', fly: true, overhead: true, rad: [8, 8.5, 9], foot: [4, 'claw'], poise: 26,
     resist: { fire: 0.25 }, passive: 'wyrmsworn', biomes: ['volcano', 'magma', 'throne'],
-    ability: { id: 'wyrm_glide', mana: 40, name: 'Gliding Strike', desc: 'Flies over the front line and comes down behind the back rank. Gliding Strike: swoops onto the enemy farthest back within reach, landing with a blow for 2× damage.',
-      up: ['T2: The landing beats its wings and throws small enemies around the target back.', 'T3: After landing it attacks 40% faster for 4s.'] } };
+    ability: { id: 'wyrm_glide', mana: 40, name: 'Gliding Strike', desc: 'Swoops onto the enemy farthest back within reach for 2× damage. Starts the fight by flying behind the back rank.',
+      up: ['T2: The landing throws back small enemies around the target.', 'T3: After landing it attacks 40% faster for 4s.'] } };
 
   // ---------- Gliding Strike ----------
   const ez = (t) => (t < 0 ? 0 : t > 1 ? 1 : t * t * (3 - 2 * t));

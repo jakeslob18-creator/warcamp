@@ -91,7 +91,7 @@
 
   // ---------- units (enemy-only: never in shops, packs, summons or random armies) ----------
   const base = { race: 'Aberrations', cls: 'brawler', count: 1, range: 14, speed: 26, aspd: 1.25, cost: 3, weapon: 'bite', body: 'blob', hop: true, hidden: true, enemyOnly: true, foot: [7, 'box'], // hop: no legs, it bounds along (js/motion.js); box: the base board's print where it lands
-    ability: { id: 'mimic_gulp', mana: 60, name: 'Gulp', desc: 'Snaps its lid shut on a small enemy and swallows it whole (spat out if the mimic dies); bigger foes get a crushing bite, and anything out of reach gets the tongue.', up: ['T2: Harder bite.', 'T3: The tongue drags its prey in.'] } };
+    ability: { id: 'mimic_gulp', mana: 60, name: 'Gulp', desc: 'Swallows a small enemy whole (spat out if the mimic dies). Bigger foes get a crushing bite, distant ones the tongue.', up: ['T2: Harder bite.', 'T3: The tongue drags its prey in.'] } };
   Object.assign(G.UNITS, {
     mimic_r: Object.assign({}, base, { name: 'Mimic', rarity: 'rare', hp: 120, atk: 13, armor: 15, rad: 13, sprite: 'mimic_wood' }),
     mimic_e: Object.assign({}, base, { name: 'Iron Mimic', rarity: 'epic', hp: 200, atk: 19, armor: 25, rad: 13, sprite: 'mimic_iron' }),

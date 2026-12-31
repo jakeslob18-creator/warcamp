@@ -26,11 +26,11 @@
     vharzul: { name: 'Vharzul', race: 'Constructs', material: 'infernal', cls: null, rarity: 'mythic', count: 1, hp: 1500, atk: 58, armor: 42,
       range: 30, speed: 21, aspd: 1.6, cost: 10, sprite: 'vharzul', weapon: 'club', big: true, rad: 25, poise: 420, foot: [8, 'paw'], body: 'biped',
       hidden: true, enemyOnly: true, dmgType: 'fire', resist: { fire: 1, poison: 0.5 }, passive: 'vharzul', biomes: ['throne'],
-      ability: { id: 'vharzul_forge', mana: 60, name: 'Anvil of Ruin', desc: 'The Cinder Tyrant. Every blow of his forge hammer cracks the ground in a burst of fire. In turn: hurls a glob of magma that bursts and sets everything near it burning, calls the Hounds of the Forge up out of the cracks around him, and summons Cerberus. The heat of him burns whoever stands close.' } },
+      ability: { id: 'vharzul_forge', mana: 60, name: 'Anvil of Ruin', desc: 'In turn: a bursting glob of magma, the Hounds of the Forge, and Cerberus. His hammer lands in a burst of fire, and his heat burns whoever stands close.' } },
     vharzul_reforged: { name: 'Vharzul Reforged', race: 'Constructs', material: 'infernal', cls: null, rarity: 'mythic', count: 1, hp: 1350, atk: 70, armor: 46,
       range: 32, speed: 23, aspd: 1.35, cost: 10, sprite: 'vharzul2', weapon: 'club', big: true, rad: 28, poise: 600, foot: [9, 'paw'], body: 'biped',
       hidden: true, enemyOnly: true, dmgType: 'fire', resist: { fire: 1, poison: 0.75, frost: 0.25 }, passive: 'vharzul2', biomes: ['throne'],
-      ability: { id: 'vharzul_cataclysm', mana: 48, name: 'Cataclysm', desc: 'His shell shattered, the magma laid bare. In turn: Cinder Nova (a ring of fire bursts out of him, hurling the close away and freezing the weak in terror), a volley of three magma globs, more Hounds of the Forge, and a greater Cerberus. His hammer splashes wider and the heat of him scorches all around.' } },
+      ability: { id: 'vharzul_cataclysm', mana: 48, name: 'Cataclysm', desc: 'In turn: a ring of fire that hurls the close away, three globs of magma, more Hounds of the Forge, and a greater Cerberus. His hammer splashes wider.' } },
   };
   for (const k in U) G.UNITS[k] = Object.assign(U[k], { id: k });
   const addFlavor = () => { const F = G.FLAVOR && G.FLAVOR.u; if (!F) return;

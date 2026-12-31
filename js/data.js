@@ -73,7 +73,7 @@ G.UNITS = {
     ability: { id: 'whirlwind', mana: 50, name: 'Whirlwind', desc: 'Spin and hit everything nearby.' } },
   elf_rangers: { name: 'Elf Rangers', race: 'Elves', rarity: 'uncommon', count: 2, hp: 14, atk: 5, armor: 5,
     range: 145, speed: 34, aspd: 1.1, cost: 2, sprite: 'elf_ranger', ranged: true, kite: true, proj: 'arrow', passive: 'falconer',
-    ability: { id: 'hunting_hawk', mana: 60, name: 'Hunting Hawk', desc: 'Whistles a hawk down on one enemy, archers and casters at the back first. Its claws hit for 2.5× damage, and whoever it strikes is marked for 5s: takes 20% more damage from everyone and can\u2019t hide.' } },
+    ability: { id: 'hunting_hawk', mana: 60, name: 'Hunting Hawk', desc: 'Sends a hawk at one enemy, archers and casters first: 2.5× damage, and it is marked for 5s, taking 20% more damage and unable to hide.' } },
   dire_wolves: { name: 'Dire Wolves', race: 'Beasts', rarity: 'uncommon', count: 2, hp: 18, atk: 5, armor: 5,
     range: 11, speed: 50, aspd: 0.8, cost: 2, sprite: 'wolf', weapon: 'bite',
     ability: { id: 'pounce', mana: 40, name: 'Pounce', desc: 'Leap onto the weakest enemy in reach.' } },
@@ -283,7 +283,7 @@ G.ABILITY_UP = {
   shieldwall: ['T2: +45 armor for 5s.', 'T3: Nearby allies also gain +25 armor.'],
   firepot:    ['T2: Bigger splash, double damage.', 'T3: A huge blaze that scorches a wide area.'],
   volley:     ['T2: Looses 6 arrows.', 'T3: Looses 9 arrows.'],
-  hunting_hawk: ['T2: Two hawks at once, each on an enemy of its own.', 'T3: Three hawks, and their marks last 7s. They start every fight with a quarter of their mana.'], // (js/units/rangerhawk.js)
+  hunting_hawk: ['T2: Two hawks at once.', 'T3: Three hawks, and marks last 7s. They start with a quarter of their mana.'], // (js/units/rangerhawk.js)
   vanish:     ['T2: Stays hidden 4s and heals 20%.', 'T3: The next backstab hits ×4 (or more with Assassins).'],
   whirlwind:  ['T2: Spins longer and harder.', 'T3: The spin drags nearby enemies in.'],
   pounce:     ['T2: 2.5× damage on landing.', 'T3: Chain-leaps to a second victim.'],

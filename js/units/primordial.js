@@ -13,7 +13,7 @@
   G.UNITS.primordial = { id: 'primordial', name: 'Primordial', tierNames: ['Primordial', 'Waking Primordial', 'Primordial Unbound'], race: 'Constructs', cls: 'tank', rarity: 'legendary', count: 1,
     hp: 360, atk: 21.5, armor: 35, tierMul: [1, 1.85, 3.05], range: 22, speed: 19, aspd: 1.9, cost: 6, sprite: 'primordial', weapon: 'fists', body: 'biped', big: true, heavy: true, noThrow: true, rad: [13, 14, 15], poise: 60, passive: 'primordial',
     resist: { fire: 0.5, frost: 0.25, lightning: 0.25, poison: 1 }, biomes: ['volcano', 'magma', 'caves', 'grotto', 'tundra'],
-    ability: { id: 'fourfold_wrath', mana: 72, near: 34, far: 190, name: 'Fourfold Wrath', desc: 'All four elements, one after the other: the ground heaves up and stuns, fire from its heart burns the crowd, a wave carries them back and slows them, and the wind lifts the small ones and throws them down. Its fists burn and drench.',
+    ability: { id: 'fourfold_wrath', mana: 72, near: 34, far: 190, name: 'Fourfold Wrath', desc: 'All four elements in turn: the ground stuns, fire burns the crowd, a wave carries them back and slows them, and the wind throws the small ones. Its fists burn and drench.',
       up: ['T2: Every element reaches further, and the wind lifts bigger foes.', 'T3: Then lightning strikes everyone the wave drenched.'] } };
 
   // ---------- helpers ----------

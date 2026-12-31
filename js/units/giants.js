@@ -785,7 +785,7 @@
       ability: { id: 'gi_tremor', mana: 60, name: 'Tremor', desc: 'Shakes the earth, damaging and stunning enemies around it.', up: up('Wider tremor and a longer stun.', 'The ground splits into a crater; the stun lasts 1.4s.') } },
     air_elemental: { name: 'Air Elemental', aoeLook: 'spin', race: 'Constructs', cls: 'brawler', rarity: 'rare', passive: 'gi_float', count: 1, hp: 70, atk: 10, armor: 0,
       range: 12, speed: 44, aspd: 0.8, cost: 3, sprite: 'gi_air_elemental', weapon: 'fists', rad: 8, hover: true, resist: { lightning: 0.5, poison: 1 },
-      ability: { id: 'gi_gale', mana: 50, name: 'Cyclone Form', desc: 'Becomes a roaring tornado for 2.6s and tears through the enemy: everything it passes is battered, and small units are caught up, spun and flung to crash onto their friends.', up: up('Spins for 3.2s.', 'A bigger tornado that hits harder and lifts larger foes.') } },
+      ability: { id: 'gi_gale', mana: 50, name: 'Cyclone Form', desc: 'Becomes a tornado for 2.6s: batters everything it passes and flings small units onto their friends.', up: up('Spins for 3.2s.', 'A bigger tornado that hits harder and lifts larger foes.') } },
     // Giants
     ogre: { name: 'Ogre Brute', race: 'Giants', cls: 'brawler', rarity: 'uncommon', foot: [4, 'bare'], count: 1, hp: 48, atk: 8, armor: 5,
       range: 15, speed: 23, aspd: 1.4, cost: 2, sprite: 'gi_ogre', weapon: 'club', heavy: true, rad: 9, tameable: true,
@@ -807,7 +807,7 @@
 
   // Redraws of existing giants, with their identity kept
   if (G.UNITS.forest_troll) Object.assign(G.UNITS.forest_troll, { cls: 'brawler', regen: 0.012, rad: 12, tameable: true, foot: [5, 'bare'],
-    ability: Object.assign(G.UNITS.forest_troll.ability || {}, { desc: 'Knits flesh back together, healing 35%. Trolls also regenerate constantly, but burning or acid halves all their healing.' }) });
+    ability: Object.assign(G.UNITS.forest_troll.ability || {}, { desc: 'Heals 35%. It also regenerates constantly, but burning or acid halves all its healing.' }) });
   // Regenerate as js/battle.js has it (castGo 'regen'), to the letter, and he is seen to do it (js/moves/giants.js tr_knit)
   G.ABILITIES.regen = (api, u, t, tier) => { if (G.Moves) G.Moves.act(u, 'tr_knit', 0.95, { hit: 0.44 }); api.mend(u, u, tier === 2 ? 0.45 : 0.35); u.wounds.length = 0; if (u.scars) { u.scars = u.scars.filter((s) => u.stuckW && u.stuckW.includes(s.w)); if (!u.scars.length) u.scars = null; } if (tier >= 3) api.mendOver(u, u, 0.05, 5); };
   if (G.UNITS.cyclops) Object.assign(G.UNITS.cyclops, { cls: 'brawler', rad: 17, tameable: true, foot: [8, 'bare'] }); // (v0.9.225, user, 30 Dec: "Remove cyclops' boulder throw from his ability, as he can throw objects from the environment now": what he throws lies about on the field, js/props.js)

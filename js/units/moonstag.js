@@ -15,8 +15,8 @@
 
   G.UNITS.moonstag = { id: 'moonstag', name: 'Moonstag', tierNames: ['Crescent Stag', 'Moonstag', 'Full Moon Stag'], race: 'Elves', cls: 'support', rarity: 'legendary', count: 1,
     hp: 400, atk: 28, armor: 20, tierMul: [1, 1.72, 3.3], range: 20, speed: 56, aspd: 1.35, cost: 6, sprite: 'moonstag', weapon: 'antlers', body: 'quad', big: true, rad: [13, 14, 15], foot: [4, 'cloven'], poise: 70, swats: 0.8, tall: 80, softFlash: true, calmSpirit: true, blow: [0.24, 0.28], sweep: 'swipe', passive: 'moonstag', biomes: ['forest', 'tundra'],
-    ability: { id: 'moon_leap', mana: 60, name: 'Moonlit Leap', desc: 'Opens the fight by leaping over the front line into the back rank. Moonlight stays wherever it treads and heals your side by 2% of max health a second (at most 8). Moonlit Leap: jumps onto the thickest or weakest group, strikes everyone where it lands and dazes them for 0.6s.',
-      up: ['T2: The moonlight heals 2.6% a second (at most 14) and lasts longer. Dazes for 0.8s.', 'T3: The moonlight heals 3.2% a second (at most 24). Dazes for 1s, and it leaps twice in a row.'] } };
+    ability: { id: 'moon_leap', mana: 60, name: 'Moonlit Leap', desc: 'Leaps onto the thickest or weakest group, striking everyone there and dazing them for 0.6s. Opens the fight in the back rank. The ground it treads heals your side 2% a second.',
+      up: ['T2: The moonlight heals 2.6% a second and lasts longer. Dazes for 0.8s.', 'T3: The moonlight heals 3.2% a second. Dazes for 1s, and it leaps twice in a row.'] } };
 
   // ---------- moonlight on the ground ----------
   const ML = (G.Moonlight = {});

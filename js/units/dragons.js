@@ -1690,7 +1690,7 @@
     drake_rider: { name: 'Drake Rider', race: 'Dragonkind', cls: 'brawler', rarity: 'rare', count: 1, hp: 80, atk: 9.5, armor: 30,
       range: 18, speed: 42, aspd: 1.1, cost: 3, sprite: 'drake_rider', weapon: 'spear', rad: [12, 12.5, 13.5], foot: [4, 'claw'], resist: { fire: 0.5 }, biomes: ['volcano', 'magma', 'tundra'],
       transform: { at: 0, into: 'drake_rider_foot', heal: 1 },
-      ability: { id: 'drake_charge', mana: 60, name: 'Lance Charge', desc: 'Lowers its lance and charges, skewering its target for heavy damage and knocking it down. When the drake falls, its kobold leaps clear and fights on with the lance.',
+      ability: { id: 'drake_charge', mana: 60, name: 'Lance Charge', desc: 'Charges, skewering its target for heavy damage and knocking it down. When the drake falls, its kobold fights on.',
         up: ['T2: The drake follows up with a gout of fire.', 'T3: Tramples everything in its path on the way in.'] } },
     drake_rider_foot: { name: 'Unhorsed Kobold', tierNames: ['Unhorsed Kobold', 'Unhorsed Lancer', 'Drakeless Knight'], race: 'Dragonkind', cls: 'brawler', rarity: 'rare', hidden: true, count: 1,
       hp: 22, atk: 6.2, armor: 25, range: 16, speed: 32, aspd: 1.05, cost: 3, sprite: 'kobold_lancer', weapon: 'spear', foot: [2, 'claw'], resist: { fire: 0.5 }, passive: 'dismounted',
@@ -1703,7 +1703,7 @@
     hydra: { name: 'Hydra', race: 'Dragonkind', cls: 'brawler', rarity: 'epic', count: 1, hp: 210, atk: 12, armor: 22,
       range: 18, speed: 24, aspd: 1.25, cost: 5, sprite: 'hydra', weapon: 'bite', swats: 0.9, grabCd: 3, /* (what flies it snatches with a mouth, and bites at in between, its necks are long enough: it never stops to throw boulders. User, 25 Dec) */ heavy: true, rad: [15, 16, 17.5], foot: [6, 'claw'], passive: 'hydra',
       resist: { poison: 0.5 }, biomes: ['styx', 'forest', 'grotto'],
-      ability: { id: 'hydra_frenzy', mana: 60, name: 'Many Maws', desc: 'Every head lunges at once. Heads (3/4/5) bite with each attack, or coil round larger prey and crush it; a severed head grows back as two and heals it, unless burned, acid-seared or killed fast.',
+      ability: { id: 'hydra_frenzy', mana: 60, name: 'Many Maws', desc: 'Every head (3/4/5) lunges at once. A severed head grows back as two and heals it, unless burned, acid-seared or killed fast.',
         up: ['T2: Venomous bites poison every victim.', 'T3: Instantly regrows a head and heals 12%.'] } },
   };
   for (const col in CHROMA) {

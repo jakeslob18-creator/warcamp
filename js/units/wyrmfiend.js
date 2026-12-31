@@ -14,7 +14,7 @@
   G.UNITS.wyrmfiend = { id: 'wyrmfiend', name: 'Wyrmfiend', cardName: 'Wyrmfiend', tierNames: ['Wyrmfiend', 'Gilded Wyrmfiend', 'Wyrmfiend Archon'], race: 'Dragonkind', cls: 'mage', rarity: 'epic', count: 1, hp: 128, atk: 14, armor: 12, tierMul: [1, 1.6, 2.7],
     range: 100, speed: 32, aspd: 1.3, cost: 5, sprite: 'wyrmfiend', weapon: 'claw', ranged: true, proj: 'bolt', fly: true, hover: true, rad: 10, foot: [4, 'claw'], body: 'biped', poise: 24,
     resist: { frost: 0.25, lightning: 0.25, acid: 0.25, poison: 0.25 }, passive: 'wyrmfiend', biomes: ['hell', 'throne', 'volcano', 'magma', 'caves', 'styx'],
-    ability: { id: 'prismatic_wrath', mana: 60, name: 'Prismatic Wrath', desc: 'Flies out of reach, hurling darts of the element it holds. Its ability: a ray that strikes its target and leaps to 2 more enemies, each time of the next element. Frost freezes the target and chills the rest; storm stuns it and shocks the rest; acid corrodes them and melts their armor; venom poisons them all.',
+    ability: { id: 'prismatic_wrath', mana: 60, name: 'Prismatic Wrath', desc: 'A ray strikes its target and leaps to 2 more enemies, changing element each time: frost freezes, storm stuns, acid melts armor, venom poisons. Flies out of reach.',
       up: ['T2: The ray leaps to 3 more enemies.', 'T3: Every ray carries two elements at once: its own and the next.'] } };
 
   // it dies as it lived: the element it holds eats it up from within (js/deaths.js)

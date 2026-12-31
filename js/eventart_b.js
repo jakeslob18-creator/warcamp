@@ -128,10 +128,10 @@
     const F = '#6b6420'; Q(g, [[0, 40], [0, 30], [5, 26], [9, 31], [14, 31], [18, 35], [27, 35], [31, 30], [36, 34], [47, 34], [47, 22], [51, 8], [54, 22], [54, 34], [56, 31], [62, 27], [68, 33], [80, 30], [88, 25], [96, 31], [100, 30], [100, 41], [0, 41]], F); R(g, 50, 4, 1, 5, F); R(g, 49, 6, 3, 1, F); R(g, 50, 25, 2, 3, '#a8942f');
     R(g, 0, 39, 100, 25, '#24230f'); R(g, 0, 39, 100, 1, '#6d6622'); R(g, 0, 40, 100, 2, '#3a3816');
     // the near house, black against it: sagging thatch, a leaning chimney, one window alight
-    Q(g, [[-4, 23], [6, 6], [22, 5], [33, 24], [31, 26], [-4, 26]], K); Q(g, [[6, 6], [22, 5], [24, 9], [4, 10]], '#2c2c14'); for (const [x0, y0, x1, y1] of [[6, 8, 1, 22], [11, 7, 9, 24], [16, 7, 17, 24], [21, 7, 26, 23]]) L(g, x0, y0, x1, y1, '#262712'); L(g, 22, 5, 33, 24, '#7b7422'); L(g, 21, 5, 7, 6, '#525318');
+    /* (all of it in the picture: user, 31 Dec: "Ensure the plague villiage event art doesnt cut the side of the house off in the background") */ Q(g, [[2, 24], [10, 6], [23, 5], [33, 24], [31, 26], [4, 26]], K); Q(g, [[10, 6], [23, 5], [25, 9], [8, 10]], '#2c2c14'); for (const [x0, y0, x1, y1] of [[10, 8, 6, 23], [14, 7, 13, 24], [18, 7, 19, 24], [22, 7, 27, 23]]) L(g, x0, y0, x1, y1, '#262712'); L(g, 23, 5, 33, 24, '#7b7422'); L(g, 22, 5, 10, 6, '#525318'); L(g, 9, 7, 2, 23, '#3a3b16');
     Q(g, [[18, 6], [18, -2], [23, -3], [23, 8]], K); R(g, 17, -3, 7, 2, K2); R(g, 23, -1, 1, 6, '#525318');
-    R(g, 0, 25, 28, 24, K); R(g, 0, 25, 28, 1, '#0c0d07'); R(g, 27, 26, 1, 22, '#4a4a18'); L(g, 1, 26, 12, 47, '#262712'); L(g, 0, 36, 27, 36, '#262712'); R(g, 14, 26, 1, 22, '#262712');
-    R(g, 2, 28, 10, 8, '#0c0d07'); R(g, 3, 29, 8, 6, '#e8a83a'); R(g, 3, 29, 8, 2, '#c07a24'); R(g, 5, 33, 4, 2, '#ffd670'); // the window
+    R(g, 5, 25, 23, 24, K); R(g, 5, 25, 23, 1, '#0c0d07'); R(g, 27, 26, 1, 22, '#4a4a18'); R(g, 5, 26, 1, 22, '#262712'); L(g, 7, 38, 14, 47, '#262712'); L(g, 6, 36, 27, 36, '#262712'); R(g, 15, 26, 1, 22, '#262712'); R(g, 3, 48, 4, 1, '#1a1a0c'); R(g, 1, 45, 2, 4, '#17180d'); R(g, 1, 45, 2, 1, '#3a3816'); /* (a water butt by its corner) */
+    R(g, 7, 28, 8, 8, '#0c0d07'); R(g, 8, 29, 6, 6, '#e8a83a'); R(g, 8, 29, 6, 2, '#c07a24'); R(g, 9, 33, 4, 2, '#ffd670'); // the window
     if (open) { R(g, 17, 33, 9, 16, '#0c0d07'); R(g, 18, 34, 7, 14, '#e8a83a'); R(g, 18, 34, 7, 4, '#c07a24'); R(g, 20, 42, 4, 6, '#ffd670'); Q(g, [[17, 49], [26, 49], [33, 56], [13, 56]], '#4c431a'); Q(g, [[19, 49], [25, 49], [29, 54], [17, 54]], '#7a6426'); }
     else { R(g, 17, 33, 9, 16, '#0c0d07'); R(g, 18, 34, 7, 14, '#2c2814'); L(g, 21, 34, 21, 47, '#1a180c'); L(g, 19, 36, 23, 42, '#a8302a'); L(g, 24, 36, 19, 43, '#a8302a'); P(g, 21, 44, '#7a2420'); P(g, 21, 45, '#7a2420'); } // the red cross on the door
     // the road, wet, with the sky in its ruts
@@ -175,11 +175,11 @@
     for (let i = 0; i < 9; i++) { const ph = (t * 0.09 + i / 9) % 1, sx = 20 + ph * 34 + Math.sin(t * 0.7 + i * 1.7) * (1 + ph * 2), sy = -4 - ph * 13; E(g, sx, sy, 1.4 + ph * 3.6, 1 + ph * 1.8, ph < 0.35 ? '#6a6a2a' : ph < 0.7 ? '#50521c' : '#3a3d15'); }
     for (const [x0, y0, s] of [[62, 26, 0], [89, 24, 3]]) for (let i = 0; i < 5; i++) { const ph = (t * 0.12 + i / 5) % 1; P(g, x0 + Math.sin(t * 0.8 + i + s) * 1.4 + ph * 4, y0 - ph * 16, ph < 0.5 ? '#6b6420' : '#8a7d28'); }
     // whoever is in there: a bent shadow that coughs; or, tended, someone at the door with a hand up
-    { const cg = (t % 4.2) < 1.1 ? Math.round(Math.abs(Math.sin(t * 9)) * 1.4) : 0, sx = 6 + Math.round(Math.sin(t * 0.4) * 1.2); if (!tended) { R(g, sx - 1, 31 + cg, 3, 2, '#2a1c0c'); Q(g, [[sx - 3, 35], [sx - 2, 32 + cg], [sx + 3, 32 + cg], [sx + 4, 35]], '#2a1c0c'); if (cg) P(g, sx - 2, 32 + cg, '#2a1c0c'); }
-      else { R(g, 20, 38, 2, 2, '#2a1c0c'); Q(g, [[19, 48], [20, 40], [22, 40], [23, 48]], '#2a1c0c'); const w = T < 6 ? Math.round(Math.sin(t * 6)) : 0; L(g, 22, 41, 23, 38, '#2a1c0c'); P(g, 23 + (w > 0 ? 1 : 0), 37, '#2a1c0c'); if (Math.sin(t * 5) > -0.6) P(g, 5, 34, '#fff0b0'); } }
-    if (!tended && Math.sin(t * 7) + Math.sin(t * 4.3) > 1.3) R(g, 5, 33, 4, 2, '#ffe9a0');
+    { const cg = (t % 4.2) < 1.1 ? Math.round(Math.abs(Math.sin(t * 9)) * 1.4) : 0, sx = 10 + Math.round(Math.sin(t * 0.4) * 0.8 + 0.4); if (!tended) { R(g, sx - 1, 31 + cg, 3, 2, '#2a1c0c'); Q(g, [[sx - 2, 35], [sx - 2, 33 + cg], [sx + 2, 33 + cg], [sx + 3, 35]], '#2a1c0c'); if (cg) P(g, sx - 2, 32 + cg, '#2a1c0c'); }
+      else { R(g, 20, 38, 2, 2, '#2a1c0c'); Q(g, [[19, 48], [20, 40], [22, 40], [23, 48]], '#2a1c0c'); const w = T < 6 ? Math.round(Math.sin(t * 6)) : 0; L(g, 22, 41, 23, 38, '#2a1c0c'); P(g, 23 + (w > 0 ? 1 : 0), 37, '#2a1c0c'); if (Math.sin(t * 5) > -0.6) P(g, 10, 34, '#fff0b0'); } }
+    if (!tended && Math.sin(t * 7) + Math.sin(t * 4.3) > 1.3) P(g, 13, 33, '#ffe9a0');
     // crows on the ridge; one has something to say
-    for (const [cx, cy, o] of [[9, 5, 0], [14, 5, 2.2], [44, 5, 4.4]]) { const pk = Math.sin(t * 1.1 + o) > 0.86 ? 1 : 0; R(g, cx - 1, cy - 2, 3, 2, '#0b0c07'); P(g, cx + 2, cy - 1, '#0b0c07'); P(g, cx - 1 - pk, cy - 3 + pk, '#0b0c07'); P(g, cx - 2 - pk, cy - 3 + pk * 2, '#0b0c07'); }
+    for (const [cx, cy, o] of [[12, 5, 0], [16, 5, 2.2], [44, 5, 4.4]]) { const pk = Math.sin(t * 1.1 + o) > 0.86 ? 1 : 0; R(g, cx - 1, cy - 2, 3, 2, '#0b0c07'); P(g, cx + 2, cy - 1, '#0b0c07'); P(g, cx - 1 - pk, cy - 3 + pk, '#0b0c07'); P(g, cx - 2 - pk, cy - 3 + pk * 2, '#0b0c07'); }
     // flies over the cart
     for (let i = 0; i < 4; i++) P(g, 49 + Math.sin(t * (2.1 + i * 0.4) + i * 2) * 8, 33 + Math.sin(t * (3.3 + i * 0.3) + i) * 4, '#14150d');
     // the breath of the place, low over the road
@@ -188,9 +188,9 @@
     // --- the doctor ---
     const by = Math.sin(t * 1.3) > 0.5 ? 1 : 0, lift = tended ? Math.round(Math.max(0, Math.sin(Math.min(1, T / 1.6) * Math.PI)) * 5) : 0;
     g.drawImage(plagueDoc(true), 0, -16 + by);
-    { const fl = Math.sin(t * 10) > 0.2 ? 1 : 0, shut = blink(t, 4.7); // the glasses: the flame burning small in each of them, and his eye
-      R(g, 63, 13 + by, 2, 3, '#2f7a34'); P(g, 63, 13 + by - fl, '#8aff6a'); P(g, 63, 14 + by, '#e8ffd0');
-      E(g, 74.5, 15.5 + by, 2.4, 2.4, '#1c2a16'); if (!shut) { R(g, 74, 14 + by, 3, 3, '#c9b48e'); R(g, 74, 16 + by, 3, 1, '#a8604a'); const lk = Math.sin(t * 0.5) > 0.1 ? 0 : 1; R(g, 74 + lk, 14 + by, 2, 2, '#2a1a10'); P(g, 74 + lk, 14 + by, '#6a8a3a'); } else R(g, 74, 15 + by, 3, 1, '#6a5038'); R(g, 72, 13 + by, 1, 3, '#8aff6a'); P(g, 72, 13 + by - fl, '#8aff6a'); P(g, 72, 14 + by, '#e8ffd0'); }
+    { const fl = Math.sin(t * 10) > 0.2 ? 1 : 0, shut = blink(t, 4.7); // the glasses: his eye behind one of them, and low in each, on the side of the lantern, its flame, small: on the glass alone, never on the brass (user, 31 Dec: "the green reflection in his goggles isn't seeping onto the rim and looks proper in the lens")
+      R(g, 63, 13 + by, 3, 3, '#16231a'); R(g, 63, 15 + by, 2, 1, '#2f7a34'); P(g, 63, 14 + by, '#234f2a'); P(g, 64, 14 + by, fl ? '#8aff6a' : '#3f9a44'); P(g, 64, 15 + by, '#e8ffd0');
+      E(g, 74.5, 15.5 + by, 2.4, 2.4, '#1c2a16'); if (!shut) { R(g, 74, 14 + by, 3, 3, '#c9b48e'); R(g, 74, 16 + by, 3, 1, '#a8604a'); const lk = Math.sin(t * 0.5) > 0.1 ? 0 : 1; R(g, 74 + lk, 14 + by, 2, 2, '#2a1a10'); P(g, 74 + lk, 14 + by, '#6a8a3a'); } else R(g, 74, 15 + by, 3, 1, '#6a5038'); P(g, 72, 17 + by, '#234f2a'); P(g, 74, 18 + by, '#234f2a'); P(g, 72, 16 + by, '#234f2a'); R(g, 73, 17 + by, 2, 1, '#2f7a34'); P(g, 73, 18 + by, '#2f7a34'); P(g, 73, 16 + by, fl ? '#8aff6a' : '#3f9a44'); P(g, 73, 17 + by, '#e8ffd0'); P(g, 77, 14 + by, '#5a6a4a'); }
     { const ph = (t * 0.3) % 1; for (let i = 0; i < 4; i++) { const q = (ph + i * 0.09); if (q < 0.7) P(g, 50 - q * 9 + Math.sin(t + i) * 1, 31 + by - q * 6 - i, q < 0.35 ? '#cfd49a' : '#8f9a4c'); } } // the herbs in the beak smoulder a little as he breathes
     g.drawImage(docHat(), 54, -16 + by - lift);
     if (tended && T < 1.6) { const hy = 8 + by - lift; limb(g, 95, 36, 3.4, 98, 24, 3, [COAT[1], COAT[2], COAT[0], '#07080a']); limb(g, 98, 24, 3, 95, hy + 5, 2.6, [COAT[1], COAT[2], COAT[0], '#07080a']); R(g, 91, hy, 7, 4, '#07080a'); R(g, 92, hy, 5, 3, HIDE[1]); for (const xx of [92, 94, 96]) P(g, xx, hy, HIDE[3]); } // (his own hand at the brim)

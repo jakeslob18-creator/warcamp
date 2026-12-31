@@ -9,8 +9,8 @@
   G.UNITS.drakebrute = { id: 'drakebrute', name: 'Scalehulk', tierNames: ['Scalehulk', 'Horned Scalehulk', 'Scalehulk Alpha'], race: 'Dragonkind', cls: 'tank', rarity: 'uncommon', count: 1,
     hp: 68, atk: 7.8, armor: 20, tierMul: [0.94, 1.62, 2.85], range: 13, speed: 32, aspd: 1.25, cost: 2, sprite: 'drakebrute', weapon: 'fists', body: 'biped', rad: [9, 9.5, 10], foot: [4, 'claw'], poise: 32, sweep: 'slam',
     resist: { fire: 0.25 }, passive: 'drakebrute', tameable: true, biomes: ['forest', 'caves', 'volcano'],
-    ability: { id: 'hulk_haymaker', mana: 55, near: REACH - 2, name: 'Haymaker', desc: 'Swings a huge fist up from the ground for 1.3× damage and sends its target flying into its own ranks, hurting whoever it lands on. Big enemies stay put: they take 1.8× and are stunned for 0.8s.',
-      up: ['T2: The crash hits a wider area, hurts more and stuns everyone in it.', 'T3: Swings the other fist at a second enemy right after.'] } };
+    ability: { id: 'hulk_haymaker', mana: 55, near: REACH - 2, name: 'Haymaker', desc: 'An uppercut for 1.3× damage that sends its target flying into its own ranks. Big enemies take 1.8× and are stunned for 0.8s instead.',
+      up: ['T2: The crash hits a wider area, harder, and stuns.', 'T3: Swings the other fist at a second enemy right after.'] } };
 
   // ---------- Haymaker ----------
   const here = (v) => v && v.alive && !v.gone && !v.held && !v.swallowed && !(v.invis > 0), low = (api, v) => !api.flying(v) && !(v.z > 6);

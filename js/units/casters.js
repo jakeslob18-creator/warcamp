@@ -59,12 +59,12 @@
   const U = {
     tempest_mage: { name: 'Tempest Mage', tierNames: ['Tempest Mage', 'Stormcaller', 'Tempest Lord'], race: 'Humans', cls: 'mage', rarity: 'rare', count: 1, hp: 54, atk: 8, armor: 0,
       range: 115, speed: 26, aspd: 1.3, cost: 3, tierMul: [1, 1.5, 1.95], sprite: 'tempest_mage', ranged: true, kite: true, proj: 'arcane', foot: [2, 'boot'], biomes: ['tundra', 'forest'],
-      ability: { id: 'tempest_twister', mana: 52, name: 'Twister', desc: 'Summons a tornado that wanders into the enemy, battering everyone inside. Small units are caught up, spun helpless and hurled out to crash down on their friends.',
+      ability: { id: 'tempest_twister', mana: 52, name: 'Twister', desc: 'A tornado wanders into the enemy, battering everyone inside and hurling small units onto their friends.',
         up: ['T2: A bigger tornado that lasts longer and hits harder.', 'T3: Two tornados at once.'] } },
     elf_archmage: { name: 'Arch Mage', tierNames: ['Arch Mage', 'High Arch Mage', 'Starborn Arch Mage'], race: 'Elves', cls: 'mage', rarity: 'legendary', count: 1, hp: 170, atk: 23, armor: 8,
       range: 140, speed: 34, aspd: 1.15, cost: 6, tierMul: [1, 1.66, 2.8], sprite: 'elf_archmage', ranged: true, kite: true, proj: 'arcane', fly: true, hover: true, poise: 30, foot: [2, 'boot'], passive: 'elf_archblink', biomes: ['forest', 'tundra'],
-      ability: { id: 'arch_spellweave', mana: 70, name: 'Spellweave', desc: 'Casts the spell the moment needs: a Fireball into a crowd, Chain Lightning through a spread-out line, a Tornado into the front, or a Frost Cone at anything that comes close. When threatened, it turns invisible and blinks away.',
-        up: ['T2: Follows up with a second, different spell.', 'T3: Weaves three spells, each one stronger, and stays invisible longer.'] } },
+      ability: { id: 'arch_spellweave', mana: 70, name: 'Spellweave', desc: 'Casts what the moment needs: a Fireball, Chain Lightning, a Tornado or a Frost Cone. When threatened, it turns invisible and blinks away.',
+        up: ['T2: Follows up with a second, different spell.', 'T3: Weaves three stronger spells and stays invisible longer.'] } },
   };
   for (const k in U) G.UNITS[k] = Object.assign(U[k], { id: k });
 

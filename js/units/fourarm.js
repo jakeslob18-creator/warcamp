@@ -18,8 +18,8 @@
 
   G.UNITS.fourarm = { id: 'fourarm', name: 'Fourfist', tierNames: ['Fourfist', 'Elder Fourfist', 'Quarry King'], race: 'Beasts', cls: 'brawler', rarity: 'legendary', count: 1,
     hp: 435, atk: 34, armor: 25, tierMul: [0.8, 1.35, 2.5], range: 24, speed: 24, aspd: 1.4, cost: 6, sprite: 'fourarm', weapon: 'fists', body: 'biped', big: true, heavy: true, rad: [16, 17, 18], foot: [7, 'bare'], liftProps: true, passive: 'fourarm', grabP: 0.35, grabCd: 2.5, grabQuick: 0.45, tameable: true, biomes: ['forest', 'caves', 'tundra'],
-    ability: { id: 'stone_rain', mana: 62, name: 'Stone Rain', desc: 'Tears four chunks out of the land and hurls them all at once. Also leaps over the front line, grabs up to 2 smaller enemies at a time to hurl or smash them, and slams the ground with all four fists. Against nothing but flyers it leaps up, grabs one out of the sky and drags it to the ground.',
-      up: ['T2: Hurls six chunks. Grabs up to 3 at a time.', 'T3: Grabs up to 4 at a time. Then heaves one enormous boulder that rolls on through the enemy ranks.'] } };
+    ability: { id: 'stone_rain', mana: 62, name: 'Stone Rain', desc: 'Hurls four chunks of rock at once. Leaps over the front line, grabs up to 2 smaller enemies to hurl or smash, and drags flyers out of the sky.',
+      up: ['T2: Hurls six chunks. Grabs up to 3 at a time.', 'T3: Grabs up to 4, then rolls one enormous boulder through the enemy ranks.'] } };
 
   // ---------- what the land gives (js/eight/fourarm.js ITEMS) ----------
   const LAND = { snow: 's', ice: 's', ash: 'l', magma: 'l', hell: 'l', throne: 'l' }, landOf = (api) => (api.T.ship ? 'd' : LAND[api.T.style] || 'g');

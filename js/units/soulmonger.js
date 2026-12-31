@@ -16,8 +16,8 @@
 
   G.UNITS.soulmonger = { id: 'soulmonger', name: 'Soulmonger', tierNames: ['Soul Peddler', 'Soulmonger', 'Master of Bargains'], race: 'Demons', cls: 'summoner', rarity: 'legendary', count: 1,
     hp: 330, atk: 26, armor: 20, tierMul: [0.92, 1.7, 3.5], range: 62, speed: 27, aspd: 1.3, cost: 6, sprite: 'soulmonger', weapon: 'chain', body: 'biped', rad: 8, foot: [5, 'boot'], poise: 50, swats: 0.8, passive: 'soulmonger', biomes: ['hell', 'throne', 'styx'],
-    ability: { id: 'bargain', mana: 50, name: 'The Bargain', desc: 'Chains the strongest enemy in reach for 4s: small ones can\u2019t move, large ones are slowed, and their health and mana run down the chain into him. If it dies on the chain, or within 3s, its soul fights for him with 70% of its strength until he falls, and winning it heals him by half. He keeps one soul.',
-      up: ['T2: The chain holds for 4.5s. He keeps two souls, with 90% of their strength.', 'T3: 5s, and no stun makes him let go. He keeps three souls, with 110%, and they outlast him by 10s.'] } };
+    ability: { id: 'bargain', mana: 50, name: 'The Bargain', desc: 'Chains the strongest enemy in reach for 4s and drains its health and mana. If it dies on the chain, he heals by half and its soul fights for him at 70% strength. He keeps one soul.',
+      up: ['T2: The chain holds for 4.5s. Two souls, at 90% strength.', 'T3: 5s, and no stun makes him let go. Three souls, at 110% strength, and they outlast him by 10s.'] } };
 
   Object.assign(G.CARD_SHORT || (G.CARD_SHORT = {}), { 'Master of Bargains': 'Soul Master' }); // (on small cards; else it would read 'of Bargains')
 
