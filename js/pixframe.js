@@ -29,7 +29,8 @@
   G.pixSnap = (cv, pal, weave = 10) => { const x = cv.getContext('2d'), im = x.getImageData(0, 0, cv.width, cv.height), D = im.data, Q = pal.map((h) => rgb(h)); for (let i = 0; i < D.length; i += 4) { if (D[i + 3] < 128) { D[i + 3] = 0; continue; } const px = (i >> 2) % cv.width, py = ((i >> 2) / cv.width) | 0, j = ((BAY[(py & 3) * 4 + (px & 3)] - 7.5) / 7.5) * weave; let b = null, bd = 1e9; for (const q of Q) { const a = D[i] + j - q[0], c = D[i + 1] + j - q[1], e = D[i + 2] + j - q[2], v = a * a * 0.8 + c * c * 1.2 + e * e; if (v < bd) { bd = v; b = q; } } D[i] = b[0]; D[i + 1] = b[1]; D[i + 2] = b[2]; D[i + 3] = 255; } x.putImageData(im, 0, 0); return cv; };
   G.pixFrame = (rarity, RR, w, h, kind, opt, K, b) => {
     const idx = RR.idx, T = RAMP[rarity] || RAMP.common, gemCol = opt.gem || RR.color, gemsOn = opt.gem !== false, plain = !!opt.plain, big = b >= 7;
-    const ext = big ? 3 : b < 3 ? 2.5 : 2.2, want = big ? 8 : 6.8, d = Math.max(1, Math.round((b + ext) * K / want)); // device pixels to a cell
+    // (user, 31 Dec: "Try to slightly slim down the pixel card borders, as they are beefy and overlap": they stood out 2.2 to 3 px all round their card, 6.8 to 8 cells thick, so that two cards side by side lay on each other's borders)
+    const ext = big ? 2 : b < 3 ? 1.5 : 1.3, want = big ? 7 : 5.8, d = Math.max(1, Math.round((b + ext) * K / want)); // device pixels to a cell
     // how many cells wide: the inner edge falls on the opening's edge, or up to half a cell over the picture, never short of it
     const fitN = (len, th) => { let best = null; for (let n = Math.floor((len + ext * 2.6) * K / d) + 1; n > 8; n--) { const o = Math.floor((len * K - n * d) / 2), need = Math.max(b * K - o, o + n * d - (len - b) * K) / d, t0 = Math.ceil(need - 0.02), t = th || t0; if (t0 > t) continue; const over = t - need; if (o < -(ext * 1.4) * K) continue; if (!best || over < best.over - 0.01) best = { n, o, t, over }; if (best && best.n - n > 3) break; } return best || { n: Math.round(len * K / d), o: 0, t: th || Math.ceil(b * K / d), over: 0 }; };
     const FX = fitN(w, 0), t = FX.t, FY = fitN(h, t), NX = FX.n, NY = FY.n, MG = Math.max(9, Math.ceil(t * 1.1)); // (MG: room round the box for horns, crowns, glow)
@@ -65,7 +66,7 @@
       if (idx === 0) { // rough sticks, lashed together with cord where they cross
         const wob = (a, s) => ((a * 7 + s * 13) % 23 === 0 ? 1 : 0);
         band((j, a, s, lit, n) => { const g = Math.floor((a + j * 5 + s * 3) / 6) + j * 3 + s, k = (g * 7) % 5; if (wob(a, s) && j === 1) return 1; return j === 0 ? (lit ? 5 : 3) : j === n - 1 ? 2 : k === 0 ? 2 : k === 3 ? 5 : lit ? 4 : 3; }); // (grain: long streaks along the stick)
-        const ov = 2, tc = t + 1; corners((x, y, fx, fy) => { const X = (i) => x + (fx ? -i : i), Y = (j) => y + (fy ? -j : j); // the ends stick out past each other
+        const ov = 1, tc = t + 1; corners((x, y, fx, fy) => { const X = (i) => x + (fx ? -i : i), Y = (j) => y + (fy ? -j : j); // the ends stick out past each other
           for (let j = 0; j < tc; j++) { for (let i = -ov; i < 0; i++) P(X(i), Y(j), T[j === 0 || j === tc - 1 || i === -ov ? 0 : (fy ? tc - 1 - j : j) === 1 ? 6 : 4]); }
           for (let i = 0; i < tc; i++) for (let j = -ov; j < 0; j++) P(X(i), Y(j), T[i === 0 || i === tc - 1 || j === -ov ? 0 : (fx ? tc - 1 - i : i) === 1 ? 5 : 3]);
           const C = ['#6b4a22', '#e0c48a', '#b08a50']; for (let j = 1; j < tc - 1; j++) for (let i = 1; i < tc - 1; i++) { const m = (i - j + 60) % 4, m2 = (i + j) % 4, c = m === 0 ? C[1] : m2 === 0 ? C[2] : m === 1 ? C[0] : null; if (c) P(X(i), Y(j), c); } });
@@ -102,7 +103,7 @@
       } else { // platinum with horns, rubies between the beads
         band((j, a, s, lit, n) => { const e = a % 12; if (n >= 3 && j > 0 && j < n - 1) { const m = Math.abs(j - (n - 1) / 2) <= 0.5; if (e >= 5 && e <= 7 && m) return e === 6 ? '#ff5a78' : '#b0142e'; if ((e === 4 || e === 8) && Math.abs(j - (n - 1) / 2) <= 1) return 1; } return bev(j, lit, n, 5); });
         const Hn = ['...00........', '..0550.......', '.05540.......', '.0540........', '0550.........', '0540...00....', '0544000440...', '05554444430..', '.0554433330..', '.00433223300.', '..0332..0330.', '..0320...030.', '...00.....0..'];
-        corners((x, y, fx, fy) => { if (!fy) spr(Hn, x + (fx ? 3 : -3), y - 5, fx, 0, { 5: '#fff4dc', 4: '#dcc69c', 3: '#a08558', 2: '#64502f', 0: OUT }); else spr(['..000.....', '.06650....', '0655440...', '0654334000', '0543223440', '.044330330', '..043300..', '...0430...', '....030...', '.....0....'], x + (fx ? 1 : -1), y + 1, fx, 1); });
+        corners((x, y, fx, fy) => { if (!fy) spr(Hn, x + (fx ? 2 : -2), y - 5, fx, 0, { 5: '#fff4dc', 4: '#dcc69c', 3: '#a08558', 2: '#64502f', 0: OUT }); else spr(['..000.....', '.06650....', '0655440...', '0654334000', '0543223440', '.044330330', '..043300..', '...0430...', '....030...', '.....0....'], x + (fx ? 1 : -1), y + 1, fx, 1); });
       }
     }
 

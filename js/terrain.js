@@ -326,6 +326,8 @@ G.Terrain = function (biomeIdx, seed, opts = {}) {
   const img = g.createImageData(W, H), D = img.data; let dirty = true;
   // composes one cell's 16 pixels from the baked layers (scalar math, no allocations: this runs a lot)
   const SC0 = SNOWY ? 138 : 0, SC1 = SNOWY ? 160 : 0, SC2 = SNOWY ? 196 : 0, SHR = shoreCol[0], SHG = shoreCol[1], SHB = shoreCol[2];
+  // slime left on the ground (T.slime), laid over whatever is there: 1 the film, 2 its raised edge, 3 where it catches the light. Made with the first who leaves any
+  let sl = null; const SLM = [null, [104, 34, 66, 0.36], [222, 158, 176, 0.46], [255, 232, 236, 0.74], [196, 122, 144, 0.4]]; // (4: a paler streak in the film)
   function paintCell(i) {
     const cx = (i % CW) * CS, cy = ((i / CW) | 0) * CS, t = type[i], f = fuel[i], nat = natural[i], bl = blood[i]; dirty = true;
     for (let k = 0; k < 16; k++) {
@@ -367,6 +369,7 @@ G.Terrain = function (biomeIdx, seed, opts = {}) {
       if (bl > 0 && n < bl) { const k = bk[i];
         if (!k) { const dk = SNOWY ? 1.15 : 1; r = (110 + n * 50) * dk; gg = 10; b = 14; }
         else { const sc = SPAL[k], mx = sc[3], v = 0.8 + n * 0.45; r = r * (1 - mx) + sc[0] * v * mx; gg = gg * (1 - mx) + sc[1] * v * mx; b = b * (1 - mx) + sc[2] * v * mx; } } // a pool of its own colour, or a dusting (mix < 1)
+      if (sl !== null && sl[p] && !wm[p]) { c = SLM[sl[p]]; const k = c[3], d = SNOWY ? 0.9 : 1; r += (c[0] * d - r) * k; gg += (c[1] * d - gg) * k; b += (c[2] * d - b) * k; }
       const o = p * 4; D[o] = r; D[o + 1] = gg; D[o + 2] = b; D[o + 3] = 255;
     }
   }
@@ -475,6 +478,16 @@ G.Terrain = function (biomeIdx, seed, opts = {}) {
     }
     for (const i of cells) { if (heavy && !drawn && type[i] === GRASS) { fuel[i] = Math.max(0.3, fuel[i] - 0.25); } paintCell(i); }
   };
+  // THE TRAIL OF SOMETHING THAT CRAWLS ON ITS OWN SLIME (user, 31 Dec: "Ensure lemurs trail looks kinda snail-like and fits their size"; it was a thin row of dark dashes): one glossy band, unbroken, a little narrower than the puddle it is, with a raised edge and
+  // streaks of light along it. x, y: where it is, dx, dy: what it has moved since the last piece, w: half as wide as the band; run: how far it has come (its edge wavers, the light on it breaks). Laid out on the ground, so that a trail up or down the field is as
+  // wide as it should be. A piece ends under whoever makes it, so none is seen to appear. Only looks: nothing in a fight goes by it, and it asks for no dice
+  // the light on it: here and there a short streak, one pixel high, never two alike, and now and then a single bright point; under them long paler streaks where the film is thick
+  const glint = (s, t, h, hs) => { const k = Math.floor(s / 11), a = s - k * 11, r = hs(k), c = (hs(k + 37) - 0.62) * 1.1; if (r < 0.6 && a < 1.5 + r * 7 && Math.abs(t - c) < 0.55 / h) return 3; const j = Math.floor(s / 17), e = (hs(j + 91) - 0.5) * 1.2; return hs(j + 13) < 0.7 && s - j * 17 < 12 && Math.abs(t - e) < 0.55 / h ? 4 : 1; };
+  T.slime = (x, y, dx, dy, w, run, first) => { const FL = 0.42, gy = dy / FL, len = Math.hypot(dx, gy) || 1, ca = dx / len, sa = gy / len, W2 = w * 1.2, cells = new Set(), hs = (k) => { const v = Math.sin(k * 12.9898 + 4.1) * 43758.5453; return v - Math.floor(v); }; if (!sl) sl = new Uint8Array(NP);
+    const back = len + 1.5, rx = Math.ceil(back + W2) + 1, ry = Math.ceil((back + W2) * FL) + 1; for (let py = Math.floor(y - ry); py <= y + ry; py++) for (let px = Math.floor(x - rx); px <= x + rx; px++) { if (!clampP(px, py)) continue; const p = py * W + px; if (wm[p]) continue;
+      const a = px + 0.5 - x, b = (py + 0.5 - y) / FL, u = a * ca + b * sa, v = -a * sa + b * ca; if (u > 1 || (u < -back && !first)) continue; const s = run + u, wv = w * (1 + 0.07 * Math.sin(s * 0.19 + w) + 0.05 * Math.sin(s * 0.47)), e = (u < -len ? Math.hypot(u + len, v) : Math.abs(v)) / wv; if (e > 1) continue;
+      const thin = FL * Math.abs(ca) + Math.abs(sa), rim = e > 1 - 1.15 / (wv * thin) /* (one pixel wide, whichever way it goes) */, o = sl[p], t = v / wv, q = rim ? 2 : glint(s, t, wv * thin, hs); if (o && !(o === 2 && !rim)) continue; sl[p] = q; const i = idx(px, py); if (i >= 0) cells.add(i); }
+    for (const i of cells) paintCell(i); };
   // the grass under a heavy foot, worn down (it burns the worse for it): the cells such a print covers
   T.tread = (x, y, ang, size, kind = 'boot', flat = 1) => {
     if (!clampP(x | 0, y | 0) || wm[(y | 0) * W + (x | 0)] || size < 6) return; const s = size, ca = Math.cos(ang), sa = Math.sin(ang), rr = Math.ceil(s * 0.7) + 2, rim = kind === 'mech' ? 1 + 2 / s : 1.2, cells = new Set();
@@ -826,10 +839,10 @@ G.Terrain = function (biomeIdx, seed, opts = {}) {
     else if (STYLE === 'snow') for (let x = -6; x < W + 6; x += 10 + Rr() * 8) { const h = 26 + Rr() * 16, y0 = 4 + Rr() * 8; for (let k = 0; k < 3; k++) { const w = 4 + k * 3; P.p([[x, y0 + k * 7 - 6], [x + w, y0 + k * 7 + 6], [x - w, y0 + k * 7 + 6]], k % 2 ? FR[0] : FR[1]); P.e(x, y0 + k * 7 - 3, w * 0.5, 1.2, '#cfdde8'); } P.r(x - 1, y0 + 20, 2, h - 20, FR[0]); }
     else { // jagged rock ridge / cave ceiling with stalactites, and a matching ledge at the bottom
       const ridge = (top) => { const pts = top ? [[0, 0]] : [[0, H]]; for (let x = 0; x <= W; x += 6 + Rr() * 10) pts.push([x, top ? 8 + Rr() * 18 : H - 4 - Rr() * 9]); pts.push([W, top ? 0 : H]); P.p(pts, FR[0]);
-        if (RIM) { gg.strokeStyle = RIM; gg.globalAlpha = CAVE && STYLE !== 'magma' ? 0.35 : 0.6; gg.lineWidth = 1; gg.beginPath(); pts.slice(1, -1).forEach(([x, y], i) => (i ? gg.lineTo(x, y + (top ? 0.5 : -0.5)) : gg.moveTo(x, y))); gg.stroke(); gg.globalAlpha = 1; } };
-      ridge(true); if (CAVE || STYLE === 'hell' || STYLE === 'throne' || STYLE === 'styx') ridge(false);
-      if (CAVE) for (let x = 4; x < W; x += 12 + Rr() * 16) { const l = 8 + Rr() * 22, y0 = 12 + Rr() * 8; P.p([[x - 3, y0], [x + 3, y0], [x, y0 + l]], FR[1]); P.p([[x - 1, y0], [x + 1, y0], [x, y0 + l * 0.7]], STYLE === 'ice' ? '#a8d8f0' : FR[1]); }
-      else for (let x = 8; x < W; x += 18 + Rr() * 20) { const l = 6 + Rr() * 14; P.p([[x - 4, 18], [x + 4, 18], [x + (Rr() - 0.5) * 4, 18 + l]], FR[1]); }
+        if (RIM) { gg.strokeStyle = RIM; gg.globalAlpha = CAVE && STYLE !== 'magma' ? 0.35 : 0.6; gg.lineWidth = 1; gg.beginPath(); pts.slice(1, -1).forEach(([x, y], i) => (i ? gg.lineTo(x, y + (top ? 0.5 : -0.5)) : gg.moveTo(x, y))); gg.stroke(); gg.globalAlpha = 1; } return pts; };
+      const rock = ridge(true), edge = (x) => { for (let i = 2; i < rock.length - 1; i++) if (rock[i][0] >= x) { const [x0, y0] = rock[i - 1], [x1, y1] = rock[i]; return y0 + (y1 - y0) * (x - x0) / Math.max(0.01, x1 - x0); } return 0; }; if (CAVE || STYLE === 'hell' || STYLE === 'throne' || STYLE === 'styx') ridge(false);
+      if (CAVE) for (let x = 4; x < W; x += 12 + Rr() * 16) { const l = 8 + Rr() * 22, y0 = Math.min(12 + Rr() * 8, edge(x - 3) - 1, edge(x + 3) - 1); P.p([[x - 3, y0], [x + 3, y0], [x, y0 + l]], FR[1]); P.p([[x - 1, y0], [x + 1, y0], [x, y0 + l * 0.7]], STYLE === 'ice' ? '#a8d8f0' : FR[1]); }
+      // (stone teeth hang only in the caves, and there from the rock itself. User, 31 Dec: "Look into the random triangles at the top of 1-3 map": under the open sky of Cinderpeak and the hells they hung too, all from one height, most of them loose in the air below the ridge)
     }
     return c;
   });

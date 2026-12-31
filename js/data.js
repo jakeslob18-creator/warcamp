@@ -130,6 +130,7 @@ for (const k in G.SPELLS) G.SPELLS[k].id = k;
 // Relics come in three grades (js/relics.js RELIC_GRADES: how often they turn up, what they cost):
 //   lesser: small helps, and the plain first halves of the strong ones · (none): the ordinary relic · greater: the strong halves.
 // from: a greater relic only ever turns up once you own the lesser one it grew out of, and it takes that one's place
+G.MEDIC = [0.006, 0.015]; // how much of its full health each of your units mends in a second: with the Roll of Bandages, with the Field Medic
 G.RELICS = {
   // --- shops and gold ---
   silvercoin:  { name: "Haggler's Silver", grade: 'lesser', desc: 'Rerolls in every shop start at $3 instead of $5.', icon: 'x_silver' },
@@ -151,7 +152,7 @@ G.RELICS = {
   bigpacks:    { name: 'Overstuffed Packs', desc: 'Packs show one extra card.', icon: 'pack' },
   charter:     { name: 'Guild Charter', grade: 'lesser', desc: 'Elite merchants sell 4 cards instead of 3.', icon: 'charter' },
   treasuremap: { name: 'Treasure Map', grade: 'lesser', desc: 'Treasure caches give +$6 gold, and +$4 gold alongside gems, scrolls and recruits.', icon: 'tmap' },
-  whistle:     { name: "Tamer's Whistle", grade: 'lesser', desc: 'Taming a beast never fails.', icon: 'whistle' },
+  whistle:     { name: "Tamer's Whistle", grade: 'lesser', desc: 'Taming a beast never fails. Legendary beasts are tamed 75% of the time.', icon: 'whistle' },
   dice:        { name: 'Loaded Dice', grade: 'lesser', desc: "Luck is on your side. Good thing you're gonna need it.", icon: 'dice' },
   // --- the warband ---
   pennant:     { name: 'Field Pennant', grade: 'lesser', desc: '+1 team size.', icon: 'x_pennant' },
@@ -161,8 +162,8 @@ G.RELICS = {
   // --- battle ---
   roughstone:  { name: 'Rough Whetstone', grade: 'lesser', desc: 'All your units deal +7% damage.', icon: 'x_rough' },
   whetstone:   { name: 'Whetstone', grade: 'greater', from: 'roughstone', desc: 'All your units deal +15% damage.', icon: 'r_stone' },
-  bandage:     { name: 'Roll of Bandages', grade: 'lesser', desc: 'Your units regenerate 0.9% max HP per second.', icon: 'x_bandage' },
-  fieldmedic:  { name: 'Field Medic', grade: 'greater', from: 'bandage', desc: 'Your units regenerate 1.5% max HP per second.', icon: 'medkit' },
+  bandage:     { name: 'Roll of Bandages', grade: 'lesser', desc: `Your units regenerate ${+(G.MEDIC[0] * 100).toFixed(2)}% max HP per second.`, icon: 'x_bandage' },
+  fieldmedic:  { name: 'Field Medic', grade: 'greater', from: 'bandage', desc: `Your units regenerate ${+(G.MEDIC[1] * 100).toFixed(2)}% max HP per second.`, icon: 'medkit' },
   warhorn:     { name: 'War Horn', desc: 'Your units deal +25% damage for the first 8s of each battle.', icon: 'horn' },
   barkchips:   { name: 'Ironbark Shavings', grade: 'lesser', desc: 'All your units +6 armor.', icon: 'x_bark' },
   ironskin:    { name: 'Ironbark Salve', grade: 'greater', from: 'barkchips', desc: 'All your units +12 armor.', icon: 'salve' },
@@ -338,7 +339,7 @@ G.TRAITS = {
     levels: ['Overgrowth: a withered Plant litters the ground with thorns. Enemies in them are slowed by 30% and pricked for 5s.', 'Overgrowth: thicker thorns (slow 50%, twice the damage), and Plants heal 2% HP/s while standing still.', 'Overgrowth: thorns slow by 65%, prick three times as hard and also fall around a Plant at half health; Plants heal 4% HP/s while standing still (a boss 1.5%).'] },
   Undead:     { name: 'Undead', kind: 'species', thresholds: [2, 4, 6], vals: [0.25, 0.28, 0.3], icon: 'skull', color: '#9ab890',
     levels: ['Undying: each Undead rises once at 25% HP when slain.', 'Undying: Undead rise once at 32% HP and hit 5% harder.', 'Undying: Undead rise once at 36% HP and hit 10% harder, and the first 3 enemies they slay rise as skeletons on your side.'] },
-  Demons:     { name: 'Demons', kind: 'species', thresholds: [2, 3, 5], vals: [2, 3.5, 5], icon: 'flame', color: '#d8402a',
+  Demons:     { name: 'Demons', kind: 'species', thresholds: [2, 4, 6], vals: [2, 3.5, 5], icon: 'flame', color: '#d8402a', // (user, 31 Dec: "Demons should be rebalanced to be 2-4-6"; 2 / 3 / 5 before)
     levels: ['Hellfire: Demon attacks set targets burning (2s), +10% damage to burning targets.', 'Hellfire: longer burns (3.5s) and +30% damage to burning targets.', 'Hellfire: longer burns (5s), +45% damage to burning targets, and enemies that die burning burst and set fire to those around them.'] },
   Angels:     { name: 'Angels', kind: 'species', thresholds: [1, 2, 3], vals: [0.014, 0.018, 0.024], icon: 'heart', color: '#ffe9a0',
     levels: ['Radiance: allies near an Angel regenerate 1.4% HP/s.', 'Radiance: allies near an Angel regenerate 3% HP/s.', 'Radiance: allies near an Angel regenerate 5% HP/s.'] },

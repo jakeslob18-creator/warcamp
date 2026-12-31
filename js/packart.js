@@ -1,6 +1,6 @@
 // ===== WARCAMP — the faces of the booster packs =====
 //   creatures: a bright foil with a sunburst and a company of them, great and small; magic: the foil under a rune circle with a fireball bursting out of it,
-//   the elite ones' with Skybreaker, the great bolt (js/cards.js G.magicSeal: they live); relics: dark cloth with a gold border and the Dragon Eye in a gilt ring
+//   the elite ones' with Skybreaker, the great bolt (js/cards.js G.magicSeal: they live); relics: dark cloth with a gold border, and on it, as on a relic's own card, the Dragon Eye in its ring of runes (G.relicSeal: it lives, too)
 //   G.PackArt.face(kind, elite, w, h, q, lay)   the printed face of a pack w by h (units) at the scale it is drawn at (q: screen pixels to a unit), in whole
 //                                           screen pixels; lay: the rows the crimps, the picture's top and its foot are at. Painted once for each size, and kept
 //   G.PackArt.look(kind, elite)             its colours: { trim (the crimps), base, deep, name: [ROGUE, WAR] }
@@ -55,9 +55,7 @@ G.PackArt = (() => {
     // the border: two rules, with knots at the corners
     const g = (x, y) => GR[clamp(Math.round(2.2 + bulge(x / W) * 2.4 - ((x + y) % 7 === 0 ? 1 : 0)), 1, 5)], a = 2 + Math.round(z * 1.5), t = B.top, b = B.bot, rule = (o, w) => { for (let q = 0; q < w; q++) { for (let x = a + o; x < W - a - o; x++) { P.d[(t + o + q) * W + x] = g(x, t); P.d[(b - o - 1 - q) * W + x] = g(x, b); } for (let y = t + o; y < b - o; y++) { P.d[y * W + a + o + q] = g(a, y); P.d[y * W + W - 1 - a - o - q] = g(W - a, y); } } }; rule(0, z); rule(2 * z + 1, 1);
     for (const [x, y] of [[a + z, t + z], [W - a - z, t + z], [a + z, b - z], [W - a - z, b - z]]) { const r = 3 * z + 1; for (let j = -r; j <= r; j++) for (let i = -r; i <= r; i++) { const m = Math.abs(i) + Math.abs(j); if (m <= r) { const X = Math.round(x + i), Y = Math.round(y + j); if (X >= 0 && Y >= 0 && X < W && Y < H) P.d[Y * W + X] = m === r ? D[0] : m < r - 2 * z ? D[2] : GR[i + j < 0 ? 4 : 2]; } } }
-    const R0 = Math.min(W * 0.36, (B.y1 - B.y0) * 0.54), mk = (x, y, s) => GR[clamp(Math.round(3 - s * 1.9), 1, 5)];
-    ring(P, cx, cy, R0 + z, Math.max(2, z * 3), (x, y, s) => (Math.abs(Math.hypot(x + 0.5 - cx, y + 0.5 - cy) - R0 - z + 0.5) < 0.9 ? D[0] : mk(x, y, s))); ring(P, cx, cy, R0 - 3 * z, 1, (x, y, s) => mk(x, y, s + 0.3)); for (let i = 0; i < 24; i++) { const q = i / 24 * TAU, r1 = R0 - 3 * z - 1, l = i % 6 === 0 ? 5 * z : i % 2 ? 2 * z : 3 * z; P.line(cx + Math.cos(q) * r1, cy + Math.sin(q) * r1, cx + Math.cos(q) * (r1 - l), cy + Math.sin(q) * (r1 - l), GR[i % 6 === 0 ? 4 : 2]); }
-    { const ic = (G.icons || {}).sr_dragoneye; if (ic) { const s = ic.width, zz = Math.max(1, Math.round(R0 * 1.25 / s)), sz = s * zz, cv = document.createElement('canvas'); cv.width = cv.height = s; const c2 = cv.getContext('2d'); c2.drawImage(ic, 0, 0); const d = new Int32Array(c2.getImageData(0, 0, s, s).data.buffer); for (let y = 0; y < sz; y++) for (let x = 0; x < sz; x++) { const v = d[(y / zz | 0) * s + (x / zz | 0)]; if (((v >>> 24) & 255) < 128) continue; P.d[(Math.round(cy - sz / 2) + y) * W + Math.round(cx - sz / 2) + x] = v | -16777216; } } } }
+  } // (the Dragon Eye in its turning ring of runes lives: js/cards.js G.relicSeal)
 
   // ---------- painted once for each size ----------
   let last = -1; const KEPT = new Map(), px = (w, q) => { const dev = w * q; return Math.max(1, Math.round(dev / 112)); }; // (some 80 to 130 pixels across, whatever the screen)

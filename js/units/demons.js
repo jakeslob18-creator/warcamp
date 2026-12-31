@@ -16,7 +16,7 @@
       ability: { id: 'imp_dive', mana: 45, name: 'Venom Dive', desc: 'Dives onto its target, stinging for heavy damage and strong poison.',
         up: ['T2: The venom splashes onto a second nearby enemy.', 'T3: Feeds on the venom, healing 30% of its health.'] } },
     lemure: { name: 'Lemures', race: 'Demons', cls: 'tank', rarity: 'common', count: 3, hp: 12, atk: 2, armor: 10,
-      range: 10, speed: 20, aspd: 1.3, cost: 1, sprite: 'dm_lemure', weapon: 'fists', foot: [3, 'bare'], regen: 0.006, resist: { fire: 0.5 }, biomes: HELL,
+      range: 10, speed: 20, aspd: 1.3, cost: 1, sprite: 'dm_lemure', weapon: 'fists', foot: [3, 'bare'], slime: 9.5, /* (half as wide as the trail it leaves: its puddle is 30 px across) */ regen: 0.006, resist: { fire: 0.5 }, biomes: HELL,
       ability: { id: 'lemure_reform', mana: 55, name: 'Reform', desc: 'Its molten flesh knits back together, healing 40% of its health.',
         up: ['T2: Heals 50% and hardens (+20 armor for 4s).', 'T3: A new Lemure splits off its body to join the fight.'] } },
     quasit: { name: 'Quasits', race: 'Demons', cls: 'assassin', rarity: 'common', count: 2, hp: 7, atk: 2.2, armor: 0,

@@ -94,6 +94,7 @@
       P.hop = { L: clamp(bw * 0.55, 9, 22), H: clamp(h * 0.3, 4, 12) }; P.cyc = P.hop.L; P.bob = 0; P.style = 'chomp';
     }
     const gt = G.Gait && !def.hop ? G.Gait.of(S) : null; if (gt) { P.cyc = gt.cyc; P.gait = gt; P.bob = 0; P.rock = 0; } // (js/gait.js: the ground its own stride covers; the body rises and dips inside its pictures, over feet that stay down)
+    if (def.slime) { P.cyc = 26; P.bob = 0; P.crawl = true; } // (it crawls on its foot as a slug does: no hop, no squash, all of it is in its pictures, js/eight/demons.js dm_lemure)
     P.st = ST[P.style] || ST.slash;
     P.flap = G.Wings.has(S); P.up = G.Wings.up(S); P.lift = G.Wings.lift(S); // (wings of flesh or feather, not a machine's; an upright body; how much higher the flying frames are drawn)
     { const ff = (S.fly && S.fly[0]) || f, b2 = G.bboxOf ? G.bboxOf(ff.c) : { x0: 0, x1: ff.c.width, y0: 0, y1: ff.c.height }; // the body's middle (a wheeling turn turns about it)
@@ -348,6 +349,7 @@
               else { const s2 = (q - TO) / (1 - TO); fl = s2; dy = -H.H * 4 * s2 * (1 - s2); const st2 = s2 < 0.5 ? 1 - s2 * 2 : (s2 - 0.5); sy += 0.1 * st2; sx -= 0.07 * st2; rot = -0.1 * Math.sin(2 * Math.PI * s2); }
               O.dx += H.L * (fl - q) * mv; O.dy += dy * mv; O.sx *= 1 + (sx - 1) * mv; O.sy *= 1 + (sy - 1) * mv; O.rot += rot * mv; break;
             }
+            if (P.crawl) break;
             const hop = Math.abs(Math.sin(Math.PI * a / 2)), land = Math.pow(1 - hop, 4); O.dy -= hop * P.bob * mv; O.sy *= 1 - 0.1 * land * mv; O.sx *= 1 + 0.08 * land * mv; break; }
           case 'serpent': O.sx *= 1 + 0.045 * s * mv; O.sy *= 1 - 0.04 * s * mv; O.dx += s * 1.2 * mv; break;
           case 'spirit': O.dy -= (0.5 + 0.5 * c) * mv; O.sx *= 1 + 0.03 * mv; break;

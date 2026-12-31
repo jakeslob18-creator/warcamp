@@ -1,6 +1,6 @@
 // ---------- bounties: tame it or claim the price on its head (v0.9.154) ----------
 // User, 27 Dec: "Tame or slay is a cool idea, like a bounty system". Every beast's den on the map has a price on its head, pinned to it as a
-// small note. Beat the beast and you choose: try to tame it (75%, a legendary one 50%; Loaded Dice help, and with the Tamer's Whistle or a druid it never fails), or turn it in
+// small note. Beat the beast and you choose: try to tame it (75%, a legendary one 50%; with the Tamer's Whistle or a druid it never fails, a legendary one 75%; Loaded Dice add 15% to that), or turn it in
 // for the bounty, which is certain: gold (until v0.9.189 now and then a gem as well). One or the other, never both.
 //   G.Bounty.of(n)            -> { gold, gem: rarity | null } of a den's node (the one you are at without n); fixed by the run's seed and kept on the node
 //   G.Bounty.gold(id, tier)   -> what is paid for this beast at this tier
@@ -24,10 +24,10 @@
   const of = (n = nodeNow()) => { if (!n || n.type !== 'tame' || !n.beast || !G.UNITS[n.beast]) return null; if (n.bounty) { const b = n.bounty; if (!b.v) { b.gem = null; b.gold = more(b.gold); b.v = 2; } return b; } // (v: a price set before v0.9.190, in a run saved then, is brought up to today's)
     const s = RN.s, st = s.stage | 0, T = G.BOUNTY, r = G.UNITS[n.beast].rarity, R = G.Art.rng((((s.seed | 0) >>> 0) ^ Math.imul(st + 1, 6607) ^ hash('bounty:' + n.id)) | 0); R(); R();
     return (n.bounty = { gold: gold(n.beast, G.tameTier ? G.tameTier(st, n.beast) : 1), gem: R() < (T.gem[r] == null ? T.gem.rare : T.gem[r]) ? G.rollGem(T.from[r] || 'fort', R) : null, v: 2 }); };
-  // how likely it is tamed (user, 27 Dec: "Up taming chance to 75% ... Legendary tames should still be 50%"; until v0.9.153 50% for all of them): x1.25 for Loaded Dice, at most 95%; and certain with the Tamer's Whistle or a druid in the fight (user, 27 Dec: "Affected druid and whistle tame rate should be 100% if theyre active"; before that they gave 25% each)
-  G.TAME_CHANCE = { rare: 0.75, epic: 0.75, legendary: 0.5 };
-  const DICE = 0.85; // (with the Loaded Dice alone: user, 29 Dec "Loaded dice should make taming 85% by itself"; until v0.9.203 94%. A legendary one, half as easy to win over, is lifted by a quarter as ever: 50 -> 63%)
-  const chance = (id, druid) => { if (druid || RN.has('whistle')) return 1; const T = G.TAME_CHANCE, d = G.UNITS[id], k = (d && T[d.rarity]) || T.rare; return RN.has('dice') && k >= 0.75 ? DICE : RN.luck ? RN.luck(k) : k; };
+  // how likely it is tamed. User, 31 Dec: "Ensure legendary tames are 50% without druid or whistle (where they become 75%), and loaded dice only adds 15% to tame chances" (until v0.9.254 whistle and druid made every beast certain, legendary ones too, and the
+  // Loaded Dice brought 75 to 85% and 50 to 63%); 27 Dec: "Up taming chance to 75% ... Legendary tames should still be 50%", "Affected druid and whistle tame rate should be 100% if theyre active"
+  G.TAME_CHANCE = { rare: 0.75, epic: 0.75, legendary: 0.5 }; G.TAME_HELP = { rare: 1, epic: 1, legendary: 0.75 }; G.TAME_DICE = 0.15; // (alone; with the Tamer's Whistle or a druid in the fight; what the Loaded Dice add to either)
+  const chance = (id, druid) => { const T = druid || RN.has('whistle') ? G.TAME_HELP : G.TAME_CHANCE, d = G.UNITS[id], k = (d && T[d.rarity]) || T.rare; return Math.min(1, k + (RN.has('dice') ? G.TAME_DICE : 0)); };
   const says = (b) => `$${b.gold}${b.gem ? ' + gem' : ''}`;
 
   // ---- the note on the map: a scrap of parchment on a nail, the price in ink, a little gem beside it if there is one ----
@@ -61,9 +61,9 @@
     for (let i = 0; i < w * h / 22; i++) { const x = 3 + Math.floor(R() * w), y = 3 + Math.floor(R() * (h - 3)), n = 1 + Math.floor(R() * 3); if (!on(x - 2, y) || !on(x + n + 1, y) || !on(x, y - 2) || !on(x, y + 2)) continue; g.fillStyle = R() < 0.55 ? 'rgba(150,104,48,0.2)' : 'rgba(255,248,220,0.45)'; g.fillRect(x, y, n, 1); }
     paper.set(k, cv); return cv; }
   function row(c, x, y, w, b, z, id) { const h = 20, f = `700 ${z}px ${G.FONT}`, wide = (s) => { c.font = f; return Math.ceil(c.measureText(s).width); }, P = 9, gap = 9, t = `Bounty $${b.gold}`, g = b.gem ? G.gemInfo(b.gem) : null;
-    const dr = id && chance(id) < 1 && RN.s.hand.some((q) => G.UNITS[q.id] && G.UNITS[q.id].druid), pc = id ? Math.round(chance(id) * 100) : 0;
+    const dr = id && chance(id, true) > chance(id) && RN.s.hand.some((q) => G.UNITS[q.id] && G.UNITS[q.id].druid), pc = id ? Math.round(chance(id, dr) * 100) : 0;
     // (narrow pages: first the gem's name goes, then the longer words; the chance itself always stands there)
-    const tame = id ? [dr ? '100% with a druid' : `${pc}% to tame`, `${dr ? 100 : pc}% tame`] : [''], gem = g ? [`${g.name} gem`, 'gem', ''] : [''], w1 = (s) => P * 2 + wide(t) + (g ? 5 + 14 + (s ? 3 + wide(s) : 0) : 0), w2 = (s) => (s ? P * 2 + wide(s) : -gap); let S = null;
+    const tame = id ? [`${pc}% ${dr ? 'with a druid' : 'to tame'}`, `${pc}% tame`] : [''], gem = g ? [`${g.name} gem`, 'gem', ''] : [''], w1 = (s) => P * 2 + wide(t) + (g ? 5 + 14 + (s ? 3 + wide(s) : 0) : 0), w2 = (s) => (s ? P * 2 + wide(s) : -gap); let S = null;
     for (const m of tame) for (const n of gem) if (!S && w1(n) + gap + w2(m) <= w) S = [n, m]; if (!S) S = [gem[gem.length - 1], tame[tame.length - 1]];
     const put = (X, ww, seed) => c.drawImage(scrap(ww, h, seed), X - 3, y - 1); x = Math.round(x) + 1; y = Math.round(y); const a = w1(S[0]); put(x, a, b.gold); let q = x + P; G.txt(c, t, q, y + h / 2, INK, z, 'left', false); q += wide(t) + 5; if (g) { G.drawGem(c, b.gem, q, y + 3, 14, 0); if (S[0]) G.txt(c, S[0], q + 17, y + h / 2, INK, z, 'left', false); }
     if (S[1]) { const X = x + a + gap; put(X, w2(S[1]), b.gold + 40); G.txt(c, S[1], X + P, y + h / 2, '#2f6a2c', z, 'left', false); } }

@@ -120,7 +120,7 @@ G.unitRules = (def) => {
   if (def.onHit && def.onHit.status && ST_NAME[def.onHit.status]) { const h = def.onHit, ch = h.chance == null ? 1 : h.chance;
     out.push(`${ch >= 1 ? 'Every' : Math.round(ch * 100) + '% of its'} hit${ch >= 1 ? '' : 's'} ${ST_NAME[h.status] === 'stun' ? 'stun' : ST_NAME[h.status]}${ch >= 1 ? 's' : ''} the target${h.dur ? ' for ' + h.dur + 's' : ''}.`); }
   if (def.passiveDesc) out.push(def.passiveDesc);
-  if (def.druid && !def.hidden) out.push('Friend of beasts: taming never fails if it fought in the den.');
+  if (def.druid && !def.hidden) out.push('Friend of beasts: taming never fails if it fought in the den (75% for legendary beasts).');
   return out;
 };
 G.unitInfo = (c, card, w, o = {}) => {
@@ -638,12 +638,17 @@ G.drawVelvet = (c, x, y, w, h) => {
 // a small engraved brass plate on the box's rail. right: false, x is its left end; true, its right end; 'mid', its middle (never past maxR)
 G.brassPlate = (c, txt, x, py, right, maxR = G.W - 21) => {
   c.font = `700 7.5px ${G.FONT_H || G.FONT}`; const w = Math.ceil(c.measureText(txt).width) + 13, h = 8; let px0 = right === 'mid' ? Math.min(maxR - w, x - w / 2) : right ? x - w : x; px0 = Math.round(Math.max(21, Math.min(G.W - 21 - w, px0)));
-  if (G._handPlates) G._handPlates.push({ x: px0, y: py, w, h, txt }); c.fillStyle = '#1a0e04'; c.fillRect(px0 - 1, py - 0.5, w + 2, h + 1);
-  const bg = c.createLinearGradient(0, py, 0, py + h); bg.addColorStop(0, '#fff0b0'); bg.addColorStop(0.4, '#d8a838'); bg.addColorStop(1, '#7a5418'); c.fillStyle = bg; c.fillRect(px0, py, w, h);
-  c.fillStyle = 'rgba(255,255,255,0.45)'; c.fillRect(px0 + 0.5, py + 0.5, w - 1, 0.6);
-  for (const rx of [px0 + 2.5, px0 + w - 2.5]) { c.fillStyle = '#5a3a10'; c.beginPath(); c.arc(rx, py + h / 2, 1.2, 0, 7); c.fill(); c.fillStyle = '#ffe8a0'; c.fillRect(rx - 0.6, py + h / 2 - 0.9, 0.7, 0.7); }
-  G.txt(c, txt, px0 + w / 2, py + h / 2 + 0.4, 'rgba(255,240,190,0.55)', 7.5, 'center', false, true); // the engraving's lit lower lip
-  G.txt(c, txt, px0 + w / 2, py + h / 2 - 0.1, '#2a1606', 7.5, 'center', false, true);
+  // The words stand clear of the plate all round, by whole pixels of the screen: as much over them as under them and their lit lower lip. Where they are nearly as high as the plate it reaches up a hair further, never more than 1.1 (user, 31 Dec: "Unit and
+  // spells x/x text should be moved up a tiny amount to not touch the box ui": they stood on its lower edge)
+  const m = c.getTransform(), k = Math.hypot(m.c, m.d) || 1, fl = Math.abs(m.b) < 1e-3 && Math.abs(m.c) < 1e-3 && m.a > 0, Y = (v) => (fl ? Math.round(v * k + m.f) : v * k), X = (v) => (fl ? (Math.round(v * m.a + m.e) - m.e) / m.a : v), un = (v) => (fl ? (v - m.f) / k : v / k); c.textBaseline = 'middle';
+  const q = c.measureText(txt), ink = (q.actualBoundingBoxAscent + q.actualBoundingBoxDescent) * k, lip = Math.max(1, Math.round(k * 0.3)), y1 = Y(py + h), y0 = Math.min(Y(py), Math.max(Y(py) - Math.round(k * 1.1), Math.round(y1 - ink - lip - (k >= 2.9 ? 4 : k >= 2.5 ? 3 : 2)))), top = y0 + Math.max(0, Math.floor((y1 - y0 - ink - lip) / 2 + 0.01));
+  const xa = X(px0), xb = X(px0 + w), ya = un(y0), yb = un(y1), e = 1 / k, f = Math.max(1, Math.round(k * 0.5)) * e, mid = (ya + yb) / 2, ty = un(top + ink / 2);
+  if (G._handPlates) G._handPlates.push({ x: px0, y: ya, w, h: yb - ya, txt }); c.fillStyle = '#1a0e04'; c.fillRect(xa - f * 2, ya - f, xb - xa + f * 4, yb - ya + f * 2);
+  const bg = c.createLinearGradient(0, ya, 0, yb); bg.addColorStop(0, '#fff0b0'); bg.addColorStop(0.4, '#d8a838'); bg.addColorStop(1, '#7a5418'); c.fillStyle = bg; c.fillRect(xa, ya, xb - xa, yb - ya);
+  c.fillStyle = 'rgba(255,255,255,0.45)'; c.fillRect(xa + e, ya + e, xb - xa - e * 2, Math.max(1, Math.round(k * 0.4)) * e);
+  for (const rx of [xa + 2.5, xb - 2.5]) { c.fillStyle = '#5a3a10'; c.beginPath(); c.arc(rx, mid, 1.2, 0, 7); c.fill(); c.fillStyle = '#ffe8a0'; c.fillRect(rx - 0.6, mid - 0.9, 0.7, 0.7); }
+  G.txt(c, txt, px0 + w / 2, ty + lip * e, 'rgba(255,240,190,0.55)', 7.5, 'center', false, true); // the engraving's lit lower lip
+  G.txt(c, txt, px0 + w / 2, ty, '#2a1606', 7.5, 'center', false, true);
 };
 G.HAND_W = 50; G.HAND_H = 70; // at scale 1; the hand's cards are a little larger than that on every screen (they grow upward, the box with them)
 G.handK = () => { const k = G.CARD_K || 1; return k > 1 ? k + 0.14 : 1.22; }; // (user, 30 Dec: "Can increase the size of cards so they are bigger but still within the inventory box UI": 9 % larger again, the box 6 px higher; was + 0.08 and 1.12)  (v0.9.206, user: "See if we can make the cards slightly bigger in our inventory without them touching the top border wood UI": 6 % larger, the box as much higher; was + 0.02 and 1.06)
@@ -831,7 +836,7 @@ G.TitleScene = () => {
         G.prose(c, `Your current run${info ? ` (at ${info.where}, ${info.units} unit${info.units === 1 ? '' : 's'}, $${info.money})` : ''} will be deleted. This can't be undone.`, PX + 18, PY + 45, PW - 36, { col: '#f0e4c8', h: 54 });
         G.button(c, 'Keep my run', PX + 18, PY + PH - 50, 147, 38, '#3d6bff', () => { confirmNew = false; }, { size: 15 });
         G.button(c, 'Start new', PX + PW - 165, PY + PH - 50, 147, 38, '#c0402a', startNew, { size: 15 });
-        G.txt(c, 'v0.9.254', G.W / 2, G.H - 12, '#a098b0', 10, 'center'); return;
+        G.txt(c, 'v0.9.255', G.W / 2, G.H - 12, '#a098b0', 10, 'center'); return;
       }
       if (has) { // a run in progress: Continue is the big button; New Run sits apart below it, smaller, and asks first
         G.button(c, 'Continue', G.W / 2 - 90, 182 + oy, 180, 36, '#3d6bff', () => G.continueRun(), { size: 15 }); // (js/resume.js)
@@ -844,7 +849,7 @@ G.TitleScene = () => {
       // the three saves, bottom right: small tabs like those of the records page; over them what the chosen one holds
       { const w = 62, h = 22, y = G.H - h - 9; let x = G.W - 8 - RN.slots * (w + 4) + 4; const I = RN.saveInfo(), note = I ? (I.over ? `Fallen at ${I.where}` : `${I.where} · ${I.units} unit${I.units === 1 ? '' : 's'} · $${I.money}`) : 'Empty'; G.txt(c, note, G.W - 9, y - 9, I ? '#e8dcc0' : '#a89cb4', G.bodyPx('note', 10), 'right');
         for (let k = 1; k <= RN.slots; k++, x += w + 4) { const on = k === RN.slot; G.button(c, `Save ${k}`, x, y, w, h, on ? '#b08a2a' : '#4a3e58', () => { if (!on) RN.useSlot(k); }, { size: 11 }); if (!on && RN.hasSave(k)) { c.fillStyle = '#140c10'; c.fillRect(x + w - 8, y - 2, 6, 6); c.fillStyle = '#ffd23a'; c.fillRect(x + w - 7, y - 1, 4, 4); } } } // (a gold stud: a run waits in there)
-      G.txt(c, 'v0.9.254', G.W / 2, G.H - 12, '#a098b0', 10, 'center'); if (G.Menu.slow) G.hit(G.W / 2 - 34, G.H - 22, 68, 22, { click: () => G.Menu.slow() }); // (js/slowlog.js)
+      G.txt(c, 'v0.9.255', G.W / 2, G.H - 12, '#a098b0', 10, 'center'); if (G.Menu.slow) G.hit(G.W / 2 - 34, G.H - 22, 68, 22, { click: () => G.Menu.slow() }); // (js/slowlog.js)
     },
   };
 };

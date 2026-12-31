@@ -1841,6 +1841,19 @@ A place just taken is greyed out under its flag on the map, a beaten boss too. G
 ## v0.9.254
 - The opening story now says "The darkness of the hells got into the last hero who marched under our flag."
 
+## v0.9.255
+- The Demons' bonus now goes 2 - 4 - 6 (it was 2 - 3 - 5).
+- Legendary beasts are tamed 50% of the time, 75% with the Tamer's Whistle or a druid; Loaded Dice add 15% to any taming chance and no more.
+- About a fifth fewer dens on the travel maps: battles and events stand there instead.
+- Lemures crawl like slugs now: no more hopping, a swell runs through the foot, the tail is drawn after, and they leave one glossy trail as wide as they are.
+- Roll of Bandages heals 0.6% a second (was 0.9%); the Field Medic keeps its 1.5%, so the upgrade is worth its price.
+- Dragon Eye: +10% damage and 40% starting mana (was 5% and 50%).
+- The relic pack's Dragon Eye floats in the same turning ring of runes that relics have, as large as the magic pack's circle.
+- Boar riders have new faces that hold still while they stand, blink, look round and shout as they strike.
+- The pixel card borders are slimmer and no longer lie on each other in your hand.
+- The loose dark triangles at the top of the 1-3 battlefield are gone; in the caves the stone teeth hang from the rock.
+- The UNITS and SPELLS plates sit a little higher and clear of the box.
+
 ## Next up / ideas
 - More spells and relics, and more map events
 - Real boss fights for each stage and the demon lord

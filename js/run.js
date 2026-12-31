@@ -368,7 +368,7 @@ G.Run = (() => {
     drawMap(teach) {
       const cols = 8, nodes = [], edges = [];
       nodes.push({ id: 'start', col: 0, y: 0.5, type: 'camp' });
-      const typeW = [['battle', 42], ['event', 18], ['tame', 15], ['shop', 14], ['elite', 11]];
+      const typeW = [['battle', 44], ['event', 19], ['tame', 12], ['shop', 14], ['elite', 11]]; // (user, 31 Dec: "Reduce the amount of tame nodes by about 20%": 15 before, 2.2 a map)
       const rollType = () => { let x = rnd() * 100; for (const [t, w] of typeW) { x -= w; if (x <= 0) return t; } return 'battle'; };
       const prev = [[nodes[0]]];
       for (let c = 1; c < cols - 1; c++) {

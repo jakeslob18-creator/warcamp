@@ -7,13 +7,13 @@
   // doesn't, and goes well with what the bonus does. New since then: the Goblins' nails (bombs before, like their third level), the Giants' weight (shaken ground), the Undead's cold (risen dead), the Constructs' winding up (repairs), the Aberrations'
   // stolen mana (stuns), and the ring gives something to the Elves who fight up close too)
   // The numbers, measured with and without in the same fights (work/species/relic.js), brought to about the same worth:
-  const N = G.SRN = { nail: 0.03, nails: 15, weight: 0.05, chill: 0.4, chillBoss: 0.2, chillT: 3, cog: 0.15, cogs: 8, cogEvery: 2, sap: 0.6, ringAspd: 0.2, ringReach: 0.25, ringBlade: 0.2, oath: 0.16, eye: 0.05, fang: 0.07, haloHp: 0.25, haloHeal: 0.3 }, pc = (v) => Math.round(v * 1000) / 10 + '%';
+  const N = G.SRN = { nail: 0.03, nails: 15, weight: 0.05, chill: 0.4, chillBoss: 0.2, chillT: 3, cog: 0.15, cogs: 8, cogEvery: 2, sap: 0.6, ringAspd: 0.2, ringReach: 0.25, ringBlade: 0.2, oath: 0.16, eye: 0.1, eyeMana: 0.4, fang: 0.07, haloHp: 0.25, haloHeal: 0.3 }, pc = (v) => Math.round(v * 1000) / 10 + '%';
   const S = G.SPECIES_RELICS = {
     fusebox:    { race: 'Goblins', name: 'Bag of Rusty Nails', desc: `Every hit by a Goblin leaves a nail in the wound: for each one the enemy takes ${pc(N.nail)} more damage from your Goblins (up to ${pc(N.nail * N.nails)}).` },
     bloodtusk:  { race: 'Orcs', name: 'Bloodied Tusk', desc: 'Orcs refuse to die: the first deadly blow leaves an Orc at 1 HP, and nothing can kill it for 1.2s.' },
     realmoath:  { race: 'Humans', name: 'Oath of the Realm', desc: `Humans +${pc(N.oath)} health and +${pc(N.oath)} damage.` },
     moonring:   { race: 'Elves', name: 'Moonstone Ring', desc: `Elves attack ${pc(N.ringAspd)} faster. Those with bows and spells reach ${pc(N.ringReach)} farther, those who fight up close take ${pc(N.ringBlade)} less damage.` },
-    dragoneye:  { race: 'Dragonkind', name: 'Dragon Eye', desc: `Dragonkind +${pc(N.eye)} damage, and they start every battle with half their mana.` },
+    dragoneye:  { race: 'Dragonkind', name: 'Dragon Eye', desc: `Dragonkind +${pc(N.eye)} damage, and they start every battle with ${pc(N.eyeMana)} of their mana.` },
     kneebone:   { race: 'Giants', name: "Mountain's Knucklebone", desc: `Giants put their whole weight behind every blow: ${pc(N.weight)} of their max health is added to their attack.` },
     alphafang:  { race: 'Beasts', name: "Alpha's Fang", desc: `Each kill by a Beast gives all your Beasts +${pc(N.fang)} damage for the rest of the battle (up to +${pc(N.fang * 10)}).` },
     blackcandle:{ race: 'Undead', name: 'Black Candle', desc: `The living grow cold in its light: whoever an Undead hits attacks ${pc(N.chill)} slower for ${N.chillT}s (a boss ${pc(N.chillBoss)}).` },
@@ -41,7 +41,7 @@
       if (has('realmoath')) { u.atk *= 1 + N.oath; u.maxhp *= 1 + N.oath; u.hp = u.maxhp; }
       if (has('moonring')) { u.aspdMul *= 1 + N.ringAspd; if (u.def.ranged) u.range *= 1 + N.ringReach; else u.dmgRed = 1 - (1 - (u.dmgRed || 0)) * (1 - N.ringBlade); }
       if (has('kneebone')) u.atk += u.maxhp * N.weight; // (the more health their own bonus gives them, the harder they hit)
-      if (has('dragoneye')) { u.atk *= 1 + N.eye; u.mana = Math.max(u.mana, u.manaMax * 0.5); }
+      if (has('dragoneye')) { u.atk *= 1 + N.eye; u.mana = Math.max(u.mana, u.manaMax * N.eyeMana); } // (user, 31 Dec: "Give dragon eye 10% damage boost and 40% mana start instead of 50%"; it was 5%)
       if (has('brokenhalo')) { u.maxhp *= 1 + N.haloHp; u.hp = u.maxhp; }
       if (has('contract')) { u.atk *= 1.2; u.sr = 'pact'; } // (user, 26 Dec: "Infernal contract is the same as the trait buff, so give it uniqueness but keep the 20% dmg": no more fires, those are the Demons' own bonus; now somebody pays for every Demon that falls)
       if (R.has('chalice')) u.ls += 0.07;

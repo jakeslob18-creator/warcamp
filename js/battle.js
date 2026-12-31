@@ -13,7 +13,7 @@ G.Battle = function (cfg) {
   const T = cfg.terrain || G.Terrain(cfg.biome || 0, cfg.seed || 1, { fortress: !!cfg.fortress, w: cfg.w, h: cfg.h, ship: cfg.ship, scene: cfg.scene, open: cfg.open });
   // player relics that act in combat (team 0 only)
   const REL = new Set(cfg.relics || (G.Run && G.Run.s && G.Run.s.relics) || []);
-  const MED = REL.has('fieldmedic') ? 0.015 : REL.has('bandage') ? 0.009 : 0;
+  const MED = REL.has('fieldmedic') ? G.MEDIC[1] : REL.has('bandage') ? G.MEDIC[0] : 0;
   const B = { T, units: [], proj: [], parts: [], decals: [], items: [], texts: [], bolts: [], rings: [],
     beams: [], rises: [], time: 0, over: false, winner: -1, endT: 0, shake: 0, started: false, traits: [[], []], tv: [{}, {}], tlv: [{}, {}] };
   const FX = G.FX(B, R); B.FX = FX;
@@ -2080,7 +2080,8 @@ G.ELDER = 0.25; // the Elder Wyrm's share of the other Dragonkind's attack and h
         if (f && u.stride >= f[0] * (f[1] === 'smear' ? 0.9 : 1.8) + 1.5) {
           u.stride = 0; u.footSide = -u.footSide; const hvT = !G.heavyTread || G.heavyTread(u);
           const ang = Math.atan2(u.y - oy, u.x - ox), px = -Math.sin(ang), py = Math.cos(ang), off = f[0] * 0.6 + (u.big ? 6 : 0);
-          if (T.footstep && f[1] === 'smear') T.footstep(u.x, u.y, ang, f[0], f[1], 1, false, hvT);
+          if (u.def.slime && T.slime) { const p = u._slm && Math.hypot(u.x - u._slm[0], u.y - u._slm[1]) < 24 ? u._slm : null, sx = p ? u.x - p[0] : (u.x - ox) * 4, sy = p ? u.y - p[1] : (u.y - oy) * 4, run = (p ? p[2] : u.x * 3) + Math.hypot(sx, sy); T.slime(u.x, u.y, sx, sy, u.def.slime, run, !p); u._slm = [u.x, u.y, run]; } // (one glossy band, as a snail's: js/terrain.js)
+          else if (T.footstep && f[1] === 'smear') T.footstep(u.x, u.y, ang, f[0], f[1], 1, false, hvT);
           else if (T.footstep) { // each print lands under one of the sprite's own feet (its standing frame's), in turn
             const fx0 = G.footXs ? G.footXs(u.spr.walk[0]) : [0], vfx = (G.Motion ? G.Motion.faceOf(u) : u.face) < 0 ? -1 : 1;
             u.footI = ((u.footI || 0) + 1) % fx0.length; const lat = (fx0.length > 1 ? f[0] * 0.45 : off) * u.footSide;

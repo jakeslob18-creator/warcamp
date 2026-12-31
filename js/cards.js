@@ -1002,6 +1002,10 @@ G.tierStar = (c, x, y, r, rarity) => { const R2 = r * 0.46, col = G.CBC ? (G.RAR
       const e = Math.min(...L.map((q) => near(q, X, Y))); if (e < -1.35) c = G.Pix.C('#ffffff'); else if (e < -0.45) c = G.Pix.C('#fff0a4'); else if (e < 0.35) c = G.Pix.C('#ffc83c'); else if (e < 1.5 && Y > 14) c = G.Pix.C(e < 0.95 ? '#b476ff' : '#7a3ce0');
       const g = Math.hypot((X - M[5][0]) / 1.9, Y - M[5][1]); if (g < 2.2 + pulse) c = G.Pix.C(g < 1.5 ? '#ffffff' : '#ffe27a'); if (c) p.set(x, y, c); }
     p.outline('#160830'); for (let i = 0; i < 8; i++) { const q = (f / 12 + i / 8) % 1, a = i * 2.4; p.set((M[5][0] + Math.cos(a) * (5 + q * 11)) / k, (M[5][1] - 2 - Math.abs(Math.sin(a)) * q * 14 + q * q * 6) / k, q < 0.5 ? '#fff2b0' : '#c090ff'); } return p.canvas(); };
+  // the relic pack's: the ring of runes every relic has round it on its card, turning, and the Dragon Eye afloat in it, just as there; as large round as the magic pack's outer circle (user, 31 Dec: "Relic edition packs should have the same outline as relics ...
+  // around the dragon eye, and it should move just like relic's do. Ensure size of the circle is similar to magic pack's outer ring"; it was a still gilt ring with ticks, like a clock's)
+  G.relicSeal = (c, cx, cy, d, t) => { const S = G.S || 1, dev = d * S, px = Math.max(1, Math.floor(dev / 60 + 0.3)), q = px / S, R0 = Math.max(12, Math.min(36, Math.round(dev * 0.905 / px / 2 - 2))), ic = G.icons && G.icons.sr_dragoneye, sm = c.imageSmoothingEnabled; c.imageSmoothingEnabled = false; G.runeRing(c, cx, cy, q, 'relic', t || 0, R0);
+    if (ic) { const s = Math.max(1, Math.floor(px * (R0 - 4) * 1.92 / 16 + 0.02)) / S, io = G.iconOff('sr_dragoneye'); c.drawImage(ic, cx - (8 + io[0]) * s, cy - (8 + io[1]) * s + Math.sin((t || 0) * 2) * q * 0.7, 16 * s, 16 * s); } c.imageSmoothingEnabled = sm; };
   G.magicSeal = (c, cx, cy, d, t, el) => { const S = G.S || 1, dev = d * S, px = Math.max(1, Math.floor(dev / 60 + 0.3)), N = Math.max(24, Math.round(dev / px)), q = N * px / S, f = ((Math.floor(t * 10) % 12) + 12) % 12, g = ((Math.floor(t * 5) % 24) + 24) % 24, sm = c.imageSmoothingEnabled;
     c.imageSmoothingEnabled = false; c.drawImage(sealOf(`r${N}|${g}|${el ? 1 : 0}`, () => sealRing(N, g, el)), cx - q / 2, cy - q / 2, q, q); { const n = el ? Math.round(N * 0.76) : N, w = n * px / S; c.drawImage(sealOf(`${el ? 'b' : 'f'}${n}|${f}`, () => (el ? sealBolt : sealFire)(n, f)), cx - w / 2, cy - w / 2, w, w); } // (the bolt fills its sheet from top to bottom, the fireball two thirds of it: so both are as large in their circle)
     c.imageSmoothingEnabled = sm; };
@@ -1058,7 +1062,7 @@ G.tierStar = (c, x, y, r, rarity) => { const R2 = r * 0.46, col = G.CBC ? (G.RAR
     { const fc = G.PackArt.face(kind, el, w, h, eq, { top: by0, bot: by1, y0: top0, y1: bot0 }), sm = c.imageSmoothingEnabled; c.imageSmoothingEnabled = false; if (fc) c.drawImage(fc.cv, w / 2 - fc.w / 2, 0, fc.w, h); else { c.fillStyle = LK.base; c.fillRect(w * 0.12, 0, w * 0.6, h); } c.imageSmoothingEnabled = sm; }
     if (spell) { // a magic circle, and a great fireball bursting out of it
       G.magicSeal(c, cx, cy, r * 2.26, t, el);
-    }
+    } else if (rel) G.relicSeal(c, cx, cy, r * 2.26, t);
     { // foil sheen: a soft diagonal band of light sweeping across
       const sx = ((t * 0.5) % 1.6) * w * 1.6 - w * 0.6, mx = sx + w * 0.3, my = h / 2, L = Math.hypot(h, w * 0.42), nx = h / L, ny = w * 0.42 / L, bw = w * 0.16;
       const sg = c.createLinearGradient(mx - nx * bw, my - ny * bw, mx + nx * bw, my + ny * bw);

@@ -82,7 +82,7 @@
   function at(S, walk, V) { const G0 = of(S); if (!G0 || G0.live) return null; const ph = walk / 4, w = 4 * PI * (ph - G0.feet[0].c - (G0.d - 0.5) / 2), s = clamp((0.5 - G0.d) / 0.05, -1, 1), a = 2 * PI * ph, gl = G0.go === 'gallop';
     const bob = G0.go === 'walk' ? (0.5 - 0.5 * Math.cos(2 * a)) * G0.bob * 0.6 : gl ? (0.5 + 0.5 * Math.cos(a - 2 * PI * 0.12)) * G0.bob : (0.5 + 0.5 * s * Math.cos(w)) * G0.bob;
     return { bob, mid: G0.bob * 0.5, pitch: gl ? Math.cos(a - 2 * PI * 0.33) : 0, go: G0.go, run: G0.run, A: G0.A, d: G0.d, sw: Math.sin(a), ph, feet: G0.feet.map((f) => { const F = footAt(mod1(ph - f.c), G0.d, G0.run), x = F.x * f.A, up = F.up * f.up; return { x, up, h: up - x * V.s * (EK - TILT), t: F.tilt, down: F.down, L: f.L, side: f.z >= 0 ? 1 : -1 }; }) }; }
-  const N8 = (S) => { const g = of(S); return !g ? 8 : clamp(Math.ceil(g.cyc / 1.7 / 4) * 4, 12, 24); }; // (how many of its steps are painted in each of the other views)
+  const N8 = (S) => { const g = of(S), s0 = !g && S && S.walk && S.walk[0] && S.walk[0]._src, L = s0 && G.Eight && G.Eight.lives && G.Eight.lives(s0.key); return !g ? (L && L.steps) || 8 : clamp(Math.ceil(g.cyc / 1.7 / 4) * 4, 12, 24); }; // (how many of its steps are painted in each of the other views; one without feet: 8, or as its painter says: live { steps })
 
   // ---------- on the ground ----------
   // the way a unit is drawn facing, as the screen travel of one px straight ahead of it: [x, y]
