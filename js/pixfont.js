@@ -101,6 +101,8 @@
     const m = c.getTransform(), a = scaleOf(c, m), a1 = calm(a), w = width(s); let px = asLight(Math.max(1, Math.round(size * a1 * 0.1)), Math.max(1, Math.round(size * 0.2)), a1); if (o.max) while (px > 1 && (w + 2) * px > o.max * a1) px--;
     if (o.max && (w + 2) * px > o.max * a) return false;
     put(c, label(s, col, o.outline), m, a, cx, cy, w, px, 'center'); return true; };
+  // the room a label may take so that it comes out no larger than another one in its own room `w`: buttons side by side with words of one size
+  G.asWide = (s, other, w) => (has(s) && has(other) ? ((w - 12) * (width(s) + 2)) / (width(other) + 2) + 12 : w);
   // a button's words: in pixel letters, a step smaller where the button is narrow; words that fit no other way keep the old font, squeezed
   G.btnTxt = (c, label, cx, cy, col, size, w) => { if (label === '' || label == null) return; if (G.pixTxt(c, label, cx, cy, size, col, { outline: '#140c10', max: w - (w > 40 ? 12 : 3) })) return;
     let fs = size; c.font = `700 ${fs}px ${G.FONT}`; while (fs > 6 && c.measureText(label).width > w - 6) { fs -= 0.5; c.font = `700 ${fs}px ${G.FONT}`; } G.txt(c, label, cx, cy, col, fs, 'center'); };

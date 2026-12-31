@@ -1798,6 +1798,12 @@ A place just taken is greyed out under its flag on the map, a beaten boss too. G
 - The Plague Village: the house stands whole in the picture, and the lantern's green light in the doctor's goggles stays on the glass, off the brass rims.
 - The Zombie no longer has a dark dot on his neck.
 
+## v0.9.246
+- Gibbering Mouther: its teeth no longer vanish and come back. Every mouth keeps its two rows of teeth, open or shut, standing, walking and biting, and no lump of flesh rolls over them.
+- Men-at-Arms and the hired sword: a clean face under a steel cap and a mail hood, instead of the confusing helmet with the nose guard.
+- Bag of Rusty Nails: new picture. A tied bag with three small nail heads peeping out, in the middle of its square.
+- In the menu, Resume, Encyclopedia and Main Menu are written in letters of the same size on every screen.
+
 ## Next up / ideas
 - More spells and relics, and more map events
 - Real boss fights for each stage and the demon lord
