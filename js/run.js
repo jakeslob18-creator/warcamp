@@ -193,7 +193,7 @@ G.Run = (() => {
     // Loaded Dice: a chance-based event leans 25% your way. good: the chance of the outcome you want (x1.25, capped at 95%,
     // never lowered); bad: the chance of the one you don't (x0.75). The arm wrestle leans too (user, 26 Dec: it showed its odds and the dice did nothing for them).
     luck: (p, good = true) => !RN.s || !RN.s.relics.includes('dice') ? p : good ? Math.max(p, Math.min(0.95, p * 1.25)) : p * 0.75,
-    teamMax: () => G.teamSizeForStage(RN.s.stage) + (RN.has('banner') ? 2 : RN.has('pennant') ? 1 : 0) + (RN.s.bonusTeam || 0),
+    teamMax: () => G.teamSizeForStage(RN.s.stage) + (RN.has('banner') ? 3 : RN.has('pennant') ? 1 : 0) + (RN.s.bonusTeam || 0),
     unitMax: () => 10, // the unit hand's slots (the count plate over the hand shows them)
     spellMax: () => 2 + (RN.has('bandolier') ? 1 : 0), // (user, 28 Dec: 2 instead of 3, and 3 instead of 4 with the relic; a run that holds more already keeps them)
     biome: () => RN.s.stage,
@@ -292,7 +292,7 @@ G.Run = (() => {
     // (of the boosters on an ordinary merchant's table 60 in a hundred are creature packs, 40 magic ones: the second is a magic one four times out of five. User, 29 Dec: "Make it so seeing a magic pack in the standard shop is about 40% of the time rather than 50/50"; how often one of the two is a relic pack instead is as it was)
     // After-battle shop: rerollable cards + relic + packs. Path merchant (special): 5 elite slots (cards and items), no rerolls; elite packs from world 2.
     newShop(special) {
-      const mk = (kind) => { const jumbo = rnd() < 0.22; return { kind, jumbo, price: RN.price((G.PACK_PRICE[kind] || G.PACK_PRICE.unit)[jumbo ? 1 : 0]) }; };
+      const mk = RN.shopPack;
       // elite merchants from world 2 on (2-1 … 3-3) also stock one elite Creature and one elite Magic pack: always jumbo, rare or
       // better only, epic and up at the merchant's tripled odds, and dear
       const packs = special ? (RN.s.stage >= 3 ? [{ kind: 'unit', jumbo: true, elite: true, price: RN.price(G.ELITE_PACK_PRICE.unit) }, { kind: 'spell', jumbo: true, elite: true, price: RN.price(G.ELITE_PACK_PRICE.spell) }] : [])
@@ -316,6 +316,7 @@ G.Run = (() => {
         return;
       }
       for (let i = 0, n = RN.shelf(); i < n; i++) sh.slots.push(RN.shelfCard()); },
+    shopPack(kind) { const jumbo = rnd() < 0.22; return { kind, jumbo, price: RN.price((G.PACK_PRICE[kind] || G.PACK_PRICE.unit)[jumbo ? 1 : 0]) }; }, // (one booster on an ordinary merchant's table)
     shelf: () => (RN.has('plank') ? 5 : 4), shelfCard() { const c = RN.randomCard(RN.rollKind(), null); return { card: c, price: RN.price(G.cardPrice(c)) }; }, // (the top shelf of an ordinary merchant. Snik's Spare Plank: user, 28 Dec: "Add a relic that adds another shop slot to the reroll top shelf, so you can see and reroll 5 cards")
     discount: () => (RN.has('quartermaster') ? 0.75 : RN.has('token') ? 0.9 : 1),
     price: (p) => { const k = RN.discount(); return k < 1 ? Math.max(1, Math.floor(p * k + 1e-6)) : p; } /* (rounded down: 10% off a $3 or $5 card has to be worth something) */,
@@ -324,7 +325,9 @@ G.Run = (() => {
     // at once: the Quartermaster's 25% (the Discount Token's 10%) comes off
     // every price still on the table (cards, packs, the relic slot), not only after the next restock
     gotRelic(id) { const from = (G.RELICS[id] || {}).from; if (from && RN.s) RN.s.relics = RN.s.relics.filter((r) => r !== from);
-      const sh = RN.s && RN.s.shop, k1 = RN.s ? RN.discount() : 1; if (!sh) return; if (id === 'plank' && !sh.special && sh.slots) while (sh.slots.length < RN.shelf()) sh.slots.push(RN.shelfCard()); /* (it is nailed on at once: one more card stands there) */ const k0 = sh.disc || (sh.qmApplied ? 0.75 : 1); if (k1 >= k0) return; sh.disc = k1;
+      const sh = RN.s && RN.s.shop, k1 = RN.s ? RN.discount() : 1; if (!sh) return; if (id === 'plank' && !sh.special && sh.slots) while (sh.slots.length < RN.shelf()) sh.slots.push(RN.shelfCard()); /* (it is nailed on at once: one more card stands there) */
+      if (id === 'wagon' && !sh.special && sh.packs && sh.packs.length < 3) sh.packs.push(RN.brought = RN.shopPack(RN.rollKind())); /* (user, 31 Dec: "Relic that adds a 3rd booster pack should add it to the same shop it is bought in". It is there, and saved, from now on; a sold one still counts, so it never comes twice. brought: Snik has yet to be seen bringing it, G.ShopScene; not saved) */
+      if (id === 'bigpacks' && (sh.packs || []).some((p) => !p.sold)) RN.stuffed = sh; /* (user, 31 Dec: "Ensure jumbo packs also adds a card to the packs actively in the shop as it is bought": a pack's cards are only drawn as it is opened, packCards, so those on the table have theirs from now on; stuffed: it has yet to be seen on them, G.ShopScene; not saved) */ const k0 = sh.disc || (sh.qmApplied ? 0.75 : 1); if (k1 >= k0) return; sh.disc = k1;
       const d = (p) => (p > 0 && isFinite(p) ? Math.max(1, k0 === 1 ? Math.floor(p * k1 + 1e-6) : Math.round(p * k1 / k0)) : p);
       for (const o of sh.slots || []) if (o && o.price != null) o.price = d(o.price); for (const p of sh.packs || []) if (p && p.price != null) p.price = d(p.price); if (sh.relicPrice) sh.relicPrice = d(sh.relicPrice); },
     itemInfo(it) {

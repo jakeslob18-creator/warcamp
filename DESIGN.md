@@ -1854,6 +1854,20 @@ A place just taken is greyed out under its flag on the map, a beaten boss too. G
 - The loose dark triangles at the top of the 1-3 battlefield are gone; in the caves the stone teeth hang from the rock.
 - The UNITS and SPELLS plates sit a little higher and clear of the box.
 
+## v0.9.256
+- Every battlefield from 1-2 to 3-3 has been painted anew, with as much on it as 1-1: 1-2 a deep winter forest with a frozen lake, 1-3 a burnt forest coming back to life under the glowing mountain, 2-1 a mossy cave of ferns and giant mushrooms, 2-2 blue ice with things frozen in it, 2-3 basalt and falls of lava, 3-1 the river Styx with its ferryman, 3-2 an old battlefield in red dunes, 3-3 a ruined temple. No more trees in the caves of world 2.
+- The Merchant's Wagon puts its third pack into the shop you buy it in: Snik dives behind the counter and carries it over himself.
+- Overstuffed Packs: the packs already on the table visibly get their extra card at once.
+- War Banner: +3 team size (was +2).
+- Dretches are a good deal tougher at every tier; Lemures a little stronger at Tier 1 and a little weaker at Tier 2.
+- The Elven Outrider turns in the saddle to face whoever he shoots at, all the way round, however the horse runs.
+- Large birds no longer jolt halfway through the upstroke (Roc, Giant Eagle, Hawk Riders, Eagle Knight, Phoenix).
+- Dragons keep their pupils in every picture, and you see their eyes from behind at an angle too.
+- The Pallbearer's sword has lost its loose strip of cloth; the chain of Cerberus' rear head hangs behind the others.
+- Castle flags stand on poles that reach the roof and wave behind it, not through it.
+- The sun and the moon behind Snik's shop peek out over his roof now, no longer behind a card.
+- The small cards in chests show no hourglass any more.
+
 ## Next up / ideas
 - More spells and relics, and more map events
 - Real boss fights for each stage and the demon lord

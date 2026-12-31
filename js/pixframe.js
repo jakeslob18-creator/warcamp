@@ -30,7 +30,7 @@
   G.pixFrame = (rarity, RR, w, h, kind, opt, K, b) => {
     const idx = RR.idx, T = RAMP[rarity] || RAMP.common, gemCol = opt.gem || RR.color, gemsOn = opt.gem !== false, plain = !!opt.plain, big = b >= 7;
     // (user, 31 Dec: "Try to slightly slim down the pixel card borders, as they are beefy and overlap": they stood out 2.2 to 3 px all round their card, 6.8 to 8 cells thick, so that two cards side by side lay on each other's borders)
-    const ext = big ? 2 : b < 3 ? 1.5 : 1.3, want = big ? 7 : 5.8, d = Math.max(1, Math.round((b + ext) * K / want)); // device pixels to a cell
+    const ext = big ? 2 : b < 3 ? 1.1 : 1.3, want = big ? 7 : 5.8, d = Math.max(1, Math.round((b + ext) * K / want)); // device pixels to a cell
     // how many cells wide: the inner edge falls on the opening's edge, or up to half a cell over the picture, never short of it
     const fitN = (len, th) => { let best = null; for (let n = Math.floor((len + ext * 2.6) * K / d) + 1; n > 8; n--) { const o = Math.floor((len * K - n * d) / 2), need = Math.max(b * K - o, o + n * d - (len - b) * K) / d, t0 = Math.ceil(need - 0.02), t = th || t0; if (t0 > t) continue; const over = t - need; if (o < -(ext * 1.4) * K) continue; if (!best || over < best.over - 0.01) best = { n, o, t, over }; if (best && best.n - n > 3) break; } return best || { n: Math.round(len * K / d), o: 0, t: th || Math.ceil(b * K / d), over: 0 }; };
     const FX = fitN(w, 0), t = FX.t, FY = fitN(h, t), NX = FX.n, NY = FY.n, MG = Math.max(9, Math.ceil(t * 1.1)); // (MG: room round the box for horns, crowns, glow)

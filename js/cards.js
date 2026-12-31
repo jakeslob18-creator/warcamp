@@ -931,7 +931,7 @@ G.tierStar = (c, x, y, r, rarity) => { const R2 = r * 0.46, col = G.CBC ? (G.RAR
       c.strokeStyle = 'rgba(255,255,255,0.06)'; c.lineWidth = 0.6;
       if (!G0.cell) for (let i = -h; i < w + h; i += 6) { c.beginPath(); c.moveTo(i, 0); c.lineTo(i + h, h); c.stroke(); c.beginPath(); c.moveTo(i + h, 0); c.lineTo(i, h); c.stroke(); }
       c.fillStyle = `rgba(255,220,150,${G0.cell ? 0.13 : 0.07})`;
-      for (let i = 0; i < 16; i++) { const a = (i / 16) * Math.PI * 2; c.beginPath(); c.moveTo(w / 2, h * 0.4); c.lineTo(w / 2 + Math.cos(a) * w, h * 0.4 + Math.sin(a) * w); c.lineTo(w / 2 + Math.cos(a + 0.12) * w, h * 0.4 + Math.sin(a + 0.12) * w); c.fill(); }
+      for (let i = 0; i < 16; i++) { const a = (i / 16) * Math.PI * 2; c.beginPath(); c.moveTo(w / 2, h * G0.at); c.lineTo(w / 2 + Math.cos(a) * w, h * G0.at + Math.sin(a) * w); c.lineTo(w / 2 + Math.cos(a + 0.12) * w, h * G0.at + Math.sin(a + 0.12) * w); c.fill(); }
       c.restore();
     }
     if (part === 1) return;
@@ -942,7 +942,7 @@ G.tierStar = (c, x, y, r, rarity) => { const R2 = r * 0.46, col = G.CBC ? (G.RAR
       c.fillStyle = gold; c.beginPath(); c.moveTo(cx, cy - dr); c.lineTo(cx + dr, cy); c.lineTo(cx, cy + dr); c.lineTo(cx - dr, cy); c.fill();
       c.fillStyle = sh(col, 0.2); c.beginPath(); c.moveTo(cx, cy - dr * 0.45); c.lineTo(cx + dr * 0.45, cy); c.lineTo(cx, cy + dr * 0.45); c.lineTo(cx - dr * 0.45, cy); c.fill();
     }
-    crest(c, w / 2, h * 0.4, r, gold, q ? 1 : 0, q);
+    crest(c, w / 2, h * G0.at, r, gold, q ? 1 : 0, q); if (G0.bare) return;
     c.fillStyle = '#140c10'; c.beginPath(); c.moveTo(w / 2 - rw / 2 - 2, ry - rh / 2 - 1); c.lineTo(w / 2 + rw / 2 + 2, ry - rh / 2 - 1); c.lineTo(w / 2 + rw / 2 - 2, ry); c.lineTo(w / 2 + rw / 2 + 2, ry + rh / 2 + 1); c.lineTo(w / 2 - rw / 2 - 2, ry + rh / 2 + 1); c.lineTo(w / 2 - rw / 2 + 2, ry); c.fill();
     c.fillStyle = '#8a1c1c'; c.beginPath(); c.moveTo(w / 2 - rw / 2, ry - rh / 2); c.lineTo(w / 2 + rw / 2, ry - rh / 2); c.lineTo(w / 2 + rw / 2 - 3, ry); c.lineTo(w / 2 + rw / 2, ry + rh / 2); c.lineTo(w / 2 - rw / 2, ry + rh / 2); c.lineTo(w / 2 - rw / 2 + 3, ry); c.fill();
     c.fillStyle = 'rgba(255,255,255,0.15)'; c.fillRect(w / 2 - rw / 2 + 3, ry - rh / 2, rw - 6, Math.max(1, rh * 0.18));
@@ -953,13 +953,14 @@ G.tierStar = (c, x, y, r, rarity) => { const R2 = r * 0.46, col = G.CBC ? (G.RAR
     w = Math.round(w); h = Math.round(h);
     c.save(); c.translate(Math.round(x), Math.round(y));
     const gold = '#e2b450', b = frameThick(w), fr = buildFrame('legendary', w, h, 'back', { gem: false, plain: true }), pix = G.CARD_FRAME === 'pixel';
-    const r = Math.min(w * 0.3, h * 0.2), rh = Math.max(8, h * 0.11), rw = Math.min(w * 0.86, w - b * 2 - 6), ry = h * 0.4 + r + Math.max(5, h * 0.08), G0 = { gold, r, ry, rh, rw, cell: pix ? fr.cell : 0 }; // (the ribbon stays inside the frame's opening, its dark edge included)
+    // (on a very small one, the tiny cards in a chest, the name has no room on the ribbon: then there is none, and the seal stands larger in the middle. User, 31 Dec: "Ensure the mini cards in the chests don't have that weird hourglass at the bottom of the card", which was the bare ribbon)
+    const rh = Math.max(8, h * 0.11), rw = Math.min(w * 0.86, w - b * 2 - 6), bare = G.logoFit(c, rw - 8, rh * 0.92).w > rw + 1, at = bare ? 0.47 : 0.4, r = bare ? Math.min(w * 0.33, h * 0.24) : Math.min(w * 0.3, h * 0.2), ry = h * 0.4 + r + Math.max(5, h * 0.08), G0 = { gold, r, ry, rh, rw, at, bare, cell: pix ? fr.cell : 0 }; // (the ribbon stays inside the frame's opening, its dark edge included)
     if (pix) { // the same back in pixels as large as its frame's: painted small, brought down to flat colours
       const key = `${w}|${h}|${col}|${fr.K}`; let f = backs.get(key); if (!f) { const q = fr.cell, W = Math.ceil(w / q), H = Math.ceil(h / q), mk = (part) => { const d = document.createElement('canvas'); d.width = W; d.height = H; const g = d.getContext('2d'); g.setTransform(1 / q, 0, 0, 1 / q, 0, 0); backFace(g, w, h, col, b, fr.S.rn, G0, part); return d; };
         const ground = G.pixSnap(mk(1), [-0.82, -0.7, -0.58, -0.46, -0.34, -0.22, -0.1].map((k) => G.Art.shade(col, k)), 3), top = G.pixSnap(mk(2), ['#140c10', '#5a1212', '#8a1c1c', '#b03a34', '#8a5a16', gold, '#fff0b0', hexOf(sh(col, 0.2)), '#a0441a', '#5a2410'], 0); f = document.createElement('canvas'); f.width = W; f.height = H; const g = f.getContext('2d'); g.drawImage(ground, 0, 0); g.fillStyle = 'rgba(255,255,255,0.055)'; { const n = Math.max(6, Math.round(6 / q)); for (let j = 0; j < H; j++) for (let i = 0; i < W; i++) if ((i + j) % n === 0 || (i - j + 999 * n) % n === 0) g.fillRect(i, j, 1, 1); } /* a fine lattice, cell by cell */ g.drawImage(top, 0, 0); if (backs.size > 24) backs.clear(); backs.set(key, f); }
-      const sm = c.imageSmoothingEnabled; c.imageSmoothingEnabled = false; c.save(); c.beginPath(); c.rect(b - fr.cell * 0.6, b - fr.cell * 0.6, w - b * 2 + fr.cell * 1.2, h - b * 2 + fr.cell * 1.2); c.clip(); c.drawImage(f, 0, 0, f.width * fr.cell, f.height * fr.cell); c.restore(); blitFrame(c, fr, 0, 0); crest(c, w / 2, h * 0.4, r, gold, 2); c.imageSmoothingEnabled = sm;
+      const sm = c.imageSmoothingEnabled; c.imageSmoothingEnabled = false; c.save(); c.beginPath(); c.rect(b - fr.cell * 0.6, b - fr.cell * 0.6, w - b * 2 + fr.cell * 1.2, h - b * 2 + fr.cell * 1.2); c.clip(); c.drawImage(f, 0, 0, f.width * fr.cell, f.height * fr.cell); c.restore(); blitFrame(c, fr, 0, 0); crest(c, w / 2, h * at, r, gold, 2); c.imageSmoothingEnabled = sm;
     } else { backFace(c, w, h, col, b, fr.S.rn, G0, 1); blitFrame(c, fr, 0, 0); backFace(c, w, h, col, b, fr.S.rn, G0, 2); } // the carved gold frame (the same work as a legendary card's, without its gems and crown)
-    if (G.logoFit(c, rw - 8, rh * 0.92).w <= rw + 1) G.drawLogo(c, w / 2, ry + 0.5, { w: rw - 8, h: rh * 0.92, cols: ['#f6ead0', '#f2c450'], t: 0.4 }); // (on a very small one, the tiny cards in a chest, the name has no room on the ribbon, which stays bare)
+    if (!bare) G.drawLogo(c, w / 2, ry + 0.5, { w: rw - 8, h: rh * 0.92, cols: ['#f6ead0', '#f2c450'], t: 0.4 });
     if (label) { const ls = fit(c, label, Math.max(7, Math.min(11, w * 0.11)), w - b * 3, 5); G.txt(c, label, w / 2, Math.min(h - b * 2 - ls / 2, ry + rh / 2 + ls * 0.9 + 1), '#f0e0c0', ls, 'center', true); }
     c.restore();
   };

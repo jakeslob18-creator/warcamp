@@ -30,6 +30,7 @@ G.Terrain = function (biomeIdx, seed, opts = {}) {
   T.baseAt = FORT ? T.frontOf(588 + DX, 573 + DX, 144 + DY / 2, 164 + DY / 2) : null;
   const STYLE = ['lush', 'snow', 'ash', 'cobble', 'ice', 'magma', 'hell', 'styx', 'throne'][biomeIdx] || 'lush';
   const SNOWY = STYLE === 'snow' || STYLE === 'ice';
+  const LAND = (G.Lands && G.Lands[STYLE]) || {}; // (what this land has of its own: js/lands.js says what can be in it)
   const hx = A.hex, sh = (c, f) => hx(A.shade(c, f));
   const mix = (a, b, t) => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t];
   const clampP = (x, y) => x >= 0 && y >= 0 && x < W && y < H;
@@ -51,22 +52,24 @@ G.Terrain = function (biomeIdx, seed, opts = {}) {
     styx:   { tuftD: '#2a1c30', tuftL: '#6a5070', fl: ['#d8e8d0', '#d8e8d0', '#d8e8d0'], mid: '#6af0a0', clover: '#3a2a40', cloverL: '#5a4a60', crack: '#1a0f1e', glow: '#3ac478', hot: '#c0ffd8', mortar: '#1a0f1e', moss: '#2f4a3a', spark: '#8affc0', leaf: '#2a1c30' },
     throne: { tuftD: '#3a120e', tuftL: '#6a2a20', fl: ['#e8dcc0', '#e8dcc0', '#e8dcc0'], mid: '#ff6a1a', clover: '#481c18', cloverL: '#6a2a20', crack: '#1a0605', glow: '#ff4a10', hot: '#ffe070', mortar: '#1a0605', moss: '#481c18', spark: '#ffa040', leaf: '#2a0c0a' },
   }[STYLE];
+  if (LAND.pal) Object.assign(PAL, LAND.pal); const INK0 = 18, PLANT1 = INK0 + ((LAND.plants || []).length), TROD = LAND.trod;
   const gp = [gc[0], gc[1], gc[2], hx(PAL.tuftD), hx(PAL.tuftL), hx(PAL.fl[0]), hx(PAL.fl[1]), hx(PAL.fl[2]), hx(PAL.mid), hx(PAL.clover), hx(PAL.cloverL),
-    hx(PAL.crack), hx(PAL.glow), hx(PAL.hot), hx(PAL.mortar), hx(PAL.moss), hx(PAL.spark), hx(PAL.leaf)];
-  const dcol = hx(B.dirt), bcol = hx(B.burnt), wcol = hx(B.water);
+    hx(PAL.crack), hx(PAL.glow), hx(PAL.hot), hx(PAL.mortar), hx(PAL.moss), hx(PAL.spark), hx(PAL.leaf), ...(LAND.plants || []).map(hx), ...(LAND.inks || []).map(hx)];
+  const dcol = hx(LAND.earth || B.dirt), bcol = hx(B.burnt), wcol = hx(B.water);
   const dp = [dcol, mix(dcol, [0, 0, 0], 0.22), mix(dcol, [255, 240, 210], 0.28), mix(dcol, [0, 0, 0], 0.42), mix(dcol, [20, 10, 0], 0.33)];
   const WTYPE = { lush: 'pond', snow: 'ice', ash: 'lava', cobble: 'pond', ice: 'ice', magma: 'lava', hell: 'lava', styx: 'pond', throne: 'lava' }[STYLE];
   // in the River Styx about half the maps' ponds are soul ectoplasm (chosen by seed): pale glowing slime with a froth rim,
   // bone reeds, floating candles and faces rising out of it (it slows and blocks exactly like water: only the look changes)
   const ECTO = STYLE === 'styx' && A.rng((seed || 1) + 6161)() < 0.5;
-  const wp = ECTO ? [hx('#26a07c'), hx('#146a52'), hx('#a8ffdc'), hx('#b4f4d4'), hx('#3a8a3a'), hx('#62b04c'), hx('#f0a8c8'), hx('#1c8a6a'), hx('#3ac496'), hx('#e8fff4'), hx('#0e4a3a')]
+  const OWNW = LAND.water && LAND.water[ECTO ? 'ecto' : WTYPE] || LAND.wpal; // (a land's own water: eleven colours or more, js/lands.js)
+  const wp = OWNW ? OWNW.map(hx) : ECTO ? [hx('#26a07c'), hx('#146a52'), hx('#a8ffdc'), hx('#b4f4d4'), hx('#3a8a3a'), hx('#62b04c'), hx('#f0a8c8'), hx('#1c8a6a'), hx('#3ac496'), hx('#e8fff4'), hx('#0e4a3a')]
     : WTYPE === 'pond'
     ? [wcol, sh(B.water, -0.3), sh(B.water, 0.4), sh(B.water, -0.5), hx('#3a8a3a'), hx('#62b04c'), hx('#f0a8c8'), sh(B.water, -0.15), sh(B.water, 0.2), hx('#e8fff8'), sh(B.water, -0.4)]
     : WTYPE === 'ice'
       ? [hx('#a8d4ea'), hx('#8cc0dc'), hx('#e4f6ff'), hx('#6a9ab8'), hx('#c8e8f8'), hx('#ffffff'), hx('#ffffff'), hx('#9cc8e0'), hx('#bfe4f6'), hx('#ffffff'), hx('#5a88a8')]
       : [wcol, sh(B.water, -0.25), sh(B.water, 0.45), hx('#3a1408'), hx('#2a140c'), hx('#5a2410'), hx('#ffe070'), hx('#2e1610'), hx('#8a2a10'), hx('#fff0a0'), hx('#1a0a06')];
   const W_BASE = 0, W_DEEP = 1, W_LIGHT = 2, W_EDGE = 3, W_LILY = 4, W_LILYL = 5, W_FLOWER = 6, W_CRUST = 7, W_CRUSTE = 8, W_HOT = 9, W_CRACK = 10;
-  const shoreCol = ECTO ? hx('#1a2e28') : WTYPE === 'pond' ? (STYLE === 'lush' ? hx('#4a3a22') : hx('#25272e')) : WTYPE === 'ice' ? hx('#f2f8fc') : hx('#241410');
+  const shoreCol = LAND.water && LAND.water.shore ? hx(LAND.water.shore) : ECTO ? hx('#1a2e28') : WTYPE === 'pond' ? (STYLE === 'lush' ? hx('#4a3a22') : hx('#25272e')) : WTYPE === 'ice' ? hx('#f2f8fc') : hx('#241410');
 
   // ---------- per-pixel baked layers (cached per biome+seed: rebuilding the same field is nearly free) ----------
   const KEY = biomeIdx + ':' + (seed || 1) + (FORT ? ':f' : '') + ':' + W + 'x' + H, CACHE = G._tcache || (G._tcache = new Map(), G.Mem.add(() => G._tcache.clear()), G._tcache), HIT = CACHE.get(KEY);
@@ -141,7 +144,7 @@ G.Terrain = function (biomeIdx, seed, opts = {}) {
     }
   };
 
-  if (STYLE === 'lush') {
+  if (LAND.own) { /* its own floor(E) paints all of the ground */ } else if (STYLE === 'lush') {
     // grass tufts: little clusters of blades with dark roots and bright tips
     for (let k = 0; k < 1500; k++) {
       const x = R() * W, y = R() * H, nb = 2 + ((R() * 3) | 0);
@@ -188,6 +191,8 @@ G.Terrain = function (biomeIdx, seed, opts = {}) {
     for (let k = 0; k < 140; k++) { const x = R() * W, y = R() * H; for (let s = 0; s < 2; s++) set(x, y - s, s ? TUFT_L : TUFT_D); }
   }
 
+  const EARTH = { R, W, H, DX, DY, seed, FORT, gi, gv, di, soil, wm, wi, shore, wn, n1, n2, low, glowPts, wf, set, walkCrack, clampP, L: { BASE, DARK, LIGHT, TUFT_D, TUFT_L, FL_A, FL_B, FL_C, FL_MID, CLOVER, CLOVER_L, CRACK, GLOW, HOT, MORTAR, MOSS, SPARK, LEAF, INK: INK0, STONE: PLANT1 } }; if (LAND.floor) LAND.floor(EARTH);
+
   // ---------- natural dirt patches (soft, dithered edges) ----------
   const patch = (cx, cy, rx, ry) => {
     for (let y = Math.max(0, cy - ry * 1.4) | 0; y < Math.min(H, cy + ry * 1.4); y++) for (let x = Math.max(0, cx - rx * 1.4) | 0; x < Math.min(W, cx + rx * 1.4); x++) {
@@ -195,7 +200,7 @@ G.Terrain = function (biomeIdx, seed, opts = {}) {
       if (d < 1 || (d < 1.3 && wn[p] < (1.3 - d) / 0.3)) soil[p] = 1;
     }
   };
-  const nPatch = STYLE === 'lush' ? 5 : STYLE === 'snow' ? 3 : STYLE === 'ash' ? 3 : 0;
+  EARTH.patch = patch; const nPatch = LAND.patches != null ? LAND.patches : STYLE === 'lush' ? 5 : STYLE === 'snow' ? 3 : STYLE === 'ash' ? 3 : 0;
   for (let k = 0; k < nPatch; k++) patch(90 + R() * ((FORT ? 440 : 510) + DX), 60 + R() * (150 + DY), 14 + R() * 26, 8 + R() * 12);
   // our camp: trodden ground behind the palisade, and a worn track leading out of its gate
   if (!opts.open) for (let y = 0; y < H; y++) for (let x = 0; x < 60; x++) { const p = y * W + x, d = x - 46 + (n2[p] - 0.5) * 12; if (d < 0 || (d < 6 && wn[p] < (6 - d) / 6)) soil[p] = 1; }
@@ -210,7 +215,7 @@ G.Terrain = function (biomeIdx, seed, opts = {}) {
       if (d < 1) { wm[p] = 1; soil[p] = 0; }
     }
   };
-  const pools = STYLE === 'lush' ? [[1, 58, 30]] : STYLE === 'snow' ? [[1, 52, 26]] : STYLE === 'cobble' ? [[3, 17, 9]] : STYLE === 'ice' ? [[2, 27, 15]] : STYLE === 'styx' ? [[1, 56, 26]] : [[2, 24, 14]];
+  const pools = LAND.pools ? LAND.pools : STYLE === 'lush' ? [[1, 58, 30]] : STYLE === 'snow' ? [[1, 52, 26]] : STYLE === 'cobble' ? [[3, 17, 9]] : STYLE === 'ice' ? [[2, 27, 15]] : STYLE === 'styx' ? [[1, 56, 26]] : [[2, 24, 14]];
   for (const [n, rx, ry] of pools) for (let k = 0; k < n; k++) {
     let cx; const side = n > 1 ? k % 2 === 0 : R() < 0.5; cx = side ? 112 + R() * (96 + DX * 0.3) : 418 + DX * 0.6 + R() * ((FORT ? 70 : 130) + DX * 0.3); const cy = (n > 1 ? k % 2 === 0 : R() < 0.5) ? 92 + R() * 10 : 176 + DY + R() * 10;
     const prx = rx * (0.88 + R() * 0.24), pry = ry * (0.88 + R() * 0.24);
@@ -249,6 +254,7 @@ G.Terrain = function (biomeIdx, seed, opts = {}) {
   }
   if (WTYPE === 'ice') for (const pl of wf.pools) for (let k = 0; k < 5; k++) { const a = R() * 6.283, rr = Math.sqrt(R()) * 0.7; wf.floes.push([pl[0] + Math.cos(a) * pl[2] * rr, pl[1] + Math.sin(a) * pl[3] * rr, 3 + R() * 5, 2 + R() * 2.4, R()]); }
 
+  if (LAND.shore) LAND.shore(EARTH); // (once the water lies: what grows and lies round it)
   // ---------- cell types from the pixel layers ----------
   for (let i = 0; i < N; i++) {
     const cx = (i % CW) * CS, cy = ((i / CW) | 0) * CS; let s = 0, w = 0;
@@ -256,36 +262,37 @@ G.Terrain = function (biomeIdx, seed, opts = {}) {
     fuel[i] = 0.75 + R() * 0.25;
     if (w >= 8) { type[i] = WATER; fuel[i] = 0; }
     else if (s >= 8) { type[i] = DIRT; natural[i] = 1; fuel[i] = 0; }
+    if (LAND.wet && !w && LAND.wet(cx, cy)) { type[i] = WATER; fuel[i] = 1; } // (water a land has painted into its ground itself: nothing burns, digs or treads it. Full of fuel, unlike a pool: so T.isWater knows it)
   }
 
   // ---------- trees, props ----------
-  const SPECIES = { lush: [['oak', 3], ['birch', 2], ['fir', 2], ['maple', 1.3], ['willow', 1]], snow: [['snowfir', 4], ['frostbirch', 2]], ash: [['charred', 3], ['embertree', 2]],
+  const SPECIES = LAND.species ? LAND.species : { lush: [['oak', 3], ['birch', 2], ['fir', 2], ['maple', 1.3], ['willow', 1]], snow: [['snowfir', 4], ['frostbirch', 2]], ash: [['charred', 3], ['embertree', 2]],
     cobble: [['shroomA', 2], ['shroomB', 2], ['shroomC', 1.6], ['crystaltree', 1]], ice: [['icespire', 3], ['frozentree', 2], ['crystaltree', 1]], magma: [['obsidian', 3], ['charred', 1], ['embertree', 2]],
     hell: [['thorn', 4], ['bonetree', 1.1]], styx: [['weeper', 4], ['bonetree', 0.7], ['thorn', 1.2]], throne: [['thorn', 4], ['bonetree', 1]] }[STYLE];
-  const pickSp = () => { let x = R() * SPECIES.reduce((a, q) => a + q[1], 0); for (const [sp, w] of SPECIES) { x -= w; if (x <= 0) return sp; } return SPECIES[0][0]; };
+  const pickSp = (S = SPECIES) => { let x = R() * S.reduce((a, q) => a + q[1], 0); for (const [sp, w] of S) { x -= w; if (x <= 0) return sp; } return S[0][0]; };
   const nearWater = (x, y) => { for (let dy = -8; dy <= 2; dy += 2) for (let dx = -10; dx <= 10; dx += 4) { const xx = (x + dx) | 0, yy = (y + dy) | 0; if (clampP(xx, yy) && wm[yy * W + xx]) return true; } return false; };
-  let lastSp = '';
+  const wet = LAND.dry ? nearWater : (x, y) => wm[(y | 0) * W + (x | 0)]; let lastSp = '';
   // (sizes vary a lot more now: saplings to old giants. Big units can tear a tree up to fight with or throw (js/props.js),
   // and how big a tree is decides who can lift it)
-  const place = (x, y, maxH, sz) => { if (nearWater(x, y)) return; let sp = pickSp(); if (sp === lastSp && R() < 0.6) sp = pickSp(); lastSp = sp;
+  const place = (x, y, maxH, sz, S) => { if (nearWater(x, y) || (LAND.bare && LAND.bare(x, y, EARTH))) return; let sp = pickSp(S); if (sp === lastSp && R() < 0.6) sp = pickSp(S); lastSp = sp;
     const size = sz != null ? sz : R() < 0.22 ? 0.66 + R() * 0.16 : R() < 0.25 ? 1.12 + R() * 0.18 : 0.84 + R() * 0.28;
     T.trees.push({ x, y, sp, maxH, size, flip: R() < 0.5, tint: (R() * 3) | 0, seed: 1 + ((R() * 12) | 0), hp: 60, burning: 0, burnt: false, fallen: false, img: null }); };
   // a dense tree line along the top and bottom edges; top trees sit low enough that their crowns are never cropped
   const TH = { oak: 52, pine: 46, dead: 52, shroom: 40, icicle: 46 }[B.tree] || 50, xMax = FORT ? 566 + DX : W + 8;
   // (the forest goes on behind it, back to the dark grass at the top edge: smaller the farther off, and one here and there stands back out of the line; user, 28 Dec: "make the random trees go back further so there isnt such a large gap with the trees and grass background in the forest")
-  if (STYLE === 'lush') for (const [y0, dy, st] of [[21, 7, 15], [33, 8, 17]]) for (let x = (y0 % 9) - 2; x < xMax; x += st + R() * 13) { const y = y0 + R() * dy; place(x + R() * 6, y, y - 1, 0.7 + R() * 0.5); const t = T.trees[T.trees.length - 1]; if (t && t.y === y) t.far = 1; } // (far: painted all on one strip, farStrip below)
-  for (let x = 6; x < xMax; x += 19 + R() * 15) { const y = TH + 2 + R() * 5 - (STYLE === 'lush' && R() < 0.3 ? 3 + R() * 6 : 0); place(x + R() * 6, y, y - 1); }
-  for (let x = -4; x < xMax; x += 21 + R() * 17) place(x + R() * 8, H - 1 - R() * 4, 96);
+  if (STYLE === 'lush' || LAND.far) for (const [y0, dy, st] of LAND.far || [[21, 7, 15], [33, 8, 17]]) for (let x = (y0 % 9) - 2; x < xMax; x += st + R() * 13) { const y = y0 + R() * dy; place(x + R() * 6, y, y - 1, 0.7 + R() * 0.5, LAND.farSpecies); const t = T.trees[T.trees.length - 1]; if (t && t.y === y) t.far = 1; } // (far: painted all on one strip, farStrip below)
+  const ROW = LAND.row || [19, 15]; for (let x = 6; x < xMax; x += ROW[0] + R() * ROW[1]) { const y = TH + 2 + R() * 5 - ((STYLE === 'lush' || LAND.far) && R() < 0.3 ? 3 + R() * 6 : 0); place(x + R() * 6, y, y - 1); }
+  for (let x = -4; x < xMax; x += 21 + R() * 17) place(x + R() * 8, H - 1 - R() * 4, 96, undefined, LAND.near);
   // a few young trees and saplings standing out in the field, in the quiet bands along the edges (never in the middle lane)
   { const fx1 = FORT ? 540 + DX : W - 70, nT = 3 + ((R() * 3) | 0);
     for (let k = 0, tries = 0; k < nT && tries < 30; tries++) {
       const top = R() < 0.55, x = 96 + R() * (fx1 - 96), y = top ? 66 + R() * 10 : 204 + DY + R() * 12;
       if (T.trees.some((t) => Math.abs(t.x - x) < 26 && Math.abs(t.y - y) < 14)) continue;
-      const n0 = T.trees.length; place(x, y, top ? y - 22 : 99, R() < 0.6 ? 0.42 + R() * 0.2 : 0.64 + R() * 0.16); if (T.trees.length > n0) k++; } }
+      const n0 = T.trees.length; place(x, y, top ? y - 22 : 99, R() < 0.6 ? 0.42 + R() * 0.2 : 0.64 + R() * 0.16, LAND.lone); if (T.trees.length > n0) k++; } }
   // leaf litter and shade under the canopy edges (forest)
   if (STYLE === 'lush') for (const t of T.trees) for (let k = 0; k < 40; k++) { const a = R() * 6.28, r = R() * 18, x = (t.x + Math.cos(a) * r) | 0, y = (t.y - 4 + Math.sin(a) * r * 0.6) | 0;
     if (clampP(x, y)) { const p = y * W + x; gv[p] = Math.max(-100, gv[p] - 14); if (R() < 0.25) gi[p] = LEAF; } }
-  const PROPS = {
+  const PROPS = LAND.props || {
     lush: [['bush', 11], ['mossrock', 6], ['log', 2], ['shrooms', 7], ['fern', 9]],
     snow: [['snowrock', 8], ['snowshrub', 9], ['icerock', 4]],
     ash: [['stump', 6], ['lavarock', 9], ['ember', 6]],
@@ -296,27 +303,27 @@ G.Terrain = function (biomeIdx, seed, opts = {}) {
     styx: [['skull', 7], ['ribs', 5], ['spikes', 5], ['stump', 4]],
     throne: [['spikes', 9], ['skull', 6], ['ribs', 4], ['lavarock', 6]],
   }[STYLE];
-  const BURNABLE = { bush: 1, fern: 1, log: 1, shrooms: 1, snowshrub: 1 };
-  const UNDER = { lush: ['bush', 'fern', 'bush', 'shrooms'], snow: ['snowshrub', 'snowrock'], ash: ['lavarock', 'stump'], cobble: ['stalagmite', 'crystals', 'rock'], ice: ['icecrystal', 'snowrock'],
+  const BURNABLE = Object.assign({ bush: 1, fern: 1, log: 1, shrooms: 1, snowshrub: 1 }, LAND.burns);
+  const UNDER = LAND.under || { lush: ['bush', 'fern', 'bush', 'shrooms'], snow: ['snowshrub', 'snowrock'], ash: ['lavarock', 'stump'], cobble: ['stalagmite', 'crystals', 'rock'], ice: ['icecrystal', 'snowrock'],
     magma: ['lavarock', 'stalagmite'], hell: ['spikes', 'skull', 'lavarock'], styx: ['spikes', 'skull', 'ribs'], throne: ['spikes', 'skull'] }[STYLE];
   for (let x = 62; x < (FORT ? 560 + DX : W - 4); x += 14 + R() * 16) for (const y of [TH + 4 + R() * 12, H - 46 - R() * 14]) {
-    if (R() < 0.45 || wm[(y | 0) * W + (x | 0)]) continue; const kind = UNDER[(R() * UNDER.length) | 0];
+    if (R() < 0.45 || wet(x, y)) continue; const kind = UNDER[(R() * UNDER.length) | 0];
     T.decor.push({ x: x + R() * 6, y, kind, seed: 1 + ((R() * 6) | 0), burnable: !!BURNABLE[kind], burnt: false, img: null }); }
   for (const [kind, n] of PROPS) for (let k = 0; k < n; k++) {
     for (let tries = 0; tries < 8; tries++) {
       const edgeBand = R() < 0.55, x = 66 + R() * ((FORT ? 562 + DX : W - 8) - 66), y = edgeBand ? (R() < 0.5 ? 60 + R() * 16 : 200 + DY + R() * 18) : 76 + R() * (120 + DY);
-      if (wm[(y | 0) * W + (x | 0)]) continue;
+      if (wet(x, y)) continue;
       T.decor.push({ x, y, kind, seed: 1 + ((R() * 6) | 0), burnable: !!BURNABLE[kind], burnt: false, img: null }); break;
     }
   }
   // heavy things a giant can tear up and hurl (js/props.js): boulders, logs and great spires of rock. They keep to the edge
   // bands (and the odd one out in no man's land), clear of our camp and of each other, so the field still reads at a glance
-  const HEAVY = { lush: [['boulder', 3], ['log', 2]], snow: [['boulder', 3], ['log', 2]], ash: [['boulder', 3], ['log', 2]], cobble: [['boulder', 3], ['spire', 3]],
+  const HEAVY = LAND.heavy || { lush: [['boulder', 3], ['log', 2]], snow: [['boulder', 3], ['log', 2]], ash: [['boulder', 3], ['log', 2]], cobble: [['boulder', 3], ['spire', 3]],
     ice: [['boulder', 2], ['spire', 2]], magma: [['boulder', 3], ['spire', 2]], hell: [['boulder', 3], ['spire', 1]], styx: [['boulder', 2], ['log', 1]], throne: [['boulder', 3], ['spire', 1]] }[STYLE] || [];
   for (const [kind, n] of HEAVY) for (let k = 0; k < n; k++) for (let tries = 0; tries < 12; tries++) {
     const mid = R() < 0.15, x = mid ? 300 + R() * Math.max(40, (FORT ? 540 + DX : W - 100) - 300) : 90 + R() * ((FORT ? 556 + DX : W - 24) - 90);
     const y = mid ? 100 + R() * (80 + DY) : R() < 0.5 ? 62 + R() * 14 : 202 + DY + R() * 16;
-    if (wm[(y | 0) * W + (x | 0)] || T.decor.some((o) => (o.kind === 'boulder' || o.kind === 'spire' || o.kind === 'log') && Math.abs(o.x - x) < 30 && Math.abs(o.y - y) < 12)) continue;
+    if (wet(x, y) || T.decor.some((o) => (o.kind === 'boulder' || o.kind === 'spire' || o.kind === 'log') && Math.abs(o.x - x) < 30 && Math.abs(o.y - y) < 12)) continue;
     T.decor.push({ x, y, kind, seed: 1 + ((R() * 6) | 0), burnable: kind === 'log', burnt: false, img: null }); break;
   }
 
@@ -325,7 +332,7 @@ G.Terrain = function (biomeIdx, seed, opts = {}) {
   // ---------- painting ----------
   const img = g.createImageData(W, H), D = img.data; let dirty = true;
   // composes one cell's 16 pixels from the baked layers (scalar math, no allocations: this runs a lot)
-  const SC0 = SNOWY ? 138 : 0, SC1 = SNOWY ? 160 : 0, SC2 = SNOWY ? 196 : 0, SHR = shoreCol[0], SHG = shoreCol[1], SHB = shoreCol[2];
+  const PRINT = LAND.print || [[122, 142, 178], [246, 250, 255], [138, 160, 196]], SC0 = SNOWY ? PRINT[2][0] : 0, SC1 = SNOWY ? PRINT[2][1] : 0, SC2 = SNOWY ? PRINT[2][2] : 0, SHR = shoreCol[0], SHG = shoreCol[1], SHB = shoreCol[2];
   // slime left on the ground (T.slime), laid over whatever is there: 1 the film, 2 its raised edge, 3 where it catches the light. Made with the first who leaves any
   let sl = null; const SLM = [null, [104, 34, 66, 0.36], [222, 158, 176, 0.46], [255, 232, 236, 0.74], [196, 122, 144, 0.4]]; // (4: a paler streak in the film)
   function paintCell(i) {
@@ -347,12 +354,12 @@ G.Terrain = function (biomeIdx, seed, opts = {}) {
           const m = pd[p] === 1 ? 0.72 : pd[p] === 2 ? 0.86 : pm[p] ? 1 - 0.0011 * pm[p] : 1; r *= m; gg *= m; b *= m;
         } else {
           let id = gi[p];
-          if (id >= TUFT_D && id <= CLOVER_L && (f < 0.62 || pm[p] || pd[p] || t !== GRASS)) id = id === TUFT_D || id === TUFT_L ? DARK : BASE; // flattened
+          if (((id >= TUFT_D && id <= CLOVER_L) || (id >= INK0 && id < PLANT1)) && (f < 0.62 || pm[p] || pd[p] || t !== GRASS)) id = TROD != null ? TROD : id === TUFT_D || id === TUFT_L ? DARK : BASE; // flattened
           c = gp[id];
           if (id === GLOW || id === HOT || id === SPARK) { r = c[0]; gg = c[1]; b = c[2]; }
           else { const v = 1 + gv[p] / 255; r = c[0] * v; gg = c[1] * v; b = c[2] * v; }
-          if (pd[p] === 1) { if (SNOWY) { r = 122; gg = 142; b = 178; } else if (STYLE === 'lush') { r = dcol[0] * 0.8; gg = dcol[1] * 0.78; b = dcol[2] * 0.74; } else { r *= 0.6; gg *= 0.6; b *= 0.6; } }
-          else if (pd[p] === 2) { if (SNOWY) { r = 246; gg = 250; b = 255; } else { r *= 0.72; gg *= 0.72; b *= 0.66; } }
+          if (pd[p] === 1) { if (SNOWY) { c = PRINT[0]; r = c[0]; gg = c[1]; b = c[2]; } else if (STYLE === 'lush') { r = dcol[0] * 0.8; gg = dcol[1] * 0.78; b = dcol[2] * 0.74; } else { r *= 0.6; gg *= 0.6; b *= 0.6; } }
+          else if (pd[p] === 2) { if (SNOWY) { c = PRINT[1]; r = c[0]; gg = c[1]; b = c[2]; } else { r *= 0.72; gg *= 0.72; b *= 0.66; } }
           else if (pm[p]) {
             const m = pm[p] / 255;
             if (SNOWY) { const q = 0.62 * m; r += (SC0 - r) * q; gg += (SC1 - gg) * q; b += (SC2 - b) * q; }
@@ -414,7 +421,7 @@ G.Terrain = function (biomeIdx, seed, opts = {}) {
   };
   T.scorch = (x, y, r) => each(x, y, r, (i, d) => { if (d < 0.8 && type[i] !== WATER) { type[i] = BURNT; fuel[i] = 0; paintCell(i); } });
   T.fireAt = (x, y) => { const i = idx(x, y); return i >= 0 && fire[i] > 0; };
-  T.isWater = (x, y) => { const i = idx(x, y); return i >= 0 && type[i] === WATER; };
+  T.isWater = (x, y) => { const i = idx(x, y); return i >= 0 && type[i] === WATER && !(LAND.wet && fuel[i]); }; // (what LAND.wet names is only spared by fire: it slows nobody)
   T.lava = WTYPE === 'lava' && wf.pools.length > 0; T.isLava = T.lava ? T.isWater : () => false; // (the molten pools of the fire lands: js/battle.js 'fire')
   function knockTree(t) { t.fallen = true; t.burning = 0; if (T.onSpawn) T.onSpawn('splinters', t.x, t.y - 10); }
   T.knockTreesNear = (x, y, r) => { for (const t of T.trees) if (!t.fallen && Math.hypot(t.x - x, t.y - y) < r) knockTree(t); };
@@ -521,7 +528,7 @@ G.Terrain = function (biomeIdx, seed, opts = {}) {
 
   // ---------- prop sprites (shaded + outlined like the units) ----------
   function prop(kind, sd, burnt) {
-    const Rr = A.rng(sd), mk = (w, h) => A.canvas(w, h), fin = (c, o) => A.finish(c, Object.assign({ seed: sd }, o));
+    const Rr = A.rng(sd), mk = (w, h) => A.canvas(w, h), fin = (c, o) => A.finish(c, Object.assign({ seed: sd }, o)); if (LAND.prop && LAND.prop[kind]) return LAND.prop[kind]({ A, mk, fin, Rr, sd, burnt, STYLE });
     switch (kind) {
       case 'bush': { const [c, gg] = mk(18, 13), P = A.pen(gg);
         if (burnt) { for (let k = 0; k < 6; k++) P.l(9, 12, 3 + Rr() * 12, 3 + Rr() * 5, 1, '#1e1612'); return fin(c, { noise: 0.05 }); }
@@ -605,10 +612,10 @@ G.Terrain = function (biomeIdx, seed, opts = {}) {
 
 
   // ---------- tree species: layered, shaded canopies with holes, bark, roots, knots ----------
-  const NOBURN = { crystaltree: 1, icespire: 1, obsidian: 1, bonetree: 1 };
-  const TSZ = { oak: [46, 54], birch: [34, 56], fir: [32, 58], maple: [46, 52], willow: [54, 52], snowfir: [34, 58], frostbirch: [38, 54], charred: [40, 54], embertree: [40, 54],
-    shroomA: [42, 46], shroomB: [30, 54], shroomC: [44, 40], crystaltree: [36, 50], icespire: [34, 58], frozentree: [46, 52], obsidian: [32, 54], thorn: [46, 54], bonetree: [44, 54], weeper: [54, 52] };
-  const GLOWSP = { shroomB: '120,200,255', embertree: '255,120,40', crystaltree: STYLE === 'ice' ? '160,220,255' : '170,120,255', weeper: '110,255,170', icespire: '170,230,255' };
+  const NOBURN = Object.assign({ crystaltree: 1, icespire: 1, obsidian: 1, bonetree: 1 }, LAND.noburn);
+  const TSZ = Object.assign({ oak: [46, 54], birch: [34, 56], fir: [32, 58], maple: [46, 52], willow: [54, 52], snowfir: [34, 58], frostbirch: [38, 54], charred: [40, 54], embertree: [40, 54],
+    shroomA: [42, 46], shroomB: [30, 54], shroomC: [44, 40], crystaltree: [36, 50], icespire: [34, 58], frozentree: [46, 52], obsidian: [32, 54], thorn: [46, 54], bonetree: [44, 54], weeper: [54, 52] }, LAND.size);
+  const GLOWSP = Object.assign({ shroomB: '120,200,255', embertree: '255,120,40', crystaltree: STYLE === 'ice' ? '160,220,255' : '170,120,255', weeper: '110,255,170', icespire: '170,230,255' }, LAND.glow);
   const LEAVES = [ // dark, mid, light, highlight, hole
     ['#1f4a1a', '#2e6a24', '#3f8a2e', '#6ab84a', '#0e260c'], ['#2a4a14', '#3e6a1e', '#5a8a2a', '#8ac04a', '#142608'], ['#163e24', '#225a32', '#2f7444', '#58a46a', '#0a2214']];
   function treeSpr(sp, sd, size, tint, burnt) {
@@ -649,7 +656,7 @@ G.Terrain = function (biomeIdx, seed, opts = {}) {
       grow(cx, yb - bh * 0.5, -Math.PI / 2 + (Rr() - 0.5) * 0.3, bh * 0.22, 3, 0);
       if (embers) { for (let i = 0; i < 9; i++) { const yy = yb - Rr() * bh * 0.55, xx = cx + (Rr() - 0.5) * 4; P.l(xx, yy, xx + (Rr() - 0.5) * 2, yy - 3 - Rr() * 4, 0.8, embers); } for (let i = 0; i < 6; i++) P.px(cx + (Rr() - 0.5) * 6, yb - Rr() * bh * 0.6, '#ffd060'); }
     };
-    if (burnt && !NOBURN[sp]) { bare('#1c1612', null, '#ff6a1a'); gg.setTransform(1, 0, 0, 1, 0, 0); return A.finish(c, { seed: sd, noise: 0.12, grad: 0.05 }); }
+    if (burnt && !NOBURN[sp] && !(LAND.chars && LAND.chars[sp])) { bare('#1c1612', null, '#ff6a1a'); gg.setTransform(1, 0, 0, 1, 0, 0); return A.finish(c, { seed: sd, noise: 0.12, grad: 0.05 }); }
     const L = LEAVES[tint % 3];
     switch (sp) {
       case 'oak': case 'maple': case 'frozentree': {
@@ -730,7 +737,7 @@ G.Terrain = function (biomeIdx, seed, opts = {}) {
         for (let i = 0; i < 5; i++) for (const d of [-1, 1]) { const y = yb - bh * 0.25 - i * bh * 0.09; gg.strokeStyle = '#bcae90'; gg.lineWidth = 1.3; gg.beginPath(); gg.moveTo(cx, y); gg.quadraticCurveTo(cx + d * (8 + i), y - 6, cx + d * (12 + i * 0.8), y + 2); gg.stroke(); }
         P.e(cx, top - 4, 5, 4.4, '#d8ccae'); P.r(cx - 3, top - 1, 6, 3, '#d8ccae'); P.e(cx - 2, top - 4, 1.4, 1.6, '#1a0a0a'); P.e(cx + 2, top - 4, 1.4, 1.6, '#1a0a0a'); for (let i = -2; i <= 2; i += 2) P.r(cx + i - 0.5, top + 1, 1, 1.4, '#1a0a0a');
         break; }
-      default: canopy(cx, bh * 0.4, bw * 0.45, bh * 0.32, L, 12);
+      default: if (LAND.tree && LAND.tree[sp]) { const own = LAND.tree[sp]({ A, c, gg, P, Rr, cx, yb, bw, bh, k, tint, sd, burnt, shd, trunk, roots, branch, canopy, fir }); if (own) return own; } else canopy(cx, bh * 0.4, bw * 0.45, bh * 0.32, L, 12);
     }
     gg.setTransform(1, 0, 0, 1, 0, 0);
     return A.finish(c, { seed: sd, noise: 0.16, grad: 0.1 });
@@ -740,14 +747,14 @@ G.Terrain = function (biomeIdx, seed, opts = {}) {
   const BIG = G._tbig || (G._tbig = G.Mem.cache(28, 16)), wide = (k, make) => BIG.get(k) || BIG.set(k, make()); // (as wide as the field: only the last few fields' worth)
   const treeImg = (t) => { if (t.img) return t.img; const sp = t.sp || 'oak', [, bh] = TSZ[sp] || [44, 52], sz = Math.round(Math.min(t.size || 1, (t.maxH || 99) / (bh + 2)) * 10) / 10;
     return (t.img = cached(`t${STYLE}:${sp}:${t.seed}:${sz}:${t.tint || 0}:${t.burnt ? 1 : 0}`, () => treeSpr(sp, t.seed, sz, t.tint || 0, t.burnt))); };
-  const logImg = (t) => t.logImg || (t.logImg = cached(`l${STYLE}:${t.seed}:${t.burnt ? 1 : 0}`, () => prop('log', t.seed, t.burnt)));
+  const logImg = (t) => t.logImg || (t.logImg = cached(`l${STYLE}:${(LAND.wreck && LAND.wreck[t.sp]) || ''}${t.seed}:${t.burnt ? 1 : 0}`, () => prop((LAND.wreck && LAND.wreck[t.sp]) || 'log', t.seed, t.burnt)));
   const propImg = (o) => o.img || (o.img = cached(`p${STYLE}:${o.kind}:${o.seed}:${o.burnt ? 1 : 0}`, () => prop(o.kind, o.seed, o.burnt)));
   // ---------- how a thing stands in the ground ----------
   // A rock, a spike of ice or a trunk used to end in one straight dark line, as if cut off and set down. Each is now shown with a little of
   // the ground it grows out of lying against its foot: an uneven lip of the field's own pixels (snow on snow, stone on stone, a cracked slab
   // on a cracked slab), higher at the sides than in front as round a post, and a few loose crumbs. Made once for the spot it stands on (again
   // when that spot burns or is blown up); what a giant tears out and carries is the bare thing itself. SX, SB: the room it takes at the sides and below
-  const SX = 4, SB = 2, FEET = new WeakMap(), stood = new Set(), FLATS = { skull: 1, ember: 1, bones: 1 };
+  const SX = 4, SB = 2, FEET = new WeakMap(), stood = new Set(), FLATS = Object.assign({ skull: 1, ember: 1, bones: 1 }, LAND.flats);
   const feetOf = (im) => { let e = FEET.get(im); if (e) return e; const w = im.width, h = im.height, n = Math.min(9, h), b = new Int16Array(w).fill(-1); // (for each column: its lowest pixel, if that is near the foot)
     try { const d = im.getContext('2d').getImageData(0, h - n, w, n).data; for (let x = 0; x < w; x++) for (let y = n - 1; y >= 0; y--) if (d[(y * w + x) * 4 + 3] > 40) { b[x] = h - n + y; break; } } catch (e2) { /* unreadable: it stands as it is */ }
     const runs = []; for (let x = 0; x < w; x++) if (b[x] >= 0) { let x1 = x; while (x1 + 1 < w && b[x1 + 1] >= 0) x1++; runs.push([x, x1]); x = x1; } e = { b, runs }; FEET.set(im, e); return e; };
@@ -764,8 +771,8 @@ G.Terrain = function (biomeIdx, seed, opts = {}) {
 
   // ---------- pickable props: big units tear up rocks, logs, spires and whole trees to hurl or fight with (js/props.js) ----------
   // mass is in the same units as a unit's radius: nobody lifts anything bigger than itself
-  const LIFTM = { rock: 6, mossrock: 6, snowrock: 6, lavarock: 6, stalagmite: 7, spikes: 7, log: 9, boulder: 11, spire: 10 };
-  const SPIRESP = { crystaltree: 1, icespire: 1, obsidian: 1 }; // crystal / ice / glass spire trees stay rooted (the field's own spires and stalagmites are thrown)
+  const LIFTM = Object.assign({ rock: 6, mossrock: 6, snowrock: 6, lavarock: 6, stalagmite: 7, spikes: 7, log: 9, boulder: 11, spire: 10 }, LAND.lift);
+  const SPIRESP = Object.assign({ crystaltree: 1, icespire: 1, obsidian: 1 }, LAND.rooted, LAND.grown); // crystal / ice / glass spire trees stay rooted (the field's own spires and stalagmites are thrown)
   const treeSz = (t) => { const [, bh] = TSZ[t.sp] || [44, 52]; return Math.round(Math.min(t.size || 1, (t.maxH || 99) / (bh + 2)) * 10) / 10; };
   T.liftOf = (o) => { // → { kind: 'rock' | 'log' | 'spire' | 'tree', mass } or null
     if (!o || o.taken) return null;
@@ -795,18 +802,18 @@ G.Terrain = function (biomeIdx, seed, opts = {}) {
   const FR = { lush: ['#123012', '#1c4418', 'rgba(8,24,8,'], snow: ['#2a3c4e', '#3e5468', 'rgba(16,26,40,'], ash: ['#161010', '#2a1e1a', 'rgba(20,8,4,'],
     cobble: ['#16181e', '#2c3038', 'rgba(6,6,10,'], ice: ['#2a4258', '#4a6e8c', 'rgba(8,18,30,'], magma: ['#0e0808', '#24181a', 'rgba(14,4,2,'],
     hell: ['#120404', '#2a0c08', 'rgba(16,2,0,'], styx: ['#0e0812', '#22162a', 'rgba(8,4,12,'], throne: ['#0c0202', '#260806', 'rgba(14,0,0,'] }[STYLE];
-  const CAVE = STYLE === 'cobble' || STYLE === 'ice' || STYLE === 'magma';
+  const CAVE = STYLE === 'cobble' || STYLE === 'ice' || STYLE === 'magma', SHADOW = LAND.shadow || 'rgba(0,0,0,0.22)'; if (LAND.edge) FR[2] = LAND.edge; // (a land's own colours for the shadow under things, and for the shade along its edges)
   // ---------- wind: one per battle (a direction and a strength) with gusts. Plants sway, flags stream, leaves/snow/ash drift ----------
   const WR = A.rng((seed || 1) + 4242), WDIR = WR() < 0.5 ? -1 : 1, WBASE = (0.6 + WR() * 0.6) * (CAVE ? 0.25 : 1), WP = [WR() * 6.28, WR() * 6.28, WR() * 6.28];
   T.windAt = (t) => WDIR * WBASE * (0.72 + 0.22 * Math.sin(t * 0.31 + WP[0]) + 0.16 * Math.sin(t * 0.83 + WP[1]) + 0.08 * Math.sin(t * 2.1 + WP[2])); // signed: + blows right
   T.windDrift = (t) => WDIR * WBASE * (0.72 * t - 0.22 / 0.31 * Math.cos(t * 0.31 + WP[0]) - 0.16 / 0.83 * Math.cos(t * 0.83 + WP[1]) - 0.08 / 2.1 * Math.cos(t * 2.1 + WP[2])); // how far the wind has carried things by time t
   T.windDir = WDIR; G.wind = T.windAt;
-  const SWAYK = { bush: 0.085, fern: 0.15, snowshrub: 0.075 }; // (toadstools are stiff: a shear stair-stepped their pixels and broke their symmetry) // how much each plant prop bends in the wind
+  const SWAYK = Object.assign({ bush: 0.085, fern: 0.15, snowshrub: 0.075 }, LAND.sway); // (toadstools are stiff: a shear stair-stepped their pixels and broke their symmetry) // how much each plant prop bends in the wind
   // ---------- ambush cover (js/ambush.js): the trees and standing props something can hide behind, and how they rustle ----------
   // o.rus (0..1, set by the ambush while something pushes through) shakes the real sprite in place: a plant or a tree's
   // crown thrashes about its roots (a shear, like the wind's), stiff things (giant mushrooms, spires, rocks) jolt a pixel
   // side to side. Used by the ground pass and the occluders alike, so both copies of a sprite always match.
-  const STIFF = /^shroom|crystaltree|icespire|obsidian/;
+  const STIFF = LAND.rooted ? new RegExp('^shroom|crystaltree|icespire|obsidian|^(' + Object.keys(LAND.rooted).join('|') + ')$') : /^shroom|crystaltree|icespire|obsidian/, STANDS = LAND.rooted ? new RegExp('^shroom|^(' + Object.keys(LAND.rooted).join('|') + ')$') : /^shroom/;
   const rusK = (o, time) => { const r = o.rus; if (!r) return 0; if (o.sp ? STIFF.test(o.sp) : !SWAYK[o.kind]) return 0; return r * (o.sp ? 0.1 : 0.2) * Math.sin(time * 31 + o.x * 1.7); };
   const rusX = (o, time) => { const r = o.rus; if (!r) return 0; return Math.round(Math.sin(time * 43 + o.x * 2.3) * r * (o.sp && !STIFF.test(o.sp) ? 0.8 : 1.3)); };
   const NOCOVER = { ember: 1, shrooms: 1 }; // (an ember pile or a ring of toadstools hides nobody)
@@ -836,6 +843,7 @@ G.Terrain = function (biomeIdx, seed, opts = {}) {
   const backCv = wide(`fb${STYLE}:${seed}:${W}x${H}`, () => {
     const [c, gg] = A.canvas(W, H), Rr = A.rng((seed || 1) + 17), P = A.pen(gg);
     if (STYLE === 'lush') { /* the meadow's edge: topGrass, below */ }
+    else if (LAND.back) LAND.back({ A, c, gg, P, Rr, W, H, FR, RIM });
     else if (STYLE === 'snow') for (let x = -6; x < W + 6; x += 10 + Rr() * 8) { const h = 26 + Rr() * 16, y0 = 4 + Rr() * 8; for (let k = 0; k < 3; k++) { const w = 4 + k * 3; P.p([[x, y0 + k * 7 - 6], [x + w, y0 + k * 7 + 6], [x - w, y0 + k * 7 + 6]], k % 2 ? FR[0] : FR[1]); P.e(x, y0 + k * 7 - 3, w * 0.5, 1.2, '#cfdde8'); } P.r(x - 1, y0 + 20, 2, h - 20, FR[0]); }
     else { // jagged rock ridge / cave ceiling with stalactites, and a matching ledge at the bottom
       const ridge = (top) => { const pts = top ? [[0, 0]] : [[0, H]]; for (let x = 0; x <= W; x += 6 + Rr() * 10) pts.push([x, top ? 8 + Rr() * 18 : H - 4 - Rr() * 9]); pts.push([W, top ? 0 : H]); P.p(pts, FR[0]);
@@ -853,12 +861,12 @@ G.Terrain = function (biomeIdx, seed, opts = {}) {
   // the far rows of the forest, all on one strip that leans with the wind as a whole: sixty trees for the price of one. One that burns or falls is drawn by itself like any other, and the strip is painted again without it
   const FARH = 46, onStrip = (t) => !!t.far && !t.burning && !t.burnt && !t.fallen && !t.rus; let farCv = null, farN = -1;
   const farStrip = (ctx, time) => { let n = 0; for (const t of T.trees) if (onStrip(t)) n++; if (!n) return; if (n !== farN) { farN = n; const P = 12; if (!farCv) farCv = A.canvas(W + P * 2, FARH)[0]; const g = farCv.getContext('2d'); g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, W + P * 2, FARH); g.imageSmoothingEnabled = false;
-      const L = T.trees.filter(onStrip).sort((p, q) => p.y - q.y); for (const t of L) { const im = treeImg(t); if (!im || !im.width) { farN = -1; continue; } /* (not painted yet: the strip is laid again) */ g.fillStyle = 'rgba(0,0,0,0.22)'; g.beginPath(); g.ellipse(t.x + 5 + P, t.y - 1, Math.max(8, (im.width || 30) * 0.34), 4.5, 0, 0, 7); g.fill(); g.save(); g.translate((t.x | 0) + P, t.y | 0); if (t.flip) g.scale(-1, 1); g.drawImage(im, -(im.width >> 1), -im.height); g.restore(); } }
-    const wv = T.windAt(time), k = (wv * (0.78 + 0.22 * Math.sin(time * 1.7)) + Math.sin(time * 1.2) * 0.5 * Math.max(0.55, Math.abs(wv))) * 0.045; ctx.save(); ctx.translate(-12, 41); ctx.transform(1, 0, -k, 1, 0, 0); ctx.drawImage(farCv, 0, -41); ctx.restore(); };
+      const L = T.trees.filter(onStrip).sort((p, q) => p.y - q.y); for (const t of L) { const im = treeImg(t); if (!im || !im.width) { farN = -1; continue; } /* (not painted yet: the strip is laid again) */ g.fillStyle = SHADOW; g.beginPath(); g.ellipse(t.x + 5 + P, t.y - 1, Math.max(8, (im.width || 30) * 0.34), 4.5, 0, 0, 7); g.fill(); g.save(); g.translate((t.x | 0) + P, t.y | 0); if (t.flip) g.scale(-1, 1); g.drawImage(im, -(im.width >> 1), -im.height); g.restore(); } }
+    const wv = T.windAt(time), k = (wv * (0.78 + 0.22 * Math.sin(time * 1.7)) + Math.sin(time * 1.2) * 0.5 * Math.max(0.55, Math.abs(wv))) * (LAND.farStill ? 0 : 0.045); ctx.save(); ctx.translate(-12, 41); ctx.transform(1, 0, -k, 1, 0, 0); ctx.drawImage(farCv, 0, -41); ctx.restore(); };
   const shadeCv = wide(`fs${STYLE}:${W}x${H}`, () => {
     const [c, gg] = A.canvas(W, H);
-    let gr = gg.createLinearGradient(0, 0, 0, 62); gr.addColorStop(0, FR[2] + (CAVE ? 0.7 : 0.55) + ')'); gr.addColorStop(1, FR[2] + '0)'); gg.fillStyle = gr; gg.fillRect(0, 0, W, 62);
-    gr = gg.createLinearGradient(0, H - 46, 0, H); gr.addColorStop(0, FR[2] + '0)'); gr.addColorStop(1, FR[2] + (CAVE ? 0.6 : 0.42) + ')'); gg.fillStyle = gr; gg.fillRect(0, H - 46, W, 46);
+    let gr = gg.createLinearGradient(0, 0, 0, 62); gr.addColorStop(0, FR[2] + (LAND.shade ? LAND.shade[0] : CAVE ? 0.7 : 0.55) + ')'); gr.addColorStop(1, FR[2] + '0)'); gg.fillStyle = gr; gg.fillRect(0, 0, W, 62);
+    gr = gg.createLinearGradient(0, H - 46, 0, H); gr.addColorStop(0, FR[2] + '0)'); gr.addColorStop(1, FR[2] + (LAND.shade ? LAND.shade[1] : CAVE ? 0.6 : 0.42) + ')'); gg.fillStyle = gr; gg.fillRect(0, H - 46, W, 46);
     return c;
   });
 
@@ -1175,7 +1183,7 @@ G.Terrain = function (biomeIdx, seed, opts = {}) {
         if (best < 0) break; route.push(best); }
       frogs.push({ route, period: 3.5 + FR2() * 3.5, off: FR2() * 10, croak: FR2() * 3 }); }
   }
-  const reedCol = ECTO ? ['#a89e82', '#cfc6aa', '#ece4cc'] : STYLE === 'styx' ? ['#26302a', '#34443a', '#4a5e50'] : STYLE === 'cobble' ? ['#4a5650', '#5e6c64', '#7a8a80'] : ['#2a541c', '#3a7226', '#4e8e32'];
+  const reedCol = LAND.reeds || (ECTO ? ['#a89e82', '#cfc6aa', '#ece4cc'] : STYLE === 'styx' ? ['#26302a', '#34443a', '#4a5e50'] : STYLE === 'cobble' ? ['#4a5650', '#5e6c64', '#7a8a80'] : ['#2a541c', '#3a7226', '#4e8e32']);
   function drawFrog(ctx, x, y, f, hop, croak) {
     const lift = hop >= 0 ? Math.sin(hop * Math.PI) * 8 : 0, fx = Math.round(x), fy = Math.round(y - lift);
     if (hop >= 0) { ctx.fillStyle = 'rgba(0,0,0,0.25)'; ctx.fillRect(fx - 2, Math.round(y), 5, 1); }
@@ -1188,8 +1196,9 @@ G.Terrain = function (biomeIdx, seed, opts = {}) {
     else { ctx.fillStyle = '#1e4a16'; ctx.fillRect(fx - 4, fy, 2, 1); ctx.fillRect(fx + 2, fy, 2, 1); }
     if (croak) { ctx.fillStyle = '#e8f0a0'; ctx.beginPath(); ctx.arc(fx + f * 2.5, fy - 0.5, 1.8, 0, 7); ctx.fill(); }
   }
+  const LIVE = { W, H, DX, DY, seed, T, wf, WTYPE, waterPts, glow, flame, FORT, kept: wide, A }; // (what the land's own live painters are given)
   function drawWater(ctx, time) {
-    if (wdecoCv) G.Kept.layer(ctx, wdecoCv);
+    if (wdecoCv) G.Kept.layer(ctx, wdecoCv); if (LAND.low) LAND.low(ctx, time, LIVE);
     for (const [x, y, h, cat, ph] of wf.reeds) { // swaying reeds / cattails
       if (ECTO && ph > 3.1) continue;
       const sw = Math.sin(time * 1.4 + ph) * 1.3, sq = Math.round(sw * 7) / 7, hq = Math.round(h); // (its stalks: a kept picture for each lean, a seventh of a pixel apart)
@@ -1275,8 +1284,8 @@ G.Terrain = function (biomeIdx, seed, opts = {}) {
     farStrip(ctx, time);
     const items = orderOf(ORDER);
     for (const o of items) {
-      if (o.sp) { if (o.fallen) continue; const w = o.burnt ? 7 : Math.max(8, (treeImg(o).width || 30) * 0.34); G.Kept.oval(ctx, o.x + 5, o.y - 1, w, o.burnt ? 2.5 : 4.5, 'rgba(0,0,0,0.22)'); }
-      else { propImg(o); G.Kept.oval(ctx, o.x + 2, o.y - 0.5, o.img.width * 0.42, 2, 'rgba(0,0,0,0.22)'); }
+      if (o.sp) { if (o.fallen) continue; const w = o.burnt ? 7 : Math.max(8, (treeImg(o).width || 30) * 0.34); G.Kept.oval(ctx, o.x + 5, o.y - 1, w, o.burnt ? 2.5 : 4.5, SHADOW); }
+      else { propImg(o); G.Kept.oval(ctx, o.x + 2, o.y - 0.5, o.img.width * 0.42, 2, SHADOW); }
     }
     // burning ground cells are merged into the same back-to-front pass, so flames behind a tree stay behind it
     const fl = burning.size ? Array.from(burning).sort((p, q) => p - q) : NOFIRE; let fi = 0;
@@ -1297,12 +1306,13 @@ G.Terrain = function (biomeIdx, seed, opts = {}) {
       }
       const t = o;
       if (t.fallen) { const im = logImg(t); ctx.drawImage(im, (t.x - im.width / 2) | 0, (t.y - im.height + 2) | 0); continue; }
-      const im = treeImg(t), kt = (/^shroom/.test(t.sp) ? 0 : bend(t.burnt ? 0.03 : 0.075, t.x * 0.13)) + rusK(t, time); // crowns sway, roots stay put (giant mushrooms stand stiff and stay symmetric)
+      const im = treeImg(t), kt = (STANDS.test(t.sp) ? 0 : bend(t.burnt ? 0.03 : 0.075, t.x * 0.13)) + rusK(t, time); // crowns sway, roots stay put (giant mushrooms stand stiff and stay symmetric)
       ctx.save(); ctx.translate((t.x | 0) + rusX(t, time), t.y | 0); ctx.transform(1, 0, -kt, 1, 0, 0); if (t.flip) ctx.scale(-1, 1); ctx.drawImage(seat(t, im), -(im.width >> 1) - SX, -im.height); ctx.restore();
       if (GLOWSP[t.sp] && !t.burnt) glow(ctx, t.x, t.y - im.height * 0.62, Math.max(10, im.width * 0.5), 0.16 + 0.05 * Math.sin(time * 1.6 + t.x), GLOWSP[t.sp]);
       if (t.burning) for (let k = 0; k < 6; k++) { const fx = t.x - 12 + ((k * 37 + time * 40) % 24), fy = t.y - 20 - ((k * 13 + time * 30) % 26);
         ctx.fillStyle = k % 2 ? '#ff6a1a' : '#ffc040'; ctx.fillRect(fx | 0, fy | 0, 3, 4); }
     }
+    if (LAND.on) LAND.on(ctx, time, LIVE); // (what lives on the things that stand there: flames, birds; still under everybody)
     G.Kept.layer(ctx, shadeCv); // depth: darker toward the top and bottom edges
     if (FORT && !FORTJS) drawCastle(ctx, time);
     if (SCN && SCN.back) SCN.back(ctx, time); // the enemy's side: trodden ground, a castle's yard (js/scenery.js)
@@ -1340,7 +1350,7 @@ G.Terrain = function (biomeIdx, seed, opts = {}) {
         out.push({ y: o.y, draw: occDraw(o, im, sc, kk, jx) }); continue; }
       const t = o; if (t.fallen) { const im = logImg(t), x0 = (t.x - im.width / 2) | 0, y0 = (t.y - im.height + 2) | 0; if (covers(x0, x0 + im.width, y0, t.y + 2)) { again.push([x0, x0 + im.width, y0, t.y + 2]); out.push({ y: t.y, draw: occLog(im, x0, y0) }); } continue; }
       const im = treeImg(t); if (!im || !im.width) continue;
-      const x0 = t.x - im.width / 2 - 4, y0 = t.y - im.height, kt = (/^shroom/.test(t.sp) ? 0 : bend(t.burnt ? 0.03 : 0.075, t.x * 0.13)) + rusK(t, time), jx = rusX(t, time), tip = kt * im.height, L = x0 + 3 + jx + Math.min(0, tip), Rt = x0 + im.width + 5 + jx + Math.max(0, tip);
+      const x0 = t.x - im.width / 2 - 4, y0 = t.y - im.height, kt = (STANDS.test(t.sp) ? 0 : bend(t.burnt ? 0.03 : 0.075, t.x * 0.13)) + rusK(t, time), jx = rusX(t, time), tip = kt * im.height, L = x0 + 3 + jx + Math.min(0, tip), Rt = x0 + im.width + 5 + jx + Math.max(0, tip);
       if (!zone(x0, x0 + im.width + 8) && !behind(x0, x0 + im.width + 8, y0, t.y, t.y) && !covers(L, Rt, y0, t.y)) continue; again.push([L, Rt, y0, t.y]);
       const sc = shaded(t, seat(t, im), t.x - (im.width >> 1) - SX, y0);
       out.push({ y: t.y, draw: occTree(t, im, sc, kt, jx) }); }
@@ -1361,9 +1371,10 @@ G.Terrain = function (biomeIdx, seed, opts = {}) {
   const AR = A.rng((seed || 1) + 99), NPART = 64, px_ = new Float32Array(NPART), py_ = new Float32Array(NPART), ps_ = new Float32Array(NPART);
   for (let i = 0; i < NPART; i++) { px_[i] = AR(); py_[i] = AR(); ps_[i] = AR(); }
   const vigCv = wide(`v${STYLE}:${W}x${H}`, () => { const [c, gg] = A.canvas(W, H), gr = gg.createRadialGradient(W / 2, H / 2, 150 * W / 640, W / 2, H / 2, 380 * W / 640);
-    gr.addColorStop(0, 'rgba(0,0,0,0)'); gr.addColorStop(1, `rgba(0,0,0,${CAVE ? 0.55 : STYLE === 'lush' ? 0.3 : 0.42})`); gg.fillStyle = gr; gg.fillRect(0, 0, W, H); return c; });
+    if (LAND.vig) { gr.addColorStop(0, `rgba(${LAND.vig[0]},0)`); gr.addColorStop(1, `rgba(${LAND.vig[0]},${LAND.vig[1]})`); } else gr.addColorStop(0, 'rgba(0,0,0,0)'), gr.addColorStop(1, `rgba(0,0,0,${LAND.shade ? LAND.shade[2] : CAVE ? 0.55 : STYLE === 'lush' ? 0.3 : 0.42})`); gg.fillStyle = gr; gg.fillRect(0, 0, W, H); return c; });
   const fgCv = wide(`g${STYLE}:${seed}:${W}`, () => { const [c, gg] = A.canvas(W, 16), P = A.pen(gg), Rr = A.rng((seed || 1) + 3);
     if (STYLE === 'lush') for (let x = 0; x < W; x += 2) { const h = 3 + Rr() * 10; P.l(x, 16, x + (Rr() - 0.5) * 4, 16 - h, 1.4, Rr() < 0.5 ? '#163e12' : '#1e5018'); if (Rr() < 0.1) P.e(x, 16 - h, 1.2, 1, '#2e6a22'); }
+    else if (LAND.fore) LAND.fore({ A, c, gg, P, Rr, W, FR });
     else if (SNOWY) { for (let x = -8; x < W + 8; x += 10 + Rr() * 10) P.e(x, 16, 12 + Rr() * 8, 5 + Rr() * 4, '#dfeaf2'); for (let x = 0; x < W; x += 3) if (Rr() < 0.3) P.px(x, 12 + Rr() * 3, '#ffffff'); }
     else for (let x = -6; x < W + 6; x += 8 + Rr() * 12) P.e(x, 17, 6 + Rr() * 7, 3 + Rr() * 5, FR[0]);
     return c; });
@@ -1378,6 +1389,7 @@ G.Terrain = function (biomeIdx, seed, opts = {}) {
         G.Kept.oval(ctx, x, 70 + k * 70, 150, 18, STYLE === 'styx' ? '#9affc8' : '#e8f0f8'); }
       ctx.globalAlpha = 1;
     }
+    if (LAND.air) LAND.air(ctx, time, LIVE);
     const wdx = T.windDrift(time), wnow = T.windAt(time), wrap = (v) => ((v % W) + W) % W;
     if (!CAVE) { // wind streaks: faint lines blowing across, more of them in a gust, so you can read the wind
       const sc = STYLE === 'lush' ? '#ffffff' : SNOWY ? '#f4faff' : STYLE === 'ash' || STYLE === 'hell' || STYLE === 'throne' ? '#d8c8b8' : '#e8e0ff';

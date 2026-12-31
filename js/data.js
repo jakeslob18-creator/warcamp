@@ -156,7 +156,7 @@ G.RELICS = {
   dice:        { name: 'Loaded Dice', grade: 'lesser', desc: "Luck is on your side. Good thing you're gonna need it.", icon: 'dice' },
   // --- the warband ---
   pennant:     { name: 'Field Pennant', grade: 'lesser', desc: '+1 team size.', icon: 'x_pennant' },
-  banner:      { name: 'War Banner', grade: 'greater', from: 'pennant', desc: '+2 team size.', icon: 'r_banner' },
+  banner:      { name: 'War Banner', grade: 'greater', from: 'pennant', desc: '+3 team size.', icon: 'r_banner' }, // (+2 until v0.9.255. User, 31 Dec: "Relic that gives 2 teamsize can give 3")
   bandolier:   { name: 'Bandolier', desc: '+1 spell slot.', icon: 'r_belt' },
   echo:        { name: 'Echo Crystal', desc: 'The first spell you cast in each battle can be cast a second time, with less potency.', icon: 'x_echo' },
   // --- battle ---

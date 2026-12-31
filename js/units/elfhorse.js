@@ -41,6 +41,15 @@
   const HOW = (u, r, v) => { if (u._vol) return u._vol.n % 2 ? '_vol' : '_vol2'; if ((v.alt || 0) + (v.z || 0) > 10) return '_sky'; if ((u.swing || 0) > (r.sw || 0) + 0.02) r.k = (r.k || 0) + 1; r.sw = u.swing || 0; const g = Math.hypot(v.x - u.x, v.y - u.y) - v.rad - u.rad; return (r.k || 0) % 3 === 2 ? '' : g < u.range * 0.4 ? '_low' : g > u.range * 0.68 ? '_high' : ''; };
   function aim(u, r, v) { const how = HOW(u, r, v); if (!u.saddle) { u.castVar = 'ahead' + how; return; } const d = wrap(Math.atan2(v.y - u.y, v.x - u.x) - r.a), q = Math.abs(d); u.castVar = (q < 0.95 ? 'ahead' : q > 2.2 ? 'back' : d > 0 ? 'right' : 'left') + how; }
 
+  // How far round he sits in the picture, whatever way the horse happens to be drawn: p.var 'r1' .. 'r7', eighths of a turn from the way it points, to its right and on round (js/eight/beasts.js outRider), worked out anew for every picture, so he keeps
+  // his face and his bow on the one he shoots at while the horse turns under him, and goes on watching him between two arrows. He comes round by eighths, quickly, not all at once.
+  // (Until v0.9.255 he had only four ways to sit, by the way it meant to ride, not the way it was seen, and settled on one as the shot began. User, 31 Dec: "Ensure elven outrider always faces the direction it is shooting as it shoots while riding around")
+  const SIT = { rate: 30, keep: 1.7 }, mir = (i) => (12 - i) % 8;
+  G.riderSits = (u, p, B) => { const r = u._rd; if (!r || !B || p.hold || p.aoe || p.throw || u._way == null || (!p.shot && (p.var || p.k != null))) return; const sw = u.swing > 0, v = sw && r.sv ? r.sv : u.tgt && u.tgt.alive ? u.tgt : null, sx = G.Eight.WAYS[u._way][1], t = B.time; if (sw && p.shot) r.st = t;
+    let to = u._way; if (v && t - (r.st == null ? -9 : r.st) < SIT.keep) { const a = Math.atan2((v.y - u.y) * 1.5, v.x - u.x) / (PI / 4); let d = Math.abs(((a - (r.sw8 == null ? 99 : r.sw8)) % 8 + 12) % 8 - 4); to = r.sw8 != null && d < 0.62 ? r.sw8 : ((Math.round(a) % 8) + 8) % 8; r.sw8 = to; } else r.sw8 = null;
+    if (r.sit == null) r.sit = to; const dt = Math.min(0.1, Math.max(0, t - (r.sitT == null ? t : r.sitT))); r.sitT = t; let d = ((to - r.sit) % 8 + 12) % 8 - 4; if (r.sw8 == null && Math.abs(d) <= 1) r.sit = to; else r.sit = Math.abs(d) <= SIT.rate * dt ? to : ((r.sit + Math.sign(d) * SIT.rate * dt) % 8 + 8) % 8;
+    const w = Math.round(r.sit) % 8, q = ((sx < 0 ? mir(w) - mir(u._way) : w - u._way) % 8 + 8) % 8, how = p.shot && p.var ? p.var.split('_')[1] : null; p.var = q || how ? 'r' + q + (how ? '_' + how : '') : undefined; };
+
   G.PASSIVES.elf_outrider = {
     onStart(api, u) { u._rd = { a: u.face < 0 ? PI : 0, to: u.face < 0 ? PI : 0, v: 0, look: 0, wind: RD.wind, rest: 0, run: false, foes: [], pals: [], gap: 1e9, hunt: 1e9, at: { x: 0, y: 0, alive: true } }; u._vol = null; },
     // the horse goes, whatever the rider does (js/battle.js asks this in place of the ordinary shooter's stepping back; true: seen to)
@@ -74,7 +83,7 @@
     const near = (c) => foes.filter((v) => Math.hypot(v.x - c.x, v.y - c.y) < VO.wide); let mid = null, bn = -1; for (const c of foes) { const n = near(c).length + (c === u.tgt ? 0.5 : 0) - api.dist(u, c) / 900; if (n > bn) { bn = n; mid = c; } }
     const L = near(mid).sort((a, b) => Math.hypot(a.x - mid.x, a.y - mid.y) - Math.hypot(b.x - mid.x, b.y - mid.y)), n = T3(VO.n, T), dmg = u.atk * (u.ap || 1) * T3(VO.dmg, T);
     for (let i = 0; i < n; i++) api.shoot(u, L[i % L.length], { kind: 'arrow', dmg, speed: 215 + (i % 4) * 16, arc: 9 + ((i * 5) % 7) * 3, onHit: T < 2 ? null : (api2, v) => struck(api2, u, v, dmg, T) });
-    if (u._rd) aim(u, u._rd, mid); u.swing = 0.25; u.swingKind = 'shot'; if (!u.saddle) api.faceTo(u, mid.x); return true;
+    if (u._rd) { u._rd.sit = null; /* (they are off at once: he is round at once) */ u._rd.sv = mid; aim(u, u._rd, mid); } u.swing = 0.25; u.swingKind = 'shot'; if (!u.saddle) api.faceTo(u, mid.x); return true;
   }
   // Tier 2: slowed; Tier 3: the arrow goes on into the next one behind (unless a shield stopped it)
   function struck(api, u, v, dmg, T) {

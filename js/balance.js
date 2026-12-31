@@ -543,4 +543,8 @@
   { const d = G.UNITS.wyvern, M = [0.98, 1.02, 0.98]; if (d) d.tierMul = d.tierMul.map((v, i) => Math.round(v * M[i] * 1000) / 1000); }
   // ===== the Cyclops (user, 30 Dec: "Remove cyclops' boulder throw from his ability, as he can throw objects from the environment now, and rebalance accordingly"). Without the boulder: duels 47 / 51 / 64 -> 41 / 39 / 44 %, mirrored armies 39 / 54 / 49 -> 38 / 53 / 48 %. More health and attack: about half of both in every tier
   { const d = G.UNITS.cyclops, M = [1.08, 1.07, 1.07]; if (d) d.tierMul = d.tierMul.map((v, i) => Math.round(v * M[i] * 1000) / 1000); }
+  // ===== Dretches and Lemures (user, 31 Dec: "Look into lemure and dretch balance"). The Dretches won 9 / 11 / 16 % of their duels: little attack and only middling health for two cost, and a cloud that is worth little against one or two foes. Half as much health again, attack and cloud as they were
+  // (health does more one to one than attack, for the same gain in armies). The Lemures were weak at Tier 1 one to one (30 %) and too strong at Tier 2 in armies (five bodies that mend themselves): a little up, a little down =====
+  { const d = G.UNITS.dretch; if (d) d.tierHp = [1.45, 1.5, 1.5]; } // (none before; at Tier 3 another 4 % of both: 62 % of duels for 1 or 2 % more in armies)
+  { const d = G.UNITS.lemure, M = [1.08, 0.95, 1]; if (d) d.tierMul = d.tierMul.map((v, i) => Math.round(v * M[i] * 1000) / 1000); }
 })();

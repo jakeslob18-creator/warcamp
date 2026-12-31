@@ -725,7 +725,7 @@ G.Battle = function (cfg) {
     if (!t || !t.spr) { if (!o.aim && t) o.aim = { x: t.x, y: t.y }; if (!o.aim) return; t = { x: o.aim.x, y: o.aim.y, mvx: 0, mvy: 0, alt: 0, z: 0, spr: { h: 0 }, rad: 4, alive: false }; }
     if (t._sx && o.aim && Math.abs(o.aim.x - t.x) < 70) o.aim = { x: o.aim.x - t._sx * 0.7, y: o.aim.y }; // (thrown at a big body, about its middle: atBody)
     const mz = u._stk && G.StalkEyes ? G.StalkEyes.fire(u, t) : null; if (mz) { o.eye = mz.col; o.ei = mz.i; } // (the Gallows Squid: seen to leave the very eye that fires, in its colour: js/watcher.js bolt; the shot itself goes as it would unseen)
-    let sx = u.x + (u.saddle ? Math.sign(t.x - u.x) : u.face) * 4, sy = u.y, sz = u.alt + u.z + u.spr.h * (u.def.bowH || 0.6);
+    if (u._rd && !u._vol) { if (u._rd.sv !== t && !o.lead) u._rd.sit = null; u._rd.sv = t; } /* (whom the Outrider faces as he shoots: js/units/elfhorse.js) */ let sx = u.x + (u.saddle ? Math.sign(t.x - u.x) : u.face) * 4, sy = u.y, sz = u.alt + u.z + u.spr.h * (u.def.bowH || 0.6);
     const d = Math.hypot(t.x - sx, t.y - sy), sp = o.speed || 220, fl = o.ray ? G.RAY.gather : Math.max(0.12, d / sp) + (o.lead ? Math.max(0, o.lead - 0.1) : 0); // (lead: a drawn-out throw, its def's shotBlow)
     const wa = o.kind === 'weapon' && !o.aim && t.alive && G.Wounds ? G.Wounds.aim(t) : null; if (wa) { o.ox = wa.x * (t._sv.sg < 0 ? -1 : 1); o.ad = wa.d; } // (a thrown weapon goes at some part of it, a wing as well as the chest: js/wounds.js)
     const tx = o.aim ? o.aim.x : t.x + t.mvx * fl + (wa ? o.ox : 0), ty = o.aim ? o.aim.y : t.y + t.mvy * fl;

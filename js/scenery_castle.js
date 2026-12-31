@@ -36,6 +36,7 @@
     chain: { stone: '#3e1c18', dark: '#1a0806', light: '#5e2c24', roof: '#120404', trim: '#0a0404', win: '255,70,20' },
     brood: { stone: '#38505a', dark: '#16262e', light: '#6c8c92', roof: '#1c2c34', trim: '#0e1a20', win: '110,240,210' },
   };
+  PAL.capgrove = { stone: '#565b66', dark: '#2a3036', light: '#7c8592', roof: '#3a4a34', trim: '#1c2420', win: '170,255,220' };
   Object.assign(PAL, { // the fortresses, one per land
     f_lush: { stone: '#8a8a92', dark: '#56565f', light: '#b4b4bc', roof: '#7a2a24', trim: '#3a2a22', win: '255,180,80' },
     f_snow: { stone: '#9aaab8', dark: '#66788a', light: '#d8e6f0', roof: '#3a4e6a', trim: '#2a3440', win: '255,190,100' },
@@ -57,6 +58,8 @@
     goblinfort: { pal: 'wood', out: 26, wall: 'log', tw: ['junk', 'log'], gate: 'loggate', ban: 'gob', smoke: 1, keep: 'junk', ward: ['hut', 'hut'], yard: 'earth' },
     trollbridge: { pal: 'moss', out: 40, wall: 'ruin', tw: ['ruin', 'ruin'], gate: 'bridge', bones: 1, moss: 1, keep: 'ruin', ward: ['rock'], yard: 'rock' },
     grove: { pal: 'grove', out: 29, wall: 'thorn', tw: ['tree', 'tree'], gate: 'tree', wisp: '200,255,150', keep: 'tree', ward: ['tree'], yard: 'earth' },
+    // (the garden under the earth, 2-1: no tree stands in a cave (user, 31 Dec: "Trees shouldn't be in 2-x, as its a cave environment"): the same hollow holds, but they are giant mushrooms. cap: their stem, then the cap from the dark to its spots)
+    capgrove: { pal: 'capgrove', out: 29, wall: 'rock', tw: ['tree', 'tree'], gate: 'tree', wisp: '150,255,220', keep: 'tree', ward: ['tree', 'rock'], yard: 'rock', moss: 1, cap: ['#a8987a', '#5e1c20', '#94302c', '#c45442', '#f4e2c8'] },
     icecrag: { pal: 'frost', out: 36, wall: 'rock', tw: ['crag', 'icespike'], gate: 'cave', snow: 1, bones: 1, keep: 'crag', ward: ['icespike', 'rock'], yard: 'rock' },
     frosthall: { pal: 'frost', out: 29, wall: 'mega', tw: ['round', 'square'], gate: 'hall', snow: 1, ban: 'frost', smoke: 1, keep: 'square', ward: ['house'], yard: 'flag', cone: 1 },
     barrow: { pal: 'barrow', out: 29, wall: 'mega', tw: ['mega', 'mega'], gate: 'barrow', wisp: '120,255,170', snow: 1, keep: 'mega', ward: ['tomb'], yard: 'earth' },
@@ -333,6 +336,9 @@
 
     // ---- a tower standing on the wall line (or alone in the yard). cx, cy: the foot's centre; r: radius (world);
     // ht: body height. Its windows look toward the field. Returns the piece, plus its front arc for the wall cuts.
+    // the cap of a giant mushroom, set on its stem at (tx, ty), R wide to either side and h high: gills under it, light from the upper left, spots
+    const CP = L.cap, STEM = CP ? CP[0] : K.stone, capOn = (P, tx, ty, R, h) => { tx = Math.round(tx); ty = Math.round(ty); P.e(tx, ty + 1, R * 0.95, R * 0.27, '#5a4a36'); P.e(tx, ty + 0.4, R * 0.88, R * 0.19, sh(CP[0], -0.12)); for (let i = -6; i <= 6; i++) P.l(tx + i * R * 0.05, ty, tx + i * R * 0.142, ty + R * 0.2 - i * i * R * 0.004, 0.8, '#6e5c44'); for (let y = 0; y < h; y++) { const w = R * Math.sqrt(1 - (y / h) ** 2 * 0.98); P.r(tx - w, ty - y, w * 2, 1, y < 2 ? CP[1] : CP[2]); P.r(tx + w * 0.42, ty - y, w * 0.58, 1, CP[1]); } P.e(tx - R * 0.2, ty - h * 0.62, R * 0.46, h * 0.24, CP[3]);
+      for (const [a, b, q] of [[0, 0.8, 0.13], [-0.42, 0.52, 0.13], [0.42, 0.52, 0.12], [-0.76, 0.24, 0.11], [0.76, 0.24, 0.1], [-0.2, 0.22, 0.09], [0.2, 0.22, 0.09]]) P.e(tx + a * R, ty - b * h, Math.max(1.4, R * q), Math.max(1, R * q * 0.62), a > 0.3 ? sh(CP[4], -0.2) : CP[4]); for (let x = -R * 0.9; x < R * 0.9; x += 5) if (hsh(Math.round(x + tx), 3, 7) < 0.45) P.r(tx + x, ty + 1, 1, 3 + hsh(Math.round(x), 5, 7) * 6, '#3d6832'); }; // (threads of moss from its brim)
     B.tower = (type, cx, cy, r, ht, sd, scale = 1) => {
       const Pc = piece(cx - r * 2.2 - 14, cy - ht * 1.9 - 50, cx + r * 2.2 + 14, cy + r * FY + 8);
       const side = (kind, base, ex) => sideTex(kind, base, sd, ex), sideOf = (x) => x;
@@ -353,7 +359,7 @@
           if (L.horns) dec(Pc, (P, at) => { for (const c0 of [ft[0], ft[3]]) { const [sx, sy] = at(c0[0], c0[1], ht + 5); P.p([[sx - 1, sy], [sx - 6, sy - 9], [sx + 2, sy - 1]], '#d8ccb4'); } });
           for (const z of [ht * 0.4, ht * 0.75]) { const a = ft[0], b = ft[1], wx = (a[0] + b[0]) / 2, wy = (a[1] + b[1]) / 2; dec(Pc, (P, at) => { const [sx, sy] = at(wx, wy, z); P.r(sx - 1, sy - 5, 2, 6, '#140a08'); P.r(sx + 1, sy - 4, 1, 6, sh(K.light, 0.05)); }); glow(wx, wy, z + 2, 9); }
           if (scale === 1) drape(Pc, (ft[0][0] * 0.62 + ft[1][0] * 0.38) - 2, ft[0][1] * 0.62 + ft[1][1] * 0.38, ht - 4, 16);
-          fxp('flag', cx, cy, ht + 6); }
+          fxp('flag', cx, cy, ht + 6, 0, 5); }
         else if (t === 'chimney') { const ft = boxFoot(cx, cy, 0, r * 0.75, r * 0.6); prism(Pc, ft, 0, ht, side('brick', base, (p, q, Lf, Hh, f) => (Math.abs(q - Hh * 0.3) < 1 || Math.abs(q - Hh * 0.62) < 1 ? sv(RGB('#2a2628'), f) : undefined)), topTex('flat', '#0e0808', sd));
           const fr = boxFoot(cx, cy, 0, r * 0.87, r * 0.7); prism(Pc, fr, ht - 4, ht, side('brick', sh(base, 0.08)), topTex('flat', '#120a08', sd));
           const a = ft[0], b = ft[1], vx = (a[0] + b[0]) / 2, vy = (a[1] + b[1]) / 2; dec(Pc, (P, at) => { const [sx, sy] = at(vx, vy, ht * 0.45); P.p([[sx - 2, sy - 8], [sx + 2, sy - 4], [sx + 2, sy + 3], [sx - 2, sy - 1]], '#1a0806'); P.p([[sx - 1, sy - 5], [sx + 1.6, sy - 2], [sx + 1.6, sy + 2], [sx - 1, sy - 1]], '#ff8a2a'); P.px(sx, sy - 2, '#ffe080'); });
@@ -365,7 +371,7 @@
           else if (t === 'spire') { const band = ring(cx, cy, r + 1.5, 12); prism(Pc, band, ht - 5, ht, side(kind, sh(base, 0.06)), null); cone(ht, r + 2.5, r * 3.4 * scale, K.roof);
             dec(Pc, (P, at) => { for (const d of [-1, 1]) { const [sx, sy] = at(cx + d * (r + 1), cy + r * 0.3 * FY, ht); P.p([[sx - 2, sy], [sx + 2, sy], [sx, sy - 10]], sh(K.roof, 0.1)); } }); if (L.bats) fxp('bats', cx, cy, ht + r * 3.4 + 6); }
           else if (t === 'round' && L.cone) { const band = ring(cx, cy, r + 1.5, 12); prism(Pc, band, ht - 5, ht, side(kind, sh(base, 0.06)), null); cone(ht, r + 3, r * 2, K.roof); }
-          else { const band = ring(cx, cy, r + 1.5, 12); prism(Pc, band, ht - 5, ht, side(kind, sh(base, 0.06)), null); crenTop(ht, r + 1.5, kind, base); fxp('flag', cx, cy, ht + 8); }
+          else { const band = ring(cx, cy, r + 1.5, 12); prism(Pc, band, ht - 5, ht, side(kind, sh(base, 0.06)), null); crenTop(ht, r + 1.5, kind, base); fxp('flag', cx, cy, ht + 8, 0, 5); }
           const hung = scale === 1 && L.ban && (t === 'round' || t === 'spire'); windows(hung ? [ht * 0.34] : [ht * 0.42, ht * 0.75]); if (hung) drape(Pc, cx - r * 0.86, cy + r * 0.2 * FY, ht - 7, 15); }
         if (L.smoke && t !== 'chimney' && t !== 'spire' && !L.cone) fxp('smoke', cx, cy, ht + 6, L.smoke);
       }
@@ -425,10 +431,10 @@
         dec(Pc, (P, at) => { const [sx, sy] = at(cx, cy, z + 6); P.l(sx, sy, sx + 16, sy - 6, 1.2, '#5a3a22'); P.l(sx + 16, sy - 6, sx + 16, sy + 6, 0.8, '#3a2a1a'); });
         { const ft = boxFoot(cx, cy, 0, r, r * 0.9), wx = (ft[0][0] + ft[1][0]) / 2, wy = (ft[0][1] + ft[1][1]) / 2; dec(Pc, (P, at) => { for (const z2 of [0.5, 0.24]) { const [sx, sy] = at(wx, wy, ht * z2); P.p([[sx - 2, sy - 6], [sx + 2, sy - 1], [sx + 2, sy + 4], [sx - 2, sy - 1]], '#160c08'); } }); glow(wx, wy, ht * 0.5, 9); drape(Pc, wx - 3, wy - 2, z - 2, 11); } fxp('flag', cx, cy, z + 10); }
       else if (t === 'tree') { // a gnarled hold-tree: a twisted trunk, a lantern in its hollow, a dark canopy
-        for (let z = 0, k = 0; z < ht * 0.75; z += 4, k++) { const rr = r * (0.72 - (z / ht) * 0.25), ox = Math.sin(k * 0.7 + sd) * 1.6; prism(Pc, ring(cx + ox, cy, rr, 10, 0, (j) => 0.85 + hsh(j, k, sd) * 0.3), z, z + 4.2, sideTex('bark', S0, sd + k), z + 4 >= ht * 0.75 ? topTex('bark', S0, sd) : null); }
-        dec(Pc, (P, at) => { for (let k = 0; k < 5; k++) { const d = k % 2 ? 1 : -1, [sx, sy] = at(cx, cy, ht * (0.55 + k * 0.06)); P.l(sx, sy, sx + d * (12 + k * 2), sy - 10, 2, K.stone); P.l(sx + d * (12 + k * 2), sy - 10, sx + d * (16 + k * 2), sy - 18, 1, K.stone); }
-          const [tx, ty] = at(cx, cy, ht * 0.95); for (let k = 0; k < 16; k++) P.l(tx + (k % 5 - 2) * 1.5, ty + 7, tx + (hsh(k, 1, sd) - 0.5) * r * 3.4, ty + (hsh(k, 2, sd) - 0.5) * 18 + 1, 1.2, K.stone); for (let k = 0; k < 16; k++) P.e(tx + (hsh(k, 1, sd) - 0.5) * r * 3.4, ty + (hsh(k, 2, sd) - 0.5) * 18, 4 + hsh(k, 3, sd) * 2, 2.6, hsh(k, 4, sd) < 0.5 ? K.roof : sh(K.roof, -0.2));
-          const [hx, hy] = at(cx - r * 0.66, cy + 1, ht * 0.3); P.e(hx + 0.6, hy, 3.2, 5.6, sh(K.stone, 0.2)); P.e(hx, hy, 2.2, 4.6, '#100a06'); for (let k = 0; k < 4; k++) { const [rx, ry] = at(cx - r * 0.3 + k * 3, cy + r * FY * 0.6, 0); P.l(rx, ry, rx - 4 + k * 2, ry + 2, 2, K.stone); } });
+        for (let z = 0, k = 0; z < ht * 0.75; z += 4, k++) { const rr = r * (0.72 - (z / ht) * 0.25), ox = Math.sin(k * 0.7 + sd) * 1.6; prism(Pc, ring(cx + ox, cy, rr, 10, 0, (j) => 0.85 + hsh(j, k, sd) * 0.3), z, z + 4.2, sideTex('bark', CP ? STEM : S0, sd + k), z + 4 >= ht * 0.75 ? topTex('bark', CP ? STEM : S0, sd) : null); }
+        dec(Pc, (P, at) => { if (CP) { const [tx, ty] = at(cx, cy, ht * 0.74); capOn(P, tx, ty, r * 1.75, r * 1.25); } else { for (let k = 0; k < 5; k++) { const d = k % 2 ? 1 : -1, [sx, sy] = at(cx, cy, ht * (0.55 + k * 0.06)); P.l(sx, sy, sx + d * (12 + k * 2), sy - 10, 2, K.stone); P.l(sx + d * (12 + k * 2), sy - 10, sx + d * (16 + k * 2), sy - 18, 1, K.stone); }
+          const [tx, ty] = at(cx, cy, ht * 0.95); for (let k = 0; k < 16; k++) P.l(tx + (k % 5 - 2) * 1.5, ty + 7, tx + (hsh(k, 1, sd) - 0.5) * r * 3.4, ty + (hsh(k, 2, sd) - 0.5) * 18 + 1, 1.2, K.stone); for (let k = 0; k < 16; k++) P.e(tx + (hsh(k, 1, sd) - 0.5) * r * 3.4, ty + (hsh(k, 2, sd) - 0.5) * 18, 4 + hsh(k, 3, sd) * 2, 2.6, hsh(k, 4, sd) < 0.5 ? K.roof : sh(K.roof, -0.2)); }
+          const [hx, hy] = at(cx - r * 0.66, cy + 1, ht * 0.3); P.e(hx + 0.6, hy, 3.2, 5.6, sh(STEM, 0.2)); P.e(hx, hy, 2.2, 4.6, '#100a06'); for (let k = 0; k < 4; k++) { const [rx, ry] = at(cx - r * 0.3 + k * 3, cy + r * FY * 0.6, 0); P.l(rx, ry, rx - 4 + k * 2, ry + 2, 2, CP ? '#3d6832' : K.stone); } });
         glow(cx - r * 0.66, cy + 1, ht * 0.3, 11); }
       else if (t === 'eye') { // a fleshy stalk, veined; a great lidded eye on top glaring toward the field
         for (let z = 0, k = 0; z < ht * 0.8; z += 3, k++) { const rr = r * (0.55 - z / ht * 0.15) + Math.sin(z * 0.3) * 0.6, ox = Math.sin(z * 0.12 + sd) * 1.5; prism(Pc, ring(cx + ox, cy, rr, 10), z, z + 3.2, sideTex('flesh', K.stone, sd + k), null); }
@@ -620,16 +626,16 @@
         out.cutS = (x) => FS[1] - 2 - Math.max(0, x - FS[0]) * 0.18; }
       else if (t === 'tree') { // a great hollow trunk: its roots part round a doorway that looks out to the left, runes glowing round it
         const cx = WX + 9, cy = GCy - 2, r0 = 19;
-        for (let z = 0, k = 0; z < H * 1.12; z += 4, k++) { const rr = r0 * (0.98 - z / H * 0.34), ox = Math.sin(k * 0.6) * 1.2; prism(Pc, ring(cx + ox, cy, rr, 12, 0, (j) => 0.88 + hsh(j, k, 4) * 0.24), z, z + 4.2, sideTex('bark', K.stone, 4 + k), z + 4 >= H * 1.12 ? topTex('bark', K.stone, 4) : null); }
+        for (let z = 0, k = 0; z < H * 1.12; z += 4, k++) { const rr = r0 * (0.98 - z / H * 0.34), ox = Math.sin(k * 0.6) * 1.2; prism(Pc, ring(cx + ox, cy, rr, 12, 0, (j) => 0.88 + hsh(j, k, 4) * 0.24), z, z + 4.2, sideTex('bark', STEM, 4 + k), z + 4 >= H * 1.12 ? topTex('bark', STEM, 4) : null); }
         const zt = (u) => 37 * Math.pow(Math.max(0, 1 - Math.pow(Math.abs((u - C) / (N * 0.52)), 1.9)), 0.8), n = 9, F = [], Bk = [];
         for (let k = 0; k <= n; k++) { const u = k / n * N; F.push(fp(u, zt(u))); Bk.push(fp(C + (u - C) * 0.75, zt(u) * 1.12, -15)); }
-        for (let k = 0; k < n; k++) { const up = (F[k + 1][1] - F[k][1]) / FY, dz = F[k + 1][2] - F[k][2], l = Math.hypot(up, dz); facet(Pc, [Bk[k], Bk[k + 1], F[k + 1], F[k]], [cx, cy, 0], T.bark(K.stone, (up / l) * 0.12 + (dz / l) * 0.12, 6 + k)); }
-        const way = portal({ w: 32, h: 29, shape: 'round', wob: 3, jamb: 2, trim: sh(K.stone, 0.34), tw: 4, jc: sh(K.stone, -0.2), floor: sh(K.stone, -0.05), deep: 9 }), bk = T.bark(K.stone, LIT, 8);
-        face(Pc, [fp(0, 40), fp(N, 40), fp(N, 0), fp(0, 0)], fp(0, 40), [kx, ky, 0], [0, 0, -1], (p, q) => { const z = 40 - q; if (z > zt(p)) return null; const c = way(p, z); return c || (zt(p) - z < 1.6 ? sv(RGB(K.stone), 0.3) : bk(p, q)); });
-        dec(Pc, (P, at) => { for (const [u, dx, dy, w] of [[1, -9, 1, 2.6], [5, -7, 3, 2], [N - 5, -9, 1, 2.2], [N, -8, 4, 2.8], [N + 3, 4, 4, 2.4]]) { const [x, y] = at(...fp(u, 2)); P.l(x + 1, y - 2, x + dx * 0.5, y + dy * 0.4, w, K.stone); P.l(x + dx * 0.5, y + dy * 0.4, x + dx, y + dy, w * 0.6, sh(K.stone, 0.1)); }
-          const [tx2, ty] = at(cx - 2, cy, H * 1.12); P.e(tx2, ty + 1, r0 * 0.95, 6, sh(K.roof, -0.2)); for (let k = 0; k < 18; k++) P.l(tx2 + (k % 5 - 2) * 2, ty + 7, tx2 + (hsh(k, 1, 4) - 0.5) * r0 * 3, ty + (hsh(k, 2, 4) - 0.5) * 20 + 1, 1.3, K.stone); // (every clump of leaves on its own bough)
-          for (let k = 0; k < 18; k++) P.e(tx2 + (hsh(k, 1, 4) - 0.5) * r0 * 3, ty + (hsh(k, 2, 4) - 0.5) * 20, 4.5, 2.8, hsh(k, 3, 4) < 0.5 ? K.roof : sh(K.roof, -0.2));
-          for (const [u, z] of [[6, 30], [N - 9, 31]]) { const [x, y] = at(...fp(u, z, 5)); P.l(x + 5, y - 3, x, y - 2, 1, K.stone); P.r(x - 1, y - 1, 3, 4, '#2a2018'); P.r(x, y, 1, 2, '#e8ffb0'); } }); // lanterns hung out on twigs
+        for (let k = 0; k < n; k++) { const up = (F[k + 1][1] - F[k][1]) / FY, dz = F[k + 1][2] - F[k][2], l = Math.hypot(up, dz); facet(Pc, [Bk[k], Bk[k + 1], F[k + 1], F[k]], [cx, cy, 0], T.bark(STEM, (up / l) * 0.12 + (dz / l) * 0.12, 6 + k)); }
+        const way = portal({ w: 32, h: 29, shape: 'round', wob: 3, jamb: 2, trim: sh(STEM, 0.34), tw: 4, jc: sh(STEM, -0.2), floor: sh(STEM, -0.05), deep: 9 }), bk = T.bark(STEM, LIT, 8);
+        face(Pc, [fp(0, 40), fp(N, 40), fp(N, 0), fp(0, 0)], fp(0, 40), [kx, ky, 0], [0, 0, -1], (p, q) => { const z = 40 - q; if (z > zt(p)) return null; const c = way(p, z); return c || (zt(p) - z < 1.6 ? sv(RGB(STEM), 0.3) : bk(p, q)); });
+        dec(Pc, (P, at) => { for (const [u, dx, dy, w] of [[1, -9, 1, 2.6], [5, -7, 3, 2], [N - 5, -9, 1, 2.2], [N, -8, 4, 2.8], [N + 3, 4, 4, 2.4]]) { const [x, y] = at(...fp(u, 2)); P.l(x + 1, y - 2, x + dx * 0.5, y + dy * 0.4, w, STEM); P.l(x + dx * 0.5, y + dy * 0.4, x + dx, y + dy, w * 0.6, sh(STEM, 0.1)); }
+          const [tx2, ty] = at(cx - 2, cy, H * 1.12); if (CP) capOn(P, tx2, ty + 3, r0 * 1.55, r0 * 1.05); else { P.e(tx2, ty + 1, r0 * 0.95, 6, sh(K.roof, -0.2)); for (let k = 0; k < 18; k++) P.l(tx2 + (k % 5 - 2) * 2, ty + 7, tx2 + (hsh(k, 1, 4) - 0.5) * r0 * 3, ty + (hsh(k, 2, 4) - 0.5) * 20 + 1, 1.3, STEM); // (every clump of leaves on its own bough)
+          for (let k = 0; k < 18; k++) P.e(tx2 + (hsh(k, 1, 4) - 0.5) * r0 * 3, ty + (hsh(k, 2, 4) - 0.5) * 20, 4.5, 2.8, hsh(k, 3, 4) < 0.5 ? K.roof : sh(K.roof, -0.2)); }
+          for (const [u, z] of [[6, 30], [N - 9, 31]]) { const [x, y] = at(...fp(u, z, 5)); P.l(x + 5, y - 3, x, y - 2, 1, STEM); P.r(x - 1, y - 1, 3, 4, '#2a2018'); P.r(x, y, 1, 2, '#e8ffb0'); } }); // lanterns hung out on twigs
         for (let k = 0; k < 7; k++) { const a = Math.PI - k / 6 * Math.PI, s = prj(...fp(C + Math.cos(a) * 19.5, 14 + Math.sin(a) * 18 + (k % 6 ? 0 : -6), 1)); fxs.push({ f: ['rune', s[0], s[1]], ox: 0, oy: 0, ph: gy }); }
         { const s = prj(...fp(C + 9, 12)); fxs.push({ f: ['eyes', s[0] - 1, s[1], s[0] + 2, s[1] + 2, 1], ox: 0, oy: 0, ph: gy }); } for (const [u, z] of [[6, 29], [N - 9, 30]]) { const s = prj(...fp(u, z, 5)); fxs.push({ f: ['glow', s[0], s[1], 13, undefined], ox: 0, oy: 0, ph: gy }); }
         out.cutS = (x) => cy + r0 * FY * Math.sqrt(Math.max(0, 1 - ((x - cx) / r0) ** 2)) * 0.86; out.cutN = () => cy - r0 * FY * 0.86; }
@@ -743,6 +749,9 @@
       const over = fronts.map((p) => { const [c, q] = G.Art.canvas(p.c.width, p.c.height); q.drawImage(p.c, 0, 0); q.globalCompositeOperation = 'destination-out'; for (let k = pieces.indexOf(p) + 1; k < pieces.length; k++) { const o = pieces[k]; if (o.x < p.x + p.c.width && o.x + o.c.width > p.x && o.y < p.y + p.c.height && o.y + o.c.height > p.y) q.drawImage(o.c, o.x - p.x, o.y - p.y); }
         return { c, x: p.x, y: p.y, yN: p.yN, gate: !!p.gate, fx: p.fx }; });
       const own = new Set(over.flatMap((o) => o.fx));
+      // a flag stands behind its own roof (user, 31 Dec: "Ensure enemy red flags that come out of the tower peaks on castle bases go down far enough instead of being cut off at the base, slightly floating. Also ensure they fall behind the roof and don't clip through"):
+      // it is drawn first, its pole reaching well down, and its tower over it. One on a building of the yard, which is part of the one great picture, gets a piece of that picture to lie over it: its own roof and whatever is nearer (q.veil)
+      for (const p of pieces) if (!fronts.includes(p)) for (const q of p.fx) if (q.f[0] === 'flag') { const vx = Math.round(q.f[1]) - 30, vy = Math.round(q.f[2]) - 40, [c, v] = G.Art.canvas(62, 62); for (let k = pieces.indexOf(p); k < pieces.length; k++) { const o = pieces[k]; if (o.x < vx + 62 && o.x + o.c.width > vx && o.y < vy + 62 && o.y + o.c.height > vy) v.drawImage(o.c, o.x - vx, o.y - vy); } q.veil = { c, x: vx, y: vy }; }
       return { c: cv, fx: fxs.filter((f) => !own.has(f)), over, door: gate.door, water: gate.water };
     }
   }
@@ -771,12 +780,13 @@
     const { L, K, snow, WX, WT, WCX, GC, wallH, X0, Y0, DY } = castleDims(lookName, W, H);
     const built = memo(ckey(lookName, STYLE, W, H), () => finishBuild(lookName, W, H, ckey(lookName, STYLE, W, H)));
     const dS = prj(...built.door), brz = L.gate === 'skull' && L.braz ? [[dS[0] - 26, dS[1] - 21], [dS[0], dS[1] + 17]] : L.braz ? [[dS[0] - 15, dS[1] - 12], [dS[0] + 1, dS[1] + 18]] : []; // the fires stand either side of the road, up the field and down it
+    const POLE = 12; // (how far a flag's pole goes down behind the top of its roof)
     const fxDraw = (ctx, f, ox, oy, time, ph) => {
       const kind = f[0];
       if (kind === 'glow') { const a = 0.26 + Math.sin(time * 3 + ph + f[1]) * 0.06 + (Math.sin(time * 17 + ph) > 0.92 ? -0.08 : 0); E.glow(ctx, ox + f[1], oy + f[2], f[3], a, f[4] || K.win);
         ctx.fillStyle = `rgba(${f[4] || K.win},0.85)`; if (f[3] <= 12) ctx.fillRect((ox + f[1] - 1) | 0, (oy + f[2] - 2) | 0, 2, 3); return; }
       if (kind === 'torch') { E.glow(ctx, ox + f[1], oy + f[2] - 3, 15, 0.3 + Math.sin(time * 7 + f[1]) * 0.04, f[4] || '255,150,60'); flameC(ctx, E, ox + f[1], oy + f[2], 0.55, time, f[2], null); return; }
-      if (kind === 'flag') { if (L.big && G.Story) { G.CampFlag(ctx, 0, (ox + f[1]) | 0, (oy + f[2]) | 0, 13, T0, time, true, 4); return; } /* (the emperor's: what is left of flags like ours, js/story.js) */ if (!L.ban) return; G.CampFlag(ctx, 1, (ox + f[1]) | 0, (oy + f[2]) | 0, 20, T0, time); return; } // (the very flag of the rival camps and of the title, not a small one with a spark on it: user, 28 Dec)
+      if (kind === 'flag') { const dn = POLE + (f[3] || 0), up = f[4] || 0; if (L.big && G.Story) { G.CampFlag(ctx, 0, (ox + f[1]) | 0, ((oy + f[2]) | 0) + dn, 13 + dn + up, T0, time, true, 4); return; } /* (the emperor's: what is left of flags like ours, js/story.js) */ if (!L.ban) return; G.CampFlag(ctx, 1, (ox + f[1]) | 0, ((oy + f[2]) | 0) + dn, 20 + dn + up, T0, time); return; } // (the very flag of the rival camps and of the title, not a small one with a spark on it: user, 28 Dec)
       if (kind === 'smoke') { smoke(ctx, ox + f[1], oy + f[2], time, f[3] === 2 ? 8 : 5, L.braz === 'g' ? '#1e241e' : f[3] === 2 ? '#2a2424' : '#3a3434', f[3] === 2 ? 0.42 : 0.3, f[3] === 2 ? 70 : 46, ph); return; }
       if (kind === 'eyes') { const a = 0.55 + Math.sin(time * 2.2 + ph) * 0.25, col = L.wisp || K.win; E.glow(ctx, ox + f[1], oy + f[2], f[5] || 6, a * 0.6, col); E.glow(ctx, ox + f[3], oy + f[4], f[5] || 6, a * 0.6, col);
         ctx.fillStyle = `rgba(${col},${a})`; const s = f[5] && f[5] > 3 ? 2 : 1; ctx.fillRect((ox + f[1] - s / 2) | 0, (oy + f[2]) | 0, s, s); ctx.fillRect((ox + f[3] - s / 2) | 0, (oy + f[4]) | 0, s, s); return; }
@@ -791,8 +801,8 @@
     };
     const brazier = (ctx, bx, by, time) => { ctx.fillStyle = '#2a2228'; ctx.fillRect(bx - 4, by - 10, 8, 3); ctx.fillRect(bx - 1, by - 7, 2, 7); ctx.fillRect(bx - 3, by - 1, 6, 1);
       const green = L.braz === 'g'; E.glow(ctx, bx, by - 12, 22, 0.32, green ? '80,240,150' : '255,150,60'); flameC(ctx, E, bx, by - 10, 0.85, time, by, green ? ['#3ac478', '#8affc0', '#e0fff0'] : null); };
-    const draw = (ctx, time) => { ctx.drawImage(built.c, X0, Y0); for (const q of built.fx) fxDraw(ctx, q.f, q.ox, q.oy, time, q.ph); };
-    const drawOver = (o) => (ctx, time) => { ctx.drawImage(o.c, o.x, o.y); for (const q of o.fx) fxDraw(ctx, q.f, q.ox, q.oy, time, q.ph); if (o.gate) for (const [bx, by] of brz) brazier(ctx, Math.round(bx), Math.round(by), time); };
+    const isFlag = (q) => q.f[0] === 'flag', draw = (ctx, time) => { ctx.drawImage(built.c, X0, Y0); for (const q of built.fx) { fxDraw(ctx, q.f, q.ox, q.oy, time, q.ph); if (q.veil) ctx.drawImage(q.veil.c, q.veil.x, q.veil.y); } };
+    const drawOver = (o) => (ctx, time) => { for (const q of o.fx) if (isFlag(q)) fxDraw(ctx, q.f, q.ox, q.oy, time, q.ph); ctx.drawImage(o.c, o.x, o.y); for (const q of o.fx) if (!isFlag(q)) fxDraw(ctx, q.f, q.ox, q.oy, time, q.ph); if (o.gate) for (const [bx, by] of brz) brazier(ctx, Math.round(bx), Math.round(by), time); };
     // the yard behind the wall (paving, rough rock or trodden earth, in the castle's colours), the wall's shadow on the
     // field, the road out of the gate, running left over the field, and per look: water, lava, the Chain Queen's fire pit, wisps
     const yk = ykey(lookName, STYLE, W, H), yard = memo(yk, () => DONE.get(yk) || keep(yk, buildYard(lookName, W, H)));

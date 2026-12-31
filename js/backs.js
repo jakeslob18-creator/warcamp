@@ -307,7 +307,7 @@ G.ShopBack = (() => {
     const D = LANDS[bi], rnd = G.Art.rng(4241 + bi * 977 + (el ? 31 : 0)), nz = noise(bi * 131 + 7), nz2 = noise(bi * 57 + 91), { W, H, X0, X1, HY, VB, FX, GX, sb, y1 } = g, cave = D.kind === 'cave', R = {}; for (const k of ['far', 'snow', 'hillF', 'hillN', 'gnd', 'road', 'leaf', 'leaf2', 'stem', 'gem', 'water', 'moss']) R[k] = D[k] ? ramp(D[k]) : null;
     const skyR = ramp(el ? DUSK[bi] : D.sky), haze = C(D.haze), S = { W, H, el, bi, clouds: [], glow: [], shim: [], tufts: [], stars: [], parts: null, twk: [], X0, X1, HY, VB }, big = VB - sb, sc = Math.min(1.35, Math.max(0.8, big / 108));
     // ---- the sky (or the cavern's far dark), with the sun or the moon ----
-    const sky = new Pix(W, H), SX = el ? GX[2] + (g.cols > 3 ? 12 : 0) : GX[0] + 1, SY = y1 + (el ? 16 : 20) + Math.round((HY - y1) * 0.06), sunC = el && !D.styx ? C('#fff0d0') : D.sun ? C(D.sun) : null, hasSun = !cave && sunC;
+    const sky = new Pix(W, H), SX = el ? GX[2] + (g.cols > 3 ? 12 : 0) : GX[0] + 1, SY = y1 + (el ? 16 : 20) + Math.round((HY - y1) * 0.06), sunC = el && !D.styx ? C('#fff0d0') : D.sun ? C(D.sun) : null, hasSun = !cave && sunC && g.bare; if (!cave && sunC && !g.bare) S.sun = sunDisc(bi, el, sunC, skyR); // (behind the stall it hangs from the hem of its roof, live: sunSpot below)
     { const SH = Math.min(H, HY + 4), N1 = new Float32Array(W), N2 = new Float32Array(W), hot = D.citadel || D.hot, d = sky.d; sky.rect(0, SH, W, H - SH, skyR[2]);
       for (let y = 0; y < SH; y++) { if (y === (SH >> 1)) yield; const o = y * W;
         if (cave) { rowOf(nz, 0.035, y * 0.05, W, 6, N1); rowOf(nz, 0.12, y * 0.14, W, 3, N2); const dy = (y - (HY - 12)) / (HY * 0.74), kx = 1 / (W * 0.44), s0 = FX + 56 - (HY - y) * 0.34; for (let x = 0; x < W; x++) { const dx = (x - FX) * kx; let v = 0.98 - Math.sqrt(dx * dx + dy * dy) * 0.86 + (N1[x] - 0.5) * 0.3 + (N2[x] - 0.5) * 0.1; if (!D.hot) { const sh = Math.abs(x - s0); if (sh < 15) v += 0.1 * (1 - sh / 15); } d[o + x] = dith(skyR, v, x, y, 3.2); } }
@@ -400,6 +400,16 @@ G.ShopBack = (() => {
   function veil(P, HY, VB, col) { const d = P.d, W = P.w; for (let y = 0; y < P.h; y++) { const k = Math.round((y < HY ? 0.42 : 0.42 - 0.26 * clamp((y - HY) / (VB - HY))) * 16) / 16, M = veil.m[k] || (veil.m[k] = new Map()); for (let i = y * W, e = i + W; i < e; i++) { const v = d[i]; if (!v) continue; const q = v + ':' + col; let c = M.get(q); if (c === undefined) M.set(q, (c = mix(v, col, k))); d[i] = c; } } veil.m = {}; }
   veil.m = {};
   const css = (v) => `rgb(${v & 255},${(v >> 8) & 255},${(v >> 16) & 255})`;
+  // ================= the sun or the moon over the stall =================
+  // It hangs half behind the hem of the stall's roof, in the widest piece of sky the cards leave open, wherever they stand. (User, 31 Dec: "Ensure any moon that is in the background of a snik shop isnt sat right behind a card, as its only visible while
+  // rerolling and it's just a bright flickering light. Move it to be kind of a semi-circle cut off by the top of sniks shop, but it's visible without the cards rerolling": it stood between the first two cards, painted into the sky, and with five cards,
+  // with the elite wares or on a PC, where they stand closer, a card stood before it)
+  const sunDisc = (bi, el, col, skyR) => { const kept = {}, moon = el || LANDS[bi].styx, nz = noise(bi * 131 + 7); return (r) => { if (kept[r]) return kept[r]; const M = r + 9, N = M * 2 + 1, p = new Pix(N, N); for (let y = -M; y <= M; y++) for (let x = -M; x <= M; x++) { const d = Math.hypot(x, y), i = (y + M) * N + x + M;
+      if (d > r + 0.4) { const w = bay(x + 40, y + 40), a = d < r + 3 ? (w < 0.5 ? 118 : 60) : d < r + 6 ? (w < 0.5 ? 62 : 0) : d < r + 9 && w < 0.25 ? 40 : 0; if (a) p.d[i] = (col & 0xffffff) | (a << 24); continue; }
+      let c = col; if (moon) { const m = nz(x * 0.27 + 30, y * 0.27 + 30); c = m < 0.4 ? mix(col, skyR[3], 0.34) : m < 0.53 ? mix(col, skyR[3], 0.16) : col; if (d > r - 1.2) c = mix(c, skyR[3], 0.14); } else if (d > r - 1.6) c = mix(col, skyR[5], 0.4); p.d[i] = c; } const cv = document.createElement('canvas'); cv.width = cv.height = N; cv.getContext('2d').putImageData(new ImageData(new Uint8ClampedArray(p.d.buffer.slice(0)), N, N), 0, 0); return (kept[r] = { cv, M }); }; };
+  function sunSpot(L, el) { const sh = G.Run.s && G.Run.s.shop, five = L.n1 > L.n, nC = five ? L.n1 : Math.max(1, Math.min(L.n, ((sh && sh.slots) || []).filter((o) => o.card).length || L.n)), w = five ? L.cw1 : L.cw, X = (i) => (five ? L.x1 + i * (L.cw1 + L.gap1) : L.x0 + ((L.n - nC) * (L.cw + L.gap)) / 2 + i * (L.cw + L.gap));
+    const open = [[L.RX + 32, X(0)]]; for (let i = 1; i < nC; i++) open.push([X(i - 1) + w, X(i)]); open.push([X(nC - 1) + w, L.MX - 5]); const big = open.reduce((a, q) => (q[1] - q[0] > a[1] - a[0] + 0.5 ? q : a)), q = !el && nC > 1 && open[1][1] - open[1][0] >= 24 ? open[1] : big, room = q[1] - q[0], r = Math.round(clamp(room / 2 - 1.5, 9, 17));
+    return { x: q === open[nC] ? Math.min((q[0] + q[1]) / 2, q[0] + r + 22) : (q[0] + q[1]) / 2, y: L.AWB + 7, r }; }
   // ================= putting it on the screen =================
   // where the stall leaves the view open (L: layout() of G.ShopScene): between the posts, from the awning down to the table
   function geo(L) {
@@ -443,7 +453,7 @@ G.ShopBack = (() => {
 
   function live(S, t) {
     const g = S.g, { W, H, el } = S, r = (x, y, w, h) => g.fillRect(x | 0, y | 0, w, h); g.globalAlpha = 1; g.globalCompositeOperation = 'source-over';
-    g.drawImage(S.sky, 0, 0); for (const c of S.clouds) g.drawImage(c.c, Math.round(((c.x + t * c.v) % (W + 200)) - 110), c.y);
+    g.drawImage(S.sky, 0, 0); if (S.sun && S.spot) { const q = S.sun(S.spot.r); g.drawImage(q.cv, Math.round(S.spot.x) - q.M, Math.round(S.spot.y) - q.M); } for (const c of S.clouds) g.drawImage(c.c, Math.round(((c.x + t * c.v) % (W + 200)) - 110), c.y);
     if (S.stars.length) { g.fillStyle = '#fffbe8'; for (let i = 0; i < S.stars.length; i++) { const k = Math.sin(t * 1.7 + i * 2.3); if (k > 0.3) { g.globalAlpha = (k - 0.3) * 1.2 > 1 ? 1 : (k - 0.3) * 1.2; r(S.stars[i][0], S.stars[i][1], 1, 1); } } g.globalAlpha = 1; }
     if (S.fliers) { const per = 17, u = ((t + 6) % per) / 8; if (u < 1) { const n = ((t + 6) / per) | 0, d = n & 1 ? -1 : 1, x0 = d > 0 ? -20 + u * (W + 60) : W + 20 - u * (W + 60), y0 = S.HY * (0.42 + 0.12 * (n % 3)) + Math.sin(u * 6) * 6; g.fillStyle = S.fliers === 'bat' ? '#120a14' : el ? '#2a1838' : '#3c4a5c'; for (let i = 0; i < 5; i++) { const x = x0 - d * i * 8 - (i & 1) * 3, y = y0 + (i & 1 ? -1 : 1) * i * 2.2, up = ((t * (S.fliers === 'bat' ? 11 : 6) + i * 1.7) | 0) & 1; r(x, y, 2, 1); r(x - 2, y - 1 + up * 2, 2, 1); r(x + 2, y - 1 + up * 2, 2, 1); r(x - 3, y - (up ? -2 : 2), 1, 1); r(x + 4, y - (up ? -2 : 2), 1, 1); } } }
     if (S.plume) { const [x, y] = S.plume; for (let i = 0; i < 9; i++) { const p = (t * 0.07 + i / 9) % 1, s = 5 + p * 22, px = x + p * 26 + Math.sin(p * 5 + i) * 4, py = y - p * 44; g.globalAlpha = (p < 0.1 ? p * 10 : 1 - p) * 0.75; g.fillStyle = i & 1 ? '#3a2428' : '#4c2e2e'; r(px - s / 2, py - s * 0.35, s, s * 0.7); r(px - s * 0.35, py - s / 2, s * 0.7, s); g.fillStyle = p < 0.25 ? '#c8562a' : '#6a4440'; r(px - s * 0.35, py - s * 0.3, s * 0.4, s * 0.25); } g.globalAlpha = 1; }
@@ -476,7 +486,7 @@ G.ShopBack = (() => {
   // the whole view; it is put together anew 24 times a second at most, and drawn from the finished picture in between
   function draw(c, L, stage, el, t) {
     const bi = G.landOf(Math.max(0, Math.min(LANDS.length - 1, stage | 0))), g = geo(L), key = start(g, bi, el); if (jobs.has(key)) step(key, 1e9); const S = kept.get(key); if (!S) return;
-    const now = performance.now(); if (Math.abs(t - S.at) > 1 / 24 || t < S.at) { S.at = t; live(S, t); ms = ms * 0.95 + (performance.now() - now) * 0.05; }
+    const now = performance.now(); if (Math.abs(t - S.at) > 1 / 24 || t < S.at) { if (S.sun) { const q = sunSpot(L, el), o = S.spot; S.spot = o && Math.abs(t - S.at) < 0.5 && t >= S.at ? { x: o.x + (q.x - o.x) * 0.16, y: q.y, r: q.r } : q; } /* (a fifth card is nailed on: it moves over) */ S.at = t; live(S, t); ms = ms * 0.95 + (performance.now() - now) * 0.05; }
     c.fillStyle = css(mix(LANDS[bi].gnd[0], '#0c0810', 0.45)); c.fillRect(0, S.H - 1, G.W, G.H - S.H + 1); c.fillRect(S.W - 1, 0, G.W - S.W + 1, S.H);
     const sm = c.imageSmoothingEnabled; c.imageSmoothingEnabled = false; c.drawImage(S.cv, 0, 0); c.imageSmoothingEnabled = sm;
   }
