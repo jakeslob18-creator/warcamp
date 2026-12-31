@@ -1818,6 +1818,9 @@ A place just taken is greyed out under its flag on the map, a beaten boss too. G
 - Whoever is swallowed while under somebody else's spell is back on his own side afterwards, a Facetaker too, and nobody swallows a friend who is under a spell.
 - Long ability names no longer run into the tier mark.
 
+## v0.9.248
+- Clouds of dust (a dragon's slam, every big flyer that lands) cost the graphics chip about a tenth of the strokes they did. They look the same.
+
 ## Next up / ideas
 - More spells and relics, and more map events
 - Real boss fights for each stage and the demon lord
