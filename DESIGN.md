@@ -1759,6 +1759,10 @@ A place just taken is greyed out under its flag on the map, a beaten boss too. G
 ## v0.9.238
 - The cards in your hand are bigger, on phones, tablets and PC, and still sit inside the inventory box.
 
+## v0.9.239
+- All nine legendary beasts' dens are rebuilt in the caves' new perspective, as solid pieces of land: the Brood Empress' basalt cleft with her torn web and eggs, the phoenix's nest on coals, the five dragons' lairs, Fourfist's battered cave and the basilisk's coiled hole with its petrified prey.
+- Blows really land: about 45 units step into their foe with their special blows (the Treant's stamp, the Minotaur's horns, the Ironhide's shoulder, the scorpion's sting, the Fire Giant's rising cut and more). Reach, damage and speed are the same.
+
 ## Next up / ideas
 - More spells and relics, and more map events
 - Real boss fights for each stage and the demon lord

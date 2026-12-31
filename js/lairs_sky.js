@@ -1,83 +1,88 @@
 // ===== WARCAMP — two hideouts of the legendary dragons (kit and registry: js/lairs.js) =====
-// white_dragon: what is left of an ice-bound castle: one arch under snow, and swelling out of it a block of clear ice with the hoard frozen inside
-// blue_dragon:  an old gate half drowned in sand, a few neat stacks in its shade, one thin scar where lightning came down
+// white_dragon: a cave of blue glacier ice, blades burst up over its brow, icicles; in the mouth a clear block with the hoard frozen inside, a cold light far in
+// blue_dragon:  a sandstone bluff split by lightning, the cleft is the way in; neat stacks inside, veins of glass down the stone
 (() => {
-  const { WALL, LOOSE, HOLE, RGB, mixc, hsh, vn, mat, at, rng, clamp, surf, lay } = G.Lairs.kit;
+  const { WALL, LOOSE, HOLE, RGB, mixc, hsh, vn, mat, at, rng, clamp, surf, METAL } = G.Lairs.kit;
 
   // ================================================================ ICE AND SNOW
-  const ICE = ['#0a1740', '#122c6c', '#1c4c9c', '#2f78c6', '#56a6e4', '#8ccdf4', '#bbe6fb', '#e2f6ff', '#ffffff'].map(RGB), SNOW = ['#ffffff', '#eaf4fd', '#c6dbf0', '#94b4da', '#6486ba'].map(RGB);
-  const it = (v) => at(ICE, v), keep = (S, x, y, k) => S.is(x, y) || k;
-  function icicle(S, x, y, n, w = 2) { for (let t = 0; t < n; t++) { const q = Math.max(1, Math.round(w * (1 - t / n) + 0.25)); for (let i = 0; i < q; i++) { const X = x + i - (q >> 1); S.put(X, y + t, it((i === 0 ? 7.6 : i === q - 1 ? 3.6 : 5.6) - t / n * (q === 1 ? 1.6 : 0.8)), keep(S, X, y + t, LOOSE)); } } }
-  // snow heaped on all that is open to the sky: a mound on each level run, hanging over a little, blue underneath
-  function snowcap(S, o = {}) { const src = S.m.slice(), w = S.w, h = o.h || 4, sd = o.seed || 5, up = (x, y) => src[y * w + x] && src[y * w + x] !== HOLE && !src[(y - 1) * w + x];
-    for (let y = 2; y < S.h; y++) for (let x = 0; x < w;) { if (!up(x, y)) { x++; continue; } let e = x; while (e < w && up(e, y)) e++; const L = e - x; if (!(o.clip && !o.clip(x, y)))
-      for (let i = 0; i < L; i++) { const X = x + i, u = Math.sin((i + 0.5) / L * Math.PI), hh = L < 2 ? 0 : Math.round(Math.min(h, 0.8 + L / 4) * Math.pow(u, 0.28) + (vn(X / 3, y, sd) - 0.5) * 1.2), dn = 1 + Math.round(vn(X / 2.2, y / 3, sd + 1) * Math.min(3.4, 1 + L / 4));
-        for (let t = -hh; t < dn; t++) S.put(X, y + t, SNOW[t === -hh ? 0 : t === dn - 1 ? 3 : t > 0 || i > L * 0.72 ? 2 : 1], keep(S, X, y + t, src[y * w + X])); }
-      x = e; } }
-  const rime = (S, f, sd = 3) => S.each((x, y, k) => { if (k !== WALL) return; const a = f(x, y); if (a <= 0) return; const n = vn(x / 5, y / 3.5, sd) * 0.88 + hsh(x, y, sd) * 0.12; if (n < a) S.mix(x, y, [232, 246, 255], n < a - 0.22 ? 0.62 : 0.34); }); // hoarfrost
-  // a six-sided spike of ice, leaning at angle a (0 = up)
-  function shard(S, x, y, n, w, a, o = {}) { const c = Math.cos(a), s = Math.sin(a), z = Math.ceil(n + w) + 2, ox = Math.round(x) - z, oy = Math.round(y) - z, p = (u, v) => [x - ox + u * c + v * s, y - oy + u * s - v * c], r = o.ridge === undefined ? -0.1 : o.ridge, h = w / 2, b = n - w * 1.1, q = surf(z * 2, z + Math.ceil(w) + 4), dm = o.dim || 0, g = (v) => (X, Y) => it(v - dm + (hsh(X, Y, 5) < 0.08 ? 1 : 0) + Math.min(1.4, (y - oy - Y) / n * 1.8) - 0.6);
-    q.poly([p(-h, 0), p(-h, b), p(r * w, n), p(r * w, 0)], g(6.4), LOOSE); q.poly([p(r * w, 0), p(r * w, n), p(h, b), p(h, 0)], g(3.4), LOOSE); const A = p(r * w, 1), B = p(r * w, n - 2); q.line(A[0], A[1], B[0], B[1], it(7.6 - dm), 1, LOOSE); S.stamp(q, ox, oy, { line: o.line === undefined ? [14, 26, 62] : o.line, cast: o.cast === undefined ? 2 : o.cast }); }
-  // a low wall along it, `t` thick: every upright of it from the farthest to the nearest, so that what is nearer hides what is behind: its face(p, z up, height), its top(p, across)
-  function lowWall(q, L, o) { const C = [], t = o.t || 5; for (const p of L) for (let v = -t / 2; v <= t / 2 + 0.01; v += 0.72) C.push([p.x + p.nx * v, p.y + p.ny * v * 0.62, p, v]); C.sort((a, b) => a[1] - b[1]); let lx = -1, ly = -1;
-    for (const [x, y, p, v] of C) { const X = Math.round(x), Y = Math.round(y), h = Math.round(o.h(p)); if (X === lx && Y === ly) continue; lx = X; ly = Y; for (let z = 0; z < h; z++) { const c = o.face(p, z, h, X, Y - z); if (c) q.put(X, Y - z, c); } q.put(X, Y - h, o.top(p, v, X, Y - h)); } }
+  // a block broken out of a glacier: many-sided, narrower to its top, that slants (o.lean), corners knocked off it. (x, y, z0) its foot, a: half its width, b: half its depth, h: its height
+  function berg(Q, x, y, z0, a, b, h, o = {}) { const R = rng((o.s || 1) * 97 + 3), n = o.n || 6, P = [[0, 0, -1, h / 2], [...(o.lean || [0, 0]), 1, h / 2 * 0.86]]; for (let i = 0; i < n; i++) { const w = (i + 0.2 + R() * 0.6) / n * 6.283, c = Math.cos(w), s = Math.sin(w); P.push([c, s, 0.05 + R() * 0.16, Math.hypot(a * c, b * s) * (0.84 + R() * 0.16)]); } for (let i = 0; i < 3; i++) { const w = 1.2 + i * 1.5 + R() * 0.8, c = Math.cos(w), s = Math.sin(w), k = 0.7 + R() * 0.7; P.push([c, s, k, Math.hypot(a * c, b * s) * 0.74 + k * h / 2 * 0.74]); }
+    return Q.hull(x, y, z0 + h / 2, P, Math.hypot(a, b, h / 2) + 1, o); }
+  // snow blown up against the foot of it, thinning out over the land's own ground
+  function drift(g, at0, D, W, H, c1 = 'rgba(236,244,251,0.86)', c2 = 'rgba(196,214,232,0.8)') { const { OX, TW } = D; for (let y = 0; y < H; y++) { let e = 0; while (e < TW - 20 && !D.solid(OX + e + 0.5, y)) e++; if (e >= TW - 20 || (OX + e - W > -44 && y > D.by - 34 && y < D.by + 26)) continue; const X = OX + e - W, w = 3 + vn(y / 11, 2, 71) * 13; for (let i = -4; i < w; i++) { const k = 1 - i / w, n = vn((X - i) / 5, y / 2.6, 72) * 0.75 + hsh(X - i, y, 73) * 0.25; if (n > k * 0.95) continue; const [a, b] = at0(X - i, y); g.fillStyle = n < k * 0.55 ? c1 : c2; g.fillRect(a, b, 1, 1); } } }
+  // glacier ice, a solid's own face: a bright bevel where two faces meet, old layers of snow pressed blue, a few long gleams and white cracks. T.o: the solid (its faces tell how near an edge is)
+  const GLACIER = ['#0d1a38', '#152e5a', '#224c80', '#3870a6', '#5896c6', '#82bcde', '#b0daf0', '#dcf1fb', '#ffffff'].map(RGB);
+  const iceTex = (v, q, T) => { const o = T.o, dx = q.x - o.x, dy = q.Y - o.y * 2, dz = q.z - o.z, n = q.n; let e = 99; for (const p of o.P) { if (p === n) continue; const d = p[3] - p[0] * dx - p[1] * dy - p[2] * dz, c = p[0] * n[0] + p[1] * n[1] + p[2] * n[2], l = Math.sqrt(Math.max(0.02, 1 - c * c)); if (d / l < e) e = d / l; }
+    const b = (q.z + q.x * 0.22 + (vn(q.x / 13, q.z / 9, 9) - 0.5) * 7) / 9, f = b - Math.floor(b), g = vn((q.u + q.z * 0.8) / 5, (q.z - q.u * 0.6) / 24, 41); v = 0.6 + v * 0.92 + (f < 0.12 ? -0.7 : f < 0.5 ? 0.25 : 0) + (g > 0.68 ? 1.1 : g < 0.28 ? -0.7 : 0);
+    if (Math.abs(vn(q.u / 10, q.z / 8, 43) - 0.5) < 0.018) v += 1.3; return e < 1 ? v + 1.7 : e < 2.4 ? v + 0.5 : v; };
   G.Lairs.register('white_dragon', {
-    calm: { flat: 0.58, sat: 0.78, land: 0.17 },
-    spr(K) {
-      const { H, CW, STYLE, by } = K, S = surf(CW, H), o = { dk: '#1c2644', lt: '#f2f8ff', kd: 0.78, kl: 0.5 }, A = mat('#75849e', o), B = mat('#697996', o), C = mat('#8796ae', o), cx = 106;
-      // ---- the arch, in a stump of wall under snow
-      const q = surf(CW, H), arc = K.archShape({ cx, sill: by + 3, hw: 22, spring: by - 26, pt: 9 }), top = (x) => by - 70 + Math.max(0, 88 - x) * 1.15 + (x > 134 ? 14 : 0) + (x > 148 ? 10 : 0) + (vn(x / 9, 1, 25) - 0.5) * 6;
-      K.hole(q, { box: [82, by - 60, 130, by + 4], in: (x, y) => arc.d(x, y) < 1, cols: [[62, 88, 128], [52, 74, 112], [43, 62, 98], [36, 52, 86]], mat: B, reveal: 4, step: 5 });
-      K.masonry(q, { box: [52, by - 80, CW, by + 4], in: (p, z) => z > top(p), whole: true, clip: (x, y) => arc.d(x, y) >= 0, mats: [[A, 0.6], [B, 0.4]], ch: [8, 9], bw: [13, 20], seed: 5, chip: 0.2, proud: 0, patch: 0.8, mort: 2.1, light: (x) => (x > 134 ? -0.4 : 0.1) });
-      K.arch(q, { shape: arc, t: 7, n: 5, mat: C, seed: 9, jh: 9 }); rime(q, (x, y) => 0.2 + (y > by - 12 ? 0.16 : 0), 14);
-      for (const [x, n] of [[93, 8], [101, 5], [112, 9], [121, 5]]) { let y = by - 60; while (y < by && q.is(x, y) !== HOLE) y++; icicle(q, x, y, n, 3); }
-      snowcap(q, { h: 3 }); lay(S, q);
-      // ---- the ice, one clear block: a bevel round it, a few flat facets, the gold in it
-      const pts = [[73, 9], [76, -7], [87, -14], [95, -29], [107, -34], [117, -25], [128, -20], [139, -5], [142, 9], [124, 14], [92, 14]].map(([x, y]) => [x, y + by]), ice = surf(CW, H); ice.poly(pts, ICE[3], LOOSE);
-      const E = pts.map((a, i) => { const b = pts[(i + 1) % pts.length], L = Math.hypot(b[0] - a[0], b[1] - a[1]); return [a[0], a[1], b[0], b[1], L, clamp(-(b[1] - a[1]) / L * 0.5 + (b[0] - a[0]) / L * 0.7, -1, 1)]; }), near = (x, y) => { let d = 1e9, l = 0; for (const [ax, ay, bx, b2, L, lt] of E) { const t = clamp(((x - ax) * (bx - ax) + (y - ay) * (b2 - ay)) / (L * L), 0, 1), r = Math.hypot(x - ax - (bx - ax) * t, y - ay - (b2 - ay) * t); if (r < d) { d = r; l = lt; } } return [d, l]; };
-      const au = surf(CW, H), hg = K.hoard(au, { x0: 82, x1: 134, top: (x) => by + 3 - 25 * Math.exp(-Math.pow((x - 107) / 12, 2)) + Math.sin(x * 0.6) * 0.8, foot: () => by + 11, clip: (x, y) => ice.is(x, y) && near(x, y)[0] > 4, seed: 12, mess: 0.45, light: () => 0.6, items: [['chest', 107, by - 4]] });
-      const F = [[82, 2, 0.5], [94, -14, -0.4], [108, -24, 0.3], [104, 4, 0], [122, -12, -0.5], [128, 6, 0.25]].map(([x, y, t]) => [x, y + by, t]), cell = (x, y) => { let a = 0, b = 0, da = 1e9, db = 1e9; for (let i = 0; i < F.length; i++) { const dx = x - F[i][0], dy = (y - F[i][1]) * 0.7 + dx * 0.3, d = dx * dx + dy * dy; if (d < da) { db = da; b = a; da = d; a = i; } else if (d < db) { db = d; b = i; } } return [F[a][2], F[b][2], Math.sqrt(db) - Math.sqrt(da)]; };
-      ice.each((x, y) => { const [d, l] = near(x + 0.5, y + 0.5), [t, t2, gp] = cell(x, y); let v = 3.7 + t * 0.7 + (vn(x / 10, y / 9, 3) - 0.5) * 0.9, c; if (d < 4) v = 4.8 + l * 1.2 + (d < 1.3 ? 1.4 : 0); else if (gp < 0.7) v = t > t2 ? 5.8 : 4.9; if (y > by + 6) v = Math.max(v, 4.6 + (y - by - 6) * 0.3); c = it(v);
-        if (d >= 4 && au.is(x, y)) { const m = au.get(x, y), L = (m[0] * 0.4 + m[1] * 0.45 + m[2] * 0.15) / 255; c = mixc(L < 0.3 ? mixc(ICE[1], ICE[3], L / 0.3) : m, c, 0.32); } ice.put(x, y, c, LOOSE); }); // (gold seen through ice: its shadows blue, its lights still warm)
-      snowcap(ice, { h: 2, seed: 9 }); lay(S, ice, { cast: 3, line: [26, 44, 84] }); for (const [x, y, n, w, a] of [[69, 11, 15, 6, -0.6], [63, 13, 9, 5, -0.95], [144, 12, 13, 6, 0.4]]) shard(S, x, by + y, n, w, a);
-      K.landFoot(S, 'snow', { x0: 54, x1: 148, y: () => by + 14, n: 6, seed: 15 }); K.data.gl = hg.glints.filter(([x, y]) => ice.is(x, y) && au.is(x, y)); return S;
+    calm: { flat: 0.12, sat: 0.9, land: 0.09 },
+    solid(K) {
+      const { W, H, STYLE, by, SNOWY, rock, rockFloor } = K, GI = GLACIER, frost = [['#8fb0d0', '#bdd2e6', '#e0ebf5', '#f7fbff'], 0.55, SNOWY ? 1.1 : 0.8];
+      let plug = null; const D = rock(K, { mats: [GI], rock: SNOWY ? ['#7488a4', '#18203a', '#eef7ff'] : ['#6d809c', '#171c34', '#e6f2ff'], dark: ['#234a78', '#122a50', '#0b1a38', '#081228'], tops: frost, mouth: { x: -43, y: 1, w: 26, h: 47, ph: 1.2 },
+        build(Q) { const y = by, ice = (q, ...a) => { const T = {}, o = Object.assign({ m: 1, tex: iceTex, ta: T, top: 1 }, a.pop()), s = q === 'berg' ? berg(Q, ...a, o) : Q[q](...a, o); T.o = s; return s; }, blade = (x, y1, r, h, f, t, o) => ice('pillar', x, y + y1, -3, r, h, Object.assign({ n: 5, top: 0.42, tip: r * 1.3, fy: f, t }, o));
+          // the glacier's front: old ice pushed up one block behind the other
+          Q.stone(8, y - 42, 0, 34, 50, 70, { n: 11, tone: -0.3 }); ice('berg', -14, y - 46, -2, 27, 36, 66, { s: 5, lean: [-0.25, 0.3] }); ice('berg', 4, y - 14, -2, 22, 30, 62, { s: 11, lean: [-0.35, 0.2] });
+          // a crown of clear blades burst up round the way in
+          blade(-34, -20, 12, 100, -0.2, 0.8); blade(-21, -16, 8, 84, 0.05, 0.3); blade(-46, -15, 8, 84, -0.36, 0.2); blade(-62, -16, 7, 66, -0.6, 0.6); blade(-3, -15, 10, 80, 0.16, 0.5); blade(-24, -56, 9, 62, -0.42, 0.1);
+          // two that lean on each other over it, and what carries them
+          ice('berg', -44, y - 12, 41, 35, 15, 20, { s: 8, lean: [-0.1, 0.12], t: 0.22, fy: 0.05 }); ice('berg', -77, y - 11, -3, 10, 15, 50, { s: 3, lean: [-0.5, 0.2], fy: 0.16 }); ice('berg', -8, y + 9, -3, 13, 17, 48, { s: 21, lean: [-0.6, 0.3], fy: -0.05 });
+          // splinters at its feet, a block fallen from it
+          for (const [x, y1, r, h, f, t] of [[-87, -5, 5, 24, -0.6, 0.3], [-81, 4, 4, 15, -0.85, 1], [-22, 27, 5, 21, -0.5, 0.6], [-52, -72, 6, 24, -0.5, 0.2], [-48, 64, 6, 22, -0.45, 0.5]]) blade(x, y1, r, h, f, t, { keep: 1 });
+          ice('berg', -20, y + 36, -2, 11, 13, 17, { s: 31, lean: [-0.3, 0.2], keep: 1 }); for (const [x, y1, a, c] of [[-92, 4, 4, 3.5], [-34, 32, 4.5, 4]]) Q.stone(x, y + y1, 0, a, a * 1.25, c, { n: 7, k: 0.8, keep: 1 });
+          plug = ice('berg', -29, y - 6, -2, 13, 12, 25, { s: 14, lean: [-0.3, 0.2], keep: 1, inn: 1, pass: 1, top: 0 });
+          return false; } }), { S, OX, TW } = D;
+      for (let y = 0; y < H; y++) { let on = 0; for (let x = TW - 40; x < TW; x++) if (S.is(x, y)) on = 1; else if (on || x > TW - 12) S.put(x, y, at(D.M, 0.8), WALL); }
+      const px = (x) => W + x - OX, { who, inn } = D, me = D.Q.indexOf(plug);
+      // cold light far in: a crack in the ice at the end of it, and its gleam down the wall
+      for (let j = -46; j < -6; j++) for (let i = -66; i < -26; i++) { const x = px(i), y = by + j; if (S.is(x, y) !== HOLE || inn[y * TW + x] < 8) continue; const u = i + 47 + j * 0.16 + (hsh(j >> 2, 3, 5) - 0.5) * 2.6 + 5, w = 2.3 - Math.abs(j + 28) * 0.21, d = Math.hypot(u, Math.max(0, Math.abs(j + 28) - 8)) + ((x + y) & 1) * 1.3; if (Math.abs(u) < w) S.put(x, y, GI[Math.abs(u) < w - 1.1 ? 7 : 5], HOLE); else if (d < 4.2) S.put(x, y, GI[2], HOLE); else if (d < 8.4) S.mix(x, y, GI[1], 0.8); }
+      // the hoard, frozen into the block in the mouth: gold seen through ice, its shadows blue, its lights still warm
+      const au = surf(TW, H), cx = px(-29), hg = K.hoard(au, { x0: cx - 17, x1: cx + 15, top: (x) => by - 2 - 19 * Math.exp(-Math.pow((x - cx) / 8, 2)) + Math.sin(x * 0.6) * 0.8, foot: () => by + 6, clip: (x, y) => S.is(x, y) && who[y * TW + x] === me, seed: 12, mess: 0.4, light: () => 0.5, items: [['crown', cx - 1, by - 14], ['goblet', cx + 7, by - 4]] });
+      S.each((x, y) => { if (who[y * TW + x] !== me) return; const c = S.get(x, y), l0 = (c[0] + c[1] + c[2]) / 765; if (!au.is(x, y)) { S.mix(x, y, GI[2], 0.28); return; } const m = au.get(x, y), L = (m[0] * 0.4 + m[1] * 0.45 + m[2] * 0.15) / 255; S.put(x, y, mixc(L < 0.3 ? mixc(GI[1], GI[3], L / 0.3) : m, c, l0 > 0.78 ? 0.78 : 0.33), S.is(x, y)); });
+      // icicles down from the brow, the long ones where the water ran
+      const R = rng(5); for (let x = px(-70); x < px(-12);) { let y0 = -1; for (let y = by - 60; y < by; y++) if (S.is(x, y) === HOLE && S.is(x, y - 1) === WALL) { y0 = y; break; } const n = 3 + R() * 4 + (R() < 0.36 ? 9 : 0), w = n > 9 ? 3 : 2; if (y0 > 0) for (let t = 0; t < n; t++) { const q = Math.max(1, Math.round(w * (1 - t / n) + 0.3)); for (let i = 0; i < q; i++) S.put(x + i, y0 - 1 + t, GI[i === 0 ? (t > n - 3 ? 6 : 8) : i === 1 && q > 2 ? 6 : 5], LOOSE); } x += w + 1 + (R() * 3.4 | 0); }
+      return { S, OX, TW, solid: D.solid, floor: rockFloor(K, D, { earth: SNOWY ? '#a9c4dc' : '#d4e3ef', bone: [240, 250, 255], wide: 25, claws: [[24, -8, 11], [46, 6, 13], [64, -8, 9]], paint: (g, at0) => drift(g, at0, D, W, H) }), live: K.glints(hg.glints.filter(([x, y]) => au.is(x, y)).map(([x, y]) => [x + OX, y]), { every: 9, max: 2 }) };
     },
-    // the border: a low bank of ice blocks under snow, a taller one at each side of the way out
-    yard(K) { const { by, STYLE } = K, Y = surf(K.YW, K.H), c = (K.data.c = K.court(K)), R = rng(77), bl = []; for (let u = -2; u < c.len + 30;) { const w = 11 + R() * 9; bl.push([u, w, 5.4 + R() * 2.4, (R() - 0.5) * 1.2]); u += w; } const bk = (u) => { let i = 0; while (i < bl.length - 1 && bl[i + 1][0] <= u) i++; return bl[i]; };
-      const wall = (L) => { const q = surf(K.YW, K.H); lowWall(q, L, { t: 5, h: (p) => bk(p.u)[2] + (vn(p.u / 3, 3, 6) - 0.5), face: (p, z, h) => { const [u, w, , t] = bk(p.u), f = p.u - u; return z >= h - 1.4 - vn(p.u / 3, 9, 4) * 1.6 ? SNOW[z >= h - 1 ? 1 : 2] : it(4.4 + t * 0.6 - p.nx * 0.6 + (z / h - 0.4) * 1.2 + (f < 1 ? 1.4 : w - f < 1.1 ? -1.6 : 0)); }, top: (p, v) => SNOW[v > 1.4 ? 1 : 0] }); return q; };
-      const block = (P, n) => { const x = Math.round(P.x), y = Math.round(P.y) + 3, q = surf(K.YW, K.H); q.poly([[x - 6, y], [x - 5, y - n + 3], [x - 1, y - n], [x + 4, y - n + 2], [x + 6, y]], (X, Z) => it(4.6 + (X < x - 2 ? 1.6 : X > x + 2 ? -0.9 : 0.3) + (vn(X / 4, Z / 5, 5) - 0.5)), WALL); snowcap(q, { h: 2 }); lay(Y, q, { cast: 2 }); };
-      lay(Y, wall(c.far)); block(c.A, 13); lay(Y, wall(c.near), { cast: 2 }); block(c.B, 12); K.landFoot(Y, 'snow', { x0: 70, x1: 184, y: (x) => c.foot(x) + 3, n: 7, seed: 31 }); K.landFoot(Y, STYLE, { x0: 66, x1: 180, y: (x) => c.foot(x) + 5, n: 4, seed: 12 }); return Y; },
-    back(K) { const c = K.data.c; return K.ground(K, (P, x0, g) => { K.floor(K, g, c, (x, y, d) => (vn(x / 9, y / 2.6, 9) > 0.62 ? [190, 208, 228] : d < 0.16 ? [212, 226, 240] : [228, 238, 247])); K.footShade(g, c.near, K.YX0 - x0); K.footShade(g, c.far, K.YX0 - x0); }); },
-    live(K) { return K.glints(K.data.gl.map(([x, y]) => K.turn(x + K.X0, y)), { every: 9, max: 2 }); },
   });
 
-  // ================================================================ THE BLUE DRAGON: an old gate in the sand
-  // a plain arch in a worn sandstone wall, half drowned in its own sand; in its shade the hoard, a few neat stacks. Lightning came down here once:
-  // one thin scar of glass runs down the stone and out into the sand, the only blue there is
-  const GLASS = ['#2c4a60', '#47748c', '#6f9fb0', '#a4c8cc', '#d4e8e4'].map(RGB), SANDY = { dk: '#4a2e34', lt: '#fff0cc', kd: 0.72, kl: 0.42 }, SAND = mat('#c39a68', SANDY);
-  const scar = (put, P) => { for (let i = 0; i + 1 < P.length; i++) { const [ax, ay] = P[i], [bx, by, w] = P[i + 1], n = Math.max(1, Math.ceil(Math.max(Math.abs(bx - ax), Math.abs(by - ay)))); for (let k = 0; k < n; k++) { const x = Math.round(ax + (bx - ax) * k / n), y = Math.round(ay + (by - ay) * k / n), up = Math.abs(by - ay) >= Math.abs(bx - ax); put(x, y, GLASS[w > 1 ? 4 : 3]); if (w > 1) put(up ? x + 1 : x, up ? y : y + 1, GLASS[2]); put(up ? x + w : x, up ? y : y + w, GLASS[0]); } } };
-  // sand blown up against something: its upper line y(x), lit where it faces the light, a soft edge of ripples
-  const dune = (S, x0, x1, y, foot, sd) => { const q = surf(S.w, S.h); for (let x = x0; x < x1; x++) { const t = Math.round(y(x)), sl = y(x + 3) - y(x - 3); for (let Y = t; Y <= foot(x); Y++) q.put(x, Y, at(SAND, 4.5 - clamp(sl * 0.22, -1, 1.2) + (Y === t ? 0.9 : 0) + (vn(x / 13, (Y + x * 0.12) / 2.6, sd) > 0.62 ? -0.8 : 0) - (Y - t) * 0.02), LOOSE); } lay(S, q, { line: at(SAND, 1.6) }); };
+  // ================================================================ THE BLUE DRAGON: a bluff that lightning split
+  // Wind-cut sandstone, layer on layer; one stroke went through it from the crest to the ground, and the cleft is the way in. Its lips are melted to blue-white glass, veins of it run down the stone and out into the sand (fulgurite), and still glimmer.
+  // Inside, the hoard as this one keeps it: neat stacks, sorted by height
+  const GLASS = ['#23405c', '#3f7090', '#6fa8c4', '#a8dcea', '#e4fbff'].map(RGB), BLUFF = { dk: '#3a2230', lt: '#ffecc4', kd: 0.84, kl: 0.52 };
+  // the layers in the stone, each its own shade, sagging a little; the wind has worn the soft ones back
+  const beds = (v, q) => { const z = q.z + q.x * 0.1 + (vn(q.x / 17, q.z / 23, 51) - 0.5) * 7, b = z / 4.6, k = Math.floor(b), f = b - k, g = hsh(q.wx, q.y, 8); if (q.n[2] > 0.78) return v + (Math.abs(((q.Y * 0.5 + vn(q.x / 9, q.Y / 14, 52) * 6) % 4) - 2) < 0.6 ? -0.5 : 0.1) + (g < 0.05 ? -0.6 : 0); return v + (hsh(k, 5, 53) - 0.5) * 2.5 + (f < 0.2 ? -1.1 : f > 0.8 ? 0.6 : 0) + (g < 0.05 ? -0.7 : g > 0.965 ? 0.6 : 0); };
+  // coins one on another: a dark line under each rim
+  const rims = (v, q) => (q.n[2] > 0.7 ? v + 0.9 : v + (Math.floor(q.z) % 2 ? -1.6 : 0.8) + (hsh(q.wx, Math.floor(q.z / 2), 6) < 0.12 ? 0.9 : 0));
+  // a scar of glass along points [x, y, width]: put(x, y, colour)
+  const scar = (put, P) => { for (let i = 0; i + 1 < P.length; i++) { const [ax, ay] = P[i], [bx, by, w] = P[i + 1], n = Math.max(1, Math.ceil(Math.max(Math.abs(bx - ax), Math.abs(by - ay)))); for (let k = 0; k < n; k++) { const x = Math.round(ax + (bx - ax) * k / n), y = Math.round(ay + (by - ay) * k / n), up = Math.abs(by - ay) >= Math.abs(bx - ax); put(x, y, w > 1 ? 4 : 3); if (w > 1) put(up ? x + 1 : x, up ? y : y + 1, 2); if (w > 2) put(up ? x - 1 : x, up ? y : y - 1, 3); put(up ? x + Math.min(w, 2) : x, up ? y : y + Math.min(w, 2), 0); } } };
+  // a stroke of lightning from a to b, broken now and then to one side: points for scar
+  const stroke = (R, ax, ay, bx, by, w, j = 4) => { const n = Math.max(2, Math.round(Math.hypot(bx - ax, by - ay) / 8)), P = [[ax, ay, w]]; for (let i = 1; i <= n; i++) { const u = i / n, k = i < n ? (i & 1 ? 1 : -1) * (0.4 + R() * 0.6) * j : 0; P.push([ax + (bx - ax) * u + k, ay + (by - ay) * u + (R() - 0.5) * 3, Math.max(1, Math.round(w * (1 - u * 0.5)))]); } return P; };
 
   G.Lairs.register('blue_dragon', {
-    calm: { flat: 0.5, sat: 0.82, land: 0.14 },
-    spr(K) {
-      const { H, CW, STYLE, by } = K, S = surf(CW, H), A = mat('#b3875f', SANDY), B = mat('#a67a56', SANDY), C = mat('#c09670', SANDY), cx = 106, arc = K.archShape({ cx, sill: by + 3, hw: 18, spring: by - 20 });
-      const top = (x) => by - 53 + Math.max(0, 80 - x) * 1.25 + (x > 132 ? 13 : 0) + (x > 146 ? 12 : 0) + (vn(x / 9, 1, 7) - 0.5) * 5, q = surf(CW, H);
-      K.hole(q, { box: [84, by - 42, 128, by + 4], in: (x, y) => arc.d(x, y) < 1, cols: [[74, 54, 56], [60, 43, 50], [49, 35, 44], [40, 29, 39]], mat: B, reveal: 4, step: 4 });
-      K.masonry(q, { box: [50, by - 62, CW, by + 6], in: (p, z) => z > top(p), whole: true, clip: (x, y) => arc.d(x, y) >= 0, mats: [[A, 0.6], [B, 0.4]], ch: [9, 10], bw: [16, 24], seed: 6, chip: 0.22, proud: 0, patch: 0.8, mort: 2.1, light: (x, y) => 0.2 - (x > 126 ? 0.5 : 0) });
-      K.arch(q, { shape: arc, t: 8, n: 4, mat: C, seed: 9, jh: 11 }); K.landTops(q, STYLE, { amt: 0.6 });
-      scar((x, y, c) => { if (q.is(x, y) === WALL) q.put(x, y, c); }, [[79, by - 60], [77, by - 47, 2], [81, by - 39, 2], [73, by - 27, 2], [75, by - 18, 2], [66, by - 4, 1]]);
-      lay(S, q);
-      K.stacks(S, { x0: 95, x1: 117, y: by - 3, rows: 2, hi: (x, r) => 6.4 - Math.abs(x - cx) * 0.26 - r * 2.4, mess: 0.2, seed: 3, light: () => -0.5 });
-      dune(S, 44, CW, (x) => by + 3 - 16 * Math.exp(-Math.pow((x - 62) / 14, 2)) - 17 * (x > 118 ? 1 - Math.exp(-Math.pow((x - 118) / 20, 2)) : 0) + Math.max(0, 52 - x) * 0.6, (x) => by + 10 - Math.max(0, 60 - x) * 0.3, 5);
-      K.landFoot(S, STYLE, { x0: 48, x1: 146, y: () => by + 11, n: 4, seed: 7 }); K.data.gl = [[cx - 1, by - 15]]; return S;
+    calm: { flat: 0.12, sat: 0.88, land: 0.07 },
+    solid(K) {
+      const { W, H, STYLE, by, SNOWY, rock, rockFloor } = K, hot = STYLE === 'hell' || STYLE === 'magma' || STYLE === 'throne', SA = mat('#b88c60', BLUFF), RU = mat('#a26a4a', BLUFF), coin = METAL.gold, green = STYLE === 'lush' || STYLE === 'cobble' || STYLE === 'styx';
+      const D = rock(K, { mats: [SA, RU, coin], rock: ['#ad815a', '#38212e', '#ffe9c0'], edge: { tex: beds, m: 1 }, dark: ['#5a3c34', '#3e2830', '#271a28', '#17101e'], tops: SNOWY ? undefined : green ? [['#5c5f2c', '#7d7c3a', '#a0984c', '#bdb266'], 0.84, 0.42] : [['#a87c52', '#c49a68', '#dcb682', '#eccf9e'], 0.8, 0.6], mouth: { x: -44, y: 1, w: 17, h: 62, ph: 1.3 },
+        build(Q) { const y0 = by, L = { tex: beds, top: 1 };
+          // a pile of worn layers: each a flat round slab, the hard ones standing out over the soft
+          const pile = (x, y, a, b, h, s, o = {}) => { const R = rng(s * 71 + 9); let z = o.from || -4, i = 0; while (z < h) { const t = 8 + R() * 7, cap = z + t >= h, hard = cap || (i & 1), k = (cap ? 1.14 : hard ? 1.05 : 0.86) - 0.12 * Math.max(0, z / h) + (R() - 0.5) * 0.1; Q.stone(x + (R() - 0.5) * a * 0.2 + (o.lean || 0) * z, y0 + y, z + t * 0.5, a * k, b * k, t * (cap ? 0.62 : 0.86), Object.assign({ m: hard ? 1 : 2, n: 12, k: 0.74, t: (R() - 0.5) * 0.5, s: s * 13 + i, tone: hard ? 0.2 : -0.35 }, L)); z += t; i++; } }; for (const q of Q.list) q.top = 1;
+          pile(4, -44, 38, 44, 84, 1, { from: 16 }); pile(-34, -38, 26, 34, 84, 2, { from: 40 }); // (what lies behind)
+          pile(-73, -9, 13, 20, 60, 4, { lean: 0.12 }); pile(-13, 6, 17, 22, 66, 5, { lean: -0.06 }); // (the two halves of the split front)
+          pile(-62, -26, 14, 20, 74, 6, { lean: 0.1, from: 8 }); pile(-24, -14, 13, 18, 84, 7, { from: 8 });
+          for (const [x, y, a, c] of [[-90, -1, 6, 6], [-84, 8, 4, 3.4], [-20, 27, 10, 9], [-3, 40, 14, 15], [-32, 33, 4, 3.5], [-70, -48, 9, 12]]) Q.stone(x, y0 + y, 0, a, a * 1.25, c, Object.assign({ n: 8, k: 0.8, keep: 1, m: 1 }, L));
+          // stacks, the tallest at the back
+          for (const [x, y, h] of [[-33, -17, 21], [-40, -19, 17], [-30.5, -9, 15], [-37.5, -10.5, 11], [-44.5, -12, 8], [-34, -2.5, 6]]) Q.pillar(x, y0 + y, 0, 3.3, h, { n: 8, m: 3, tex: rims, keep: 1, inn: 1, pass: 1, lit: 0.6 });
+          return false; } }), { S, OX, TW, inn } = D, px = (x) => W + x - OX, R = rng(21);
+      for (let y = 0; y < H; y++) { let on = 0; for (let x = TW - 40; x < TW; x++) if (S.is(x, y)) on = 1; else if (on || x > TW - 12) S.put(x, y, at(D.M, 0.8), WALL); }
+      // ---- the glass: the stroke came down the crest into the cleft; its lips are melted, veins run off through the stone
+      const glow = surf(TW, H), put = (x, y, c) => { x = Math.round(x); y = Math.round(y); if (S.is(x, y) !== WALL) return; if (c) { S.put(x, y, GLASS[c], WALL); glow.put(x, y, GLASS[Math.min(4, c + 1)], LOOSE); } else S.mix(x, y, GLASS[0], 0.7); };
+      let ax = 0, ay = H; for (let y = by - 80; y < by; y++) for (let x = 0; x < px(-24); x++) if (y < ay && S.is(x, y) === HOLE) { ax = x; ay = y; }
+      for (let y = ay; y < by - 6; y++) for (let x = 1; x < px(-22); x++) if (S.is(x, y) === WALL && (S.is(x + 1, y) === HOLE || S.is(x - 1, y) === HOLE)) { const u = (y - ay) / (by - ay), left = S.is(x + 1, y) === HOLE; if (vn(y / 5, left ? 3 : 9, 61) > 0.3 + u * 0.5) { put(x, y, 4 - (hsh(x, y, 5) < 0.3 ? 1 : 0)); if (vn(y / 4, left ? 5 : 2, 62) > 0.5 + u * 0.3) put(left ? x - 1 : x + 1, y, 2); } }
+      const main = stroke(R, px(-50), by - 117, ax, ay + 1, 3, 5), n1 = main[Math.min(3, main.length - 1)], side = stroke(R, n1[0], n1[1], px(-71), by - 66, 2, 4), low = stroke(R, px(-71), by - 66, px(-77), by - 14, 2, 4), k1 = low[2];
+      for (const P of [stroke(R, k1[0], k1[1], px(-64), by - 24, 1, 3), stroke(R, ax + 2, ay + 1, px(-14), by - 43, 1, 4), stroke(R, main[1][0], main[1][1], px(-30), by - 96, 1, 3), side, low, main]) scar(put, P);
+      let gx0 = TW, gy0 = H, gx1 = 0, gy1 = 0; glow.each((x, y) => { gx0 = Math.min(gx0, x); gx1 = Math.max(gx1, x + 1); gy0 = Math.min(gy0, y); gy1 = Math.max(gy1, y + 1); }); const [gc, gg] = G.Art.canvas(gx1 - gx0, gy1 - gy0), GX = OX + gx0, GY = gy0; gg.drawImage(glow.bake(null), -gx0, -gy0); // (only as large as the veins are: it is drawn anew each frame)
+      return { S, OX, TW, solid: D.solid, live: (ctx, t) => { const q = t * 0.31, f = q - Math.floor(q), a = 0.1 + 0.06 * Math.sin(t * 1.9) + 0.42 * Math.min(1, f * 26) * Math.exp(-f * 8) * (0.7 + 0.3 * Math.cos(f * 58)), op = ctx.globalCompositeOperation, al = ctx.globalAlpha; ctx.globalAlpha = al * a; ctx.globalCompositeOperation = 'lighter'; ctx.drawImage(gc, GX, GY); ctx.globalCompositeOperation = op; ctx.globalAlpha = al; }, floor: rockFloor(K, D, { earth: hot ? '#a8744e' : '#c49c6a', wide: 24, bone: [236, 206, 150], claws: [[44, 9, 12], [62, -10, 9]], paint: (g, at0) => { drift(g, at0, D, W, H, 'rgba(212,172,120,0.86)', 'rgba(184,142,96,0.8)'); const R2 = rng(4), dot = (x, y, c) => { const [a, b] = at0(x, y); g.fillStyle = `rgba(${GLASS[c].map(Math.round)},${c ? 0.9 : 0.5})`; g.fillRect(a, b, 1, 1); }, P = stroke(R2, -56, by + 6, -84, by + 23, 2, 3); scar(dot, P); scar(dot, stroke(R2, P[2][0], P[2][1], -66, by + 25, 1, 3)); } }) };
     },
-    // the border: what is left of a low wall, a few worn blocks standing in the sand
-    yard(K) { const { by, STYLE } = K, Y = surf(K.YW, K.H), c = (K.data.c = K.court(K)), A = mat('#b3875f', SANDY), B = mat('#a67a56', SANDY), near = (x) => c.foot(x) + 2;
-      for (const [x, y, w, h, a, M] of [[c.A.x + 3, c.A.y + 2, 13, 9, 0.03, A], [c.B.x + 2, c.B.y + 2, 13, 9, -0.04, A], [82, near(82), 14, 6, 0.1, B], [101, near(101), 15, 7, 0.02, A], [122, near(122), 12, 5, -0.07, B], [142, near(142), 15, 7, 0.02, A], [163, near(163), 14, 6, -0.03, B], [181, near(181), 13, 7, 0.02, A]]) K.block(Y, x, y, w, h, a, M, x | 0, { cast: 2 });
-      K.landTops(Y, STYLE, { amt: 0.6 }); Y.each((x, y) => { Y.m[y * K.YW + x] = WALL; }); K.landFoot(Y, STYLE, { x0: 66, x1: 180, y: (x) => near(x) + 1, n: 5, seed: 21 }); return Y; },
-    back(K) { const c = K.data.c; return K.ground(K, (P, x0, g) => { const ox = K.YX0 - x0; K.floor(K, g, c, (x, y, d) => at(SAND, 4.2 + (vn(x / 14, (y + x * 0.1) / 2.6, 5) > 0.62 ? -0.8 : 0) + (hsh(x, y, 6) < 0.05 ? 0.9 : 0) - (d < 0.12 ? 0.7 : 0))); scar((x, y, q) => { g.fillStyle = `rgb(${q.join()})`; g.fillRect(x + ox, y, 1, 1); }, [[103, K.by + 10], [97, K.by + 14, 2], [100, K.by + 18, 1], [89, K.by + 24, 1]]); K.footShade(g, c.near, ox); }); },
-    live(K) { return K.glints(K.data.gl.map(([x, y]) => K.turn(x + K.X0, y)), { every: 9, max: 1 }); },
   });
+  Object.assign(G.Lairs.kit, { berg, drift }); // (the Fourfist's and the basilisk's dens use them too)
 })();

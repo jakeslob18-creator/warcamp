@@ -367,7 +367,7 @@
     if (!D && p.solid) { // (a lair that is built as a solid thing on the ground, in the castles' own perspective, wall and all: js/lairs_den.js)
       const K = Object.assign(Object.create(kit), { W, H, STYLE, SNOWY: STYLE === 'snow' || STYLE === 'ice', E, T, id, by: Math.round(146 * H / 272) + 30, data: {} }), q = p.solid(K), { S, OX, TW } = q; quiet(S, STYLE, p.calm || {});
       const e = []; for (let y = 0; y <= H; y++) { let x = OX - 6; while (x < W - 24 && !q.solid(x + 0.5, y)) x++; e.push(x); } const base = e.map((_, y) => { let m = W - 24; for (let r = Math.max(0, y - 34); r <= Math.min(H, y + 34); r++) m = Math.min(m, e[r] + Math.max(0, Math.abs(r - y) - 3)); return m; }), at1 = (y) => e[clamp(Math.round(y), 0, H)];
-      D = { c: S.bake(), x: OX, bk: q.floor(at1), live: q.live, top: H, low: 0, base, yard: null }; if (DONE.size > 5) DONE.delete(DONE.keys().next().value); DONE.set(key, D); }
+      const face = S.bake(); if (q.over) face.getContext('2d').drawImage(q.over, 0, 0); /* (threads and such, half clear: TW x H) */ D = { c: face, x: OX, bk: q.floor(at1), live: q.live, top: H, low: 0, base, yard: null }; if (DONE.size > 5) DONE.delete(DONE.keys().next().value); DONE.set(key, D); }
     if (!D) { // painted once per beast, land and field size (the last few are kept)
       const CW = p.cw || 160, set = p.set == null ? 10 : p.set, YW = 190, TW = FRONT + 14, K = Object.assign(Object.create(kit), { W, H, STYLE, SNOWY: STYLE === 'snow' || STYLE === 'ice', E, T, id, CW, YW, YX0: W - YW, X0: W - CW + set, WX: CW - 52, by: Math.round(146 * H / 272) + 30, data: {} });
       const calm = p.calm || {}, s = p.spr(K), first = (S, w) => { const e = new Int16Array(H + 1).fill(w); for (let y = 0; y < H; y++) for (let x = 0; x < w; x++) if (S.m[y * w + x] === WALL) { e[y] = x; break; } e[H] = e[H - 1]; return e; };
@@ -400,53 +400,51 @@
   const spot = (id, tier) => (REG[id] && REACH[id] ? Math.min(446, (REG[id].front || 484) - REACH[id][(tier || 1) - 1]) : 490);
   G.Lairs = { has, build, register, spot, stone, kit };
 
-  // ================================================================ THE RED DRAGON: the great hall of a castle it took
-  // scorched red-brown stone: a great arch in what still stands of the hall, the stump of its tower beside it, and in the arch's shade the hoard
-  // its border: a low curtain wall swinging out round the forecourt, extruded from its line on the ground (slices from far to near, each a face and a top), burnt and
-  // broken down to its lower courses; one way out, between two gateposts
-  const RED = () => { const o = { dk: '#1a0812', lt: '#ffd9a6' }; return { A: mat('#8c4c3a', o), B: mat('#7a4040', o), C: mat('#a0663f', o), D: mat('#623434', o) }; };
-  const RINGC = 136, RINGX = 74, ringAt = (by, a) => [RINGC - RINGX * Math.cos(a), by + 13 - 23 * Math.sin(a)]; // a: 0 the leftmost point, > 0 the far run back to the hall, < 0 the near run, off the field's edge
-  const RINGA = [0.95, 0.6, -0.44, -2.45]; // hall, far gatepost, near gatepost, the field's edge
-  function ringWall(S, by, M, a0, a1, courses, light) { // courses(s, x) -> how many courses still stand there
-    const w = S.w, foot = new Float32Array(w * S.h).fill(-1), dist = new Float32Array(w * S.h).fill(9), CH = 4; let s = 0, px = null; const N = Math.ceil(Math.abs(a1 - a0) * 170);
-    for (let i = 0; i <= N; i++) { const [x, y] = ringAt(by, a0 + (a1 - a0) * i / N); if (px) s += Math.hypot(x - px[0], (y - px[1]) * 1.3); px = [x, y];
-      for (let Y = Math.floor(y - 3); Y <= y + 3; Y++) for (let X = Math.floor(x - 4); X <= x + 4; X++) { if (X < 0 || X >= w || Y < 0 || Y >= S.h) continue; const d = Math.hypot((X + 0.5 - x) / 3.7, (Y + 0.5 - y) / 2.5); if (d <= 1 && d < dist[Y * w + X]) { dist[Y * w + X] = d; foot[Y * w + X] = s; } } }
-    const cell = (u, c) => { const q = u + (c % 2) * 4.5 + 90, k = Math.floor(q / 9), j = hsh(k, c, 3) * 3; return q - k * 9 < j ? [k - 1, q - k * 9 + 9 - hsh(k - 1, c, 3) * 3] : [k, q - k * 9 - j]; };
-    for (let y = 0; y < S.h; y++) for (let x = 0; x < w; x++) { const u = foot[y * w + x]; if (u < 0) continue; const n = courses(u, x), h = Math.max(1, n * CH - (n > 0 && hsh(Math.floor(u / 4), 7, 3) < 0.25 ? 1 : 0)), l = light(x, y);
-      for (let z = 0; z < h; z++) { const c = Math.floor(z / CH), lz = z % CH, [k, lu] = cell(u, c), r = hsh(k, c, 11), m = r < 0.5 ? M.A : r < 0.72 ? M.B : r < 0.88 ? M.C : M.D; let v = 3.5 + l + (hsh(k, c, 12) - 0.5) * 1.5 + (vn(u / 11, z / 9, 5) - 0.6) * 2.2 - Math.max(0, vn(u / 6, z / 14, 23) - 0.52) * 7 - (z < 2 ? 0.9 : 0); if (lz === 0 || lu < 1) v = 1.2 + l * 0.4; else { if (lz === 3) v += 1.1; if (lu < 2) v += 0.6; if (hsh(x, y - z, 6) < 0.07) v -= 1; } S.put(x, y - z, at(m, v), WALL); }
-      const [k, lu] = cell(u, n); S.put(x, y - h, at(hsh(k, n, 11) < 0.7 ? M.A : M.C, 6.1 - Math.max(0, vn(u / 6, 1, 23) - 0.6) * 5 + l * 0.6 + (hsh(k, n, 8) - 0.5) * 1.4 - (lu < 1 ? 2.4 : 0) + (hsh(x, y, 9) < 0.1 ? -1 : 0) + (foot[(y - 1) * w + x] < 0 ? 0.8 : 0)), WALL); }
-    return foot; }
+  // ================================================================ THE RED DRAGON: the great hall it took
+  // (user, 30 Dec: "Similarly to how we turned the old cave art into a nice, more perspective fitting design, lets do that for all beast dens")
+  // What still stands of a great hall, broken out of a black crag of splintered lava: scorched red masonry, its mighty arch burnt black round the rim, and the hoard pouring out of it over the ground.
   register('red_dragon', {
-    calm: { flat: 0.55, sat: 0.74, land: 0.16 },
-    spr(K) {
-      const { H, CW, STYLE, by } = K, S = surf(CW, H), { A, B, C, D } = RED(), mats = [[A, 0.55], [B, 0.27], [D, 0.18]], c01 = (v) => clamp(v, 0, 1);
-      // ---- what stands of the hall: a wall broken along its joints, the arch, soot over it
-      const hall = surf(CW, H), arc = K.archShape({ cx: 108, sill: by + 3, hw: 22, spring: by - 25 }), top = (x) => by - 74 + Math.max(0, 108 - x) * 0.55 + (x > 134 ? 12 : 0) + (x > 148 ? 9 : 0) + (vn(x / 8, 1, 9) - 0.5) * 9, soot = (x, y) => -c01(1 - (Math.max(arc.d(x, y), 0) + (vn(x / 7, y / 14, 21) - 0.3) * 12) / 18) * 1.8 + 0.2 - (x > 138 ? 0.5 : 0);
-      K.hole(hall, { box: [84, by - 50, 132, by + 4], in: (x, y) => arc.d(x, y) < 1, cols: [[52, 28, 26], [42, 21, 23], [34, 16, 20], [27, 12, 17]], mat: B, reveal: 4, step: 5, glow: (x, y) => (y > by - 24 ? 0.8 : -0.4) });
-      K.masonry(hall, { box: [66, by - 84, CW, by + 4], in: (p, q) => q > top(p), whole: true, clip: (x, y) => arc.d(x, y) >= 0, mats, ch: [7, 9], bw: [12, 19], seed: 3, chip: 0.28, proud: 0, patch: 0.9, mort: 2.2, light: soot });
-      K.arch(hall, { shape: arc, t: 8, n: 5, gone: [[0, 5], [1, 4]], mat: C, seed: 6, light: (x, y) => soot(x, y) * 0.5 }); K.crack(hall, 90, by - 60, 16, { seed: 14, a: 2 });
-      K.landTops(hall, STYLE, { amt: 0.8 }); lay(S, hall, { cast: 3 });
-      // ---- the tower's stump: we look over the broken rim at the far wall's inside
-      const tw = surf(CW, H), topY = by - 50, brk = (p) => topY + Math.max(0, 6 - p) * 1.1 + (vn(p / 4, 1, 8) - 0.5) * 7;
-      K.tower(tw, { cx: 66, r: 14, foot: by - 1, brk, whole: true, back: (p) => topY - 3 + (vn(p / 5, 4, 3) - 0.5) * 5 + Math.max(0, -p) * 0.6, flare: 3, fh: 14, mats, ch: [7, 8], bw: [9, 13], seed: 9, chip: 0.28, proud: 0, patch: 0.9, mort: 2.2, light: (x, y) => (y > by - 6 ? -0.6 : 0) });
-      K.landTops(tw, STYLE, { amt: 0.8 }); lay(S, tw, { cast: 4 });
-      // ---- the hoard, in the arch's shade, a little of it over the sill
-      const H1 = K.hoard(S, { x0: 88, x1: 129, top: (x) => by - 3 - 21 * Math.exp(-Math.pow((x - 113) / 11, 2)) - 6 * Math.exp(-Math.pow((x - 95) / 7, 2)) + Math.sin(x * 0.7) * 0.8, foot: () => by + 3, clip: (x, y) => arc.d(x, y) < -0.5, seed: 4, mess: 0.5, light: (x, y) => -1.7 + c01((y - by + 26) / 28) * 0.9, items: [['chest', 113, by - 13]] });
-      K.hoard(S, { x0: 84, x1: 136, top: (x) => by + 6 - 8 * Math.exp(-Math.pow((x - 110) / 17, 2)) + Math.sin(x * 0.6) * 0.7, foot: (x) => by + 7 + 4 * Math.sqrt(Math.max(0, 1 - Math.pow((x - 110) / 27, 2))), seed: 7, mess: 0.5, cast: 2, light: () => -1.4 });
-      K.rubble(S, { x0: 48, x1: 74, y: () => by + 5, dy: 4, n: 4, size: [5, 8], mats: [A, B], seed: 6 }); K.landFoot(S, STYLE, { x0: 50, x1: 90, y: () => by + 9, n: 3, seed: 5 });
-      K.data.gl = H1.glints; return S;
+    calm: { flat: 0.12, sat: 0.9, land: 0.08 },
+    solid(K) {
+      const { W, H, STYLE: st, by, SNOWY: snow } = K, o = { dk: '#1c0a10', lt: '#ffd2a0' }, STONE = mat('#86493a', o), RING = mat('#4c3230', { dk: '#120810', lt: '#ffb888' }), PH = 1.1, UX = Math.sin(PH), UY = Math.cos(PH), MX = -46, MY = 2, TWH = 24, TH = 50, turn = Math.PI / 2 - PH;
+      const P = (s, d) => [MX + s * UX - d * UY, by + MY + (s * UY + d * UX) * 0.5]; // (on the ground, seen from the way in: s along the hall's front, to the right, d out of it, toward the field)
+      // cut stones of many lengths, chipped, a few gone, black with soot round the arch and in tongues above it
+      const wall = (v, q) => { const flat = q.n[2] > 0.7, u = flat ? q.x * 1.1 : q.u, w = flat ? q.Y : q.z, c = Math.floor(w / 8), l = w - c * 8, L = 11 + hsh(c, 1, 3) * 6, a = (u + hsh(c, 2, 5) * L) / L, k = Math.floor(a), f = (a - k) * L, h = hsh(c, k, 7), dx = q.x - (W + MX), dy = q.Y - (by + MY) * 2, e = Math.hypot((dx * UX + dy * UY) / TWH, q.z / TH);
+        const s = clamp(1.86 - e + (vn(q.wx / 4, q.z / 21, 21) - 0.45) * (q.z > TH * 0.7 ? 1.3 : 0.5), 0, 1) * (flat ? 0.4 : 1); v = v * 0.95 + 0.2 - s * 3.9;
+        if (l < 1 || f < 1.05) return v - 1.8; if (h < 0.05 && !flat) return l > 6 || f > L - 2 ? v - 0.5 : v - 3; return v + (h - 0.5) * 1.7 + (l > 6.6 ? 0.8 : 0) + (f < 2.1 ? 0.45 : 0) + (l < 2.4 && f > L - 1.6 - h ? -1.4 : 0) + (vn(q.wx / 5, q.y / 5, 27) - 0.5) * 1.5 + (hsh(q.wx, q.y, 8) < 0.07 ? -0.9 : 0); };
+      const ring = (v, q) => v * 0.95 - 0.8 + (hsh(q.wx, q.y, 8) < 0.1 ? -1 : 0) + (vn(q.wx / 3, q.y / 4, 33) - 0.5) * 2;
+      // coins heaped at every slant, each with its lit rim; hollows between them
+      const COIN = ['.bab.', 'baccd', '.eee.'], F = { a: 1.9, b: 0.9, c: 0.1, d: -0.9, e: -1.7 }, gold = (v, q) => { const y = q.y + Math.round((vn(q.wx / 6, q.y / 5, 51) - 0.5) * 5), r = Math.floor(y / 2), get = (r2, j) => { const x = q.wx + (r2 & 1) * 2 + Math.floor(hsh(r2, 1, 3) * 3), k = Math.floor(x / 5), t = COIN[j][x - k * 5], h = hsh(k, r2, 9); return t === '.' || h < 0.07 ? null : F[t] + (h - 0.5) * 1.5 + (h > 0.95 && t === 'a' ? 1.6 : 0); };
+        let c = get(r, y & 1); if (c == null && !(y & 1)) c = get(r - 1, 2); return v * 0.86 - 1.75 + (vn(q.wx / 8, q.y / 6, 53) - 0.5) * 2 + (c == null ? -1.8 : c * 0.85); };
+      // a chest: wood (tones 0-7) with bands of gold (10-17); a round lid
+      const WOOD = mat('#7a4a2a', { dk: '#1a0a0c', lt: '#f0b878' }), CHEST = [...WOOD.slice(0, 8), WOOD[3], METAL.gold[1], ...METAL.gold], chest = ([x0, y0], z0) => { return (v, q) => { const u = q.x - W, a = Math.abs((u - x0) * UX + (q.Y - y0 * 2) * UY), z = q.z - z0; return a > 8.6 || Math.abs(a - 3.4) < 0.9 || Math.abs(z - 7.5) < 0.9 || (a < 1.6 && z > 4 && z < 9) ? 10 + clamp(v * 0.72, 0, 7) : clamp(v * 0.85 - (hsh(Math.floor(z / 2.5), 1, 3) < 0.4 ? 0.8 : 0), 0, 7); }; };
+      const D = K.rock(K, { rock: ['#50444a', '#140a12', '#ecc0a0'], dark: ['#3c2220', '#2a1618', '#1b0e13', '#10080d'], mats: [STONE, RING, METAL.gold, CHEST], mouth: { x: MX, y: MY, w: TWH, h: TH, ph: PH }, edge: { open: [-20, 47] }, tops: st === 'lush' ? [['#2a4420', '#3e612a', '#577f36', '#749a48'], 0.8, 0.45] : undefined,
+        build(Q) {
+          // the crag: splinters of black lava round the hall
+          Q.stone(-6, by - 40, 0, 34, 44, 58, { n: 11, k: 0.7 }); Q.stone(10, by - 8, 0, 30, 40, 56, { n: 10, tone: -0.2 }); Q.stone(-40, by - 48, 0, 26, 34, 40, { n: 10, k: 0.7 }); Q.stone(-7, by + 6, 0, 15, 20, 50, { n: 9, k: 0.74 }); Q.stone(-1, by - 20, 0, 19, 26, 64, { n: 10, k: 0.72 }); Q.stone(-62, by - 24, 0, 17, 22, 32, { n: 9, k: 0.72 }); Q.stone(-80, by - 9, 0, 7, 11, 13, { n: 7 });
+          for (const [x, y, r, h, fx, fy, t, u] of [[-73, -18, 9, 40, 0, -0.52, 1, 0.1], [-63, -30, 13, 66, 0.06, -0.36, 0.4, 0.12], [-45, -38, 15, 86, 0.05, -0.2, 0.9, 0.16], [-22, -38, 19, 98, 0.03, -0.09, 0.15, 0.05], [-3, -30, 14, 82, 0, 0.08, 0.1, 0.2], [-33, -30, 9, 70, 0.1, -0.02, 0.5, 0.1]]) Q.pillar(x, by + y, 0, r, h, { n: 5, top: u, fx, fy, t, tone: -0.1 });
+          for (const [x, y, r, h, fy] of [[-54, -92, 9, 30, -0.4], [-60, 84, 9, 28, -0.45], [-48, 78, 11, 40, -0.2]]) Q.pillar(x, by + y, 0, r, h, { n: 5, top: 0.12, fy });
+          // the hall's front, broken down in steps
+          for (const [s0, s1, h, t] of [[-43, -34, 30, 0], [-34, -25, 52, 0.1], [-25, -12, 68, 0], [-12, 3, 78, 0.15], [3, 13, 70, 0], [13, 24, 74, 0.1], [24, 34, 60, 0]]) { const [x, y] = P((s0 + s1) / 2, -9); Q.box(x, y, 0, (s1 - s0) / 2, 9, h, { t: turn, m: 1, tex: wall, top: 1, tone: t }); }
+          // the arch: wedge stones round the way in, standing out from the wall; one is gone, one has slipped
+          const N = 13, A = TWH + 4, B = TH + 4; for (let i = 0; i < N; i++) { const a = Math.PI * (i + 0.5) / N, ca = Math.cos(a), sa = Math.sin(a), nl = Math.hypot(ca / A, sa / B), nu = ca / A / nl, nz = sa / B / nl, w = Math.PI * Math.hypot(A * sa, B * ca) / N / 2 - 0.35, [x, y] = P(A * ca, -3); if (i === 3) continue; const F = [-UY, UX], R = [nu * UX, nu * UY, nz], T = [-nz * UX, -nz * UY, nu], key = i === 6;
+            Q.hull(x, y, B * sa - (i === 8 ? 2 : 0), [[...R, key ? 8 : 5], [-R[0], -R[1], -R[2], 4.4], [...T, w], [-T[0], -T[1], -T[2], w], [F[0], F[1], 0, key ? 9 : 7], [-F[0], -F[1], 0, 7]], 15, { m: 2, tex: ring, keep: 1, tone: (hsh(i, 1, 4) - 0.5) * 0.9 }); }
+          // the hoard, out of the dark and over the ground
+          for (const [s, d, a, b, c] of [[4, -32, 17, 20, 24], [-9, -12, 14, 16, 12], [11, -10, 12, 15, 17], [2, 4, 20, 14, 8], [-13, 14, 14, 12, 4.5], [9, 18, 16, 12, 5]]) { const [x, y] = P(s, d); Q.stone(x, y, 0, a, b, c, { n: 0, m: 3, tex: gold, keep: 1, inn: 1, t: turn }); }
+          { const c = P(-3, -8), z0 = 11, L = [[UX, UY, 0, 10], [-UX, -UY, 0, 10], [-UY, UX, 0, 6], [UY, -UX, 0, 6], [0, 0, -1, 7]]; for (const a of [0.45, 0.95, 1.45, 1.95, 2.5]) L.push([-UY * Math.cos(a), UX * Math.cos(a), Math.sin(a), 6.2 + Math.sin(a) * 1.4]); Q.hull(c[0], c[1], z0 + 7, L, 15, { m: 4, tex: chest(c, z0), keep: 1, inn: 1, tone: -0.3 }); }
+          // what has fallen of it; the stump of a pillar
+          for (const [s, d, a, b, c, t, f] of [[-27, 24, 5, 6, 6, 0.9, 0.12], [-41, 26, 4, 5, 4, 0.3, 0], [31, 20, 6, 7, 7, 1.1, 0]]) { const [x, y] = P(s, d); Q.box(x, y, 0, a, b, c, { t, fy: f, m: 1, tex: wall, top: 1, keep: 1 }); }
+          { const [x, y] = P(-36, 13); Q.box(x, y, 0, 8, 8, 4, { t: turn, m: 1, top: 1, keep: 1, tex: ring }); Q.pillar(x, y, 4, 6, 25, { n: 9, m: 1, keep: 1, top: 0.92, cut: [[-0.5, 0.3, 0.8, 8]], tex: (v, q) => (Math.abs(q.z % 9 - 4) < 0.6 ? v - 1.6 : v + (hsh(q.wx, q.y, 8) < 0.1 ? -1 : 0)) }); }
+          return false;
+        } });
+      const { S, OX, TW, m, hot } = D;
+      for (let y = 0; y < H; y++) { let on = 0, way = y > by - 24 && y < by + 52; for (let x = TW - 40; x < TW; x++) if (S.is(x, y)) on = 1; else if ((on && !way) || x > TW - 12) S.put(x, y, at(D.M, 0.8), WALL); } // (nothing of the field behind the crag)
+      { const [x, y] = P(12, 1), [a, b] = D.pt(x, y, 11); K.item(S, 'crown', a, b, { cast: 1, dim: -0.5 }); }
+      if (hot || st === 'ash') { const C = ['#8a2410', '#e8641c', '#ffb648'].map(RGB), R = rng(31); for (const [x0, y0, l] of [[-58, -66, 14], [-34, -84, 15], [-14, -96, 13], [-10, -30, 15], [-22, 38, 11], [-46, 84, 13], [-40, -122, 12], [-18, 72, 14]]) { let x = W + x0 - OX, y = by + y0; for (let q = 0; q < l; q++, y++) { const X = Math.round(x), i = y >= 0 && y < H ? D.who[y * TW + X] : -1; if (i < 0 || D.Q[i].m || S.is(X, y) !== WALL) continue; S.put(X, y, C[q < 2 || q > l - 3 ? 0 : hsh(q, x0, 2) < 0.45 ? 2 : 1], WALL); if (S.is(X + 1, y) === WALL) S.mix(X + 1, y, C[0], 0.55); x += (R() - 0.5) * 2.2; } } } // (the fire below shows in the cracks, where the land is hot)
+      // the ground burnt black in tongues before the way in, coins that rolled away
+      const paint = (g, at) => { const R = rng(12), [mx, my] = at(MX, by + MY); for (let n = 0; n < 420; n++) { const a = 1.75 + R() * 1.75, l = 14 + R() * R() * 60, x = mx + Math.cos(a) * l * 1.1 - 4, y = my + Math.sin(a) * l * 0.55 + 6; if (vn(a * 6, 1, 3) < l / 62) continue; g.globalAlpha = 0.16 + 0.3 * (1 - l / 74); g.fillStyle = '#160a0c'; g.fillRect(Math.round(x), Math.round(y), 2 + (R() * 3 | 0), 1); }
+        g.globalAlpha = 1; for (let n = 0; n < 15; n++) { const a = 1.5 + R() * 1.5, l = 24 + R() * R() * 46, x = Math.round(mx + Math.cos(a) * l * 1.05), y = Math.round(my + Math.sin(a) * l * 0.55 + 7), M = METAL.gold, f = R() < 0.3; g.globalAlpha = 0.4; g.fillStyle = '#120a0c'; g.fillRect(x - 1, y + 1, 4, 1); g.globalAlpha = 1; for (const [i, j, t] of f ? [[0, -1, 5], [1, -1, 4], [0, 0, 4], [1, 0, 2]] : [[-1, 0, 4], [0, -1, 5], [1, -1, 5], [0, 0, 4], [1, 0, 3], [2, 0, 2]]) { g.fillStyle = `rgb(${M[t].map(Math.round)})`; g.fillRect(x + i, y + j, 1, 1); } } };
+      return { S, OX, TW, solid: D.solid, floor: K.rockFloor(K, D, { paint, bits: [[46, 16, 3], [70, -6, 2]] }), live: K.many(K.pulse(m[0] + 4, by - 8, 16, '255,120,40', 0.12, 0.4), K.embers({ x: m[0] - 2, y: by - 4, w: 34, n: 5, rise: 60, seed: 6 })) };
     },
-    yard(K) {
-      const { by, STYLE } = K, S = surf(K.YW, K.H), M = RED(), [a0, a1, a2, a3] = RINGA, OY = by - 40;
-      const post = (x, y, w, h, sd) => S.on(x - w / 2 - 3, y - h - 8, w + 7, h + 10, (q) => { const X0 = 3, Y0 = 8; masonry(q, { box: [X0, 0, X0 + w, Y0 + h], in: (p, t) => t > Y0, mats: [[M.C, 0.55], [M.A, 0.45]], ch: [5, 6], bw: [6, 9], seed: sd, chip: 0.3, proud: 0, light: (X) => (X === X0 ? 0.8 : X >= X0 + w - 2 ? -1.3 : 0.1) });
-        for (let X = X0 - 1; X <= X0 + w; X++) for (let t = 0; t < 5; t++) q.put(X, Y0 - 3 + t, at(M.C, (t < 3 ? 6.4 - t * 0.3 : t === 4 ? 2.2 : 4.6) - (X >= X0 + w - 1 ? 1.2 : 0)), WALL); landTops(q, STYLE, { amt: 0.8 }); }, { cast: 2 });
-      const far = surf(K.YW, 100), F = ringWall(far, 40, M, a0, a1, (s) => (s < 8 ? 1 : 2), () => -0.3); landTops(far, STYLE); S.stamp(far, 0, OY);
-      const near = surf(K.YW, 100), F2 = ringWall(near, 40, M, a2, a3, (s, x) => (x > 104 && x < 122 ? 1 : hsh(Math.floor(s / 14), 3, 5) < 0.3 ? 1 : 2), (x) => (x < 80 ? 0.3 : 0)); landTops(near, STYLE);
-      const [fx, fy] = ringAt(by, a1), [nx, ny] = ringAt(by, a2); post(Math.round(fx), Math.round(fy) + 3, 10, 11, 4); S.stamp(near, 0, OY); post(Math.round(nx), Math.round(ny) + 3, 10, 9, 7);
-      landFoot(S, STYLE, { x0: 74, x1: 180, y: (x) => ringAt(by, -Math.acos((RINGC - x) / RINGX))[1] + 4, n: 5, seed: 31 }); K.data.foot = [F, F2]; return S;
-    },
-    back(K) { const { by } = K, M = RED(); return K.ground(K, (P, x0, g) => { const dx = K.YX0 - x0; K.floor(K, g, K.court(K), (x, y) => at(M.D, 3.6 + (vn(x / 9, y / 3, 8) - 0.5) * 2.2 + (hsh(x, y, 6) < 0.06 ? 0.9 : 0)));
-      g.globalAlpha = 0.16; for (const f of K.data.foot) for (let y = 0; y < 100; y++) for (let x = 0; x < K.YW; x++) if (f[y * K.YW + x] >= 0 && !(f[y * K.YW + x + 1] >= 0 && f[(y + 1) * K.YW + x] >= 0)) P.r(x + dx + 1, y + by - 38, 3, 1, '#0a0408'); }); },
-    live(K) { const { X0, by } = K; return K.many(K.pulse(...K.turn(X0 + 109, by - 8).map(Math.round), 16, '255,140,60', 0.13, 0.4), K.smoke({ x: K.turn(X0 + 68, 0)[0], y: K.turn(X0 + 68, by - 46)[1], n: 4, rise: 34, w: 1, a: 0.24, speed: 0.07, col: '#4a4046', seed: 0.2 }), K.glints(K.data.gl.map(([x, y]) => K.turn(x + X0, y)), { every: 9, max: 2 })); },
   });
 })();
