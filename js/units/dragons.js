@@ -1203,7 +1203,20 @@
   // { hit: 0..NA-1, atkVar } the bites: one head after another; 'odd': the outer two, the rest rear and hiss; 'even': the middle
   // ones; 'all': every head at once (Many Maws) · { grip: 0 | 1 } shaking what it has caught ·
   // { limp: true } the life gone out of it: the frame its body falls from. { atk: 1 | 2 } stand for a coil and the first bite (still pictures of it)
-  const hyKey = (p) => (p.limp ? 'd' : p.grip != null ? 'g' + p.grip : p.hit != null ? 's' + p.hit + (p.atkVar || '') : p.coil != null ? 'c' + p.coil : p.atk === 2 ? 's2' + (p.atkVar || '') : p.atk === 1 ? 'c1' : p.idle != null ? 'i' + p.idle : p.gait || p.walk ? 'w' + (p.walk || 0) : 'i0'), hyKey2 = (p) => hyKey(p) + (p.nk ? '~' + p.nk : '') + (p.pc ? '^' + p.pc : '');
+  // · { quake: 0..QN-1 } the great stamp (u.aoe 'dr_quake', js/moves/dragons.js): down on its haunches, up on its hind legs with every head roaring, and all its weight down on its forefeet. (user, 31 Dec: "Hydras replace their tail swipe aoe with the same slam")
+  // Key poses by how far the stamp is (half: it lands). a: the trunk raised about the hips (rad), ox, up: moved ahead and up; pw: how much the forefeet are off the ground, px, py, pd: where they are held from the shoulder and how far tipped up, ff: set down so far ahead;
+  // cl, ex, op: necks drawn back, struck out, jaws open. Shared with the other views (js/eight/winged.js), which reckon up as up: turn() is told which it is dealing with
+  const HQ = G.HydraQuake = (() => { const Z0 = { a: 0, ox: 0, up: 0, pw: 0, px: 12, py: -19, pd: -0.6, ff: 0, cl: 0, ex: 0, op: 0.05, tw: 0 }, KEY = [[0, {}], [0.09, { ox: -3, up: -4.5, cl: 0.45, op: 0.2, tw: 0.2 }], [0.2, { a: 0.3, ox: -4, up: -0.5, pw: 0.85, px: 12, py: -18, pd: -0.6, cl: 0.6, op: 0.4 }], [0.32, { a: 0.64, ox: -6, up: 2, pw: 1, px: 16, py: -13, pd: 0.05, cl: 0.4, op: 0.85, tw: 0.4 }], [0.42, { a: 0.73, ox: -7, up: 3, px: 18, py: -10, pd: 0.4, cl: 0.3, op: 1 }],
+      [0.465, { a: 0.3, ox: 2, up: 1, pw: 0.9, px: 20, py: -15, pd: 0.3, cl: 0.1, ex: 0.2 }], [0.5, { a: -0.1, ox: 9, up: -7, pw: 0, ff: 7, cl: 0, ex: 0.62, op: 1, tw: 1.4 }], [0.57, { a: -0.09, ox: 10, up: -8, ex: 0.68, op: 0.85, tw: 1.1 }], [0.68, { a: -0.02, ox: 7, up: -4, ex: 0.3, op: 0.35, tw: 0.5 }], [0.8, { a: -0.02, ox: 4, up: -3, ff: 4, ex: 0.05, op: 0.1, tw: 0.2 }], [0.91, { a: 0, ox: 1, up: -0.6, ff: 1, ex: 0, op: 0.05, tw: 0 }], [1, { ox: 0, up: 0, ff: 0 }]];
+    let P = Z0; const T = KEY.map(([t, o]) => [t, (P = Object.assign({}, P, o))]), N = 19;
+    return { N, at: (i) => { const s = (i + 0.5) / N; let j = 0; while (j < T.length - 2 && T[j + 1][0] < s) j++; const A = T[j], C = T[j + 1], t = hyS((s - A[0]) / (C[0] - A[0])), q = { s }; for (const k in Z0) q[k] = A[1][k] + (C[1][k] - A[1][k]) * t; return q; },
+      // the trunk's own turn: a point of it [ahead of the middle, up from the ground] as it stands now
+      turn: (S, x, y) => { const a = S.q.a, c = Math.cos(a), s = Math.sin(a), px = -20 + S.fw * 0.4, py = 33 - S.hp, u = x - px, v = y - py; return [px + u * c - v * s, py + u * s + v * c]; },
+      // its necks go with it: roots, the way they leave the shoulder, and half as much the heads
+      necks: (S, L, side) => { const q = S.q, b = q.a * 0.5, cb = Math.cos(b), sb = Math.sin(b), ca = Math.cos(q.a), sa = Math.sin(q.a), up = side ? -S.up : S.up, X = (v) => (side ? v - 62 : v), Y = (v) => (side ? 98 - v : v), f = side ? -1 : 1, rt = (v, c, s) => [v[0] * c - v[1] * f * s, (v[0] * s + v[1] * f * c) * f];
+        S.HN = L.map((N) => { const R = HQ.turn(S, X(N.r[0]) + S.fw, Y(N.r[1]) - S.sh + up), x = R[0] - S.fw, y = R[1] + S.sh - up; return Object.assign({}, N, { r: side ? [x + 62, 98 - y] : [x, y], a: rt(N.a, ca, sa), b: rt(N.b, cb, sb), R }); });
+        for (const e of S.necks) { const N = L[e.i], M = (e.N = S.HN[e.i]); if (e.st) continue; const k = side ? 'hx' : 'hf', v = [X(e[k]) - X(N.r[0]), Y(e.hy) - Y(N.r[1])], x = M.R[0] + v[0] * cb - v[1] * sb, y = M.R[1] + v[0] * sb + v[1] * cb; e[k] = side ? x + 62 : x; e.hy = side ? 98 - y : y; e.g -= b * 0.8; } } }; })();
+  const hyKey = (p) => (p.quake != null ? 'q' + p.quake : p.limp ? 'd' : p.grip != null ? 'g' + p.grip : p.hit != null ? 's' + p.hit + (p.atkVar || '') : p.coil != null ? 'c' + p.coil : p.atk === 2 ? 's2' + (p.atkVar || '') : p.atk === 1 ? 'c1' : p.idle != null ? 'i' + p.idle : p.gait || p.walk ? 'w' + (p.walk || 0) : 'i0'), hyKey2 = (p) => hyKey(p) + (p.nk ? '~' + p.nk : '') + (p.pc ? '^' + p.pc : '');
   const hyCl = (v) => (v < 0 ? 0 : v > 1 ? 1 : v), hyS = (v) => { v = hyCl(v); return v * v * (3 - 2 * v); };
   function hyPose(p, n) {
     const TAU = Math.PI * 2, key = hyKey(p), m = key[0], S = { m, gait: m === 'w', necks: [] }, w = p.walk || 0;
@@ -1215,13 +1228,14 @@
     // the attack: when each head goes (seconds), and what it is doing
     const SL = HH.parse(p.nk), nf = SL ? SL.nf : n, ON = HH.strikes(SL, n, Array.from({ length: n }, (_, i) => !va || va === 'all' || n < 2 || (va === 'odd') === (i % 3 !== 0)));
     const T0 = []; let ord = 0; for (let i = 0; i < n; i++) T0.push(!ON[i] ? null : va === 'all' ? 0.04 + 0.008 * i : 0.02 + ord++ * (n > 3 ? 0.06 : 0.085));
-    let ex0 = 0, cl0 = coil; S.nf = nf;
+    let ex0 = 0, cl0 = coil; S.nf = nf; const K9 = (S.q = m === 'q' ? HQ.at(p.quake) : null);
     if (p.pc) { S.piece = 1; S.up = S.tw = S.tm = 0; const [i, th, bd, op, , air] = p.pc.split(',').map(Number); S.necks.push({ i, N: HYN[i], pc: 1, bd, air: air !== 0 ? 1 : 0.1, hx: 95, hy: 52, cl: 0, ex: 0, op, tg: 3, tl: 0.62, bl: 1, q: 0, g: th }); return S; } // (the head that fell: only itself)
     for (let i = 0; i < n; i++) { const N = HYN[i], fan = HH.fan(nf), q = [0, 2.5, 4.7, 4.1, 1.9, 0.7, 5.5][i], sl = SL && SL[i].c !== 'L' ? SL[i] : null, gr = sl && (sl.c === 'g' || sl.c === 'n') ? HH.grow(sl.k) : null;
       if (sl && !(gr && gr.split > 0)) { S.necks.push({ i, N, q, st: sl.c, sk: sl.k, gr, cl: 0, ex: 0, op: 0, hang: 0 }); continue; } // (a stump: how it hangs is worked out below, when it is known what the others do)
       let cl = coil, ex = 0, op = 0, tg = 0, tl = 1, bl = 0, shk = 0;
       if (gr) { cl = 0.4 * coil; op = gr.op; tg = gr.tg; tl = gr.op; bl = gr.eye ? 0 : 1; } // (still growing: it takes no part in a blow)
       else if (m === 'c') op = 0.15 + 0.4 * coil;
+      else if (K9) { cl = K9.cl; ex = K9.ex * (i % 2 ? 0.8 : 1); op = K9.op * (i % 3 === 1 ? 0.8 : 1); tg = op > 0.5 ? 1 + (p.quake + i) % 2 : 0; shk = op > 0.7 ? Math.sin(p.quake * 2.1 + i) : 0; }
       else if (m === 's') { const t0 = T0[i];
         if (t0 == null) { cl = (i === 1 ? 0.25 : 0.75) * (tm < 0.1 ? 1 : 1 - hyS((tm - 0.32) / 0.28)); op = 0.75 * hyS(tm / 0.1) * (1 - hyS((tm - 0.38) / 0.2)); tg = tm > 0.08 && tm < 0.4 ? 1 + (hit % 2) : 0; }
         else { const t = tm - t0; if (t < 0) { cl = 1; op = 0.5 + 0.4 * hyCl(1 + t / 0.05); } else if (t < 0.085) { const e = 1 - Math.pow(1 - t / 0.085, 2); ex = e; cl = 1 - e; op = 1; } else { const e = hyS((t - 0.17) / 0.2); ex = 1 - e; op = t < 0.1 ? 0.55 : t < 0.2 ? 0 : 0.3 * (1 - hyS((t - 0.2) / 0.16)); shk = t < 0.2 ? Math.sin(t * 60) : 0; cl = 0.16 * Math.sin(Math.PI * e); } }
@@ -1238,6 +1252,7 @@
     }
     S.fw = m === 'c' ? -3.5 * coil : m === 's' ? -3.5 * hyCl(1 - tm / 0.08) + 5 * hyS(tm / 0.1) * (1 - hyS((tm - 0.3) / 0.3)) : 0; S.up = m === 'c' ? -2.5 * coil : m === 's' ? -2.5 * hyCl(1 - tm / 0.08) + 2 * ex0 : 0;
     S.tw = m === 'c' ? 0.5 * coil : m === 's' ? 0.5 + 1.6 * hyS(tm / 0.15) * (1 - hyS((tm - 0.35) / 0.25)) : 0; S.tm = Math.max(0, tm);
+    if (K9) { S.fw = K9.ox; S.hp -= K9.up; S.sh -= K9.up; S.up = 0; S.tw = K9.tw; S.tm = K9.s * 0.6; HQ.necks(S, HYN, true); }
     if (SL) for (const e of S.necks) if (e.st) e.hang = HH.hang(e.q, e.st, e.sk, m, a, coil, ex0) + (m === 'd' ? 0.5 : 0);
     return S;
   }
@@ -1245,8 +1260,8 @@
   // lay (the frame's cut): paint every part on a sheet of its own instead and hand those back (whole, hidden halves too)
   // (raw: { fw, up, sh, hp, br, tw, tm }: the trunk, legs and tail alone, standing so, as plain numbers: js/eight/winged.js paints the necks that are wound round something onto it)
   function drawHydra(pose, tier, n, lay, raw) {
-    const T = tier, k = [0.464, 0.517, 0.563][T - 1] * G.SCALE * G.artScale('hydra', T), OX = 19, OY = 27, W = Math.ceil((OX + 193) * k), Hh = Math.ceil((OY + 104) * k), N = W * Hh;
-    const S = hyPose(pose, n), gy = 98, bx = 62, TAU = Math.PI * 2, PO = lay ? hyOrder(n) : null; hyBuf(PO ? N * PO.n : N); if (raw) Object.assign(S, raw);
+    const T = tier, k = [0.464, 0.517, 0.563][T - 1] * G.SCALE * G.artScale('hydra', T), OX = 19, OY = pose.quake != null ? 66 : 27 /* (up on its hind legs it needs the room) */, W = Math.ceil((OX + 193) * k), Hh = Math.ceil((OY + 104) * k), N = W * Hh;
+    const S = hyPose(pose, n), K9 = S.q, QT = (x, y) => { if (!K9) return [x, y]; const r = HQ.turn(S, x - 62, 98 - y); return [r[0] + 62, 98 - r[1]]; }, gy = 98, bx = 62, TAU = Math.PI * 2, PO = lay ? hyOrder(n) : null; hyBuf(PO ? N * PO.n : N); if (raw) Object.assign(S, raw);
     const { H, X, Y, U, V, G: GR, M, C, h: th, x: tx, y: ty, u: tu, v: tv, g: tg, I } = HY, FORMS = []; // (FORMS: what it is made of, for js/hyart.js GEO; its legs by the numbers of the other views)
     const BODY = 1, TAIL = 2, LHF = 3, LFF = 4, LHN = 5, LFN = 6, SPN = 7, NK = 10; // groups (a neck: NK + 3i, its skull + 1, its jaw + 2)
     // ---- a tube through points [x, y, radius, z, group?] (design units), melted (mk px) into what it overlaps at the same height ----
@@ -1281,13 +1296,14 @@
     const wav = (s) => (S.gait ? HW.tail(s, S.leg, S.a) : 4.2 * s * Math.sin(S.a * 1 - 2.6 * s - 0.5)) - 9 * S.tw * s * s * Math.sin(1.2 + S.tm * 9 - s * 1.5);
     const HX = 40 + S.fw * 0.4, SX = 82 + S.fw, hipY = 65 + S.hp, shY = 63 + S.sh + S.up, TL = [];
     for (let i = 0; i <= 6; i++) { const s = 1 - i / 6; TL.push([HX - 6 - 43 * s - 2.5 * s * Math.sin(S.a - 2 * s), hipY + 3.5 + 28 * Math.pow(s, 1.25) * (1 - 0.16 * s) + wav(s), 1.5 + 12.2 * Math.pow(1 - s, 1.35), -2 * (1 - s), TAIL]); }
-    const spine = S.piece ? null : tube2([...TL, [HX + 5, hipY, 15.6, 0, BODY], [61 + S.fw * 0.7, (hipY + shY) / 2 + 2.2, 15.6 + S.br, 0, BODY], [SX - 6, shY + 0.8, 16.6 + S.br * 0.7, 0, BODY], [SX + 5, shY + 0.5, 13.8, 0, BODY], [SX + 10, shY + 2, 9.5, -1, BODY]], BODY, { bv: 0.5 });
+    const spine = S.piece ? null : tube2([...TL, [HX + 5, hipY, 15.6, 0, BODY], [...QT(61 + S.fw * 0.7, (hipY + shY) / 2 + 2.2), 15.6 + S.br, 0, BODY], [...QT(SX - 6, shY + 0.8), 16.6 + S.br * 0.7, 0, BODY], [...QT(SX + 5, shY + 0.5), 13.8, 0, BODY], [...QT(SX + 10, shY + 2), 9.5, -1, BODY]], BODY, { bv: 0.5 });
     // (the pale belly thins out toward the front leg and ends at it, as it does at the hind leg: no stripe across the shoulder)
-    if (spine) { const o0 = PO ? PO.at[BODY] * N : 0, xa = (SX - 21 + OX) * k, xb = (SX - 13 + OX) * k; for (let y = 0, j = 0; y < Hh; y++) for (let x = 0; x < W; x++, j++) if (x > xa && M[j + o0] === 1 && H[j + o0] > -1e8 && V[j + o0] < 0.5 + 0.55 * (x - xa) / (xb - xa)) M[j + o0] = 0; }
+    if (spine) { const o0 = PO ? PO.at[BODY] * N : 0, xa = (QT(SX, shY)[0] - 21 + OX) * k, xb = xa + 8 * k; for (let y = 0, j = 0; y < Hh; y++) for (let x = 0; x < W; x++, j++) if (x > xa && M[j + o0] === 1 && H[j + o0] > -1e8 && V[j + o0] < 0.5 + 0.55 * (x - xa) / (xb - xa)) M[j + o0] = 0; }
     // ---- legs ----
     const legs = [[LHF, HX + 11, 0.25, -13, 0], [LFF, SX + 6, 0, -13, 1], [LHN, HX + 2, 0.75, 5, 0], [LFN, SX - 3, 0.5, 5, 1]];
     if (spine) for (const [g, hxx, off, z, fore] of legs) { const near = z > 0, q = S.gait ? HW.foot(S.leg, off) : null, u = q ? q.u : 0, fx = q ? q.x : fore ? 2 : near ? -1 : -3; // (q: its step)
-      const x0 = hxx + (q ? q.x * 0.08 : 0), top = (fore ? shY + 4 : hipY + 4) + (q ? 0.8 * u : 0), gyy = near ? gy : gy - 2.4, X0 = hxx + fx + (fore ? 1 : 0) - S.fw * 0.15, by = gyy - (q ? q.up : 0), tip = (x, y) => (q && q.t ? G.Gait.ankle({ tilt: q.t }, X0 + x, by + y, X0 + 7.5, X0 - 3, by) : [X0 + x, by + y]); // (tip: a point of the foot, x ahead of its middle and y down from the sole, tipped as it is in its step)
+      let x0 = hxx + (q ? q.x * 0.08 : 0), top = (fore ? shY + 4 : hipY + 4) + (q ? 0.8 * u : 0); const gyy = near ? gy : gy - 2.4; let X0 = hxx + fx + (fore ? 1 : 0) - S.fw * 0.15, by = gyy - (q ? q.up : 0), pt = 0; if (K9 && fore) { [x0, top] = QT(x0, top); const w = K9.pw; X0 += K9.ff - S.fw * 0.85; X0 += (x0 + K9.px - (near ? 0 : 3) - X0) * w; by += (top - K9.py - (near ? 0 : 3) - by) * w; pt = K9.pd * w; } else if (K9) X0 -= S.fw * 0.25; // (its forefeet off the ground)
+      const tip = (x, y) => (pt ? [X0 + x * Math.cos(pt) + y * Math.sin(pt), by - x * Math.sin(pt) + y * Math.cos(pt)] : q && q.t ? G.Gait.ankle({ tilt: q.t }, X0 + x, by + y, X0 + 7.5, X0 - 3, by) : [X0 + x, by + y]); // (tip: a point of the foot, x ahead of its middle and y down from the sole, tipped as it is in its step)
       const F = tip(0, -3.4), A1 = tip(-2.4, -9), K1 = [(x0 + A1[0]) / 2 + (fore ? -2.4 - 1.2 * u : 3.6 + 2 * u) + fx * 0.08, (top + A1[1]) / 2 + 3 - 2.6 * u];
       const s1 = fore ? 0.94 : 1, F1 = tip(-1.5, -2.8), F2 = tip(4.6, -2.5);
       tube2([[x0 - (fore ? 1 : 2), top - (fore && near ? 5 : 3), fore && near ? 12.6 : 12.4 * s1, z - (fore && near ? 0.8 : 2.6)], [K1[0], K1[1], fore && near ? 8.6 : 8 * s1, z], [A1[0], A1[1], 5.2, z + 1], [F[0] - 0.5, F[1], 4.4, z + 1.5]], g, { mk: near ? (fore ? 6 : 4) : 2 });
@@ -1308,7 +1324,7 @@
     for (const e of S.necks) { const NN = e.N, g = NK + 3 * e.i, gr = e.gr, sp = gr && gr.split; let R = rootOf(NN), zz = NN.z; const ex = e.ex, far = zz < -2 && !e.pc, lay0 = far ? -4 : 0;
       if (e.st) { if (e.st === 'n') { HD.push({ e, g, z: zz, far, stump: 1, root: px2(...R), eye: [0, 0], len: 1, end: R }); continue; } stump(e, R, zz, far, g); continue; }
       if (gr) { // it grows out of the stump: first the stump's own end, then further and further along the way to where a head is held; the second one leaves the same stump and moves over to a root of its own
-        const J = e.sl.c === 'n' ? HYN[e.sl.j] : NN, own = J === NN, sR = rootOf(J), t = hyS((gr.g - 0.3) / 0.45); if (!own) { R = [sR[0] + (R[0] - sR[0]) * t, sR[1] + (R[1] - sR[1]) * t]; zz = J.z + (NN.z - J.z) * t + (1 - t) * 1.5; }
+        const J = e.sl.c === 'n' ? (S.HN || HYN)[e.sl.j] : NN, own = J === NN, sR = rootOf(J), t = hyS((gr.g - 0.3) / 0.45); if (!own) { R = [sR[0] + (R[0] - sR[0]) * t, sR[1] + (R[1] - sR[1]) * t]; zz = J.z + (NN.z - J.z) * t + (1 - t) * 1.5; }
         const s = stumpAt({ N: J, hang: 0.3, gr: { bulge: 1 } }, sR), sd2 = e.sl.c === 'n' ? 3.4 : -3.4, c = [s.e[0] - Math.sin(s.d) * sd2, s.e[1] + Math.cos(s.d) * sd2], T1 = [R[0] + (e.hx - R[0]) * gr.len, R[1] + (e.hy - R[1]) * gr.len - 9 * gr.rear]; e.hx = c[0] + (T1[0] - c[0]) * sp - 5 * gr.rear; e.hy = c[1] + (T1[1] - c[1]) * sp; e.g += (s.d * 0.7 - e.g) * (1 - sp) - 0.35 * gr.rear; PF[g] = 0.92; PU[g] = gr.skin; PF[g + 1] = PF[g + 2] = gr.pale; }
       const LN = gr ? gr.len : 1, hs = gr ? hs0 * gr.hd : hs0, rf = gr ? gr.th : 1;
       const dx = e.hx - R[0], dy = e.hy - R[1], mx = (a, b, t) => a + (b - a) * t; // struck out the neck runs nearly straight; drawn back it folds into a tight S
@@ -1430,6 +1446,7 @@
     // A picture that isn't ready is painted at once, but never so often that painting takes more than about a sixth of the time: until then the last one stands (HW.cost: ms for one, on this machine)
     const get = (p, now) => { if (nk) p.nk = nk; const w8 = u._e8 && u._e8n, o = u._hyS; if (!now && o && o.f && o.p !== p) { const r = performance.now(); if (!(w8 ? G.Eight.ready('hydra_h' + n, s.tier, w8, Object.assign({ live: 1, unarmed: false }, p)) : hyHas(p, s.tier, n))) { if ((!w8 || w8 === 'e') && o.w === 'e' && away()) { const id = hyId(p, s.tier, n); if (o.ask !== id) { o.ask = id; o.askT = r; G.Eight.want([['hy', p, s.tier, n, 1]], true); } if (r - o.askT < 4000) return o.f; } if (r - HW.last < Math.max(24, Math.min(140, HW.cost * 6)) && o.w === (w8 || 'e')) return o.f; HW.last = r; } } const f = get1(p, now); u._hyS.f = f; return f; };
     const get1 = (p, now) => { u._hyS = { p, n, w: u._e8 ? u._e8n || 'e' : 'e', sx: u._e8 ? u._e8s || 1 : 0 }; return !now && u._e8 && !hyHas(p, s.tier, n) ? hydraLazy(p, s.tier, n) : hydraFrame(p, s.tier, n); };
+    if (u.aoe === 'dr_quake' && u._ao && u.swing > 0) { const A = u._ao, t = A.t < A.hit ? 0.5 * A.t / Math.max(0.01, A.hit) : 0.5 + 0.5 * (A.t - A.hit) / Math.max(0.01, A.end - A.hit), i = Math.max(0, Math.min(HQ.N - 1, Math.floor(t * HQ.N))); if (u._hyQ !== A) { u._hyQ = A; if (away()) { const w = u._e8 ? u._e8n || 'e' : 'e', L = Array.from({ length: HQ.N }, (_, j) => (nk ? { quake: j, nk } : { quake: j })); G.Eight.want(L.map((p) => (w === 'e' ? ['hy', p, s.tier, n, 1] : ['hydra_h' + n, s.tier, w, Object.assign({ live: 1, unarmed: false }, p)])), true); } } /* (all of it is asked for as it begins: the pictures with the stumps it has just now) */ e.hit = -1; e.sw = sw; e.i0 = now; e.at = 'i'; return get({ quake: i }); }
     if (u._cw) { const q = G.HydraCoil.live(u, nk); if (q) { e.hit = -1; e.sw = sw; e.mv = false; e.at = 'i'; e.i0 = now; return q.wr ? hydraWound(u, S) : get({ coil: q.coil }, 1); } } // (it winds its necks round something: js/units/hydracoil.js)
     if (u.tailWhip > 0 || (m && (m.spinOn || m.twOn || m.rollOn))) { e.hit = -1; e.sw = sw; return nk ? get({ idle: 0 }) : S.walk[0]; } // (spun round: the body turns, the pose holds)
     if (u.grab && !u.grab.carry && u.grab.ph !== 'slam' && u.grab.ph !== 'throw') { e.hit = -1; e.sw = sw; if (u.grab.air && u.grab.ph === 'lift' && u.grab.t < G.PLUCK.up0 + 0.1) return get({ hit: 3 + Math.min(2, Math.floor(u.grab.t / 0.05)) }, 1); /* (up at a flyer first, then back with it) */ return get({ grip: (now * 9 | 0) % 2 }, 1); }
@@ -1441,7 +1458,7 @@
     if (mv) { const w = ((u.anim % 4) + 4) % 4, N = HW.steps(); e.at = 'w'; return get({ walk: Math.floor(w * N / 4 + 1e-6) % N * 4 / N, gait: 1 }); } e.at = 'i';
     const j = ((Math.floor((now - e.i0) / HY.IT) % HY.NI) + HY.NI) % HY.NI; return get({ idle: j });
   }
-  hydraLive.ahead = (S) => { const s = S.walk[0]._src, k = 'hydra_h' + (s.key === 'hydra' ? HYDRA_HEADS[s.tier - 1] : +s.key.slice(7)), L = [], N = HW.steps(); for (let i = 0; i < N; i++) L.push([k, { walk: i * 4 / N, gait: 1 }]); for (let i = 0; i < HY.NI; i++) L.push([k, { idle: i }]); for (const c of [0.35, 0.7, 1]) L.push([k, { coil: c }]); for (let i = 0; i < HY.NA; i++) L.push([k, { hit: i }]); return L; }; // (js/eight.js prewarm: its pictures from the other sides)
+  hydraLive.ahead = (S) => { const s = S.walk[0]._src, k = 'hydra_h' + (s.key === 'hydra' ? HYDRA_HEADS[s.tier - 1] : +s.key.slice(7)), L = [], N = HW.steps(); for (let i = 0; i < N; i++) L.push([k, { walk: i * 4 / N, gait: 1 }]); for (let i = 0; i < HY.NI; i++) L.push([k, { idle: i }]); for (const c of [0.35, 0.7, 1]) L.push([k, { coil: c }]); for (let i = 0; i < HY.NA; i++) L.push([k, { hit: i }]); for (let i = 0; i < HQ.N; i++) L.push([k, { quake: i }, 1]); return L; }; // (js/eight.js prewarm: its pictures from the other sides; 1: the slanted one only)
   // the picture js/units/hydracoil.js has chosen (painted by js/eight/winged.js, from the side as well)
   const hydraWound = (u, S) => { const { p, f, n, T, dir } = u._cw.pic, o = {}; u._hyS = { p, n, w: dir, sx: u._cw.sx, f: o }; for (const k of ['c', 'ax', 'h', 'face', 'hd', 'wrap', 'prey']) Object.defineProperty(o, k, { enumerable: true, get: () => f[k] }); Object.defineProperty(o, 'ay', { enumerable: true, get: () => S.walk[0].ay }); Object.defineProperty(o, '_src', { value: { key: 'hydra_h' + n, tier: T, pose: Object.assign({ tier: T }, p) }, enumerable: false, writable: true }); return o; };
   const hyFallId = (nk, T, n) => `x:hy${n}|${T}|${nk || ''}|quad`;
@@ -1502,7 +1519,7 @@
     const sl = H.sl; if (near && !sl.some((s) => s.c === 'g' || s.c === 'n')) { const i = hyNext(H); if (i > 0 && sl[i].c === 'L') want(q.n, sl.map((s, j) => (j === i || s.c === 'r' ? 'r' : s.c)).join('.')); } }
   function hydraWarm(n, tier) { const id = n + '|' + tier; if (HYW.has(id) || typeof requestIdleCallback !== 'function') return; HYW.add(id); if (n !== HYDRA_HEADS[tier - 1]) return; // (other head counts as they come)
     const P = [], R = [], N = HW.steps(); for (let i = 0; i < N; i++) P.push({ walk: i * 4 / N, gait: 1 }); for (let i = 0; i < HY.NI; i++) (i % 2 ? R : P).push({ idle: i }); for (const c of [0.35, 0.7, 1]) P.push({ coil: c });
-    for (const v of [undefined, 'odd', 'even']) for (let i = 0; i < HY.NA; i++) (v || (i > 6 && i % 2) ? R : P).push({ hit: i, atkVar: v });
+    for (const v of [undefined, 'odd', 'even']) for (let i = 0; i < HY.NA; i++) (v || (i > 6 && i % 2) ? R : P).push({ hit: i, atkVar: v }); for (let i = 0; i < HQ.N; i++) R.push({ quake: i });
     if (away()) { G.Eight.want([1, 2].flatMap((a) => [undefined, 'odd', 'even'].map((v) => ['hy', { atk: a, atkVar: v, tier }, tier, n, 1])), true); /* (how far it reaches is measured on these as the fight begins: js/battle.js tipOf) */ G.Eight.want([n + 1, n + 2, n - 1].filter((m) => m > 0 && m < 8).map((m) => ['hy', { walk: 0, tier }, tier, m]).concat([...P, ...R].map((p) => ['hy', p, tier, n]))); return; }
     for (const m of [n + 1, n + 2, n - 1]) if (m > 0 && m < 8) hyQ.push(() => { G.Art.sprite('hydra_h' + m, tier); }); /* (its set with a head more, two more, one less: made in the middle of a fight, it held the screen up as the head grew) */
     for (const p of P) hyQ.push([p, tier, n]);
@@ -1701,7 +1718,7 @@
       ability: { id: 'wyvern_sting', mana: 55, name: 'Tail Sting', desc: 'Always airborne. Drives its stinger into its target for heavy damage and a deadly dose of venom.',
         up: ['T2: The venom splashes onto 2 nearby enemies.', 'T3: Paralysing venom: the target is stunned for 1.5s.'] } },
     hydra: { name: 'Hydra', race: 'Dragonkind', cls: 'brawler', rarity: 'epic', count: 1, hp: 210, atk: 12, armor: 22,
-      range: 18, speed: 24, aspd: 1.25, cost: 5, sprite: 'hydra', weapon: 'bite', swats: 0.9, grabCd: 3, /* (what flies it snatches with a mouth, and bites at in between, its necks are long enough: it never stops to throw boulders. User, 25 Dec) */ heavy: true, rad: [15, 16, 17.5], foot: [6, 'claw'], passive: 'hydra',
+      range: 18, speed: 24, aspd: 1.25, cost: 5, sprite: 'hydra', weapon: 'bite', noSweep: true, /* (no lash of the tail: it rears up and stamps, js/moves/dragons.js G.Blows.hydra. User, 31 Dec) */ swats: 0.9, grabCd: 3, /* (what flies it snatches with a mouth, and bites at in between, its necks are long enough: it never stops to throw boulders. User, 25 Dec) */ heavy: true, rad: [15, 16, 17.5], foot: [6, 'claw'], passive: 'hydra',
       resist: { poison: 0.5 }, biomes: ['styx', 'forest', 'grotto'],
       ability: { id: 'hydra_frenzy', mana: 60, name: 'Many Maws', desc: 'Every head (3/4/5) lunges at once. A severed head grows back as two and heals it, unless burned, acid-seared or killed fast.',
         up: ['T2: Venomous bites poison every victim.', 'T3: Instantly regrows a head and heals 12%.'] } },
