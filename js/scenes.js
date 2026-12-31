@@ -642,6 +642,7 @@ G.ShopArt = (() => {
   }
   // the spare wheel as pixel art (one pixel per game pixel, lit from the top left), made once
   let wheelCv = null;
+  if (G.Mem) G.Mem.addGone(() => { wheelCv = toyCv = null; roofCv.clear(); tillCv.clear(); for (const k in caseCv) delete caseCv[k]; }); // (every kept picture turned blank: js/core.js)
   function wheelArt() {
     if (wheelCv) return wheelCv;
     const N = 35, C = 17, cv = document.createElement('canvas'); cv.width = cv.height = N; const g = cv.getContext('2d'), px = (x, y, col) => { g.fillStyle = col; g.fillRect(x, y, 1, 1); };
@@ -1095,7 +1096,7 @@ G.ShopScene = (opts = {}) => {
     s.snikDry = (s.snikDry || 0) + 1; const n = sh().rerolls; RN.save();
     if (s.snikDry > 10) { if ((s.snikDry - 11) % 5 === 0) say('wasted'); } else if (n === 1 || n === 4 || n === 8) say('reroll'); };
   const mad = () => (s.snikDry || 0) > 10; // fed up with a customer who only looks
-  const sold = (cat, o) => { const was = mad(); s.snikDry = 0; RN.save(); say(was ? 'finally' : cat, o); }; // any purchase makes it up to him
+  const sold = (cat, o) => { const was = mad(); s.snikDry = 0; RN.save(); say(was ? 'finally' : cat, o); setTimeout(() => G.renew && G.renew('bought', 250), 300); }; // any purchase makes it up to him
   // on to the map; or (to), from the planning view, straight to the place picked there
   const next = (to) => { if (keepOne()) { peek = null; return; } G.onSell = null; const bye = line('leave').text; if (bye) G.toast(`Snik: "${bye}"`, '#c8f0a0');
     s.shop = null; s.resumeShop = false; if (!s.map) RN.genMap(); RN.save(); if (to) to(); else G.go(G.MapScene()); if (bye && G.Voice) G.Voice.say(elite ? 'goblinElite' : 'goblin', bye); };
@@ -1288,6 +1289,7 @@ G.relicName = (c, name, x, y, w, h, col = '#fff2c8') => { const fb = G.frameThic
 // runes are awake, a relic's is gold, a greater one's red with every rune lit, one after another flaring up. (Painted once per grade and size: a band, and the runes; R0: how many pixels from the middle to the runes)
 G.runeRing = (() => {
   const PAL = { lesser: ['#eef4fb', '#b8c6d8', '#3c475c'], relic: ['#fff2b0', '#ffd048', '#6e4410'], greater: ['#ffe2b4', '#ff8a4a', '#6a1420'] }, kept = {};
+  if (G.Mem) G.Mem.addGone(() => { for (const k in kept) delete kept[k]; });
   const RUNES = ['101111100100111', '010101010010111', '110011110011110', '101010111010101', '111001010100111', '010111010101101', '100110101110100', '111010010101101'];
   const cv = (w, h, f) => { const k = document.createElement('canvas'); k.width = w; k.height = h; const g = k.getContext('2d'); if (g) f(g); return k; };
   const make = (grade, R0) => { const N = R0 * 2 + 8, [L, M, K] = PAL[grade], band = cv(N, N, (g) => { for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) { const d = Math.hypot(i + 0.5 - N / 2, j + 0.5 - N / 2); let col = M, al = 0; if (d < R0 - 4) al = 0.1 + 0.14 * (1 - d / (R0 - 4)); else if (d < R0 - 3) al = 0.9; else if (d < R0 + 3) { col = K; al = 0.62; } else if (d < R0 + 4) { col = grade === 'greater' ? L : M; al = 0.9; } if (al) { g.globalAlpha = al; g.fillStyle = col; g.fillRect(i, j, 1, 1); } } });

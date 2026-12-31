@@ -53,14 +53,23 @@ G.initScreen = (cv) => {
   // A phone may take the graphics chip away for a moment (an app put aside and opened again, a chip short of room) and give it back empty: every kept picture is blank then, and
   // nothing says so: buttons, borders and backdrops are missing until each is painted anew. In a fight all kept ones are let go and it goes on where it was; anywhere else the page
   // starts over into the very same place (js/resume.js keeps it in the save), or, if that has just been done, does as in a fight
+  // THE SCREEN'S OWN CANVAS CAN DIE, or stop being shown, and nothing says so: a phone short of room for pictures takes it away and never gives it back. The game went on unseen behind a black screen until the phone was turned to
+  // the side and back, for only a canvas of another size is made anew (a friend of the user's, 31 Dec: "Having a problem on mobile when I buy cards. Have to flip my phone orientation then flip it back to get rid of a black screen").
+  // So the game does by itself what turning the phone did: on phones and tablets in the dark between two screens and as the new one comes, after something was bought and at a touch, if the last time is long enough ago; and
+  // anywhere once the browser says it is lost and has not brought it back within a second. It is done as a picture begins, which is then drawn whole: nothing of it is seen. G.renew(why, gap: not within so many ms of the last time)
+  let madeAt = -1e9, wish = '', lostAt = 0; const lostNow = () => !!(G.ctx.isContextLost && G.ctx.isContextLost());
+  const anew = () => { const w = cv.width, h = cv.height; cv.width = cv.height = 1; cv.width = w; cv.height = h; /* (through another size: set to the one it has, it is only wiped) */ madeAt = performance.now(); G.renewed = (G.renewed || 0) + 1; if (G.fineGone) G.fineGone(); };
+  G.renew = (why, gap = 0) => { if (touch && performance.now() - madeAt >= gap) wish = why; };
+  G.fresh = () => { if (lostNow()) { const n = performance.now(); if (!lostAt) lostAt = n; else if (n - lostAt > 900 && n - madeAt > 1500) wish = 'lost'; } else lostAt = 0; if (wish) { wish = ''; anew(); } }; // (js/ui.js: as every picture begins)
+  cv.addEventListener('pointerdown', () => { const sc = G.scene; G.renew('touch', sc && sc.loading ? 10000 : 5000); });
   const canary = document.createElement('canvas'); canary.width = canary.height = 300; canary.getContext('2d').fillRect(0, 0, 9, 9); let backAt = -1e9, hope = 0;
-  const comeBack = () => { clearTimeout(hope); hope = 0; const n = performance.now(); if (n - backAt < 400) return; backAt = n; const sc = G.scene, RN = G.Run; G.Mem.gone();
+  const comeBack = () => { clearTimeout(hope); hope = 0; const n = performance.now(); if (n - backAt < 400) return; backAt = n; const sc = G.scene, RN = G.Run; if (lostNow()) anew(); G.Mem.gone(); for (const ms of [700, 1800, 4000]) setTimeout(() => G.Mem.gone(), ms); /* (where the page stays: the canvases it paints on come back one after the other, and what was painted on one that was still gone is blank) */
     if (!sc || (sc.dbg && !sc.isTitle) || sc.sandbox || /claude\.ai|claudeusercontent|anthropic/.test(location.hostname) || (sc.noQuit === true)) return;
     try { const L = JSON.parse(sessionStorage.getItem('warcamp_lost') || '[]').filter((t) => Date.now() - t < 120000); if (L.length > 1) return; L.push(Date.now()); sessionStorage.setItem('warcamp_lost', JSON.stringify(L));
       const run = !sc.isTitle && RN && RN.s && RN.s.started; if (run) RN.save(); sessionStorage.setItem('warcamp_back', (run ? 'run' : 'title') + (G.overlay && G.overlay.covers ? ' codex' : '')); location.reload(); } catch (e) { /* no place to note it: the kept pictures are let go, that must do */ } };
-  for (const q of [cv, canary]) { q.addEventListener('contextrestored', () => { if (G.note && q === cv) G.note('Graphics chip given back'); comeBack(); }); q.addEventListener('contextlost', () => { if (G.note && q === cv) G.note('Graphics chip taken away by the device'); if (!hope) hope = setTimeout(comeBack, 4000); }); } // (never given back: 4 s later all the same)
+  for (const q of [cv, canary]) { q.addEventListener('contextrestored', () => { if (G.note && q === cv) G.note('Graphics chip given back'); comeBack(); }); q.addEventListener('contextlost', () => { if (q === cv) { if (G.note) G.note('Graphics chip taken away by the device'); if (touch && !document.hidden && performance.now() - seenAt > 5000 && G.Mem.less) G.Mem.less(); } if (!hope) hope = setTimeout(comeBack, 4000); }); } // (never given back: 4 s later all the same)
   // Put aside for a long while (a night in the phone's pocket), the kept pictures may be gone without any word of it: on coming back the game does the same by itself, before anything can flicker
-  let aside = 0; document.addEventListener('visibilitychange', () => { if (document.hidden) { aside = Date.now(); return; } const m = aside ? Math.round((Date.now() - aside) / 6e4) : 0; aside = 0; if (m >= 30) { if (G.note) G.note('Back after ' + (m < 120 ? m + ' minutes' : Math.round(m / 60) + ' hours') + ': pictures made anew'); comeBack(); } });
+  let aside = 0, seenAt = -1e9; document.addEventListener('visibilitychange', () => { seenAt = performance.now(); if (document.hidden) { aside = Date.now(); return; } const m = aside ? Math.round((Date.now() - aside) / 6e4) : 0; aside = 0; if (m >= 30) { if (G.note) G.note('Back after ' + (m < 120 ? m + ' minutes' : Math.round(m / 60) + ' hours') + ': pictures made anew'); comeBack(); } });
   G.cameBack = () => { let w = null; try { w = sessionStorage.getItem('warcamp_back'); sessionStorage.removeItem('warcamp_back'); } catch (e) { /* no matter */ } if (!w) return; if (/run/.test(w) && G.Run.load()) G.resume(); if (/codex/.test(w)) G.Menu.codex(); }; // (called once the title stands: js/ui.js G.boot)
   window.addEventListener('resize', () => fit()); window.addEventListener('orientationchange', () => setTimeout(() => fit(true), 120));
   if (window.visualViewport) window.visualViewport.addEventListener('resize', () => fit());
@@ -294,8 +303,11 @@ G.ease = (t) => 1 - Math.pow(1 - Math.max(0, Math.min(1, t)), 3);
 // G.lazy(obj, key, make): obj[key] is made the first time anything reads it, and is a plain value from then on (or as soon
 // as something sets it). Icons are made this way, so launching only pays for the few the title screen shows. Every icon
 // is drawn from its own fixed seed, so when it's made doesn't change a pixel of it.
+const LAZY = []; let lazyTold = false;
 G.lazy = (obj, key, make) => {
-  const fix = (v) => { Object.defineProperty(obj, key, { value: v, writable: true, configurable: true, enumerable: true }); return v; };
+  if (!lazyTold && G.Mem) { lazyTold = true; G.Mem.addGone(() => { for (const [o, k, m, q] of LAZY.splice(0)) { const d = Object.getOwnPropertyDescriptor(o, k); if (d && !d.get && d.value === q.v) G.lazy(o, k, m); else LAZY.push([o, k, m, q]); } }); } // (its picture turned blank: made once more when it is next asked for)
+  const q = { v: undefined }; LAZY.push([obj, key, make, q]); if (LAZY.length > 4000) LAZY.splice(0, 1000);
+  const fix = (v) => { q.v = v; Object.defineProperty(obj, key, { value: v, writable: true, configurable: true, enumerable: true }); return v; };
   Object.defineProperty(obj, key, { configurable: true, enumerable: true, get: () => fix(make()), set: fix });
 };
 G.makeIcons = () => {

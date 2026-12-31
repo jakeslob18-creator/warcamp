@@ -41,6 +41,7 @@ G.Emblem = (() => {
 
   // ---------------- its pictures ----------------
   const FR = [];
+  if (G.Mem) G.Mem.addGone(() => { FR.length = 0; });
   function canvas(t = 0) { const fi = Math.floor(((t * FPS) % FRAMES + FRAMES) % FRAMES); return FR[fi] || (FR[fi] = G.Emblem.paint(fi)); } // (paint: js/title.js)
   function draw(c, cx, cy, size, t = 0, o = {}) {
     const fr = canvas(t);

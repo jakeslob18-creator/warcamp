@@ -20,6 +20,7 @@
   const SWORD = [[7, 6, 'e'], [8, 6, 'E'], [7, 7, 'e'], [8, 7, 'E'], [7, 8, 'e'], [8, 8, 'E'], [7, 9, 'e'], [8, 9, 'E'], [7, 10, 'e'], [8, 10, 'E'], [5, 11, 'e'], [6, 11, 'e'], [7, 11, 'e'], [8, 11, 'e'], [9, 11, 'e'], [10, 11, 'E'], [7, 12, 'E'], [8, 12, 'E'], [7, 13, 'e'], [8, 13, 'E']];
   const DAGGER = [[4, 4, 'e'], [5, 4, 'E'], [4, 5, 'e'], [5, 5, 'E'], [3, 6, 'e'], [4, 6, 'e'], [5, 6, 'e'], [6, 6, 'E'], [4, 7, 'e'], [5, 7, 'E']];
   const SPR = {};
+  if (G.Mem) G.Mem.addGone(() => { for (const k in SPR) delete SPR[k]; }); // (every kept picture turned blank: js/core.js)
   const sprite = (small, col, sway, blank) => { // sway -1, 0 or 1: the lower half of the cloth has swung a pixel to that side
     const key = `${small ? 's' : 'f'}${col}${sway}${blank ? 'b' : ''}`; if (SPR[key]) return SPR[key];
     const rows = small ? SMALL : FULL, pal = PAL[col] || PAL.blue, [cv, g] = G.Art.canvas(rows[0].length + 2, rows.length + 2), turn = small ? 7 : 11;

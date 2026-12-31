@@ -831,7 +831,7 @@ G.TitleScene = () => {
         G.prose(c, `Your current run${info ? ` (at ${info.where}, ${info.units} unit${info.units === 1 ? '' : 's'}, $${info.money})` : ''} will be deleted. This can't be undone.`, PX + 18, PY + 45, PW - 36, { col: '#f0e4c8', h: 54 });
         G.button(c, 'Keep my run', PX + 18, PY + PH - 50, 147, 38, '#3d6bff', () => { confirmNew = false; }, { size: 15 });
         G.button(c, 'Start new', PX + PW - 165, PY + PH - 50, 147, 38, '#c0402a', startNew, { size: 15 });
-        G.txt(c, 'v0.9.250', G.W / 2, G.H - 12, '#a098b0', 10, 'center'); return;
+        G.txt(c, 'v0.9.251', G.W / 2, G.H - 12, '#a098b0', 10, 'center'); return;
       }
       if (has) { // a run in progress: Continue is the big button; New Run sits apart below it, smaller, and asks first
         G.button(c, 'Continue', G.W / 2 - 90, 182 + oy, 180, 36, '#3d6bff', () => G.continueRun(), { size: 15 }); // (js/resume.js)
@@ -844,7 +844,7 @@ G.TitleScene = () => {
       // the three saves, bottom right: small tabs like those of the records page; over them what the chosen one holds
       { const w = 62, h = 22, y = G.H - h - 9; let x = G.W - 8 - RN.slots * (w + 4) + 4; const I = RN.saveInfo(), note = I ? (I.over ? `Fallen at ${I.where}` : `${I.where} · ${I.units} unit${I.units === 1 ? '' : 's'} · $${I.money}`) : 'Empty'; G.txt(c, note, G.W - 9, y - 9, I ? '#e8dcc0' : '#a89cb4', G.bodyPx('note', 10), 'right');
         for (let k = 1; k <= RN.slots; k++, x += w + 4) { const on = k === RN.slot; G.button(c, `Save ${k}`, x, y, w, h, on ? '#b08a2a' : '#4a3e58', () => { if (!on) RN.useSlot(k); }, { size: 11 }); if (!on && RN.hasSave(k)) { c.fillStyle = '#140c10'; c.fillRect(x + w - 8, y - 2, 6, 6); c.fillStyle = '#ffd23a'; c.fillRect(x + w - 7, y - 1, 4, 4); } } } // (a gold stud: a run waits in there)
-      G.txt(c, 'v0.9.250', G.W / 2, G.H - 12, '#a098b0', 10, 'center'); if (G.Menu.slow) G.hit(G.W / 2 - 34, G.H - 22, 68, 22, { click: () => G.Menu.slow() }); // (js/slowlog.js)
+      G.txt(c, 'v0.9.251', G.W / 2, G.H - 12, '#a098b0', 10, 'center'); if (G.Menu.slow) G.hit(G.W / 2 - 34, G.H - 22, 68, 22, { click: () => G.Menu.slow() }); // (js/slowlog.js)
     },
   };
 };
@@ -1376,7 +1376,7 @@ G.boot = () => {
     const s = RN.s, mk = F.next.mark && F.next.mark(), here = /claude\.ai|claudeusercontent|anthropic/.test(location.hostname); let again = false; if (s && s.started) { if (mk) s.at = mk; try { RN.save(); } catch (q) { /* as it was last kept */ } }
     try { const n = +sessionStorage.getItem('warcamp_again') || 0; if (!here && s && s.started && Date.now() - n > 60000) { sessionStorage.setItem('warcamp_again', String(Date.now())); sessionStorage.setItem('warcamp_back', 'run'); again = true; } } catch (q) { /* no place to note it */ }
     if (again) { location.reload(); F.wait = performance.now() + 8000; return true; } G.fade = null; G.popup = null; G.overlay = null; G.scene = G.TitleScene(); G.toast('The battle could not be set up. Your run is kept: reload the game and continue.', '#ffb070'); return false; };
-  const LIT = 330, STAY = 400; const making = (c) => { const F = G.fade, now = performance.now(); if (F.at == null) { F.at = F.t0 = now; F.k = F.full = 0; if (F.next.later) { F.k0 = 0.3; if (G.fightMs == null ? G.LOW || G.sluggish() : G.fightMs > 400) F.lit = now; return true; } } // (the black is on the screen first)
+  const LIT = 330, STAY = 400; const making = (c) => { const F = G.fade, now = performance.now(); if (F.at == null) { if (G.renew) G.renew('dark'); F.at = F.t0 = now; F.k = F.full = 0; if (F.next.later) { F.k0 = 0.3; if (G.fightMs == null ? G.LOW || G.sluggish() : G.fightMs > 400) F.lit = now; return true; } } // (the black is on the screen first)
     if (F.next.later) { if (F.lit != null && now - F.lit < 130) return true; if (F.wait && now < F.wait) return true; let sc = null; try { sc = F.next.later(); } catch (e) { return broken(F, e); } if (G.fade !== F) return true; F.next = sc; F.at = performance.now(); G.fightMs = Math.max(F.at - now, (G.fightMs || 0) * 0.6); try { localStorage.setItem('warcamp_fight_ms', Math.round(G.fightMs)); } catch (e) { /* not kept */ } if (G.arrived) G.arrived(sc); if (F.lit == null && F.at - now > 500) F.lit = F.at; /* (slower than thought: the first look at the field will take its time as well) */ return true; }
     if (!F.jobs) { F.jobs = []; safe(c, () => { F.jobs = F.next.ready ? F.next.ready(c) || [] : []; }); F.all = F.jobs.reduce((a, j) => a + (j.w || 1), 0); if (!F.jobs.length) return false; }
     if (G.fsSettling && G.fsSettling() && now - F.at < 600) { F.jobs = F.next.ready(c) || []; F.all = F.jobs.reduce((a, j) => a + (j.w || 1), 0); return true; } // (the first tap also asks for the whole screen: everything is sized for what comes of that)
@@ -1397,13 +1397,13 @@ G.boot = () => {
   const frame = (now) => {
     requestAnimationFrame(frame); if (resting(now)) return; const w0 = performance.now(), gap = now - last;
     const dt = Math.max(0, Math.min(0.05, (now - last) / 1000)); last = now; G.time += dt; G.dt = dt; G.frameNo = (G.frameNo | 0) + 1; // (never negative: the first frame's timestamp can predate boot on a busy machine)
-    G.refit(); // catches system bars / browser chrome appearing or hiding without a resize event
+    G.refit(); if (G.fresh) G.fresh(); // catches system bars / browser chrome appearing or hiding without a resize event (fresh: the canvas itself, made anew if it is time or if it has died: js/core.js G.renew)
     const c = G.ctx; c.setTransform(G.S, 0, 0, G.S, G.OX || 0, G.OY || 0); c.imageSmoothingEnabled = false;
     G.input.topHit = G.findHit ? G.findHit() : null; G.input.hits = []; // (topHit: what the pointer was on as the last frame was drawn)
     if (G.moneyShown != null && RN.s) { G.moneyShown += (RN.s.money - G.moneyShown) * Math.min(1, dt * 10); if (Math.abs(G.moneyShown - RN.s.money) < 0.5) G.moneyShown = RN.s.money; }
     else if (RN.s) G.moneyShown = RN.s.money;
     if (G.fade && G.fade.next && G.fade.t - dt <= 0) { if (making(c)) { G.input.hits = []; if (G.fade) G.fade.t = 0; dark(c); if (G.finePacks) safe(c, G.finePacks); return; }
-      if (G.fade && G.fade.next) { G.scene = G.fade.next; G.popup = null; G.input.topHit = null; G.fade = { t: -0.0001, out: 0.25 + dt }; } } // (the new screen is there from this very picture on, still in the dark: the old one used to be drawn once more and flashed up through the black, user 26 Dec)
+      if (G.fade && G.fade.next) { G.scene = G.fade.next; G.popup = null; G.input.topHit = null; G.fade = { t: -0.0001, out: 0.25 + dt }; if (G.renew) G.renew('new', 1500); } } // (the new screen is there from this very picture on, still in the dark: the old one used to be drawn once more and flashed up through the black, user 26 Dec)
     if (G.runTrack) G.runTrack(dt); // run time and gold earned, for the end-of-run review (js/runend.js)
     safe(c, () => { if (G.scene.update && !G.overlay && !(G.popup && G.popup.hold) && !(G.Guide && G.Guide.holds())) G.scene.update(dt); }); const w1 = performance.now();
     c.setTransform(1, 0, 0, 1, 0, 0); c.fillStyle = '#0c070e'; c.fillRect(0, 0, G.cv.width, G.cv.height); c.setTransform(G.S, 0, 0, G.S, G.OX || 0, G.OY || 0); // clean slate every frame (sizes can change). The very whole canvas: the graphics chip then lets go of the last picture instead of fetching it back first

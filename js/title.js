@@ -253,6 +253,7 @@
   }
   // the emblem by itself (js/emblem.js): the whole campfire on a square of its own, one pixel to a unit of its grid
   let MARK = null;
+  G.Mem.addGone(() => { MARK = null; });
   G.Emblem.paint = (i) => { const N = G.Emblem.N, q = FIRE_S / 84; if (!MARK) { const was = [K, CW, CH], ox = N / 2 - 42, oy = 4.5, p = (ex, ey) => [ex + ox, ey + oy], emb = []; K = 1 / q; CW = CH = N; const [D, M] = raster(() => campBack(p), 2), [D2, M2] = raster(() => campFront(p, emb), 2), [cv, g] = blank(N, N), im = g.createImageData(N, N), B = new Uint32Array(im.data.buffer), S = new Uint32Array(D.buffer), S2 = new Uint32Array(D2.buffer), top = new Uint32Array(N * N); [K, CW, CH] = was;
       for (let j = 0; j < N * N; j++) { if (M[j]) B[j] = S[j]; if (M2[j]) top[j] = S2[j]; } g.putImageData(im, 0, 0); MARK = { cv, o: { x0: 0, y0: 0, w: N, h: N, top, F: [], emb, gx: ox, gy: oy, z: 1 } }; }
     const [c, g] = blank(N, N, true); g.drawImage(MARK.cv, 0, 0); g.drawImage(flame(MARK.o, i), 0, 0); return c; };

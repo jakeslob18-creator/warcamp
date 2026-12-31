@@ -145,7 +145,7 @@
       const x0 = Math.floor(a + (b - a) * 0.5), x1 = Math.ceil(a + (b - a) * 0.85); for (let x = x0; x <= x1; x++) { const v = d[y * w + x]; if ((v >>> 24) < 200) continue; r += v & 255; gg += (v >>> 8) & 255; bl += (v >>> 16) & 255; n++; }
       if (n) { g3.fillStyle = `rgb(${Math.min(255, r / n * 1.12) | 0},${Math.min(255, gg / n * 1.12) | 0},${Math.min(255, bl / n * 1.12) | 0})`; g3.fillRect(b + 1 - pl, y - pt, 1, 1); } }
     A.part(g3, 'coat', { t: 0 }); g3.globalCompositeOperation = 'source-atop'; g3.fillStyle = 'rgba(0,0,0,0.12)'; g3.fillRect(-99, -99, w + 199, h + 199); g3.restore(); }); // (the second coat lies behind the first: where it falls on the sprite's own outline it keeps its own colour)
-  const memo = new Map();
+  const memo = new Map(); if (G.Mem) G.Mem.addGone(() => memo.clear());
   const cached = (key, fn) => { if (A.recording()) return fn(); if (memo.has(key)) return memo.get(key); const v = fn(); memo.set(key, v); return v; };
 
   // a tapering mass along a polyline as one path (a thigh flowing into the knee, a shoulder into the elbow)

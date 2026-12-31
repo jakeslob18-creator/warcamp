@@ -1827,6 +1827,11 @@ A place just taken is greyed out under its flag on the map, a beaten boss too. G
 ## v0.9.250
 - Hydras no longer swipe with their tail at a crowd. They rear up on their hind legs with every head roaring and slam both forefeet down, like the big dragons do. Everyone around takes damage and smaller enemies are thrown back and stunned. All tiers do it.
 
+## v0.9.251
+- Fixed a black screen on phones after buying cards that only went away by turning the phone. The game now brings its own picture back by itself, at the latest when you tap.
+- Light graphics: opening a pack needs far less graphics memory, which is what weaker phones ran out of.
+- If a phone does drop the game's pictures, cards, icons, the shop and the map are all redrawn instead of staying blank, and that phone keeps fewer pictures in memory afterwards.
+
 ## Next up / ideas
 - More spells and relics, and more map events
 - Real boss fights for each stage and the demon lord

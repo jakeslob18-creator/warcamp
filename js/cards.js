@@ -613,6 +613,7 @@ G.tierStar = (c, x, y, r, rarity) => { const R2 = r * 0.46, col = G.CBC ? (G.RAR
   //                    'C' = corner emblems: sword bottom-left, heart bottom-right, shield under the cost coin
   G.CARD_STAT_STYLE = G.CARD_STAT_STYLE || 'A';
   const PIX = {};
+  G.Mem.addGone(() => { for (const k in PIX) delete PIX[k]; });
   function pixSprite(kind) {
     if (PIX[kind]) return PIX[kind];
     const pal = { L: '#f2f6fa', S: '#9aa8ba', Y: '#ffe27a', G: '#e0a428', O: '#a0661a', B: '#7a4422', b: '#4a2814',
@@ -979,6 +980,7 @@ G.tierStar = (c, x, y, r, rarity) => { const R2 = r * 0.46, col = G.CBC ? (G.RAR
   // bursting up out of it (on the elite ones Skybreaker, the bolt that splits the sky). Pixel art of whole screen pixels at every size: it is painted for the size it is shown at (some 45 to 80 pixels
   // across), a picture at a time and only when first shown; the circle (24 pictures to a rune's step) and the fire (12 to a loop) by themselves
   const seals = new Map(), FIRE = ['#5a1010', '#a82414', '#e2501a', '#ff8a24', '#ffc23c', '#ffee9a', '#ffffff'], SEALRUNE = [[[0, -1], [0, 0], [0, 1], [1, 0]], [[-1, -1], [0, 0], [1, 1], [-1, 1]], [[-1, 0], [0, -1], [1, 0], [0, 1]], [[-1, -1], [0, -1], [1, -1], [0, 0], [0, 1]]];
+  G.Mem.addGone(() => { seals.clear(); backs.clear(); });
   const sealOf = (key, f) => { let v = seals.get(key); if (!v) { if (seals.size > 160) seals.clear(); seals.set(key, (v = f())); } return v; };
   const sealRing = (N, f, el) => { const p = new G.Pix.Pix(N, N), C = N / 2, r = N / 2 - 1, TAU = Math.PI * 2, col = el ? '#f0dcff' : '#d8f0ff', dim = el ? '#a878f4' : '#6aa8f4', put = (a, q, c) => p.set(C + Math.cos(a) * q - 0.5, C + Math.sin(a) * q - 0.5, c), n = N * 7;
     for (let i = 0; i < n; i++) { const a = i / n * TAU; put(a, r, col); put(a, r - 1, i % 2 ? col : dim); put(a, r * 0.77, dim); }
@@ -1006,6 +1008,7 @@ G.tierStar = (c, x, y, r, rarity) => { const R2 = r * 0.46, col = G.CBC ? (G.RAR
   // LIGHT GRAPHICS SHOW THE PACKS AS FULL ONES DO (user, 27 Dec: "Ensure that the pack art and font looks the same as it does in 'full' graphics when you go into 'light'. the 'full' looks perfect"). The game's own canvas has fewer pixels there, so a pack
   // is drawn a second time, in all the screen's pixels, on a small canvas that lies UNDER the game's, and the game's has a hole where the pack is: whatever is drawn over the pack later stays over it. Only as large as the packs that are there; gone with them
   const FINE = { q: [], cv: null, box: null, on: false };
+  G.fineGone = () => { if (FINE.cv && FINE.on) FINE.cv.width = FINE.cv.height = 1; }; // (made anew with the game's own: js/core.js G.renew)
   // the hole: the pack's own outline, its crimps' teeth and, once it is cut open, the back edge of its mouth
   const packHole = (w, h, tear, popped) => { const hs = Math.max(5, Math.round(h * 0.09)), bow = Math.max(1, w * 0.035), n = Math.max(6, Math.round(w / 5)), p = new Path2D(), op = Math.min(1, tear * 1.25), cut = (x) => hs + 1.8 - 1.6 * (x / w), lip = (x) => cut(x) + (hs + 1 - cut(x)) * op; let yR = hs;
     if (popped) { const rise = w * 0.066 * op, yB = (u) => { const s = Math.sin(Math.PI * u); return lip(u * w) - rise * Math.pow(Math.max(0, s), 0.62) + (Math.sin(u * 9.4 + 1.7) * 0.5 + Math.sin(u * 21 + 1.7 * 2.3) * 0.3) * op * s * 0.8; }; for (let k = 0; k <= 24; k++) p.lineTo(1 + (w - 2) * k / 24, yB(k / 24)); yR = lip(w); }
@@ -1022,7 +1025,11 @@ G.tierStar = (c, x, y, r, rarity) => { const R2 = r * 0.46, col = G.CBC ? (G.RAR
   G.finePacks = () => { const L = FINE.q; if (!L.length) { if (FINE.on) { FINE.on = false; FINE.box = null; FINE.cv.style.display = 'none'; FINE.cv.width = FINE.cv.height = 1; } return; } FINE.q = [];
     const q = G.TXTQ, S = G.S, dpr = G.dpr * q, sw = Math.round(window.innerWidth * dpr), sh = Math.round(window.innerHeight * dpr), OX = Math.max(0, Math.round((sw - G.W * S * q) / 2)), OY = Math.max(0, Math.round((sh - G.H * S * q) / 2)), ox = G.OX || 0, oy = G.OY || 0; let b = FINE.box && FINE.q0 === q + '|' + S ? FINE.box : null;
     for (const [m, [x, y, w, h]] of L) for (const [u, v] of [[x, y], [x + w, y], [x, y + h], [x + w, y + h]]) { const X = (m.a * u + m.c * v + m.e - ox) * q + OX, Y = (m.b * u + m.d * v + m.f - oy) * q + OY; b = b ? [Math.min(b[0], X), Math.min(b[1], Y), Math.max(b[2], X), Math.max(b[3], Y)] : [X, Y, X, Y]; }
-    b = [Math.max(0, Math.floor(b[0])), Math.max(0, Math.floor(b[1])), Math.min(sw, Math.ceil(b[2])), Math.min(sh, Math.ceil(b[3]))]; const W = b[2] - b[0], H = b[3] - b[1]; if (W < 2 || H < 2) return;
+    b = [Math.max(0, Math.floor(b[0])), Math.max(0, Math.floor(b[1])), Math.min(sw, Math.ceil(b[2])), Math.min(sh, Math.ceil(b[3]))];
+    // A pack that comes in, opens and sinks away reaches a little further with every picture. The canvas used to be made anew each time, some thirty times for one pack, 30 MB of a weak phone's room for pictures in a second: enough for it to take the
+    // game's own canvas away (a black screen after buying cards: a friend of the user's, 31 Dec). On the side where it has to grow it now gets a good piece more than is asked for
+    { const B0 = FINE.on && FINE.q0 === q + '|' + S ? FINE.box : null, m = Math.round(sh * 0.3), g = 24; if (B0 && b.join() !== B0.join()) b = [b[0] < B0[0] ? Math.max(0, b[0] - m) : b[0], b[1] < B0[1] ? Math.max(0, b[1] - m) : b[1], b[2] > B0[2] ? Math.min(sw, b[2] + m) : b[2], b[3] > B0[3] ? Math.min(sh, b[3] + m) : b[3]]; else if (!B0) b = [Math.max(0, b[0] - g), Math.max(0, b[1] - g), Math.min(sw, b[2] + g), Math.min(sh, b[3] + g)]; }
+    const W = b[2] - b[0], H = b[3] - b[1]; if (W < 2 || H < 2) return;
     if (!FINE.cv) { FINE.cv = document.createElement('canvas'); FINE.cv.id = 'fine'; FINE.cv.style.pointerEvents = 'none'; G.cv.parentNode.insertBefore(FINE.cv, G.cv); FINE.c = FINE.cv.getContext('2d'); }
     const cv = FINE.cv, c = FINE.c; if (cv.width !== W || cv.height !== H) { cv.width = W; cv.height = H; } if (!FINE.box || FINE.box.join() !== b.join() || !FINE.on) { const z = dpr, st = cv.style; st.left = b[0] / z + 'px'; st.top = b[1] / z + 'px'; st.width = W / z + 'px'; st.height = H / z + 'px'; st.filter = G.cv.style.filter; st.display = 'block'; }
     FINE.box = b; FINE.on = true; FINE.q0 = q + '|' + S; c.setTransform(1, 0, 0, 1, 0, 0); c.globalAlpha = 1; c.clearRect(0, 0, W, H); const low = G.LOW; G.S = S * q; G.TXTQ = 1; G.LOW = 0;
