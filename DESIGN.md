@@ -1741,6 +1741,9 @@ A place just taken is greyed out under its flag on the map, a beaten boss too. G
 ## v0.9.233
 - The Gem Trader only turns up when you have at least two units, so he never asks for your only one.
 
+## v0.9.234
+- The enemy's camps: clean tents. The dots beside the orc and dragon tents and the skull hung half across them are gone; two great tusks frame the door instead. The other peoples' tents lost their loose dots and the faces on top as well.
+
 ## Next up / ideas
 - More spells and relics, and more map events
 - Real boss fights for each stage and the demon lord

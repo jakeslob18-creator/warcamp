@@ -92,19 +92,20 @@
   function campSpr(look, kind, sd, STYLE) {
     const K = CAMP[look], Rr = G.Art.rng(sd * 13 + 5), snow = STYLE === 'snow' || STYLE === 'ice', char = STYLE === 'ash' || STYLE === 'magma';
     if (kind === 'tent') {
-      if (look === 'orc' || look === 'dragon') return mk(38, 30, (P) => { // a conical hide yurt: stitched hides over a pole frame, door to the left
-        P.l(19, 4, 14, 0, 1.2, '#4a3220'); P.l(20, 4, 25, 0, 1.2, '#4a3220'); P.l(19, 3, 19, 0, 1.2, '#4a3220');
-        P.p([[19, 3], [2, 28], [36, 28]], K.tent); P.p([[19, 3], [22, 28], [36, 28]], K.tentD);
-        for (const [a, b, c2] of [[[19, 3], [8, 18], [14, 20]], [[19, 3], [26, 16], [30, 22]]]) P.p([a, b, c2], sh(K.tent, (Rr() - 0.5) * 0.18));
-        for (let k = 0; k < 4; k++) { const x = 8 + k * 7; for (let y = 10; y < 27; y += 3) P.px(x + (y - 10) * (x < 19 ? -0.3 : 0.3), y, sh(K.tentD, -0.35)); } // stitching
-        if (look === 'dragon') for (let y = 12; y < 27; y += 3) for (let x = 6 + (y % 2) * 2; x < 33; x += 4) if (Math.abs(x - 19) < (y - 3) * 0.68) P.px(x, y, sh(K.tent, -0.22)); // scale-hide
-        P.r(4, 25, 30, 1, K.trim); // painted band
-        P.e(10, 22, 4, 5.5, K.flap); P.r(6, 22, 8, 6, K.flap); P.l(6, 28, 9, 17, 1, sh(K.tent, 0.25)); // door, its flap thrown back
-        if (look === 'orc') { P.l(4, 14, 11, 9, 1.8, BONE); P.l(16, 14, 9, 9, 1.8, BONE); P.px(4, 14, '#fffaf0'); P.px(16, 14, '#fffaf0'); skull(P, 10, 13, 0.9); } // crossed tusks, a skull
-        else { P.e(10, 12, 4, 2.5, BONE); P.p([[6, 12], [3, 9], [7, 11]], BONE); P.p([[14, 12], [17, 9], [13, 11]], BONE); P.px(9, 12, INK); P.px(11, 12, INK); } // a drake's skull
-        if (snow) { P.p([[19, 3], [12, 13], [26, 12]], '#f4faff'); P.e(19, 6, 3, 1.6, '#ffffff'); }
-        if (char) { P.px(28, 24, '#ff6a1a'); P.px(30, 26, '#ffb040'); }
-      }, { seed: sd, noise: 0.09 });
+      // (user, 30 Dec: "Clean up the dots around the tent and whatever the crossbones-looking skull on the front of the tents are": the stitching ran out over the edge of the hide, and a skull with two tusks hung half beside it. Whole hides sewn
+      // together now, nothing on them that sticks out, and two tusks that stand as the posts of the door. The others too: no holes, stitches and hem beads a pixel large, no faces on the tent tops)
+      if (look === 'orc' || look === 'dragon') return mk(38, 30, (P) => { // a conical hide yurt: a few great hides over a pole frame, the door to the left
+        P.l(19, 5, 14, 0, 1.2, '#4a3220'); P.l(19, 5, 25, 0, 1.2, '#4a3220'); P.l(19, 4, 19.5, 0, 1.2, '#5e4230');
+        const dark = sh(K.tentD, -0.3), side = (y) => (y - 3) * 0.68, seam = (x) => P.l(19 + (x - 19) * 0.12, 6, x, 28, 0.8, dark);
+        [[2, 13, sh(K.tent, 0.1)], [13, 22, K.tent], [22, 29.5, sh(K.tentD, 0.12)], [29.5, 36, K.tentD]].forEach(([a, b, c]) => P.p([[19, 3], [a, 28], [b, 28]], c));
+        if (look === 'dragon') for (let y = 9, r = 0; y < 23; y += 3, r++) for (let x = Math.ceil(19 - side(y)) + 1; x < 19 + side(y) - 1; x++) { const q = (x + r * 2) % 4; if (q && (x > 16 || y < 13)) P.px(x, y + (q === 2 ? 1 : 0), sh(x < 22 ? K.tent : K.tentD, q === 2 ? -0.2 : -0.13)); } // rows of scales
+        else { P.p([[23.4, 14.5], [27, 13.8], [28.6, 18.6], [24.6, 19.6]], sh(K.tent, 0.04)); P.l(23.4, 14.5, 24.6, 19.6, 0.8, dark); P.l(24.6, 19.6, 28.6, 18.6, 0.8, dark); } // (a patch)
+        seam(22); if (look === 'orc') seam(29.5);
+        P.r(4, 24, 30, 1, sh(K.trim, 0.2)); P.r(3, 25, 32, 1, K.trim); // painted band
+        P.e(10, 21, 4, 5.5, K.flap); P.r(6, 21, 8, 7, K.flap); // the door
+        for (const [a, b] of [[5.6, 9.2], [14.6, 11]]) { const m = a < 10 ? 4.9 : 15.3; P.l(a, 28, m, 21, 2.9, dark); P.l(m, 21, b, 14.4, 2.3, dark); P.l(a, 28, m, 21, 1.9, BONE); P.l(m, 21, b, 14.8, 1.1, BONE); P.px(a < 10 ? 5 : 14, 26, BONED); P.px(a < 10 ? 5 : 14, 27, BONED); } // its posts: two great tusks, their tips together
+        if (snow) { P.p([[19, 3], [13.6, 11], [17, 10], [19, 12.4], [22, 10], [24.6, 11.4]], '#f4faff'); P.e(19, 6, 2.4, 1.6, '#ffffff'); }
+      }, { seed: sd, noise: 0.05 });
       if (look === 'goblin') return mk(36, 30, (P) => { // a junk lean-to: odd planks, a patched cloth roof, a stovepipe
         for (let x = 6; x < 31; x += 3) { const h = 15 + ((Rr() * 3) | 0); P.r(x, 29 - h, 3, h, sh(K.tent, (Rr() - 0.5) * 0.3)); P.r(x + 2, 29 - h, 1, h, sh(K.tent, -0.4)); }
         P.l(12, 16, 27, 26, 1.2, sh(K.tent, -0.3)); // a brace
@@ -112,7 +113,6 @@
         const patch = ['#8a3a2a', '#5a6a3a', '#a88a4a', '#6a5a7a', '#7a6248'];
         P.p([[1, 15], [34, 6], [35, 11], [2, 19]], '#6a5a3a');
         for (let k = 0; k < 7; k++) { const x = 3 + k * 4.4, y = 15 - k * 1.25; P.p([[x, y], [x + 5, y - 1.4], [x + 5.4, y + 2.6], [x + 0.4, y + 3.8]], patch[(k + sd) % 5]); }
-        for (let k = 0; k < 14; k++) P.px(3 + k * 2.3, 17.6 - k * 0.64, '#2a2014'); // stitches along the eave
         P.r(7, 20, 6, 9, K.flap); P.p([[7, 20], [13, 20], [10, 26]], '#7a3a2a'); // doorway, a rag over it
         P.l(33, 12, 33, 17, 0.8, '#2a2014'); P.e(33, 18, 1.3, 1.6, '#ffd060'); // a lantern on a hook
         if (snow) { P.p([[1, 14], [34, 5], [35, 7], [2, 16]], '#f4faff'); }
@@ -123,7 +123,7 @@
         P.p([[18, 3], [21, 10], [25, 18], [28, 27], [20, 27], [19, 12]], sh(K.tent, -0.14));
         P.l(18, 3, 4, 27, 1, K.trim); P.l(18, 3, 28, 27, 1, K.trim); P.l(24, 1, 35, 23, 0.8, sh(K.trim, -0.2));
         P.e(14, 22, 4.5, 5, K.flap); P.r(9.5, 22, 9, 5, K.flap); P.l(9, 27, 13, 16, 1, K.trim);
-        for (let k = 0; k < 5; k++) P.px(8 + k * 4, 25 - (k % 2), '#c8d890'); // a leaf hem
+        P.p([[4, 27], [5.4, 24.6], [9, 24.6], [9, 27]], K.trim); P.p([[19, 24.6], [26.8, 24.6], [28, 27], [19, 27]], K.trim); // the hem, on either side of the door
         P.l(18, 3, 18, 0, 1, '#c8a040'); P.p([[18, -1], [16, 2], [18, 3], [20, 2]], '#e8c860');
         if (snow) { P.l(18, 3, 9, 18, 2, '#f4faff'); P.l(24, 1, 30, 12, 2, '#f4faff'); }
       }, { seed: sd, noise: 0.06 });
@@ -131,13 +131,12 @@
         const pole = look === 'undead' ? BONE : '#2a2228';
         P.p([[18, 4], [3, 28], [33, 27]], K.tent); P.p([[18, 4], [22, 27], [33, 27]], K.tentD);
         for (let x = 4; x < 33; x += 3) P.p([[x, 27], [x + 3, 27], [x + 1.5, 29.5]], x % 2 ? K.tent : K.tentD); // ragged hem
-        for (let k = 0; k < 5; k++) P.px(8 + Rr() * 20, 12 + Rr() * 12, INK); // moth holes
         P.l(14, 0, 24, 28, 1.6, pole); P.l(23, 0, 11, 28, 1.6, pole); P.l(18, 0, 18, 6, 1.2, pole);
         P.p([[18, 12], [13, 28], [22, 28]], K.flap);
-        if (look === 'undead') skull(P, 18, 4, 1.05, '#6af0a0'); else { P.p([[14, 3], [11, -1], [15, 1]], '#d8ccb4'); P.p([[22, 3], [25, -1], [21, 1]], '#d8ccb4'); P.e(18, 4, 3, 2, '#2a0a08'); P.px(17, 4, '#ff4a10'); P.px(19, 4, '#ff4a10'); }
+        P.r(16, 6, 5, 2, look === 'undead' ? '#6a5a4a' : '#5a1410'); P.r(16, 6, 5, 1, look === 'undead' ? '#8a7a64' : '#8a2a1a'); // the poles, tied where they cross
         P.r(3, 25, 30, 1, K.trim);
-        if (snow) P.l(18, 4, 8, 16, 2, '#f4faff');
-      }, { seed: sd, noise: 0.08 });
+        if (snow) { P.p([[15, 9], [8.4, 19], [10.6, 18], [15.6, 11.4]], '#f4faff'); P.p([[21, 9], [26.6, 17], [24.6, 16.6], [20.6, 11]], '#f4faff'); }
+      }, { seed: sd, noise: 0.05 });
       return mk(36, 28, (P) => { // raider: a canvas ridge tent, the front gable facing left (toward the field), striped
         P.p([[16, 6], [23, 2], [33, 19], [26, 26]], K.tentD); // the long side, away from the light
         P.p([[16, 6], [4, 26], [26, 26]], K.tent); P.p([[16, 6], [20, 26], [26, 26]], sh(K.tent, -0.13));
@@ -145,8 +144,7 @@
         P.p([[16, 12], [12, 26], [20, 26]], K.flap); P.p([[16, 12], [8.5, 26], [12, 26]], sh(K.tent, 0.2)); // the door, its flap tied back
         P.r(4, 24, 22, 2, K.trim); P.l(33, 19, 26, 26, 1.2, K.trim);
         P.l(16, 6, 16, 1, 1.2, '#5a3a22'); P.l(23, 2, 23, 0, 1, '#5a3a22'); P.p([[16, 1], [12, 2], [16, 3.4]], K.ban); // a pennant on the pole
-        if (snow) { P.l(23, 2, 16, 6, 2.6, '#f4faff'); P.e(19, 5, 3.5, 1.6, '#f4faff'); P.e(28, 13, 2.6, 1.2, '#f4faff'); }
-        if (char) { P.px(30, 21, '#ff6a1a'); P.px(9, 25, '#1a100c'); }
+        if (snow) { P.l(23, 2, 16, 6, 2.6, '#f4faff'); P.e(19, 5, 3.5, 1.6, '#f4faff'); P.p([[25.6, 7.4], [28.6, 13.2], [27, 13.6], [24, 9]], '#f4faff'); }
       }, { seed: sd, noise: 0.09 });
     }
     if (kind === 'stake') { const h = 11 + ((Rr() * 6) | 0); return mk(7, h + 6, (P) => {
