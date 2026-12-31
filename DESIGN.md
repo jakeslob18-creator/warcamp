@@ -1832,6 +1832,9 @@ A place just taken is greyed out under its flag on the map, a beaten boss too. G
 - Light graphics: opening a pack needs far less graphics memory, which is what weaker phones ran out of.
 - If a phone does drop the game's pictures, cards, icons, the shop and the map are all redrawn instead of staying blank, and that phone keeps fewer pictures in memory afterwards.
 
+## v0.9.252
+- Wild Boars: the red line across the Tier 2 boar's cheek is gone, and so is a stray dark red dot in front of the snout.
+
 ## Next up / ideas
 - More spells and relics, and more map events
 - Real boss fights for each stage and the demon lord
