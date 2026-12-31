@@ -1775,6 +1775,10 @@ A place just taken is greyed out under its flag on the map, a beaten boss too. G
 - The Moonstone Ring helps every Elf: those who fight up close take 20% less damage. Dragon Eye: +5% damage instead of +15%, still half their mana at the start. Oath of the Realm, Alpha's Fang, Broken Halo and Infernal Contract are a little stronger.
 - Worg Riders: 5% stronger at tier 1 and 2% at tier 3.
 
+## v0.9.242
+- Great birds that stand on the ground (Giant Eagle, Roc, the Eagle Knight's eagle) strike with their beaks, both feet on the ground; their talons are for the air.
+- The Ironhide's stray white pixel above the mouth is gone.
+
 ## Next up / ideas
 - More spells and relics, and more map events
 - Real boss fights for each stage and the demon lord
