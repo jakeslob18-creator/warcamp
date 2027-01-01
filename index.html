@@ -85,6 +85,8 @@ setTimeout(function () { if (document.getElementById('boot') && !(window.G && G.
 <script src="js/tornado.js?v=0.9.260"></script>
 <script src="js/sound.js?v=0.9.260"></script>
 <script src="js/core.js?v=0.9.260"></script>
+<script src="js/lang.js?v=0.9.260"></script>
+<script src="js/letters.js?v=0.9.260"></script>
 <script src="js/pixfont.js?v=0.9.260"></script>
 <script src="js/teamsize.js?v=0.9.260"></script>
 <script src="js/pixframe.js?v=0.9.260"></script>
@@ -278,7 +280,7 @@ setTimeout(function () { if (document.getElementById('boot') && !(window.G && G.
   };
   const go = () => { const h = window.claude && window.claude.hot; h && h.ready ? h.ready(start) : start((h && h.data) || {}); };
   const fonts = document.fonts && document.fonts.load ? Promise.race([Promise.all([document.fonts.load('700 12px "Alegreya Sans"'), document.fonts.load('700 12px "Cinzel"')]), new Promise((r) => setTimeout(r, 1500))]) : Promise.resolve();
-  fonts.then(go, go);
+  Promise.all([fonts.catch(() => 0), window.G && G.langReady ? G.langReady() : 0]).then(go, go); // (a language chosen last time is there before the first picture: js/lang.js)
   // Installable app (Android "Install app" / Add to Home screen) when hosted on your own site.
   if (!/claude\.ai|claudeusercontent|anthropic/.test(location.hostname) && location.protocol !== 'file:') {
     const l = document.createElement('link'); l.rel = 'manifest'; l.href = 'manifest.webmanifest'; document.head.appendChild(l);

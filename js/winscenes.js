@@ -12,7 +12,7 @@
   const once = (k) => (n, t, f) => { if (!k.ev[n] && k.t >= t) { k.ev[n] = 1; f(); } };
   // the screen shakes with the field, by whole units
   const quake = (c, B, k, end = 3.4) => { const s = (B && B.shake ? Math.min(7, B.shake) : 0) * (k.t < end ? 1 : 0); c.translate(Math.round(rr(-0.5, 0.5) * s), Math.round(rr(-0.5, 0.5) * s)); };
-  const say = (c, k, s, col, z, t0, t1) => { const T = k.t; if (T < t0 || T > t1) return; const a = Math.min(lin(T, t0, t0 + 0.2), 1 - lin(T, t1 - 0.35, t1)); c.globalAlpha = a; G.txt(c, s, G.W / 2, G.H - 34 - (z > 20 ? 8 : 0), col, z, 'center', true, true); c.globalAlpha = 1; }; // (under his face, over the cards)
+  const say = (c, k, s, col, z, t0, t1) => { const T = k.t; if (T < t0 || T > t1) return; const a = Math.min(lin(T, t0, t0 + 0.2), 1 - lin(T, t1 - 0.35, t1)); c.globalAlpha = a; G.within(G.W - 40, () => G.txt(c, s, G.W / 2, G.H - 34 - (z > 20 ? 8 : 0), col, z, 'center', true, true)); c.globalAlpha = 1; }; // (under his face, over the cards)
   const coins = (c, k) => { if (k.coins) for (const q of k.coins) if (q.y < G.H + 10) { const w = Math.abs(Math.cos(q.r)) * 10 + 1; c.drawImage(G.icons.coin, q.x - w / 2, q.y - 5, w, 10); } };
   const spill = (k, x, y, n, vx = 120) => { if (!k.coins) k.coins = []; for (let i = 0; i < n && k.coins.length < 60; i++) k.coins.push({ x: x + rr(-8, 8), y: y + rr(-5, 5), vx: rr(-vx, vx), vy: rr(-190, -40), r: rr(0, 6) }); };
   // two eyes: [[x, y] from his face, at size 1], im: an eye; a light round each

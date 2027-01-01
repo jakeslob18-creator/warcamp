@@ -61,7 +61,7 @@ G.drawEvolve = (c, owned, x, y, w, t) => {
 
 // ---------- unit / spell description layout (shared by hover/hold details and the big popup) ----------
 // Returns { h, draw(x, y) }: header with name + tier pips, chips, stat cells, ability panel, evolve panel.
-function wrapLines(c, text, maxW, size) { c.font = `700 ${size}px ${G.FONT}`; const out = []; let line = ''; for (const wd of String(text).split(' ')) { const t = line ? line + ' ' + wd : wd; if (c.measureText(t).width > maxW && line) { out.push(line); line = wd; } else line = t; } if (line) out.push(line); return out; }
+function wrapLines(c, text, maxW, size) { c.font = `700 ${size}px ${G.FONT}`; const out = []; let line = ''; for (const wd of G.words(text)) { const t = line ? line + ' ' + wd : wd; if (c.measureText(t).width > maxW && line) { out.push(line); line = wd; } else line = t; } if (line) out.push(line); return out; }
 function rrect(c, x, y, w, h, r) { c.beginPath(); c.moveTo(x + r, y); c.lineTo(x + w - r, y); c.quadraticCurveTo(x + w, y, x + w, y + r); c.lineTo(x + w, y + h - r); c.quadraticCurveTo(x + w, y + h, x + w - r, y + h); c.lineTo(x + r, y + h); c.quadraticCurveTo(x, y + h, x, y + h - r); c.lineTo(x, y + r); c.quadraticCurveTo(x, y, x + r, y); c.closePath(); }
 function chip(c, txt, x, y, col, bg, size = 9) { c.font = `700 ${size}px ${G.FONT}`; const w = Math.ceil(c.measureText(txt).width) + 10; rrect(c, x, y, w, size + 5, 3); c.fillStyle = bg; c.fill(); c.strokeStyle = col; c.lineWidth = 1; c.stroke(); G.txt(c, txt, x + w / 2, y + (size + 5) / 2 + 0.5, col, size, 'center', false); return w; }
 function inset(c, x, y, w, h, edge) { rrect(c, x, y, w, h, 4); c.fillStyle = 'rgba(0,0,0,0.32)'; c.fill(); c.strokeStyle = edge; c.lineWidth = 1; c.stroke(); }
@@ -299,7 +299,7 @@ function tipOps(c, info, w) {
 function tipLines(c, info, w) {
   const ops = [], B = G.bodyPx('body'), N = G.bodyPx('note'), HD = G.bodyPx('head'); let y = 0; // (B: what it says, N: the line under its name, HD: the name)
   const T = (s, col, size, head, dx = 0) => { if (head) size = G.fitPx(c, s, w, size, true, 11); if (ops.length) y += size * 0.06; ops.push([s, dx, y, col, size, head]); y += size * 1.22; };
-  const W = (s, col, size = B) => { c.font = `700 ${size}px ${G.FONT}`; let line = ''; for (const wd of String(s).split(' ')) { const t = line ? line + ' ' + wd : wd; if (c.measureText(t).width > w && line) { T(line, col, size); line = wd; } else line = t; } if (line) T(line, col, size); };
+  const W = (s, col, size = B) => { c.font = `700 ${size}px ${G.FONT}`; let line = ''; for (const wd of G.words(s)) { const t = line ? line + ' ' + wd : wd; if (c.measureText(t).width > w && line) { T(line, col, size); line = wd; } else line = t; } if (line) T(line, col, size); };
   if (info.trait) { const tr = info.trait, D = G.TRAITS && G.TRAITS[tr.id]; T(tr.name, '#ffd23a', HD, true); T(`${tr.kind === 'species' ? 'Species' : 'Class'} trait · fielded ${tr.count}`, '#b8d0ff', N); if (D && D.about) W(D.about, '#d8cce0');
     const rule = (col) => { y += 3; ops.push([null, 0, y - B * 0.61, col, w]); y += 4; }; // (a fine line above every level; its text stands beside the number)
     (D ? D.thresholds : tr.thresholds).forEach((th, i) => { rule('rgba(216,204,224,0.2)'); const on = tr.level === i + 1, dx = Math.round(B * 1.9), n0 = ops.length, w0 = w; ops.push([`(${th})`, 0, y, on ? '#ffd23a' : '#8a8098', B]); w -= dx; W(D && D.levels ? D.levels[i] : tr.desc, on ? '#fff' : '#a098b0'); w = w0; for (let q = n0 + 1; q < ops.length; q++) ops[q][1] = dx; }); { const r = G.relicOf && G.relicOf(tr.id); if (r) { rule('rgba(255,210,58,0.35)'); W(`${r.name}: ${r.desc}`, '#ffd86a'); } } return { ops, h: y }; }
@@ -1427,8 +1427,8 @@ G.boot = () => {
     });
     G.toasts = (G.toasts || []).filter((o) => (o.t -= dt) > 0);
     G.toasts.forEach((o, i) => { c.globalAlpha = Math.min(1, o.t * 3); const ty = 64 + i * 20 - (2 - o.t) * 6; // on a dark pill, so a toast never reads as text piled on the screen under it
-      c.font = `700 14px ${G.FONT}`; const tw = c.measureText(o.s).width + 20; c.fillStyle = 'rgba(14,8,16,0.88)'; c.beginPath(); c.roundRect ? c.roundRect(G.W / 2 - tw / 2, ty - 10, tw, 20, 6) : c.rect(G.W / 2 - tw / 2, ty - 10, tw, 20); c.fill();
-      G.txt(c, o.s, G.W / 2, ty, o.col, 14, 'center'); c.globalAlpha = 1; });
+      c.font = `700 14px ${G.FONT}`; const tw = G.within(G.W - 40, () => c.measureText(o.s).width) + 20; c.fillStyle = 'rgba(14,8,16,0.88)'; c.beginPath(); c.roundRect ? c.roundRect(G.W / 2 - tw / 2, ty - 10, tw, 20, 6) : c.rect(G.W / 2 - tw / 2, ty - 10, tw, 20); c.fill();
+      G.within(G.W - 40, () => G.txt(c, o.s, G.W / 2, ty, o.col, 14, 'center')); c.globalAlpha = 1; });
     if (G.Guide) safe(c, () => G.Guide.draw(c, G.time, dt)); // (Nib, for whoever plays for the first time: js/guide.js)
     safe(c, () => G.Menu.button(c));
     if (G.fade) { G.fade.t -= dt; const a = G.fade.t > 0 ? 1 - G.fade.t / 0.25 : 0; if (G.fade.t <= 0 && G.fade.next) { G.scene = G.fade.next; G.popup = null; G.fade = { t: -0.0001, out: 0.25 }; }

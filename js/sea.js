@@ -1701,7 +1701,7 @@ dk(-1, -5, 6, 13); q(0, -4, 4, 11, PALE, 4); q(0, -4, 1, 11, PALE, 7); q(3, -4, 
   // the note read out: it unrolls over the dimmed screen, and a tap (or Escape) rolls it away. A layer over the scene (js/menu.js G.overlay)
   function readNote(text) {
     let t0 = null, out = null, set = null; const pid = 1 + (NOTES.indexOf(text) + 1) % 5, [cv, g] = A.canvas(NW + 8, NH + 24), fit = (c) => { // as large as it goes, clear of the tears in the paper's sides, its lines as even as they come
-      const a = c.getTransform().a, W = (q) => c.measureText(q).width, lay = (m) => { const L = []; let line = ''; for (const w of text.split(' ')) { const q = line ? line + ' ' + w : w; if (line && W(q) > m) { L.push(line); line = w; } else line = q; } L.push(line); return L; };
+      const a = c.getTransform().a, W = (q) => c.measureText(q).width, lay = (m) => { const L = []; let line = ''; for (const w of G.words(text)) { const q = line ? line + ' ' + w : w; if (line && W(q) > m) { L.push(line); line = w; } else line = q; } L.push(line); return L; };
       if (set && set.a === a) return set;
       for (let z = 28; ; z -= 1) { c.font = `700 ${z}px ${G.FONT_H}`; let L = lay(274); if (z > 12 && !(L.length * z * 1.32 <= 124 && L.every((l) => W(l) <= 276) && (z <= 15 || L.length <= 4))) continue; for (let m = 266; m > 60; m -= 8) { const q = lay(m); if (q.length > L.length) break; L = q; } return (set = { a, z, L }); } };
     const o = { note: text, back() { if (out == null) { out = G.time; G.Sfx.play('leaves'); } },
@@ -1722,7 +1722,7 @@ dk(-1, -5, 6, 13); q(0, -4, 4, 11, PALE, 4); q(0, -4, 1, 11, PALE, 7); q(3, -4, 
   // (G.panel's frame is 4 px thick: everything keeps M px clear of it). Text too wide is set smaller, and at the last cut short
   function catchBox(c, h, x, y, w, H, time) {
     x = Math.round(x); const M = 5, F = 4, ih = H - 2 * (F + M), iw = h.card ? Math.round(ih * 0.72) : ih, ix = x + F + M; let tx = ix + ih + 6, tw = x + w - F - M - tx - 1;
-    const fit = (str, z, col, yy) => { let q = str; for (;;) { c.font = `700 ${z}px ${G.FONT}`; if (c.measureText(q).width <= tw) break; if (z > 7.5) z -= 0.5; else { str = str.slice(0, -1); q = str.trimEnd() + '\u2026'; if (!str) break; } } G.txt(c, q, tx, yy, col, z, 'left', true); };
+    const fit = (str, z, col, yy) => { str = G.tr(str); let q = str; for (;;) { c.font = `700 ${z}px ${G.FONT}`; if (c.measureText(q).width <= tw) break; if (z > 7.5) z -= 0.5; else { str = str.slice(0, -1); q = str.trimEnd() + '\u2026'; if (!str) break; } } G.txt(c, q, tx, yy, col, z, 'left', true); };
     G.panel(c, x, y, w, H, '#1a1220'); if (h.card) G.drawCardFx(c, h.card, ix + Math.round((ih - iw) / 2), y + F + M, iw, ih, { time }); else { c.imageSmoothingEnabled = false; c.drawImage(iconOf(h), ix, y + F + M, ih, ih); }
     const mid = y + H / 2; fit(h.name, 10.5, '#ffffff', mid - 6.5);
     fit(h.gold ? `+$${h.gold}` : h.gem ? `${G.gemInfo(h.gem).name} Gem` : h.card ? 'A recruit!' : 'Worthless', 10.5, h.gold ? '#ffd23a' : h.gem ? G.gemInfo(h.gem).color : h.card ? '#9ad8ff' : '#a098b0', mid + 7.5);

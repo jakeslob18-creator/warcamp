@@ -312,7 +312,7 @@
               const w2 = mw * sc, h2 = mh * sc, x2 = x + (mw - w2) / 2, y2 = my + (mh - h2) / 2;
               G.drawCard(c, mvpCard(m), x2, y2, w2, h2, { time: tNow });
               G.hit(x2, y2, w2, h2, { info: mvpCard(m) });
-              const mx = x + mw / 2; let yy = my + mh + 12; { const nm = mvpName(m), ws = nm.split(' '); c.font = `700 10px ${G.FONT}`; let ln = [nm];
+              const mx = x + mw / 2; let yy = my + mh + 12; { const nm = mvpName(m), ws = G.words(nm); c.font = `700 10px ${G.FONT}`; let ln = [nm];
                 if (c.measureText(nm).width > colW - 2 && ws.length > 1) { let k = 1, best = 1e9; for (let j = 1; j < ws.length; j++) { const w3 = Math.max(c.measureText(ws.slice(0, j).join(' ')).width, c.measureText(ws.slice(j).join(' ')).width); if (w3 < best) { best = w3; k = j; } } ln = [ws.slice(0, k).join(' '), ws.slice(k).join(' ')]; }
                 for (const l of ln) { fitTxt(c, l, mx, yy, '#fff', ln.length > 1 ? 10 : 11.5, colW - 2, 'center'); yy += 11; } yy += 3; }
               for (const [v, lab, col] of [[m.dmg, 'damage', '#ffb0a0'], [m.tank, 'tanked', '#a8c8ff'], [m.heal, 'healed', '#9aff9a']]) if (v >= 1) { fitTxt(c, `${fmtK(v)} ${lab}`, mx, yy, col, 9, colW - 2, 'center', false); yy += 10.5; }

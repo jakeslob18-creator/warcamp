@@ -57,8 +57,8 @@
     W.work = (ms) => { const t0 = performance.now(); while (J.length && performance.now() - t0 < ms) if (J[0]() !== true) J.shift(); return !J.length; };
     W.finish = () => { while (J.length) if (J[0]() !== true) J.shift(); };
     // ---------- the board as it will be when the button is pressed ----------
-    W.fit = (o) => { const S = G.S || 1, w = o.w + 2, h = o.h + 2; if (W.w === w && W.h === h && W.S === S) { W.x = o.x - 1; W.y = o.y - 1; return false; }
-      J.length = 0; W.ready = true; W.x = o.x - 1; W.y = o.y - 1; W.w = w; W.h = h; W.S = S; W.cx = w / 2; W.cy = h / 2; const [pc, pg] = mk(w * S, h * S); W.pic = pc; W.g = pg; W.px = 0; W.letters = []; W.btns = []; W.o = o;
+    W.fit = (o) => { const S = G.S || 1, w = o.w + 2, h = o.h + 2; if (W.w === w && W.h === h && W.S === S && W.la === G.LANG) { W.x = o.x - 1; W.y = o.y - 1; return false; }
+      J.length = 0; W.ready = true; W.x = o.x - 1; W.y = o.y - 1; W.w = w; W.h = h; W.S = S; W.la = G.LANG; W.cx = w / 2; W.cy = h / 2; const [pc, pg] = mk(w * S, h * S); W.pic = pc; W.g = pg; W.px = 0; W.letters = []; W.btns = []; W.o = o;
       W.job(() => { const [c, g] = mk(w, h); G.panel(g, 1, 1, o.w, o.h, '#211826', '#140c10', '#ffd23a'); W.bare = c; });
       W.job(() => letters(o)); W.job(() => buttons(o)); W.job(() => { K.chips(); }); return true; };
     // the title's letters, cut apart where there is a gap between them

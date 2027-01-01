@@ -262,7 +262,7 @@ G.txt = (c, s, x, y, col = '#fff', size = 8, align = 'left', outline = true, hea
 };
 // word-wrapped text; returns the y below the last line
 G.wrap = (c, s, x, y, maxW, size = 10, col = '#e8dcc0', lh = 1.25, align = 'left') => {
-  c.font = `700 ${size}px ${G.FONT}`; const words = String(s).split(' '); let line = '';
+  c.font = `700 ${size}px ${G.FONT}`; const words = G.words ? G.words(s) : String(s).split(' '); let line = '';
   for (const w of words) { const t = line ? line + ' ' + w : w; if (c.measureText(t).width > maxW && line) { G.txt(c, line, x, y, col, size, align); y += size * lh; line = w; c.font = `700 ${size}px ${G.FONT}`; } else line = t; }
   if (line) { G.txt(c, line, x, y, col, size, align); y += size * lh; }
   return y;
