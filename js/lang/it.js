@@ -4847,4 +4847,5 @@ G.LANGS.it = { name: 'Italiano', font: 'pixel', words: {
   'Elf Battlemage': 'Mago elfo',
   'Dusk Battlemage': 'Crepuscolo',
   'Eclipse Battlemage': 'Mago eclissi',
-} };
+  'The Shackled One': 'Incatenato',
+ } };

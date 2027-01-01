@@ -4574,4 +4574,5 @@ G.LANGS.ja = { name: '日本語', font: 'system', words: {
   'Elf Battlemage': '戦闘魔術師',
   'Dusk Battlemage': '黄昏の魔術師',
   'Eclipse Battlemage': '日蝕の魔術師',
-} };
+  'The Shackled One': '繋がれし者',
+ } };

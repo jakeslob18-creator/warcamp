@@ -4793,4 +4793,5 @@ G.LANGS.pl = { name: 'Polski', font: 'pixel', words: {
   'Elf Battlemage': 'Mag bojowy',
   'Dusk Battlemage': 'Mag zmierzchu',
   'Eclipse Battlemage': 'Mag zaćmienia',
-} };
+  'The Shackled One': 'Skuty',
+ } };

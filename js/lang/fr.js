@@ -4688,4 +4688,5 @@ G.LANGS.fr = { name: 'Français', font: 'pixel', words: {
   'Elf Battlemage': 'Mage elfe',
   'Dusk Battlemage': 'Crépuscule',
   'Eclipse Battlemage': 'Mage éclipse',
-} };
+  'The Shackled One': 'Enchaîné',
+ } };

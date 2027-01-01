@@ -4768,4 +4768,5 @@ G.LANGS.tr = { name: 'Türkçe', font: 'pixel', words: {
   'Elf Battlemage': 'Elf Büyücü',
   'Dusk Battlemage': 'Alacakaranlık',
   'Eclipse Battlemage': 'Tutulma',
-} };
+  'The Shackled One': 'Zincirli',
+ } };

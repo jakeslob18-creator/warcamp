@@ -4706,4 +4706,5 @@ G.LANGS.pt = { name: 'Português', font: 'pixel', words: {
   'Elf Battlemage': 'Mago elfo',
   'Dusk Battlemage': 'Crepúsculo',
   'Eclipse Battlemage': 'Mago eclipse',
-} };
+  'The Shackled One': 'Acorrentado',
+ } };

@@ -4580,4 +4580,5 @@ G.LANGS.ko = { name: '한국어', font: 'system', words: {
   'Elf Battlemage': '전투마법사',
   'Dusk Battlemage': '황혼 마법사',
   'Eclipse Battlemage': '일식 마법사',
-} };
+  'The Shackled One': '묶인 자',
+ } };

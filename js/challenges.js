@@ -18,7 +18,7 @@ G.CHALLENGES = [ // (mythic: null where its species has none yet: put the unit's
   { id: 'reroll', name: 'Slim Harvest', sp: 'Plants', mythic: 'gorgebloom', say: 'There are no rerolls.', more: 'What a merchant has on his shelf is what there is.' },
   { id: 'gold', name: 'War Debt', sp: 'Goblins', mythic: 'goblin_mech', say: 'Every win pays 30% less gold.', more: 'Interest counts as pay. Bounties and chests do not.' },
   { id: 'spells', name: 'Vow of Silence', sp: 'Angels', mythic: 'solar', say: 'There are no spells.', more: 'Not in shops, not in packs, not on the road.' },
-  { id: 'common', name: 'Rank and File', sp: 'Humans', mythic: null, say: 'No legendaries or mythics will join you.', more: 'The enemy still has his.' },
+  { id: 'common', name: 'Rank and File', sp: 'Humans', mythic: 'human_beast', say: 'No legendaries or mythics will join you.', more: 'The enemy still has his.' },
   { id: 'dark', name: 'Before First Light', sp: 'Dragonkind', mythic: 'dawnwyrm', say: 'The enemy stays in the dark until the fight begins.', more: 'You place your units without seeing theirs.' },
   { id: 'forts', name: 'Siege Season', sp: 'Orcs', mythic: 'orc_khan', say: 'From stage 1-2 on, every battle is a fortress.', more: 'Each of them holds a strongbox, as always.' },
   { id: 'hurt', name: 'Trial by Fire', sp: 'Demons', mythic: 'balor', say: 'Your units start every fight at 75% health.', more: 'They can be healed past it, if you live that long.' },

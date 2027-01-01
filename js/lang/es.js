@@ -4813,4 +4813,5 @@ G.LANGS.es = { name: 'Español', font: 'pixel', words: {
   'Elf Battlemage': 'Mago elfo',
   'Dusk Battlemage': 'Mago ocaso',
   'Eclipse Battlemage': 'Mago eclipse',
-} };
+  'The Shackled One': 'Encadenado',
+ } };

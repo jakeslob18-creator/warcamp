@@ -4800,4 +4800,5 @@ G.LANGS.de = { name: 'Deutsch', font: 'pixel', words: {
   'Elf Battlemage': 'Kampfmagier',
   'Dusk Battlemage': 'Dämmermagier',
   'Eclipse Battlemage': 'Eklipsemagier',
-} };
+  'The Shackled One': 'Gefesselter',
+ } };

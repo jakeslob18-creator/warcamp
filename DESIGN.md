@@ -1923,6 +1923,11 @@ A place just taken is greyed out under its flag on the map, a beaten boss too. G
 - Roguewar speaks eleven more languages: Spanish, Portuguese, French, German, Italian, Polish, Turkish, Russian, Japanese, Korean and Chinese (Menu, Accessibility, Language)
 - Lag test after the last updates: the same fight runs about 5% heavier than five updates ago, all of it the recording for the replay
 
+## v0.9.266
+- New mythic: The Shackled One (Humans). A chain breaks with every quarter of his health, and each one makes him faster. His master walks behind him with the whip; once the last chain is gone and no enemy is near, he settles that score
+- New epic: the Elf Battlemage. Hooded and in black, hands empty until the sword forms. His dark sun stops a blow every few seconds, he slips round attackers, and his Circle of Swords strikes while nothing can touch him
+- Every species has its mythic now, and every challenge its champion
+
 ## Next up / ideas
 - More spells and relics, and more map events
 - Real boss fights for each stage and the demon lord

@@ -4494,4 +4494,5 @@ G.LANGS.zh = { name: '简体中文', font: 'system', words: {
   'Elf Battlemage': '战斗法师',
   'Dusk Battlemage': '暮色法师',
   'Eclipse Battlemage': '日蚀法师',
-} };
+  'The Shackled One': '缚锁者',
+ } };

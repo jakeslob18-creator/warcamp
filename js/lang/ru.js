@@ -4709,4 +4709,5 @@ G.LANGS.ru = { name: 'Русский', font: 'pixel', words: {
   'Elf Battlemage': 'Боевой маг',
   'Dusk Battlemage': 'Маг сумерек',
   'Eclipse Battlemage': 'Маг затмения',
-} };
+  'The Shackled One': 'Закованный',
+ } };
