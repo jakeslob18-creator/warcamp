@@ -489,7 +489,7 @@ G.Battle = function (cfg) {
   }
   function kill(t, src, eff, o) {
     if (t._sx) { t.x -= t._sx; t._sx = 0; } // (it falls where it stands: atBody)
-    o = o || {}; if (t.soulOf) o = Object.assign({}, o, { vanish: 1, dust: null }); /* (a soul the Soulmonger keeps: it only goes out, js/units/soulmonger.js) */ let pd = null; const sto = t.status && t.status.stone > 0 && G.Stone ? t.status.stoneBy || {} : null; /* (killed while it is of stone) */ const eaten = !!(t.swallowed || o.vanish); // (whoever is swallowed is gone for good: nothing brings it back)
+    o = o || {}; if (t.soulOf) o = Object.assign({}, o, { vanish: 1, dust: null }); /* (a soul the Soulmonger keeps: it only goes out, js/units/soulmonger.js) */ if (B._slH && !o.vanish && G.Starless.takes(B, t, shapeLeft(t))) o = Object.assign({}, o, { vanish: 1, dust: null }); /* (it falls into the Starless: js/units/starless.js) */ let pd = null; const sto = t.status && t.status.stone > 0 && G.Stone ? t.status.stoneBy || {} : null; /* (killed while it is of stone) */ const eaten = !!(t.swallowed || o.vanish); // (whoever is swallowed is gone for good: nothing brings it back)
     if (t.team === 0 && REL.size && !eaten && G.SR && G.SR.deny(B.api, t, REL)) return;
     t._ok = !o.drop && !!(o.explode || eff / t.maxhp >= 0.9); /* (far too hard a blow: it flies to pieces; asked by the plants' own ends, js/units/plants2.js, plants3.js) */ const dz = o.dust && !eaten && G.Deaths ? o.dz || G.Deaths.dust(B, t, src, o, t.hp + eff) : null; // (a ray that leaves nothing but dust: js/deaths.js. Null in a fight that nobody sees)
     if (!eaten) {

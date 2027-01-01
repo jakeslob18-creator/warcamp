@@ -1907,6 +1907,9 @@ A place just taken is greyed out under its flag on the map, a beaten boss too. G
 - The pause menu has a second page, Accessibility, with the color settings and the language. More languages are being translated now
 - The game can write with accents and in Cyrillic in its own letters
 
+## v0.9.262
+- Three new mythics: The Red Khan (Orcs), whose star burns hotter with every blow; The Hillbearer (Giants), who throws pieces of the hill on his back; The Starless (Aberrations), a hole in the world that swallows whoever dies near it
+
 ## Next up / ideas
 - More spells and relics, and more map events
 - Real boss fights for each stage and the demon lord
