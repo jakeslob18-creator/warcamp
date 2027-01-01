@@ -1919,6 +1919,10 @@ A place just taken is greyed out under its flag on the map, a beaten boss too. G
 - The Elves' stag is their mythic now: always the Full Moon Stag, team size 10
 - The Roc Rider is a legendary now, stronger at every tier: team size 6, 8 and 10
 
+## v0.9.265
+- Roguewar speaks eleven more languages: Spanish, Portuguese, French, German, Italian, Polish, Turkish, Russian, Japanese, Korean and Chinese (Menu, Accessibility, Language)
+- Lag test after the last updates: the same fight runs about 5% heavier than five updates ago, all of it the recording for the replay
+
 ## Next up / ideas
 - More spells and relics, and more map events
 - Real boss fights for each stage and the demon lord

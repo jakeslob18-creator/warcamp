@@ -427,6 +427,7 @@ G.Battle = function (cfg) {
   const soloMul = (u, v, lone) => (u && u.solo && v.team !== u.team && (lone != null ? lone : lonely(v)) ? 1 + u.solo : 1);
   function damage(src, t, amt, o = {}) {
     if (!t || !t.alive || t.gone || B.over) return 0; // (B.over: the fight is won or lost, nobody is hurt any more: user, 27 Dec)
+    if (t._bm && G.BMage.take(B, t, src, amt, o)) return 0; // (the Elf Battlemage: his shield of light stops it, or he is not there any more, js/units/battlemage.js)
     if (t.dodge && src && !o.fire && !o.explode && !o.type && (o.dr || dodges(t, src, src.x, src.y, false)) === 1) { if (t.riposte) t.sure = true; FX.text(t.x, t.y - t.alt - t.z - t.spr.h - 4, t.def.race === 'Elves' && Math.abs(Math.sin(t.id * 12.9898 + B.time * 78.233) * 43758.5453) % 1 < 0.5 ? 'Weaved' : 'Dodged', '#bff4e8', 0.9); return 0; } // (user, 28 Dec: "when an elf dodges in a fight, it says 'Weaved' instead of 'Dodged' 50% of the time")
     if (src && src.dazzled > B.time && G.Dawnlight && G.Dawnlight.miss(B, src, t, o)) return 0; // (blinded by the Dawnwyrm's light: js/units/dawnwyrm.js)
     if (B.onHit) B.onHit(t, src, o); // (js/critters.js: anything small caught in the blow; reads only)
