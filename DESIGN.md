@@ -1936,6 +1936,10 @@ A place just taken is greyed out under its flag on the map, a beaten boss too. G
 - The Red Khan's fire star and chain, and every other wide unit (wings, tails, dragged weapons), go behind trees and rocks the same way
 - The slave master stays inside the fence, the ship's rail and the castle wall, and when he runs for it he leaves by the gate (on a ship: up the stairs)
 
+## v0.9.269
+- The Red Khan's picture is back on his cards, in the codex, the sandbox and on the run's end screen (the last update had emptied it)
+- Omvara's glowing and cracked eggs are painted again
+
 ## Next up / ideas
 - More spells and relics, and more map events
 - Real boss fights for each stage and the demon lord
