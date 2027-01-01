@@ -105,7 +105,7 @@
       put(px, py, pick(R.ring, b));
     }
   }
-  // a band wrapped round a beam: rope lashing or an iron strap with rivets
+  // a band wrapped round one beam: rope or an iron strap with rivets (rope that ties two pieces: cord, lash)
   function band(bm, u0, kind, wid) {
     const n = kind === 'rope' ? 6 : 4, hw = bm.w / 2 + 1, half = (wid || n) * K / 2; u0 *= K;
     // only the pixels the band can cover: a box round its centre on the beam (it used to sweep the whole cache per band)
@@ -124,6 +124,17 @@
       }
     }
   }
+  // a turn of rope laid from (x1, y1) to (x2, y2) over what is painted there: w thick, its strands twisted, darker where it goes round the edge, a dark line along both sides that lifts it off the wood
+  function cord(x1, y1, x2, y2, w) {
+    const hw = Math.max(1.05, w * K / 2), e = hw + Math.max(1, K * 0.8), tw = Math.max(2.4, 2.9 * K), len = Math.hypot(x2 - x1, y2 - y1), ux = (x2 - x1) / len, uy = (y2 - y1) / len, nl = ux * L[1] - uy * L[0];
+    for (let pass = 0; pass < 2; pass++) for (let py = Math.floor(Math.min(y1, y2) - e); py <= Math.max(y1, y2) + e; py++) for (let px = Math.floor(Math.min(x1, x2) - e); px <= Math.max(x1, x2) + e; px++) {
+      const rx = px + 0.5 - x1, ry = py + 0.5 - y1, u = rx * ux + ry * uy, v = ry * ux - rx * uy; if (u < 0 || u > len || Math.abs(v) > (pass ? hw : e)) continue;
+      if (!pass) { if (px >= 0 && py >= 0 && px < CW && py < CH && A[py * CW + px]) put(px, py, R.bark[0]); continue; } // (beside the wood the letter's own dark line runs)
+      const s = ((u + v * 0.8) % tw + tw) % tw; put(px, py, pick(R.rope, (s < tw * 0.7 ? 0.85 : 0.4) + v / hw * nl * 0.2 - (Math.min(u, len - u) < K * 1.1 ? 0.3 : 0)));
+    }
+  }
+  // two pieces tied where they cross, at (x, y): an X of rope, each turn from corner to corner over the one in front and on round behind the other (a, b: its reach to the sides, up and down)
+  const lash = (p, x, y, a, b) => { cord(...p(x - a, y + b), ...p(x + a, y - b), 3.1); cord(...p(x - a, y - b), ...p(x + a, y + b), 3.1); };
   const nail = (x, y) => { x = Math.round(x); y = Math.round(y); put(x, y, R.steel[5]); put(x + 1, y, R.iron[2]); put(x, y + 1, R.iron[2]); put(x + 1, y + 1, R.iron[1]); };
   const stud = (x, y) => { x = Math.round(x); y = Math.round(y); put(x, y - 2, R.steel[4]); put(x, y - 1, R.steel[5]); put(x - 1, y, R.iron[3]); put(x, y, R.steel[3]); put(x + 1, y, R.iron[1]); };
 
@@ -185,23 +196,25 @@
     const st = beam(...p(8, YT), ...p(8, YB), 11.5, FO({ seed: 44 })); band(st, 17.5, 'rope', 6); band(st, LH - 17.5, 'rope', 6);
     for (const y of [YT + 5.5, MIDY, YB - 5.5]) { rivet(...p(7, y - 1)); }
   }
-  function warW(p) { // four sharpened stakes
+  function warW(p) { // four sharpened stakes; at both feet the outer one stands before the inner one, its iron band in front (user, 31 Dec: "the outside post being in front of the center posts")
+    beam(...p(36, YT + 11), ...p(20, YB), 9, { mat: 'pine', capA: 'point', seed: 12 });
+    beam(...p(35, YT + 11), ...p(51, YB), 9, { mat: 'pine', capA: 'point', seed: 13 });
     const a = beam(...p(5, YT - 9), ...p(19, YB), 11, { mat: 'oak', capA: 'point', round: true, seed: 11 });
-    const b = beam(...p(36, YT + 11), ...p(20, YB), 9, { mat: 'pine', capA: 'point', seed: 12 });
-    const c = beam(...p(35, YT + 11), ...p(51, YB), 9, { mat: 'pine', capA: 'point', seed: 13 });
     const d = beam(...p(66, YT - 9), ...p(52, YB), 11, { mat: 'oak', capA: 'point', round: true, seed: 14 });
-    band(a, a.len - 8, 'iron', 5); band(d, d.len - 8, 'iron', 5); band(b, 11, 'rope'); void c;
+    band(a, a.len - 8, 'iron', 5); band(d, d.len - 8, 'iron', 5);
+    // the two inner ones tied at their heads: three turns round both, from the left one's outer edge to the right one's, and one drawn across them (user: "Rope in the center of the 'w' should also be holding that w together")
+    const edge = (y, s) => p(35.6 + s * ((y - 11) * 16 / 51 + 5.3) + (s > 0 ? 0.6 : 0), YT + y); for (const [l, r] of [[21, 22.5], [25, 26.5], [29, 30.5], [31, 20.5]]) cord(...edge(l, -1), ...edge(r, 1), 2.8);
     stud(...p(10, YT + 14)); stud(...p(61, YT + 14));
   }
-  function warR(p) { // its stem a sword, point up
+  function warR(p) { // its stem a sword, point up, the two rails tied across it (user, 31 Dec: "'x' like rope ties connecting the wooden portion to the sword behind it")
     beam(...p(9, YB - 15), ...p(9, YT - 16), 9.5, { capB: 'point', pointLen: 10, shade: blade, seed: 21 });
     beam(...p(9, YB + 3), ...p(9, YB - 13), 6, { shade: leather, seed: 22 });
-    const top = beam(...p(4, YT + 5), ...p(38, YT + 5), 10, { mat: 'pine', capA: 'ring', seed: 25 });
+    beam(...p(3, YT + 5), ...p(38, YT + 5), 10, { mat: 'pine', capA: 'ring', seed: 25 });
     beam(...p(41, YT), ...p(42, YT + 34), 10, { mat: 'oak', seed: 26 });
-    const mid = beam(...p(43, YT + 32), ...p(5, YT + 34), 9, { mat: 'pine', capB: 'ring', seed: 27 });
+    beam(...p(43, YT + 32), ...p(3.8, YT + 34), 9, { mat: 'pine', capB: 'ring', seed: 27 });
     beam(...p(23, YT + 35), ...p(45, YB), 10, { mat: 'oak', round: true, capB: 'ring', seed: 28 });
     beam(...p(-1, YB - 13), ...p(19, YB - 13), 5, { shade: gold, seed: 23, depth: [1, 1] }); knob(...p(9, YB + 4), 3);
-    band(top, 6, 'rope', 6); band(mid, mid.len - 6, 'rope', 6); nail(...p(38, YT + 4)); nail(...p(39, YT + 32)); nail(...p(27, YT + 36));
+    lash(p, 9, YT + 5.5, 5.4, 7.4); lash(p, 9, YT + 34, 5.4, 7); nail(...p(38, YT + 4)); nail(...p(39, YT + 32)); nail(...p(27, YT + 36));
   }
 
   // ---------- the A of WAR: the campfire emblem (js/emblem.js), built of the same wood, steel and gold as the letters beside it ----------

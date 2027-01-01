@@ -442,7 +442,7 @@ G.Run = (() => {
       if (kind === 'mimic' && G.Mimic) return G.Mimic.army(); // a chest that bit back: a beast den's strength (js/mimic.js)
       if (kind === 'ambush' && G.Ambush) return G.Ambush.army(col); // two scouts + a hidden fortress-sized war party (js/ambush.js)
       if (G.Sea && G.Sea.kinds && G.Sea.kinds[kind]) return G.Sea.army(kind); // pirates, merfolk + kraken, a dragon turtle: fortress strength (js/sea.js)
-      { const a2 = G.FinalBoss && G.FinalBoss.reloadArmy(kind, RN.s); if (a2) return a2; } // reloaded mid-way through the final boss's last stand: his last form (js/finalboss.js)
+      if (G.FinalBoss) G.FinalBoss.afresh(kind, RN.s); // left in the middle of the final boss's last stand: all of it again (js/finalboss.js)
       // bosses: 3-3 is the run's final boss (demons only); every other stage meets one of its three hand-made waves (js/bosswaves.js)
       if (kind === 'boss' && st >= G.BIOMES.length - 1 && G.finalBossArmy && RN.finalBoss) return G.finalBossArmy(RN.finalBoss(), st);
       if (kind === 'boss' && G.BOSS_WAVES && G.BOSS_WAVES[st] && RN.bossWave) return G.bossWaveArmy(RN.bossWave(st));

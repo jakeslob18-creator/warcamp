@@ -1868,6 +1868,13 @@ A place just taken is greyed out under its flag on the map, a beaten boss too. G
 - The sun and the moon behind Snik's shop peek out over his roof now, no longer behind a card.
 - The small cards in chests show no hourglass any more.
 
+## v0.9.257
+- The title: the W stands the same on both feet now, outer post in front and iron band over the joint; the ropes on the wooden letters really tie something: an X round rail and sword on the R, turns round both middle posts of the W.
+- Leaving the game during a final boss' second form and coming back starts the whole battle again, from the first form (it used to go on with the second form alone).
+- No camp of ours on the field of the final boss.
+- Snik steps down from his box to carry a pack over: his hat stays clear of the shelf and its price tags.
+- The ending: the crown rises behind your head instead of through it, and no red ribbon sticks out of it on the throne.
+
 ## Next up / ideas
 - More spells and relics, and more map events
 - Real boss fights for each stage and the demon lord

@@ -21,7 +21,7 @@
 //   intro      'DEMON EMPRESS · ...'   (optional) the battle header's title (default: 'DEMON EMPEROR · ' + the name up to a comma)
 //   army(stage)  -> the whole enemy army for the 3-3 boss node, boss card included, nobody but its own people, in RN.enemyArmy's format (FB.court(id)):
 //                   [{ card: { id, kind: 'unit', tier, boss?, uid }, x?, y? }] (the boss: boss: true, uid: 'boss', x 585, y 146)
-//   army2()      -> the army when the game is reloaded mid-phase-2 (just the second form and a small escort)
+//   army2()      -> just the second form and a small escort (only tests ask for it since v0.9.257: a fight left and begun again starts with the first)
 //   scene(getB, s, restart) -> the BattleScene controller (js/scenes.js). G.FinalBoss.controller(getB, s, restart, spec)
 //                   builds one; or write your own with the same methods:
 //                     fake()         true while the box on screen is the false victory (phase 1 won)
@@ -39,7 +39,7 @@
 // Hooks (used by js/scenes.js, js/run.js, js/runend.js and the tests):
 //   G.FinalBoss.current(s)                  the run's entry (RN.finalBoss(), else the same seeded pick)
 //   G.FinalBoss.isFinal(kind, s)            is this the final boss fight?
-//   G.FinalBoss.reloadArmy(kind, s)         the entry's army2() when the save is mid-phase-2, else null
+//   G.FinalBoss.afresh(kind, s)             the save is mid-phase-2, but the fight begins again: from the beginning
 //   G.FinalBoss.scene(kind, s, getB, restart) the entry's controller for the final fight, else null
 //   G.FinalBoss.revive(B, o)                the entry's revive (tests)
 //   G.FinalBoss.fallLine(s)                 the Hall of Fame's first line
@@ -73,12 +73,11 @@ G.finalPick = (seed, n) => { let h = Math.imul(seed | 0, 2654435761) >>> 0; h = 
     isFinal(kind, s) { return kind === 'boss' && !!s && s.stage >= G.BIOMES.length - 1 && !!FB.current(s); },
     is(id, kind, s) { if (!FB.isFinal(kind, s)) return false; const f = FB.current(s); return !!f && f.id === id; },
     phase(s) { const f = FB.current(s); return f && s && s[f.phaseKey || 'finalPhase'] === 2 ? 2 : 1; },
-    reloadArmy(kind, s) {
-      if (!FB.isFinal(kind, s) || FB.phase(s) !== 2) return null;
-      const f = get(FB.current(s), 'army2'); return f ? G.clearBoss(f()) : null;
-    },
+    // a fight against him that is begun again (the game was left and opened again) begins at the beginning, whatever the save says of his last form. (Until v0.9.256 it went on with that form alone. User, 31 Dec: "Ensure that
+    // quitting the game and coming back doesnt reset the final boss to their 2nd form after beating the first, but resets the entire battle")
+    afresh(kind, s) { if (!FB.isFinal(kind, s) || FB.phase(s) !== 2) return; const f = FB.current(s); s[f.phaseKey || 'finalPhase'] = 0; s[f.p1Key || 'finalP1'] = null; delete s.plagueDead; },
     scene(kind, s, getB, restart) {
-      if (!FB.isFinal(kind, s)) return null;
+      if (!FB.isFinal(kind, s)) return null; FB.afresh(kind, s);
       const f = get(FB.current(s), 'scene'); return f ? f(getB, s, restart) : null;
     },
     revive(B, o) { const f = get(FB.current(), 'revive'); return f ? f(B, o || {}) : null; },
