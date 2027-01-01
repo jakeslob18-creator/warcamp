@@ -1875,6 +1875,16 @@ A place just taken is greyed out under its flag on the map, a beaten boss too. G
 - Snik steps down from his box to carry a pack over: his hat stays clear of the shelf and its price tags.
 - The ending: the crown rises behind your head instead of through it, and no red ribbon sticks out of it on the throne.
 
+## v0.9.258
+- Goblin Bombers never blow up for nothing: the blast reaches whoever they run into, however long its body (wolves, bears, the hydra took no harm before). Tier 2 is a bigger blast that throws enemies off their feet, Tier 3 a powder keg with flying staves that sets the ground alight. Each bomb hits a little less hard to make up for it
+- Every epic takes 4, 5 and 6 team size at Tiers 1, 2 and 3 (money units stay as they were). None got weaker; the weakest were raised to the level of the others
+- The Pit's Vanguard (3-2) is led by a Tier 2 Pit Fiend, its army adjusted so the fight is about as hard as before
+- Elf Hawkmasters at Tier 3: each hawk strikes for 2x damage instead of 2.5x
+- The final boss's mark on the map is a deer skull with curled ram horns
+- Hold or hover any node on the map for a short description
+- The Ancient Dragonkin's eyes stay clear with their pupil in every movement; the Wyrmsworn, Scalehulk and Wyrmfiend's eyes are steadier too
+- Snik's pipe smoke drifts in front of his ear and hat
+
 ## Next up / ideas
 - More spells and relics, and more map events
 - Real boss fights for each stage and the demon lord

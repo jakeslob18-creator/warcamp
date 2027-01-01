@@ -1612,15 +1612,16 @@
   AB.gob_bigbomb = (api, u, t, T) => { if (!t) return;
     api.shoot(u, t, { kind: 'pot', dmg: AP(u) * (T >= 2 ? 3 : 2.2), aoe: T >= 2 ? 26 : 20, ignite: 1, knock: T >= 2 ? 90 : 50, split: T >= 3, arc: 34, speed: 140, aim: { x: t.x, y: t.y } }); };
   // ---- Goblin Bombers: run in, blow up. The blast goes off on contact, or when the bomber is cut down first ----
-  // One bomb is a third of what it takes to kill nearly any single 2-cost unit of its own tier (about 25 / 41 / 68 damage), so a
-  // pack of three that gets there blows one up; the blast hits everything in reach just as hard. The bomber takes
+  // About 18 / 20 / 22 damage each, and three, five, seven of them (25 / 41 / 68 until v0.9.257: but then a bomb that went off against a wolf, a bear, a hydra, whose middle lies far behind its jaws, did nothing at all.
+  // User, 31 Dec: "Ensure goblin bombers don't blow up and do zero damage when they reach their target"). The blast hits everything in reach just as hard. The bomber takes
   // exactly what its bomb deals (far more than it has, as a rule; one that lives through it lights another fuse)
-  const BOMB = { mul: [8.9, 12.2, 16.6], r: [21, 24, 27], again: 1.4 }; // × attack, blast radius (by tier), seconds to a new bomb
-  const bomberBlast = (api, u) => { if (u.boomed) return; u.boomed = true; const T = Math.min(3, u.tier || 1);
-    api.explode(u.x, u.y, BOMB.r[T - 1], AP(u) * BOMB.mul[T - 1], u, { ignite: T >= 3 ? 0.9 : 0, knock: T >= 2 ? 120 : 60, crater: T >= 2 }); };
+  const BOMB = G.GOB_BOMB = { mul: [6.6, 6.5, 6.6], r: [21, 27, 34], look: [null, 'bang', 'barrel'], again: 1.4 }; // × attack, blast radius (by tier), seconds to a new bomb
+  const bomberBlast = (api, u, mark) => { if (u.boomed) return; u.boomed = true; const T = Math.min(3, u.tier || 1);
+    api.explode(u.x, u.y, BOMB.r[T - 1], AP(u) * BOMB.mul[T - 1], u, { by: u, mark, plain: true, look: BOMB.look[T - 1], ignite: T >= 3 ? 1 : 0, knock: 60, crater: T >= 2,
+      onHit: T >= 2 ? (a, v) => { const t = a.B.time; if (t < (v._bmT || 0)) return; v._bmT = t + 1.6; fling(a, u, v, T >= 3 ? 1.1 : 0.9); } : null }); }; // (thrown down once, not by every bomb of the pack in turn: it would never get up again)
   PS.gob_bomber = {
     onTick(api, u, dt) { if (u.boomed && u.alive) { u._refuse = (u._refuse || 0) + (dt || 1 / 60); if (u._refuse > BOMB.again) { u.boomed = false; u._refuse = 0; } return; } if (!u.alive || u.stun > 0) return;
-      for (const v of foes(api, u)) if (!api.flying(v) && api.gap(u, v) <= u.range + u.rad + v.rad + 2) { bomberBlast(api, u); if (u.alive) api.damage(u, u, AP(u) * BOMB.mul[Math.min(3, u.tier || 1) - 1], { explode: true }); return; } },
+      for (const v of foes(api, u)) if (!api.flying(v) && api.gap(u, v) <= u.range + u.rad + v.rad + 2) { bomberBlast(api, u, v); if (u.alive) api.damage(u, u, AP(u) * BOMB.mul[Math.min(3, u.tier || 1) - 1], { explode: true }); return; } },
     onDeath(api, u) { bomberBlast(api, u); } };
   AB.gob_fuse = (api, u) => { api.buff(u, 'spd', 1.7, 2.2); api.label(u, 'Short fuse!'); if (G.Moves) G.Moves.act(u, 'gob_fuse', 2.2, { loop: [0.3, 0.7, 0.36], hit: 0.2, out: 0.2 }); };
   // ---- Goblin Gyrocopter: a burst of crossbow bolts ----

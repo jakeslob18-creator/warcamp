@@ -335,7 +335,8 @@ G.Terrain = function (biomeIdx, seed, opts = {}) {
   const PRINT = LAND.print || [[122, 142, 178], [246, 250, 255], [138, 160, 196]], SC0 = SNOWY ? PRINT[2][0] : 0, SC1 = SNOWY ? PRINT[2][1] : 0, SC2 = SNOWY ? PRINT[2][2] : 0, SHR = shoreCol[0], SHG = shoreCol[1], SHB = shoreCol[2];
   // slime left on the ground (T.slime), laid over whatever is there: 1 the film, 2 its raised edge, 3 where it catches the light. Made with the first who leaves any
   let sl = null; const SLM = [null, [104, 34, 66, 0.36], [222, 158, 176, 0.46], [255, 232, 236, 0.74], [196, 122, 144, 0.4]]; // (4: a paler streak in the film)
-  function paintCell(i) {
+  let onPaint = null; // (the tape of the fight wants to know what was there before: js/replay.js)
+  function paintCell(i) { if (onPaint !== null) onPaint(i);
     const cx = (i % CW) * CS, cy = ((i / CW) | 0) * CS, t = type[i], f = fuel[i], nat = natural[i], bl = blood[i]; dirty = true;
     for (let k = 0; k < 16; k++) {
       const px = cx + (k & 3), py = cy + (k >> 2), p = py * W + px, n = wn[p];
@@ -387,6 +388,7 @@ G.Terrain = function (biomeIdx, seed, opts = {}) {
     while (CACHE.size > (G.Mem.k < 0.5 ? 1 : 4)) CACHE.delete(CACHE.keys().next().value);
   }
 
+  T.tapeOf = () => ({ D32: new Uint32Array(D.buffer, D.byteOffset, NP), CW, CS, W, N, burning, fire, touch() { dirty = true; }, hook(fn) { onPaint = fn; } });
   const idx = (x, y) => { const cx = (x / CS) | 0, cy = (y / CS) | 0; return cx < 0 || cy < 0 || cx >= CW || cy >= CH ? -1 : cy * CW + cx; };
   const each = (x, y, r, fn) => { const r2 = r * r; for (let yy = y - r; yy <= y + r; yy += CS) for (let xx = x - r; xx <= x + r; xx += CS) { const dx = xx - x, dy = yy - y; if (dx * dx + dy * dy <= r2) { const i = idx(xx, yy); if (i >= 0) fn(i, Math.sqrt(dx * dx + dy * dy) / Math.max(1, r)); } } };
 

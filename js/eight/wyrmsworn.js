@@ -13,6 +13,7 @@
 
   // ---------- what it is made of ----------
   const cut = (t) => (t < 0 ? 0 : t > 8 ? 8 : Math.round(t));
+  const EYE = { side: [-1, -1, ['###', '#yg', '.##']], front: [-2, -1, ['###', '#yg', '.##']], lit: { '#': '#0a0716', y: '#ffb52e', g: '#fff6c0' }, shut: { '#': '#212453', y: '#333872', g: '#333872' }, own: [2, 11] };
   const SCALES = ['#0a0a1e', '#141636', '#212453', '#333872', '#4a5192', '#6871b2', '#8b97cd', '#b3bfe4', '#dde5f8'];
   const STEEL = ['#0a0b12', '#191b27', '#2c303f', '#454a5c', '#646b7f', '#8a92a5', '#b0b8c8', '#d6dce6', '#ffffff'], DARK = ['#07070c', '#12121b', '#1f202d', '#303343', '#474c5f', '#666d83', '#9097ac', '#c2c8d8', '#f6f8ff'];
   const GOLD = ['#2e1604', '#55300a', '#865412', '#b57e1e', '#dba52e', '#f2c84a', '#ffe07a', '#fff0b0', '#fffbe6'];
@@ -156,7 +157,7 @@
     const jw = 0.1 + P.jw * 0.5 + (Lf.I ? Math.max(0, S0(w * 2 + 1)) * 0.05 : 0), jc = C0(jw), js = S0(jw), Jp = (x, y, z = 0) => Hp(1 + x * jc + y * js, -3.6 + y * jc - x * js, z); C.g = 11; C.chain([Jp(0, 0), Jp(8, -0.6), Jp(14.6, -0.4)], [4.2, 3.1, 2.3], 1); C.g = 0; if (P.jw > 0.3) { C.ell(Hp(7, -3.6), [6, 2.4, 1.4], 12, { ax: hx }); for (const z of sg) for (const x of [10, 14, 17]) C.dot(Hp(x, -4.4, 2.4 * z), '#fff6e0', 1, 1, { b: 2 }); } else for (const z of sg) C.dot(Hp(15.4, -4.6, 2.8 * z), '#fff6e0', 1, 1, { b: 1.6 });
     { const HL = [1, 1.16, 1.3][T - 1]; for (const z of sg) { C.far = far(z); const H1 = [Hp(-2.4, 5, 4.2 * z), Hp(-8 * HL, 8.4 * HL, 6.4 * z * HL), Hp(-15 * HL, 10 * HL, 7.6 * z * HL), Hp(-22 * HL, 15.6 * HL, 8 * z * HL)]; C.chain(H1, [3.7, 3.2, 2.3, 0.4].map((r) => r * (0.94 + T * 0.06)), 3); if (T > 2) C.ring(l3(H1[0], H1[1], 0.7), norm(sub(H1[1], H1[0])), 3.5, 1.3, 5); // (and behind the cheek)
         if (T > 1) C.chain([Hp(-3, -1.6, 5.8 * z), Hp(-8, -2.2, 7.8 * z), Hp(-11 - T * 0.8, -0.8, 8.4 * z)], [2.2, 1.7, 0.3], 3); if (T > 2) C.chain([Hp(-4.4, 1.8, 5.8 * z), Hp(-11, 3, 8.8 * z), Hp(-15.6 - T, 6.2, 10 * z)], [1.9, 1.4, 0.3], 3); } C.far = 0; C.cap(Hp(17, 0.8), Hp(16.4, 4 + T * 0.5), 1.5, 0.3, 3); for (let i = 0; i < 3; i++) { const q = l3(Hp(-5, 5.4), U(-6.4, 0, 82), (i + 0.4) / 3); C.cap(q, add(q, norm(Hv(-0.8, 0.7, 0)), 4.4 + T * 0.6), 1.7, 0.3, 3); } }
-    for (const z of sg) { const e = Hp(5.6, 1.4, 5.6 * z); if (Lf.bl) { C.dot(e, SCALES[2], 2, 1, { b: 1.2 }); continue; } C.dot(add(e, [0, 0, 0.6]), '#0a0716', 3, 3, { b: 0.8 }); C.dot(e, '#ffb52e', 2, 1, { b: 1.4 }); C.dot(add(e, Hv(1.3, 0, 0)), '#fff6c0', 1, 1, { b: 1.6 }); }
+    K.eyesOn(C, V, hy, Hp, { at: [5.6, 1.4, 5.6], side: EYE.side, front: EYE.front, pal: Lf.bl ? EYE.shut : EYE.lit, own: EYE.own }); // (whole pixels, always the same eye: js/eight/bosses.js eyesOn)
     for (const z of sg) C.dot(Hp(19.6, 0.6, 1.8 * z), '#0a0716', 1, 1, { b: 1.4 });
 
     // ---- the wings ----

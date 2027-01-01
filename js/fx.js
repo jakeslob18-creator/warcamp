@@ -203,7 +203,13 @@ G.FX = function (B, R1) {
     splinters(x, y) { for (let i = 0; i < 14; i++) add({ k: 'gib', x, y, z: 10 + R() * 14, vx: (R() - 0.5) * 120, vy: (R() - 0.5) * 50, vz: 40 + R() * 90, life: 6, c: R() < 0.5 ? '#6a4628' : '#3a7d32', w: 2, h: 1, g: 340, bounce: 1 }); },
     fireBit(x, y, z, s = 1) { add({ k: 'p', x: x + (R() - 0.5) * 3, y, z: z || 0, vx: (R() - 0.5) * 10, vy: 0, vz: 14 + R() * 20, life: 0.35 + R() * 0.3, c: R() < 0.5 ? '#ff6a1a' : '#ffc040', s, g: 0, fade: 1 }); },
     flame(x, y, z, ang, len) { const sp = 150 + R() * 60; add({ k: 'p', x, y, z, vx: Math.cos(ang) * sp, vy: Math.sin(ang) * sp * 0.6, vz: -z / (len / sp), life: len / sp, c: '#ffd060', s: 3, g: 0, flame: 1, grow: 1 }); },
-    explosion(x, y, r) {
+    // (look: 'bang' a bigger charge: a shock ring and earth thrown up. 'barrel': a keg of powder: all that, a ball of fire that rolls up, staves and hoops flying, embers)
+    explosion(x, y, r, look) {
+      if (look) { const lo = G.LOW ? 0.55 : 1, keg = look === 'barrel'; B.rings.push({ x, y, r: 2, R: r * 1.3, t: 0.3, c: keg ? '#ffc868' : '#f2e2b4' }); F.dust(x, y, Math.round((keg ? 16 : 10) * lo));
+        for (let i = 0; i < (keg ? 16 : 11) * lo; i++) { const a = R() * 6.283, s = r * (1.4 + R() * 1.8); add({ k: 'p', x, y, z: 2, vx: Math.cos(a) * s, vy: Math.sin(a) * s * 0.45, vz: 60 + R() * 110, life: 0.5 + R() * 0.45, c: R() < 0.5 ? '#3a2c20' : '#6a5038', s: 1 + (R() * 2 | 0), g: 340, fade: 1 }); }
+        if (keg) { B.rings.push({ x, y: y - r * 0.3, r: 2, R: r * 0.62, t: 0.42, c: '#ffb648', fill: 1 });
+          for (let i = 0; i < 26 * lo; i++) { const a = R() * 6.283, d = R() * r * 0.45; add({ k: 'p', x: x + Math.cos(a) * d, y: y + Math.sin(a) * d * 0.5, z: 2 + R() * 6, vx: Math.cos(a) * 16, vy: 0, vz: 46 + R() * 62, life: 0.5 + R() * 0.5, c: '#ffd060', s: 3 + (R() * 2 | 0), g: 0, fade: 1, flame: 1 }); }
+          for (let i = 0; i < 9 * lo; i++) { const a = R() * 6.283, s = 40 + R() * 80, hoop = i % 4 === 3; add({ k: 'gib', x, y, z: 6 + R() * 8, vx: Math.cos(a) * s, vy: Math.sin(a) * s * 0.45, vz: 90 + R() * 110, life: 2.6 + R() * 1.6, c: hoop ? '#5a5a64' : R() < 0.5 ? '#8a5a30' : '#5e3c20', w: hoop ? 4 : 3 + (R() * 3 | 0), h: 1 + (R() < 0.3 ? 1 : 0), g: 360, bounce: 1, dry: true }); } } }
       B.rings.push({ x, y, r: 2, R: r, t: 0.35, c: '#fff4c0', fill: 1 });
       for (let i = 0; i < r * 1.5; i++) { const a = R() * 6.28, s = R() * r * 3; add({ k: 'p', x, y, z: 3, vx: Math.cos(a) * s, vy: Math.sin(a) * s * 0.5, vz: 20 + R() * 60, life: 0.4 + R() * 0.4, c: R() < 0.5 ? '#ff7a1a' : '#ffd040', s: 2 + (R() * 2 | 0), g: 0, fade: 1, flame: 1 }); }
       for (let i = 0; i < r / 3; i++) F.smoke(x + (R() - 0.5) * r, y + (R() - 0.5) * r * 0.5);

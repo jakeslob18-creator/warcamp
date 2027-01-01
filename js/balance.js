@@ -398,6 +398,8 @@
   if (G.UNITS.planetar) Object.assign(G.UNITS.planetar, { hp: 325, atk: 21, armor: 30 });
   // ===== v0.9.81: every money unit takes one more of the team (user, 23 Dec); what an enemy army pays for one stays =====
   for (const id in G.UNITS) { const d = G.UNITS[id]; if (d.econ && !d.enemyOnly) { d.armyCost = d.armyCost || d.cost; d.cost += 1; } }
+  // every epic starts at 4 (user, 31 Dec: 4-5-6 for all of them; eighteen started at 5). Their numbers for it: at the end of this file
+  for (const id in G.UNITS) { const d = G.UNITS[id]; if (d.rarity === 'epic' && !d.econ && !d.enemyOnly && d.cost === 5) { d.cost = 4; d.armyCost = d.armyCost || 5; } } // (an enemy army pays for them what it always did)
   if (G.UNITS.coinheart_golem) G.UNITS.coinheart_golem.cost = 4; // (user, 30 Dec: "Coinheart should be 4 - 5 - 6 for team size": it was 3 / 4 / 5; nothing else of it changes)
   // ===== THE FINAL BOSSES, both forms: [health, attack] as they stand on the field. v0.9.172 (user, 27 Dec: "make their base stats what your 'balance' changes are, so they dont have a 'xxx -> xxx' in their stats (unless its due to a team
   // comp difference)"): until then these were seven factors one on top of the other (here, a boss's x1.25 / x1.15 in js/battle.js, TUNE.hp2 / atk2 in each one's own file), and the card said the one and the field the other. Now nothing is
@@ -547,4 +549,15 @@
   // (health does more one to one than attack, for the same gain in armies). The Lemures were weak at Tier 1 one to one (30 %) and too strong at Tier 2 in armies (five bodies that mend themselves): a little up, a little down =====
   { const d = G.UNITS.dretch; if (d) d.tierHp = [1.45, 1.5, 1.5]; } // (none before; at Tier 3 another 4 % of both: 62 % of duels for 1 or 2 % more in armies)
   { const d = G.UNITS.lemure, M = [1.08, 0.95, 1]; if (d) d.tierMul = d.tierMul.map((v, i) => Math.round(v * M[i] * 1000) / 1000); }
+  // ===== every epic costs 4 / 5 / 6 (user, 31 Dec: "Ensure that units that were 5 cost starting at tier 1 are balanced with epics that already started at 4"; "let's not nerf the current 5 6 7's down to the current 4 5 7's, but buff up any current 4 5 7's to the current 5 6 7's and set everyone at 4 5 6").
+  // The eighteen that stood at 5 / 6 / 7 against the fourteen that stood at 4 / 5 / 7 (work/bal31: duels, and the same army on both sides with one of each): 48 / 48 / 46 % one to one, 51 / 44 / 45 % in armies, at par as a group. So nobody is weaker than before; whoever won less than about 43 % in the mean
+  // of both at a tier is raised, first the weak ones of the eighteen, then those of the fourteen. By tier: health and attack, then health alone (the Hermit's strength is in the old dragon he turns into) =====
+  { const M = { yeti: [[1.11, 1.15, 1.13], [1, 1, 1.18]], chimera: [[1.12, 1.08, 1.02], [1.15, 1.08, 1.08]], steel_construct: [[1.1, 1.08, 1.02]], lava_golem: [[1.05, 1.16, 1.13]], frost_giant: [[1.09, 1.14, 1.15]], fire_giant: [[1.06, 1.04, 1.07]],
+      dragon_hermit: [[1.04, 1.04, 1.04]], hermit_dragon: [[1.1, 1.1, 1.07]], shambling_mound: [[1.08, 1.02, 1.03]], war_elephant: [[1.07, 1.03, 1.06]], black_orc: [[1.04, 1.06, 1]], brood_wyrm: [[1.06, 1, 1.01]], giant_ape: [[1, 1.02, 1]], cerberus: [[1, 1, 1.02], [1, 1, 1.05]],
+      archmage: [[1.04, 1.1, 1.05], [1.08, 1.2, 1.2]], goblin_cannon: [[1, 1.05, 1], [1, 1.05, 1.1]], wyvern: [[1.05, 1, 1.03]], wraith: [[1.02, 1, 1]], chain_devil: [[1.05, 1.12, 1]], horned_devil: [[1.03, 1.02, 1.05]],
+      beholder: [[1.07, 1, 1]], mind_flayer: [[1.02, 1, 1.02], [1, 1, 1.1]], deva: [[1.17, 1.15, 1.12], [1.03, 1.03, 1.03]], mandrake: [[1.06, 1.04, 1.06], [1, 1, 1.1]] };
+    for (const id in M) { const d = G.UNITS[id], [m, h] = M[id]; if (!d) continue; d.tierMul = (d.tierMul || G.TIER_MUL || [1, 1.6, 2.5]).map((v, i) => Math.round(v * m[i] * 1000) / 1000); if (h) d.tierHp = (d.tierHp || [1, 1, 1]).map((v, i) => Math.round(v * h[i] * 1000) / 1000); } }
+  // ===== the Elf Hawkmasters (user, 31 Dec: "Look into elf hawkmasters balance"). Among the uncommons: duels 40 / 50 / 53 %, the same army on both sides 52 / 57 / 66 %: Tier 1 and 2 are right, Tier 3 too strong: its three hawks at once deal three fifths of all it does (284 damage a fight, other uncommons
+  // 117; without them 41 % of the armies). Each strikes for 2 x attack instead of 2.5 x now: 43 and 62 %. Nothing else changed =====
+  if (G.HawkCall) { G.HawkCall.N.dmg[2] = 2; const L = G.ABILITY_UP && G.ABILITY_UP.hunting_hawk; if (L) L[1] = 'T3: Three hawks, 2× damage each, and marks last 7s. They start with a quarter of their mana.'; }
 })();

@@ -22,6 +22,7 @@
     venom: ['#06200f', '#0a381a', '#0f5a28', '#188038', '#2cac4a', '#58d468', '#96f094', '#ccfcc4', '#ffffff'],
   }, KINDS = ['frost', 'storm', 'acid', 'venom'];
   const hx = (v) => ('0' + v.toString(16)).slice(-2), MA = Array.from({ length: 9 }, (_, i) => '#' + hx(40 + i * 26) + '00' + hx(40 + i * 26)), MB = Array.from({ length: 9 }, (_, i) => '#' + hx(40 + i * 26) + '0000'), IA = MA.map(CI), IB = MB.map(CI);
+  const EYE = { side: [-1, -1, ['###', '#cw']], se: [-1, -1, ['##', 'cw']], far: [-1, -1, ['#', 'w']], lit: { '#': '#07050d', c: IA[6], w: IA[8] }, shut: { '#': '#302549', c: '#07050d', w: '#07050d' }, own: [6, 7] };
   const cut = (t) => (t < 0 ? 0 : t > 8 ? 8 : Math.round(t)), ELR = {}; for (const k in EL) ELR[k] = EL[k].map((c) => A.hex(c));
 
   // ---------- what it is made of ----------
@@ -136,7 +137,7 @@
       for (const s of sg) { C.cap(Hp(-0.4, -1.2, 1.9 * s), Hp(-3.4, -2.4, 3 * s), 0.9, 0.15, 3, { t: 3 }); if (gape > 0.3) for (const x of [4.6, 6.6, 8.6]) C.dot(Hp(x, -1.7, 1.1 * s), '#fbf4e0', 1, 1, { b: 1.4 }); else C.dot(Hp(8.6, -1.5, 0.9 * s), '#e6dac2', 1, 1, { b: 1.2 }); C.dot(Hp(9.6, -0.1, (n === 's' ? 1 : 0.8) * s), '#07050d', 1, 1, { b: 1.6 }); }
       if (t2) C.cap(Hp(8.4, 0.3), Hp(8.8, t3 ? 3 : 2), 0.75, 0.15, 3, { t: 3 }); // (a horn on its nose)
       // eyes: slits of its element under the brow
-      if (!back && n !== 's') for (const s of sg) { const e = side ? Hp(2.7, 0.55, 1.75 * s) : Hp(3.1, 0.9, (n === 's' ? 2.35 : 2) * s), b = side ? 0.9 : 2.6; C.dot(e, '#07050d', n === 'se' ? 2 : 3, 2, { b }); if (Lf.bl) continue; C.dot(add(e, Hv(0.1, 0.1, 0)), IA[6], 2, 1, { b: b + 0.3 }); C.dot(add(e, n === 's' ? Hv(0, 0.1, -0.5 * s) : Hv(0.6, 0.1, 0)), IA[8], 1, 1, { b: b + 0.5 }); } }
+      if (!back && n !== 's') K.eyesOn(C, V, hy, Hp, { at: side ? [2.7, 0.55, 1.75] : [3.1, 0.9, 2], side: side ? EYE.side : EYE.se, front: EYE.se, far: side ? null : EYE.far, pal: Lf.bl ? EYE.shut : EYE.lit, own: EYE.own }); } // (whole pixels, always the same eye: js/eight/bosses.js eyesOn)
 
     // (from right ahead its face is too fine for forms: laid by hand, pixel by pixel, on the head beneath)
     if (n === 's') { const q = C.at(Hp(3.2, 1.2)), op = gape > 0.6 ? 2 : gape > 0.25 ? 1 : 0, col = { o: '#06040b', d: '#171125', m: '#302549', h: '#423462', l: '#5a4a80', L: '#8676ae', E: Lf.bl ? '#302549' : IA[7], e: Lf.bl ? '#171125' : IA[5], g: Lf.bl ? '#171125' : IA[3], w: '#fbf4e0', r: '#50283c' }, F = ['..Ll.o.lL..', '.lhmo.omhl.', '.oEeomoeEo.', '..ogmlmgo..', '..dmlLlmd..', '...mlLlm...', '...mhLhm...', '...mhlhm...', '..mohlhom..', '..ddhhhdd..'].concat(op === 2 ? ['..worrrow..', '...orrro...', '...worow...', '....ddd....'] : op ? ['..wdrrrdw..', '...ddddd...'] : ['..wdddddw..']);

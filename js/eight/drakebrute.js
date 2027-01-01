@@ -9,6 +9,7 @@
   const E = G.Eight, A = G.Art, K = E && E.BossKit; if (!K) return;
   const { clay, CI, spline, life, stepAt, joint, l3, add, sub, len, norm, cross, perp, clamp, lerp } = K;
   const PI = Math.PI, TAU = PI * 2, S0 = Math.sin, C0 = Math.cos, SC = G.SCALE, UP = [0, 0, 1], sg = [1, -1], ez = (t) => (t < 0 ? 0 : t > 1 ? 1 : t * t * (3 - 2 * t)), fr = (x) => x - Math.floor(x), bell = (t, a, b) => (t <= a || t >= b ? 0 : S0((t - a) / (b - a) * PI));
+  const EYE = { side: [-1, -1, ['###', '#yg', '.##']], front: [-2, -1, ['###', '#yg', '.##']], lit: { '#': '#120c06', y: '#ffb52e', g: '#fff2b8' }, hot: { '#': '#120c06', y: '#ff7a2a', g: '#fff2b8' }, shut: { '#': '#1c2818', y: '#2a3a22', g: '#2a3a22' }, own: [2, 10, 11, 12] };
   const SIZE = [0.29, 0.306, 0.322], HX = -22, HY = 33; // (px in one of its units, by tier; its hips, behind and above the middle of its feet)
   const cut = (t) => (t < 0 ? 0 : t > 8 ? 8 : Math.round(t));
 
@@ -105,7 +106,7 @@
       for (const z of sg) { C.far = far(z); C.chain([Jp(17.4, -0.6, 5.2 * z), Jp(19.6, 3.4, 6.4 * z), Jp(19.4, 7.4 + T * 1.1, 6.6 * z)], [2.5, 2.2, 0.6], 3); C.cap(Jp(10.6, 0.6, 6.4 * z), Jp(11.2, 4.4 + T * 0.4, 7.4 * z), 1.7, 0.5, 3); } C.far = 0; }
     { const HL = [0.92, 1.12, 1.32][T - 1], curl = [[-1.5, 6.6, 6.4], [-5, 13.4, 11.4], [-11.5, 16.6, 15.6], [-18.4, 13, 18.6], [-20.4, 5.4, 19.8], [-15.6, 0.4, 20.4]], nP = T > 1 ? 6 : 5; for (const z of sg) { C.far = far(z); const H1 = curl.slice(0, nP).map(([x, y, q]) => Hp(-2 + (x + 2) * HL, 7 + (y - 7) * HL, (6.4 + (q - 6.4) * (0.8 + HL * 0.3) * (straight ? 1 : 0.72)) * z)), sp1 = spline(H1, 2), Mh = sp1.length - 1; C.g = z > 0 ? 35 : 36; C.chain(sp1, sp1.map((_, i) => lerp(4.3 + T * 0.25, 0.6, Math.pow(i / Mh, 1.15))), 3); C.g = 0; if (T > 2) { C.ring(l3(sp1[2], sp1[3], 0.5), norm(sub(sp1[3], sp1[2])), 4.8, 1.5, 5); }
         if (T > 1) C.chain([Hp(-3, -4, 7.6 * z), Hp(-6.6, -7.4, 9.6 * z), Hp(-9.4, -11.6 - T * 0.6, 10 * z)], [2.5, 1.9, 0.4], 3); J['h' + z] = [H1[0], H1[2]]; } C.far = 0; if (T > 1) C.cap(Hp(16, 3.6), Hp(14.8, 8 + T * 0.9), 2.4, 0.4, 3); }
-    for (const z of sg) { const e = Hp(8.4, 2.6, 6.6 * z); if (Lf.bl) { C.dot(e, '#2a3a22', 2, 1, { b: 1.6 }); continue; } C.dot(add(e, [0, 0, 0.4]), '#120c06', 3, 3, { b: 0.8 }); C.dot(e, T > 2 ? '#ff7a2a' : '#ffb52e', 2, 1, { b: 1.6 }); C.dot(add(e, Hv(1.2, 0, 0)), '#fff2b8', 1, 1, { b: 1.8 }); }
+    K.eyesOn(C, V, hy, Hp, { at: [8.4, 2.6, 6.6], side: EYE.side, front: EYE.front, pal: EYE[Lf.bl ? 'shut' : T > 2 ? 'hot' : 'lit'], own: EYE.own }); // (whole pixels, always the same eye: js/eight/bosses.js eyesOn)
     for (const z of sg) C.dot(Hp(19, 2.4, 3 * z), '#0e0a06', 1, 1, { b: 1.6 });
 
     // ---- the ridge: from the brow, over the hump, down to the tail ----

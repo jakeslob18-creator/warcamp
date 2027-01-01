@@ -962,13 +962,6 @@ G.ShopArt = (() => {
         const x = X(n); r(x - 1, y0 + n, 7, 1, O); for (const q of [0, 2, 4]) { r(x + q - 1, y0 + n, 3, 3, O); r(x + q, y0 + n, 1, 2, B); } r(-7, y0 - 1, 9, 3, O); r(-6, y0 - 1, 7, 2, A[2]); r(-6, y0, 7, 1, A[1]); r(-4, y0 - 1, 2, 2, B); } } // (and the knot it comes out of)
     // the turn round his neck
     const hb = b - 1; // the head: its chin just clear of the collar
-    { const bx = -18, by = -29 + hb + (st.mouth ? 1 : 0);
-      // the clouds: a puff every couple of seconds, each a small round cloud that swells, drifts up and off with the breeze, and fades.
-      // They rise behind his ear and hat, so no pale streaks ever cross his face
-      for (let i = 0; i < 4; i++) { const ph = (t * 0.45 + i * 0.25) % 1, k = (t * 0.45 + i * 0.25 - ph) | 0, sway = Math.sin(t * 1.3 + i * 2.1) * 1.5 * ph;
-        const cx = Math.round(bx + 2 - ph * 6 + ph * (st.wind || 0) + sway + ((k * 7 + i * 3) % 3) - 1), cy = Math.round(by - 3 - ph * 20), rr = 1 + Math.round(ph * 2.6), al = ph < 0.15 ? ph / 0.15 : 1 - (ph - 0.15) / 0.85;
-        if (al <= 0.04) continue; c.globalAlpha = al * 0.85; el(cx, cy, rr + 1, rr, '#c8c0c8'); el(cx - 1, cy - 1, rr, Math.max(1, rr - 1), '#f0ecf0'); c.globalAlpha = 1; }
-    }
     // ---- ears (behind the head), the left one with a gold hoop; they twitch now and then ----
     const e1 = st.ear, e2 = st.ear2;
     pg([[-8, -39 + hb], [-25, -46 + hb + e1], [-21, -39 + hb], [-8, -31 + hb]], O); pg([[-8, -38 + hb], [-23, -45 + hb + e1], [-20, -39 + hb], [-9, -32 + hb]], SK.s);
@@ -1014,6 +1007,13 @@ G.ShopArt = (() => {
     if (elite) { pg([[-8, hy + 1], [-7, hy - 14], [7, hy - 14], [8, hy + 1]], O); pg([[-7, hy], [-6, hy - 13], [6, hy - 13], [7, hy]], P.hat); r(3, hy - 13, 3, 13, P.hatD); r(-7, hy - 4, 14, 2, P.band); r(-1, hy - 5, 2, 3, '#5ad0ff'); r(-1, hy - 5, 1, 1, '#ffffff'); }
     else { pg([[-9, hy + 1], [-7, hy - 10], [-2, hy - 12], [5, hy - 11], [9, hy + 1]], O); pg([[-8, hy], [-6, hy - 9], [-2, hy - 11], [5, hy - 10], [8, hy]], P.hat); pg([[2, hy - 10], [5, hy - 10], [8, hy], [3, hy]], P.hatD); r(-8, hy - 3, 16, 2, P.band); }
     r(-16, hy - 2, 33, 4, O); r(-15, hy - 1, 31, 1, P.hat); r(-15, hy, 31, 1, P.hatD); if (elite) r(2, ey - 1, 7, 1, gold); /* (his monocle's rim, in front of it) */ // the brim: level, its ends cut off straight, pulled down onto his head to just above the brows
+    { const bx = -18, by = -29 + hb + (st.mouth ? 1 : 0);
+      // the clouds: a puff every couple of seconds, each a small round cloud that swells, drifts up and off with the breeze, and fades.
+      // In front of his ear, his hat and all else, painted last. (Behind them until v0.9.257. User, 31 Dec: "Ensure sniks pipe smoke goes in front of his ear and anything else")
+      for (let i = 0; i < 4; i++) { const ph = (t * 0.45 + i * 0.25) % 1, k = (t * 0.45 + i * 0.25 - ph) | 0, sway = Math.sin(t * 1.3 + i * 2.1) * 1.5 * ph;
+        const cx = Math.round(bx + 2 - ph * 6 + ph * (st.wind || 0) + sway + ((k * 7 + i * 3) % 3) - 1), cy = Math.round(by - 3 - ph * 20), rr = 1 + Math.round(ph * 2.6), al = ph < 0.15 ? ph / 0.15 : 1 - (ph - 0.15) / 0.85;
+        if (al <= 0.04) continue; c.globalAlpha = al * 0.85; el(cx, cy, rr + 1, rr, '#c8c0c8'); el(cx - 1, cy - 1, rr, Math.max(1, rr - 1), '#f0ecf0'); c.globalAlpha = 1; }
+    }
   }
   // ---------- SNIK FETCHES A PACK (user, 31 Dec: "Relic that adds a 3rd booster pack should add it to the same shop it is bought in. Make it look like snik bends down behind his counter to grab the [p]ack, and then wobbles over and puts the pack on
   // the shelf. It is then there like normal after that") ----------

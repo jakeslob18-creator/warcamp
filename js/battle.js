@@ -880,14 +880,16 @@ G.Battle = function (cfg) {
     rockBreaks(p.tx, p.ty, rockSize(p), p.img, p.kind === 'boulder' ? Math.max(5, rockSize(p) * 0.85) : p.basic ? 0 : 3); }
   function rockBreaks(x, y, size, img, hole) { if (T.isWater && T.isWater(x, y)) { B.rings.push({ x, y, r: 2, R: 5 + size, t: 0.4, c: '#cfe8f4' }); FX.dust(x, y, 3); if (size > 3) S.play('thud'); return; } // (into the water: a splash, and gone)
     if (hole) T.crater(x, y, hole); FX.rockBreak(x, y, size, img); if (size > 3 || hole) S.play('thud'); }
+  // (o.by: a unit that blows itself up, and o.mark, whom it has run into: that one is always hit, and everybody else by the end of their body that is drawn nearest, for a wolf's or a hydra's middle lies farther off than the blast goes. o.plain: the blow is the bang's, not the fire's that it leaves)
+  const bodyNear = (u, v, x, y, r) => { if (!v.spr || v.aloft) return false; const dx = v.x - x, d = Math.hypot(dx, v.y - y); return reachDist(u, v) - Math.max(0, frontOf(v.spr) - v.rad) * (d > 1 ? Math.abs(dx) / d : 1) < r + v.rad; };
   function explode(x, y, r, dmg, src, o = {}) {
-    FX.explosion(x, y, r); B.shake = Math.max(B.shake, r / 4); S.play('boom');
+    FX.explosion(x, y, r, o.look); B.shake = Math.max(B.shake, r / 4); S.play('boom');
     if (o.ignite) { T.ignite(x, y, r * 0.9, o.ignite); T.scorch(x, y, r * 0.45); }
     if (o.crater) T.crater(x, y, r * 0.55);
     const ty = o.type ? normType(o.type) : null;
-    for (const v of B.units) if (v.alive && !v.gone && (src ? v.team !== src.team : v.team === 1) && Math.hypot((v.rad >= G.GIRTH.rad ? nearX(v, x) : v.x) - x, v.y - y) < r + v.rad) {
-      damage(src, v, dmg, { explode: true, fire: !!o.ignite, knock: o.knock != null ? o.knock : 60, type: ty || undefined });
-      if (o.ignite && v.alive) applyStatus(v, 'burn', 3, 0, src);
+    for (const v of B.units) if (v.alive && !v.gone && (src ? v.team !== src.team : v.team === 1) && (Math.hypot((v.rad >= G.GIRTH.rad ? nearX(v, x) : v.x) - x, v.y - y) < r + v.rad || v === o.mark || (o.by && bodyNear(o.by, v, x, y, r)))) {
+      damage(src, v, dmg, { explode: true, fire: !!o.ignite && !o.plain, knock: o.knock != null ? o.knock : 60, type: ty || undefined });
+      if (o.ignite && v.alive && !o.plain) applyStatus(v, 'burn', 3, 0, src);
       if (ty && v.alive) hitStatus(src, v, ty, dmg, o.basic ? 1 : powUp(src));
       if (o.onHit && v.alive) { try { o.onHit(B.api, v); } catch (e) { warnOnce('explode.onHit', e); } }
     }
