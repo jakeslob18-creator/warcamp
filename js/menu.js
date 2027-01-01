@@ -124,6 +124,7 @@
         if (tab) easeRows(c, PX, PY + Z.HD, PW); else settingsRows(c, PX, PY + Z.HD, PW, Z.step); const y = PY + PH - 99 + 17;
         c.fillStyle = 'rgba(201,160,80,0.3)'; c.fillRect(PX + 20, y, PW - 40, 1);
         const bw = (PW - 48 - 10) / 2, as = ['Encyclopedia', bw]; // (all three in letters of one size: user, 31 Dec: "Main menu text in menu can be larger on bigger screen, so it's matching size to resume and encylopedia")
+        if (!(G.scene && G.scene.sandbox)) G.Challenge.plate(c, PX + PW + 8, PY, Math.min(168, PX - 14)); // (a run under a challenge: js/challenges.js)
         G.button(c, 'Resume', PX + 24, y + 8, bw, 28, '#3d8b4a', () => (G.overlay = null), { size: 13, as });
         G.button(c, 'Encyclopedia', PX + 34 + bw, y + 8, bw, 28, '#3d6bff', () => G.Menu.codex(() => (G.overlay = menuOverlay())), { size: 13 });
         G.button(c, locked ? 'Finish opening this pack first' : 'Main Menu', PX + 24, y + 42, PW - 48, 28, '#9a3a2a', () => (confirm = true), { size: locked ? 10 : 13, disabled: locked, as: locked ? null : as }); // (why it can't be pressed stands on it)

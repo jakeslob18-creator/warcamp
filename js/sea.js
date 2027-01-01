@@ -1262,7 +1262,7 @@ dk(-1, -5, 6, 13); q(0, -4, 4, 11, PALE, 4); q(0, -4, 1, 11, PALE, 7); q(3, -4, 
       v.step = 'loot'; v.won = !!won; v.fought = kind; v.loot = null; v.kept = null; RN().save(); G.go(G.SeaLootScene());
     },
     // the turtle as it would come along with you: of the tier a tamed legendary beast is here (js/run.js G.tameTier)
-    turtleCard: () => ({ id: SEA.turtleId(), kind: 'unit', tier: G.tameTier(RN().s.stage, 'dragon_turtle') }),
+    turtleCard: () => ({ id: SEA.turtleId(), kind: 'unit', tier: Math.min(G.topTier(), G.tameTier(RN().s.stage, 'dragon_turtle')) }),
     // pays out once (recorded on the voyage), so a reload on the loot screen can't pay twice
     loot() {
       const s = RN().s, v = s.voyage, st = s.stage, rnd = RN().rnd; if (v.loot) return v.loot;
@@ -1416,7 +1416,7 @@ dk(-1, -5, 6, 13); q(0, -4, 4, 11, PALE, 4); q(0, -4, 1, 11, PALE, 7); q(3, -4, 
   ];
   function rollCatch(rnd, st, allowTurtle) {
     const forced = SEA.forceCatch && SEA.forceCatch.length ? SEA.forceCatch.shift() : null; // (test scripts: queue up what bites next)
-    if (forced === 'turtle' || (!forced && allowTurtle && rnd() < SEA.TURTLE)) return { id: 'turtle', name: ofStyx('DRAGON TURTLE!', 'CARRION TURTLE!') };
+    if (forced === 'turtle' || (!forced && allowTurtle && !G.chal('common') && rnd() < SEA.TURTLE)) return { id: 'turtle', name: ofStyx('DRAGON TURTLE!', 'CARRION TURTLE!') };
     // Loaded Dice: junk (boots, kelp) bites 25% less often
     const dice = RN().s && RN().s.relics.includes('dice'), wt = (e) => (dice && (e[0] === 'boots' || e[0] === 'kelp') ? e[2] * 0.75 : e[2]);
     let x = rnd() * CATCH.reduce((a, e) => a + wt(e), 0), c = CATCH[0]; for (const e of CATCH) { x -= wt(e); if (x <= 0) { c = e; break; } }
@@ -1862,7 +1862,7 @@ dk(-1, -5, 6, 13); q(0, -4, 4, 11, PALE, 4); q(0, -4, 1, 11, PALE, 7); q(3, -4, 
         G.txt(c, ofStyx('The Dragon Turtle yields', 'The Carrion Turtle yields'), cx, 24, '#ffd23a', 20, 'center', true, true); { const s1 = ofStyx('Tame it, or cut out what it has swallowed over the years?', 'Tame it, or pick out what has caught between its ribs over the years?'); G.txt(c, s1, cx, 45, '#e8d8b8', G.fitPx(c, s1, G.W - 24, G.bodyPx()), 'center'); }
         const side = (px, col) => { c.fillStyle = '#120a14'; c.fillRect(px - 1, Y0 - 1, pw + 2, HH + 2); c.fillStyle = '#2c2032'; c.fillRect(px, Y0, pw, HH); c.strokeStyle = col; c.lineWidth = 1; c.strokeRect(px + 0.5, Y0 + 0.5, pw - 1, HH - 1); }, ln = (px, s1, col, yy, z = bz) => G.txt(c, s1, px + pw / 2, yy, col, G.fitPx(c, s1, pw - 12, z), 'center');
         { side(x, '#7dc88a'); const cw = 80, ch = 112, kx = Math.round(x + pw / 2 - cw / 2); G.drawCard(c, card, kx, Y0 + 10, cw, ch, { time: t }); G.hit(kx, Y0 + 10, cw, ch, { info: card });
-          const add = RNr.canAdd(card), same = add === 'merge' && s.hand.find((q) => q.id === card.id && (q.tier || 1) < 3); ln(x, '100% chance', '#7dff8a', Y0 + 137); ln(x, same ? `Evolves yours to Tier ${RNr.mergedTier(same, card)}` : add === 'ok' ? 'It joins your army' : 'You will have to make room', '#d8d0e4', Y0 + 155); ln(x, 'and turns up in shops from now on', '#b8b0c8', Y0 + 172);
+          const add = RNr.canAdd(card), same = add === 'merge' && s.hand.find((q) => q.id === card.id && (q.tier || 1) < G.topTier()); ln(x, '100% chance', '#7dff8a', Y0 + 137); ln(x, same ? `Evolves yours to Tier ${RNr.mergedTier(same, card)}` : add === 'ok' ? 'It joins your army' : 'You will have to make room', '#d8d0e4', Y0 + 155); ln(x, 'and turns up in shops from now on', '#b8b0c8', Y0 + 172);
           G.button(c, 'Tame it', x + 14, Y0 + HH - 42, pw - 28, 30, '#3d8b4a', () => choose('tame'), { size: 14 }); }
         { side(Rx, '#e0b04a'); if (G.Treasure && G.Treasure.drawChest) G.Treasure.drawChest(c, 2, Math.round(Rx + pw / 2), Y0 + 80, 2.6, 1); const I = [[G.icons.coin, `$${gold(0)}-${gold(9)} of wreck-gold`], [null, 'A relic and a gem'], [null, 'One of three cards']];
           I.forEach(([, s1], i) => ln(Rx, s1, i ? '#d8d0e4' : '#ffd23a', Y0 + 110 + i * 19)); if ((v.haul || []).length) ln(Rx, 'The day\'s catch is yours either way', '#9ac4dc', Y0 + 171, nz);

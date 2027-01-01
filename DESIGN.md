@@ -1910,6 +1910,10 @@ A place just taken is greyed out under its flag on the map, a beaten boss too. G
 ## v0.9.262
 - Three new mythics: The Red Khan (Orcs), whose star burns hotter with every blow; The Hillbearer (Giants), who throws pieces of the hill on his back; The Starless (Aberrations), a hole in the world that swallows whoever dies near it
 
+## v0.9.263
+- Challenges: thirteen runs with a rule of their own, one for each species, from "no rerolls" to "the largest card that fell sits out the next fight". The button is on the title; a won challenge crowns its mythic
+- The wolf on the title sits alone in the light of the fire, and the paw above him is larger on small screens
+
 ## Next up / ideas
 - More spells and relics, and more map events
 - Real boss fights for each stage and the demon lord

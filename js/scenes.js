@@ -9,7 +9,7 @@ G.speedPicks = (c, x, y, h, speed, set) => [0.5, 1, 2, 3].forEach((v, k) => { co
 G.fightCtl = (c, { TY, TCH, FH, speed, paused, B, speedTo, pause }) => { const CW = 92, px = G.W - 8 - CW, ph = G.fightPouch(c, px, TY, TCH, FH, CW), by = TY + 3, bh = Math.floor((ph - 26) / 2); // in it: speed, pause, the clock
   const sp = `${speed === 0.5 ? '½' : speed}× speed`; G.button(c, sp, px + 5, by, CW - 10, bh, '#5a4a6a', () => { const v = { 0.5: 1, 1: 2, 2: 3, 3: 0.5 }[speed] || 1; speedTo(v); G.battleSpeed(v); G.Sfx.play('cardSelect'); }, { size: 12, disabled: !!B.over });
   G.button(c, paused ? 'Resume' : 'Pause', px + 5, by + bh + 4, CW - 10, bh, paused ? '#3d8b4a' : '#4a3e58', () => { pause(); G.Sfx.play('cardSelect'); }, { size: 12, disabled: !!B.over, as: [sp, CW - 10] }); // (both in letters of one size)
-  G.txt(c, `${Math.floor(B.time)}s`, px + CW / 2, TY - 2 + ph - 9, B.time > (G.SUDDEN_DEATH || 120) ? '#ff6a5a' : '#e0d8ea', 13, 'center'); return px; };
+  G.txt(c, `${Math.floor(B.time)}s`, px + CW / 2, TY - 2 + ph - 9, B.time > (B.bell || G.SUDDEN_DEATH || 120) ? '#ff6a5a' : '#e0d8ea', 13, 'center'); return px; };
 G.FIELD_H = G.FIELD_H || 272; G.ZONE_X = 300; // ZONE_X is for a 640-wide field; battles scale it to their width
 
 // trait chips (left side of the battlefield): a small tile per trait with its icon, the count fielded and a pip per
@@ -64,6 +64,7 @@ G.BattleScene = (kind, col = 0, keep = null) => {
   const enemies = (keep ? keep.foes : G.Traitor.place(RN.armyFor(kind, col), TURN)).map((e) => (keep ? Object.assign({}, e, { x: e.x * FW - EDX, y: e.y * FH / EKY }) : e)).map((e) => Object.assign({}, e, { x: e.x + EDX, y: Math.round(e.y * EKY) }));
   for (const e of enemies) if (e.card && (e.card.boss || e.card.lead) && e.card.skull == null) e.card.skull = G.skullFor ? G.skullFor(kind) : 'boss'; // the skull by its bar: world boss, miniboss or none (js/fx.js)
   const AMB = kind === 'ambush' && !keep && G.Ambush ? G.Ambush.make({ enemies, FW, FH, ZX }) : null; // ambush: hides the war party, then springs it (js/ambush.js)
+  const NIGHT = !keep && kind !== 'tutorial' && G.chal('dark') ? G.Challenge.night(FW, FH, ZX) : null; // (they stand in the dark until the fight begins: js/challenges.js)
   const SEAK = G.Sea && G.Sea.kinds && G.Sea.kinds[kind] ? kind : null; // a fight at sea, on the ship's deck (js/sea.js)
   const SCENE = !SEAK && G.sceneFor ? G.sceneFor(kind, enemies, s.stage) : null; // what stands on the enemy's side: their camp, a beast den, the boss's castle (js/scenery.js)
   const ORC = G.FinalBoss && !keep ? G.FinalBoss.scene(kind, s, () => B, () => { res = null; phase = 'fight'; view = false; }) : null; // the final boss the run drew and his false victory (js/finalboss.js, js/units/miasmar.js and friends)
@@ -76,7 +77,7 @@ G.BattleScene = (kind, col = 0, keep = null) => {
     const old = new Map(); for (const u of A.units) old.set(at(u), u); seen.clear();
     for (const u of Bn.units) { const o = old.get(at(u)); if (!o || o.x !== u.x || o.y !== u.y) continue; for (const f of ['_wsd', '_wp', '_ropes']) if (o[f] != null) u[f] = o[f]; } };
   const MUL = () => (RN.has('whetstone') ? 1.15 : RN.has('roughstone') ? 1.07 : 1), boon = !keep && G.nextBoon ? G.nextBoon() : null;
-  const build = () => { const prev = B; B = G.Battle({ biome: s.stage, seed, allies: placed, enemies, atkMul: MUL(), tutorial: kind === 'tutorial', fortress: kind === 'elite', w: FW, h: FH, ship: SEAK, scene: SCENE, open: kind === 'ambush' || kind === 'tame' || (G.FinalBoss && G.FinalBoss.isFinal(kind, s)) }); /* (open: no camp of ours on this field, nor before the throne itself: user, 31 Dec, "3-3 final boss battleground doesnt need our camp outside of it") */ if (AMB) AMB.hide(B); if (SEAK) G.Sea.setup(B, SEAK); if (prev) keepPose(prev, B); else if (G.Eight) G.Eight.fresh(); if (G.Eight) { G.Eight.prewarm(B.units); if (!prev && phase === 'deploy') G.Eight.cards(s.hand); } B.boon = boon; B.ofRun = !keep; };
+  const build = () => { const prev = B; B = G.Battle({ biome: s.stage, seed, allies: placed, enemies, atkMul: MUL(), tutorial: kind === 'tutorial', fortress: kind === 'elite', w: FW, h: FH, ship: SEAK, scene: SCENE, open: kind === 'ambush' || kind === 'tame' || (G.FinalBoss && G.FinalBoss.isFinal(kind, s)) }); /* (open: no camp of ours on this field, nor before the throne itself: user, 31 Dec, "3-3 final boss battleground doesnt need our camp outside of it") */ if (AMB) AMB.hide(B); if (NIGHT && phase === 'deploy') NIGHT.hide(B); if (SEAK) G.Sea.setup(B, SEAK); if (prev) keepPose(prev, B); else if (G.Eight) G.Eight.fresh(); if (G.Eight) { G.Eight.prewarm(B.units); if (!prev && phase === 'deploy') G.Eight.cards(s.hand); } B.boon = boon; B.ofRun = !keep; };
   // a card still in the box before the fight: what it would have beside the units that stand on the field now (their species and class bonuses count it in, your relics,
   // the Elder's crown). One info object per card, so its details stay put; worked out anew only when the team on the field changes
   const plans = { key: '', m: new Map() }, planInfo = new Map();
@@ -97,6 +98,7 @@ G.BattleScene = (kind, col = 0, keep = null) => {
   const cost = () => placed.reduce((a, p) => a + RN.costIn(p.card), 0);
   const slid = new WeakMap(); // (where each card of the box was last drawn: they slide together when one leaves)
   const inHand = () => s.hand.filter((c) => !placed.some((p) => p.card === c));
+  const barred = (card) => G.Challenge.bars(card, placed); // (why a challenge keeps this card off the field just now, or null: js/challenges.js)
   // units stand where they stood at the start of the last fight: sold cards are gone from the hand (skipped), new ones wait
   // in it. Spots are kept as fractions of the deploy zone, so a wider phone, a ship's deck or a fortress field still fits them
   const zone = () => ({ minX: (B.T.campX || 6) + 8, x1: ZX - 10, y0: B.T.Y0 != null ? B.T.Y0 + 2 : 40, y1: B.T.Y1 != null ? B.T.Y1 : FH - 14 });
@@ -105,7 +107,7 @@ G.BattleScene = (kind, col = 0, keep = null) => {
     RN.save(); };
   const restore = () => { const L = s.lastPlace; if (!L || kind === 'tutorial') return; const z = zone(), cl = (v) => Math.max(0, Math.min(1, v || 0));
     for (const cd of s.hand.filter((c) => c.kind !== 'spell' && L[c.uid] && G.UNITS[c.id]).sort((a, b) => L[a.uid].i - L[b.uid].i)) {
-      if (cost() + RN.costIn(cd) > RN.teamMax()) continue; // over the team size now: the rest wait in the hand, in the old order
+      if (cost() + RN.costIn(cd) > RN.teamMax() || barred(cd)) continue; // over the team size now: the rest wait in the hand, in the old order
       const m = L[cd.uid]; placed.push({ card: cd, x: Math.round(z.minX + cl(m.fx) * (z.x1 - z.minX)), y: Math.round(z.y0 + cl(m.fy) * (z.y1 - z.y0)) }); }
     if (placed.length) build(); };
   if (keep) { // (the dead are gone: as many of each card stand as were left)
@@ -116,7 +118,7 @@ G.BattleScene = (kind, col = 0, keep = null) => {
   } else restore();
   const beast = (kind === 'tame' || kind === 'mimic') && enemies[0] ? G.UNITS[enemies[0].card.id] : null, beastCol = beast ? G.RAR[beast.rarity].color : null; // the den's alpha: what you can tame
   const bounty = kind === 'tame' && G.Bounty ? G.Bounty.of() : null; // (the price on its head: js/bounty.js)
-  const title = kind === 'mimic' && beast ? (G.Treasure && G.Treasure.fightTitle && G.Treasure.fightTitle()) || `${beast.name}!` : beast ? (bounty ? `Wanted: ${G.unitName ? G.unitName(beast, enemies[0].card.tame || 1) : beast.name} · ${G.Bounty.says(bounty)}` : `Tame ${/^[aeiou]/i.test(G.RAR[beast.rarity].name) ? 'an' : 'a'} ${G.RAR[beast.rarity].name} Beast: ${G.unitName ? G.unitName(beast, enemies[0].card.tame || 1) : beast.name}`) : { tutorial: 'First Skirmish', battle: 'Battle', elite: 'Fortress Assault', boss: (G.FinalBoss && G.FinalBoss.isFinal(kind, s) && G.FinalBoss.intro(s)) || (G.bossTitle && G.bossTitle(s.stage)) || 'BOSS', tame: 'Wild Beast', ambush: 'Scouts on the Road', mimic: 'Mimic', bush: 'Caught in the Bushes!' }[kind] || (SEAK ? G.Sea.kinds[SEAK].title : kind);
+  const title = kind === 'mimic' && beast ? (G.Treasure && G.Treasure.fightTitle && G.Treasure.fightTitle()) || `${beast.name}!` : beast ? (bounty ? `Wanted: ${G.unitName ? G.unitName(beast, enemies[0].card.tame || 1) : beast.name} · ${G.Bounty.says(bounty)}` : `Tame ${/^[aeiou]/i.test(G.RAR[beast.rarity].name) ? 'an' : 'a'} ${G.RAR[beast.rarity].name} Beast: ${G.unitName ? G.unitName(beast, enemies[0].card.tame || 1) : beast.name}`) : { tutorial: 'First Skirmish', battle: 'Battle', elite: 'Fortress Assault', boss: (NIGHT && 'Boss') || (G.FinalBoss && G.FinalBoss.isFinal(kind, s) && G.FinalBoss.intro(s)) || (G.bossTitle && G.bossTitle(s.stage)) || 'BOSS', tame: 'Wild Beast', ambush: 'Scouts on the Road', mimic: 'Mimic', bush: 'Caught in the Bushes!' }[kind] || (SEAK ? G.Sea.kinds[SEAK].title : kind);
 
   // ---- camera: wheel / pinch to zoom, drag empty ground to pan ----
   const cam = { z: 1, x: 0, y: 0 };
@@ -130,13 +132,14 @@ G.BattleScene = (kind, col = 0, keep = null) => {
   function tryPlace(card, wx, wy, from) { // (from: it stood here already and was moved: it keeps its place in the order they were set down)
     const minX = (B.T.campX || 6) + 8;
     if (wy > FH - 8 || wx > ZX || wx < minX - 6) return false;
+    { const why = barred(card); if (why) { G.toast(why, '#ff7a7a'); G.Sfx.play('deny'); return false; } }
     if (cost() + RN.costIn(card) > RN.teamMax()) { teamFlash = G.time; G.toast(`Not enough team size (${cost()}/${RN.teamMax()})`, '#ff7a7a'); G.Sfx.play('deny'); return false; }
     placed.splice(from && from.at != null ? from.at : placed.length, 0, { card, x: Math.max(minX, Math.min(ZX - 10, wx)), y: Math.max(B.T.Y0 != null ? B.T.Y0 + 2 : 40, Math.min(B.T.Y1 != null ? B.T.Y1 : FH - 14, wy)) }); build(); G.Sfx.play('place'); G.Sfx.play('cardPlace'); return true;
   }
   function autoDeploy() {
     const cards = inHand().sort((a, b) => G.UNITS[b.id].cost * (b.tier || 1) - G.UNITS[a.id].cost * (a.tier || 1));
     for (const cd of cards) {
-      const d = G.UNITS[cd.id]; if (cost() + RN.costIn(cd) > RN.teamMax()) continue;
+      const d = G.UNITS[cd.id]; if (cost() + RN.costIn(cd) > RN.teamMax() || barred(cd)) continue;
       const n = placed.length, x = d.ranged ? Math.max(90, (B.T.campX || 0) + 30) + (n % 2) * 30 : d.rogue ? 200 : 230 + (n % 2) * 30, y = 60 + ((n * 67) % 180);
       placed.push({ card: cd, x, y });
     }
@@ -218,39 +221,40 @@ G.BattleScene = (kind, col = 0, keep = null) => {
     const den = kind === 'tame', lines = den ? [] : RN.reward(Math.max(0, RN.teamMax() - cost()), kind, peek, kept()), sum = () => lines.reduce((a, l) => a + l[1], 0);
     if (!den && RN.has('shovel')) { const v = Math.min(3, new Set(B.units.filter((u) => u.team === 1 && !u.summoned && u.card).map((u) => u.card.uid)).size); /* (cards, not heads: a squad of goblins counts as one, and so does a phoenix) */ if (v) lines.push(["Gravedigger's Shovel", v]); }
     if (G.Econ && !fake && !den) lines.push(...G.Econ.lines(B, sum())); // (a beast's den pays nothing for the win itself: only your interest, as every won battle does)
-    const it = RN.interest(sum()); if (it) { lines.push(['Interest', it]); lines[lines.length - 1].interest = true; } return lines;
+    const it = RN.interest(sum()); if (it) { lines.push(['Interest', it]); lines[lines.length - 1].interest = true; } if (G.chal('gold') && sum() > 0) lines.push(['War debt', -Math.max(1, Math.round(sum() * G.WAR_DEBT))]); /* (js/challenges.js) */ return lines;
   }
   // your gold and, beside it as in the shop, the interest you would get if you won as things stand (hover or hold: the whole pay,
   // line by line). It follows every unit you place or take back, and the purses in the fight. Before the fight it sits right of the
   // Spells button, during the fight in the top left corner
   function goldPlate(c, t, x, y, w, h) {
     if (kind === 'tutorial') return; const W = GOLD_WIN, m = '$' + Math.round(G.moneyShown == null ? s.money : G.moneyShown);
-    if (!res && (W.b !== B || t - W.at > 0.25 || t < W.at)) { W.b = B; W.at = t; W.lines = payLines(true, false); W.total = W.lines.reduce((a, l) => a + l[1], 0); const l = W.lines[W.lines.length - 1]; W.it = l && l.interest ? l[1] : 0; }
+    if (!res && (W.b !== B || t - W.at > 0.25 || t < W.at)) { W.b = B; W.at = t; W.lines = payLines(true, false); W.total = W.lines.reduce((a, l) => a + l[1], 0); const l = W.lines.find((q) => q.interest); W.it = l ? l[1] : 0; }
     const it = res ? '' : `(+${W.it})`; let fs = 14, mw, iw; do { fs -= 0.5; c.font = `700 ${fs}px ${G.FONT}`; mw = c.measureText(m).width; c.font = `700 ${fs * 0.8}px ${G.FONT}`; iw = it ? c.measureText(it).width + 4 : 0; } while (w && fs > 8 && 27 + mw + iw > w);
     w = w || Math.round(29 + mw + iw); G.panel(c, x, y, w, h, '#1a1220'); const cy = y + h / 2 + 0.5, x0 = x + Math.max(6, (w - (15 + mw + iw)) / 2);
     if (G.icons.coin) c.drawImage(G.icons.coin, x0, cy - 6, 12, 12); G.txt(c, m, x0 + 15, cy, '#ffd23a', fs, 'left', true);
     if (it) { G.txt(c, it, x0 + 19 + mw, cy, W.it >= RN.interestCap() ? '#ffe08a' : W.it ? '#8ee08a' : '#9a90a8', fs * 0.8, 'left', true);
-      GOLD_TIP.name = `Your gold: ${m}`; GOLD_TIP.desc = bounty ? `Win, and you may claim the bounty of $${bounty.gold}${bounty.gem ? ' and a gem' : ''} instead of taming the beast.${W.total ? ` Interest pays $${W.total} on top, whichever you choose.` : ''}` : !W.lines.length ? 'If you win as things stand, this fight pays no gold.' : `If you win as things stand: ${W.lines.map(([l, v]) => `${l} +$${v}`).join(', ')}. In all +$${W.total}, which leaves you with $${Math.round((s.money || 0) + W.total)}. Interest is counted last, so what unused team slots pay counts toward it.`; G.hit(x, y, w, h, { info: { status: GOLD_TIP } }); }
+      GOLD_TIP.name = `Your gold: ${m}`; GOLD_TIP.desc = bounty ? `Win, and you may claim the bounty of $${bounty.gold}${bounty.gem ? ' and a gem' : ''} instead of taming the beast.${W.total ? ` Interest pays $${W.total} on top, whichever you choose.` : ''}` : !W.lines.length ? 'If you win as things stand, this fight pays no gold.' : `If you win as things stand: ${W.lines.map(([l, v]) => `${l} ${paid(v)}`).join(', ')}. In all +$${W.total}, which leaves you with $${Math.round((s.money || 0) + W.total)}. Interest is counted last, so what unused team slots pay counts toward it.`; G.hit(x, y, w, h, { info: { status: GOLD_TIP } }); }
     return w;
   }
-  const PAY = 0.28;
+  const PAY = 0.28, paid = (v) => (v < 0 ? `-$${-v}` : `+$${v}`);
   function finish() {
     G.DRAW_LINE = G.DRAW_LINE || "Well, all the enemies are dead, but you can't really take territory without any troops. Your camp collapses.";
     const won = B.winner === 0, fake = !!(ORC && ORC.fake()); // fake: the final boss's false victory (the box shows; nothing is paid or tallied until he falls for good)
     if (!fake) G.Traitor.settle(kind); s.inBattle = null; if (won && kind === 'boss' && !fake) s.bossCleared = true; // saved below: a reload won't restart a finished fight
     res = { won, lines: [], total: 0, shown: 0, t: 0, tame: null, draw: !won && !!B.draw }; // draw: both armies fell together
     // greed: you lost while holding fieldable units back with team size to spare for them (the loss quips call it out)
-    if (!won && kind !== 'tutorial') { const left = RN.teamMax() - cost(), idle = s.hand.filter((cd) => cd.kind !== 'spell' && G.UNITS[cd.id] && (!RN.fieldable || RN.fieldable(cd)) && !placed.some((p) => p.card === cd) && RN.costIn(cd) <= left);
+    if (!won && kind !== 'tutorial') { const left = RN.teamMax() - cost(), idle = s.hand.filter((cd) => cd.kind !== 'spell' && G.UNITS[cd.id] && (!RN.fieldable || RN.fieldable(cd)) && !placed.some((p) => p.card === cd) && RN.costIn(cd) <= left && !barred(cd));
       if (idle.length) { res.greed = idle.map((cd) => G.unitName(G.UNITS[cd.id], cd.tier)); G.lastGreed = res.greed; } else G.lastGreed = null;
       const kept = s.spells.filter((sp) => !used.has(sp.uid) && G.SPELLS[sp.id] && !(B && B._echo === sp.uid)); /* (and spells you never cast) */ if (kept.length) { res.hoard = kept.map((sp) => G.SPELLS[sp.id].name); G.lastHoard = res.hoard; } else G.lastHoard = null; }
     if (!fake) s.stats.kills += B.units.filter((u) => u.team === 1 && !u.alive).length;
     if (G.runTally && kind !== 'tutorial' && !fake) G.runTally(B, won, kind); // run-long damage / tanking per card (the MVP), our losses (js/runend.js)
     if (ORC) ORC.onFinish(won);
+    if (!fake && kind !== 'tutorial') G.Challenge.home(B, placed, won); // (js/challenges.js)
     if (won) {
       res.lines = payLines(false, fake);
       res.total = res.lines.reduce((a, l) => a + l[1], 0);
       if (!fake) { s.money += res.total; s.stats.wins++; }
-      if (kind === 'tame') { const w = enemies[0].card; res.tame = { card: { id: w.id, kind: 'unit', tier: w.tame || w.tier /* tamed a tier below the alpha you beat */ }, chance: G.Bounty.chance(w.id, placed.some((p) => G.UNITS[p.card.id] && G.UNITS[p.card.id].druid)), rolled: false }; res.tame.ok = RN.rnd() < res.tame.chance; if (bounty) { res.tame.bounty = bounty; res.tame.pick = ''; } /* ('' until you choose between taming it and its bounty: drawDen; then 'tame' or 'bounty') */ } // (Loaded Dice: x1.25, at most 95%)
+      if (kind === 'tame') { const w = enemies[0].card; res.tame = { card: { id: w.id, kind: 'unit', tier: Math.min(G.topTier(), w.tame || w.tier) /* tamed a tier below the alpha you beat */ }, chance: G.Bounty.chance(w.id, placed.some((p) => G.UNITS[p.card.id] && G.UNITS[p.card.id].druid)), rolled: false }; res.tame.ok = RN.rnd() < res.tame.chance; if (bounty) { res.tame.bounty = bounty; res.tame.pick = ''; } /* ('' until you choose between taming it and its bounty: drawDen; then 'tame' or 'bounty') */ } // (Loaded Dice: x1.25, at most 95%)
     }
     if (kind === 'tutorial') { s.started = true; delete s.opening; RN.genMap(); }
     if (kind === 'mimic' && !SEAK && G.Treasure) G.Treasure.onFight(won); // a treasure node's mimics (js/treasure.js): won -> its hoard waits; lost -> gone
@@ -304,7 +308,7 @@ G.BattleScene = (kind, col = 0, keep = null) => {
     },
     // a right click (PC) puts the picked spell down again, wherever the pointer is (user, 27 Dec: "right clicking on pc will unselect any spell that you have selected, so you can unselect while you're hovering a spell on the field")
     rclick() { if (phase !== 'fight' || !(spellSel || spellDrag)) return false; spellSel = null; spellDrag = null; G.Sfx.play('card'); return true; },
-    dbg: () => ({ spell: spellSel || (spellDrag && spellDrag.sp) || null, placed, B, phase, cam, toScreen, speed, paused, view, stats: ST.open, start: () => { phase = 'fight'; remember(); B.start(); if (TURN.length) G.Traitor.shout(B); }, auto: autoDeploy }), // read-only peek for the test scripts (auto: the old Auto button, tests only)
+    dbg: () => ({ spell: spellSel || (spellDrag && spellDrag.sp) || null, placed, B, phase, cam, toScreen, speed, paused, view, stats: ST.open, start: () => { phase = 'fight'; remember(); if (NIGHT) NIGHT.lift(B); B.start(); if (TURN.length) G.Traitor.shout(B); }, auto: autoDeploy }), // read-only peek for the test scripts (auto: the old Auto button, tests only)
     wheel(dy, x, y) { if (y < FH && (!res || view)) zoomAt(Math.exp(-dy * 0.0018), x, y); },
     pinch(r, mx, my, dx, dy) { if (res && !view) return; zoomAt(r, mx, Math.min(my, FH)); cam.x -= dx / cam.z; cam.y -= dy / cam.z; clampCam(); },
     draw(c, t) {
@@ -321,6 +325,7 @@ G.BattleScene = (kind, col = 0, keep = null) => {
       if (RP) tape.ready(); G.drawBattle(c, B, t);
       if (AMB && !RP) AMB.drawWorld(c, t);
       if (ORC && !RP) ORC.drawWorld(c, t);
+      if (NIGHT && !RP) NIGHT.draw(c, t);
       if (phase === 'deploy') worldDeploy(c, t);
       const aimSp = spellDrag ? spellDrag.sp : spellSel; // a spell being dragged, or picked and waiting for a tap: show where it lands
       if (aimSp && G.input.y < BT) { const sp = G.SPELLS[aimSp.id], r0 = G.spellTier ? G.spellTier(sp, aimSp.tier || 1).r : sp.radius, r = r0 > 200 ? 30 : r0, [wx, wy] = toWorld(G.input.x, G.input.y); c.strokeStyle = '#ffd23a'; c.lineWidth = 1.5 / cam.z; c.setLineDash([3, 2]); c.beginPath(); if (sp.aim) sp.aim(c, wx, wy, G.spellTier(sp, aimSp.tier || 1), B); else c.ellipse(wx, wy, r, r * 0.55, 0, 0, 7); c.stroke(); c.setLineDash([]); }
@@ -385,7 +390,7 @@ G.BattleScene = (kind, col = 0, keep = null) => {
     { const [zs] = toScreen(ZX, 0), [es] = toScreen(ZX + 40, 0); if (zs > 70) G.txt(c, 'YOUR SIDE', zs - 50, 33, '#9ac0ff', 10); if (es < G.W - 130) G.txt(c, 'ENEMY', G.W - 12, 33, '#ff9a9a', 10, 'right'); }
 
     // your units and your spells lie in the box; where the gem pouch is at Snik's stand the controls
-    const CW = 172, hand = inHand(); tray(c, t, hand.map((cd) => ({ cd, info: planned(cd), st: G.liveFace(planned(cd)), dim: cost() + RN.costIn(cd) > RN.teamMax(), away: ghost && ghost.card === cd, down: () => pending(() => { G.Sfx.play('cardSelect'); startDrag(cd, null); }) })),
+    const CW = 172, hand = inHand(); tray(c, t, hand.map((cd) => ({ cd, info: planned(cd), st: G.liveFace(planned(cd)), dim: cost() + RN.costIn(cd) > RN.teamMax() || !!barred(cd), away: ghost && ghost.card === cd, down: () => pending(() => { G.Sfx.play('cardSelect'); startDrag(cd, null); }) })),
       s.spells.map((cd) => ({ cd, down: () => pending(() => {}, () => { G.Sfx.play('cardSelect'); G.toast('Spells are cast once the fight has begun', '#d8c8ff'); }) })), CW, `UNITS ${hand.length}`, `SPELLS ${s.spells.length}`);
     if (!hand.length) G.txt(c, placed.length ? 'All units deployed' : 'No units! Visit a shop.', 16, TY + TCH / 2, placed.length ? '#f0c0b8' : '#ff9a9a', G.bodyPx('body', 12));
     // team size, payout preview, buttons
@@ -407,7 +412,7 @@ G.BattleScene = (kind, col = 0, keep = null) => {
       G.txt(c, says, inX + 12, py + 37.5, kind === 'tame' ? '#b8b0c8' : pay <= 0 ? '#ffd23a' : '#7dff8a', G.fitPx(c, says, inW - 12, 9), 'left', true); }
     // battle speed, picked before the fight (it sticks for later fights, and the in-fight button starts from it)
     G.speedPicks(c, mx + 1, TY - 2 + Math.min(TCH + 4, FH + 81 - TY + 2) - 32, 27, speed, (v) => (speed = v));
-    G.button(c, 'FIGHT!', mx + 88, TY - 2 + Math.min(TCH + 4, FH + 81 - TY + 2) - 32, CW - 95, 27, '#c0402a', () => { phase = 'fight'; remember(); B.start(); if (TURN.length) G.Traitor.shout(B); }, { disabled: !placed.length, size: 15 }); // (no Auto button: place your units yourself)
+    G.button(c, 'FIGHT!', mx + 88, TY - 2 + Math.min(TCH + 4, FH + 81 - TY + 2) - 32, CW - 95, 27, '#c0402a', () => { phase = 'fight'; remember(); if (NIGHT) NIGHT.lift(B); B.start(); if (TURN.length) G.Traitor.shout(B); }, { disabled: !placed.length, size: 15 }); // (no Auto button: place your units yourself)
     goldPlate(c, t, G.W - 8 - 96, BT - 25, 96, 22);
     // every unit back into the hand at once (user, 27 Dec: "Make a 'Clear' button on the left side of the battle UI before combat that quick clears all your units off the battlefield", "Ensure it looks nice and doesn't touch anything", "lets put
     // it right above the units UI towards the bottom, so above our inventory"): over the UNITS plate, clear of it and of the blue zone's dashed lines, whether that begins at the camp's fence (x 52) or, in a den or an ambush, at the left edge (x 8);
@@ -434,6 +439,7 @@ G.BattleScene = (kind, col = 0, keep = null) => {
     else G.fightCtl(c, { TY, TCH, FH, speed, paused, B, speedTo: (v) => (speed = v), pause: () => (paused = !paused) });
     if (!RP && paused && !B.over) { const py = BT - 14; c.fillStyle = 'rgba(10,6,12,0.6)'; c.fillRect(0, py - 13, G.W, 26); G.txt(c, 'PAUSED', G.W / 2, py - 2, '#ffd23a', 16, 'center', true, true); G.txt(c, 'tap Resume to continue', G.W / 2, py + 9, '#cfc6d8', 8, 'center'); }
     if (B.time > (G.SUDDEN_DEATH || 120)) G.txt(c, 'SUDDEN DEATH', G.W / 2, 38, '#ff4a4a', 14, 'center', true, true); // (under the stage)
+    else if (B.bell && B.time > B.bell && !B.over) G.txt(c, 'THE BELL HAS TOLLED', G.W / 2, 38, '#ffb04a', 14, 'center', true, true);
   }
   // ---------- battle stats: the Stats button (top-right corner) slides out a panel on the right with each unit's share of
   // damage dealt, healing done and damage tanked (raw, before armor). Live during the fight (refreshed a few times a
@@ -527,11 +533,11 @@ G.BattleScene = (kind, col = 0, keep = null) => {
     if (rolled && !T.rolled) { T.rolled = true; G.Sfx.play(T.ok ? 'tierup' : 'deny'); }
     G.panel(c, x, y, w, h, '#211826', '#140c10', '#ffd23a'); G.hit(x, y, w, h, { click: () => {} });
     G.txt(c, 'Beast defeated!', cx, y + 22, '#ffd23a', 19, 'center', true, true);
-    G.txt(c, T.pick === '' ? 'Tame it, or claim the price on its head?' : res.lines.length ? res.lines.map(([l, v]) => `${l} +$${v}`).join(' · ') : ' ', cx, y + 42, T.pick === '' ? '#f0e4c8' : '#ffd23a', G.fitPx(c, 'Tame it, or claim the price on its head?', w - 30, bz), 'center');
+    G.txt(c, T.pick === '' ? 'Tame it, or claim the price on its head?' : res.lines.length ? res.lines.map(([l, v]) => `${l} ${paid(v)}`).join(' · ') : ' ', cx, y + 42, T.pick === '' ? '#f0e4c8' : '#ffd23a', G.fitPx(c, 'Tame it, or claim the price on its head?', w - 30, bz), 'center');
     const gap = 10, pw = Math.floor((w - 24 - gap) / 2), Y0 = y + 54, L = x + 12, Rx = L + pw + gap, side = (px, on, col) => { c.fillStyle = '#120a14'; c.fillRect(px - 1, Y0 - 1, pw + 2, HH + 2); c.fillStyle = on ? '#2c2032' : '#1e1622'; c.fillRect(px, Y0, pw, HH); c.strokeStyle = on ? col : 'rgba(255,255,255,0.08)'; c.lineWidth = 1; c.strokeRect(px + 0.5, Y0 + 0.5, pw - 1, HH - 1); };
     // tame it
     { const mine = T.pick === '' || T.pick === 'tame', gone = T.pick === 'bounty' || (rolled && !T.ok), cw = 74, ch = 104, kx = Math.round(L + pw / 2 - cw / 2), ky = Y0 + 9; side(L, mine, '#7dc88a'); c.save(); if (gone) c.globalAlpha = 0.35; G.drawCard(c, T.card, kx, ky, cw, ch, { time: t }); c.restore(); G.hit(kx, ky, cw, ch, { info: T.card });
-      const pc = Math.round(T.chance * 100), same = add === 'merge' && s.hand.find((q) => q.id === T.card.id && (q.tier || 1) < 3), nm = same ? `Evolves yours to Tier ${RN.mergedTier(same, T.card)}` : add === 'ok' ? (T.chance >= 1 ? 'It will join your army' : 'It would join your army') : T.chance >= 1 ? 'You will have to make room' : 'You would have to make room', ln = (s1, col, yy, z = bz) => G.txt(c, s1, L + pw / 2, yy, col, G.fitPx(c, s1, pw - 10, z), 'center');
+      const pc = Math.round(T.chance * 100), same = add === 'merge' && s.hand.find((q) => q.id === T.card.id && (q.tier || 1) < G.topTier()), nm = same ? `Evolves yours to Tier ${RN.mergedTier(same, T.card)}` : add === 'ok' ? (T.chance >= 1 ? 'It will join your army' : 'It would join your army') : T.chance >= 1 ? 'You will have to make room' : 'You would have to make room', ln = (s1, col, yy, z = bz) => G.txt(c, s1, L + pw / 2, yy, col, G.fitPx(c, s1, pw - 10, z), 'center');
       if (T.pick === '') { ln(`${pc}% chance${RN.has('dice') ? ' (Loaded Dice)' : ''}`, '#cfe4ff', Y0 + 126); ln(nm, '#b8b0c8', Y0 + 140, G.bodyPx('note', 10)); G.button(c, 'Try to tame it', L + 12, Y0 + HH - 36, pw - 24, 28, '#3d8b4a', () => pickDen('tame'), { size: 13 }); }
       else if (T.pick === 'tame' && !rolled) ln(`Taming${T.chance >= 1 ? '' : ` (${pc}%)`}` + '.'.repeat(1 + ((t * 4) | 0) % 3), '#cfe4ff', Y0 + 136);
       else if (rolled) { ln(T.ok ? 'Tamed!' : 'It broke free', T.ok ? '#7dff8a' : '#ff9a9a', Y0 + 132, 15); ln(T.ok ? (add === 'ok' ? 'It joins your army' : same ? `Yours becomes Tier ${RN.mergedTier(same, T.card)}` : 'It is yours: make room next') : `and fled (${pc}% chance)`, T.ok ? '#c8f0cc' : '#e8c0c0', Y0 + 151); }
@@ -571,7 +577,7 @@ G.BattleScene = (kind, col = 0, keep = null) => {
     }
     G.txt(c, SEAK ? G.Sea.kinds[SEAK].won + '!' : kind === 'tame' ? 'Beast defeated!' : kind === 'mimic' ? 'Mimic slain!' : kind === 'ambush' ? 'Ambush repelled!' : 'Territory claimed!', (x + w / 2), y + 26, '#ffd23a', 19, 'center', true, true);
     const LS = lineStep(), fs = LS < 17 ? Math.min(B, G.bodyMin(11)) : B;
-    res.lines.slice(0, res.shown).forEach(([l, v], i) => { G.txt(c, l, x + 24, y + 58 + i * LS, '#f0e4c8', fs); G.txt(c, `+$${v}`, x + w - 24, y + 58 + i * LS, '#ffd23a', Math.max(fs, G.bodyMin(12)), 'right'); });
+    res.lines.slice(0, res.shown).forEach(([l, v], i) => { G.txt(c, l, x + 24, y + 58 + i * LS, '#f0e4c8', fs); G.txt(c, paid(v), x + w - 24, y + 58 + i * LS, v < 0 ? '#ff9a8a' : '#ffd23a', Math.max(fs, G.bodyMin(12)), 'right'); });
     const done = res.shown >= res.lines.length;
     if (done && res.lines.length) G.txt(c, `Total  +$${res.total}`, x + w - 24, y + 62 + res.lines.length * LS, '#fff', 15, 'right');
     if (done && res.lines.length && kind === 'tutorial' && G.Guide) G.Guide.at('result', { slots: res.lines.some((l) => /^Unused team slots/.test(l[0])), lines: [x + 14, y + 46, w - 28, 30 + res.lines.length * LS] });
@@ -1209,7 +1215,7 @@ G.ShopScene = (opts = {}) => {
   const buyCard = (slot) => {
     if (s.money < slot.price) return deny('Not enough gold', 'broke');
     if (!(slot.card && slot.card.kind !== 'spell' && RN.fieldable(slot.card)) && keepOne()) return;
-    const vet = RN.has('medal') && slot.card.kind !== 'spell' && (slot.card.tier || 1) < 3 && (G.UNITS[slot.card.id] || {}).rarity !== 'mythic' && RN.canAdd(slot.card) === 'ok' && RN.rnd() < 1 / 5; // the Veteran's Medal
+    const vet = RN.has('medal') && slot.card.kind !== 'spell' && (slot.card.tier || 1) < G.topTier() && (G.UNITS[slot.card.id] || {}).rarity !== 'mythic' && RN.canAdd(slot.card) === 'ok' && RN.rnd() < 1 / 5; // the Veteran's Medal
     const r = RN.addCard(vet ? Object.assign({}, slot.card, { tier: (slot.card.tier || 1) + 1 }) : slot.card); if (!r.ok) return deny(r.msg, 'full'); if (vet) G.toast(`${(G.tierStats(G.UNITS[slot.card.id], (slot.card.tier || 1) + 1).count || 1) > 1 ? `Veterans! ${nameOf(slot.card)} arrive` : `A veteran! ${nameOf(slot.card)} arrives`} at Tier ${(slot.card.tier || 1) + 1}`, '#ffd23a');
     pay(slot.price); slot.sold = true; G.Sfx.play(r.merged ? 'tierup' : 'buy');
     if (r.merged) G.toast(`${G.cardDef(r.merged).name} evolved to Tier ${r.merged.tier}!`, '#ffd23a'); RN.save();
@@ -1304,7 +1310,7 @@ G.ShopScene = (opts = {}) => {
       // ---- sidebar ----
       G.panel(c, 6, 6, 140, TOP - 8, '#2a1e30', '#140c10', elite ? '#ffc531' : null);
       { const q = elite ? 'ELITE MERCHANT' : 'MERCHANT'; c.font = `700 11px ${G.FONT_H}`; G.txt(c, q, Math.max(76, 32 + c.measureText(q).width / 2), 20, elite ? '#ffc531' : '#fff', 11, 'center', true, true); } // (in the middle of its board, 6 to 146; the elite one's longer name just clear of the menu button)
-      G.txt(c, `Stage ${G.BIOMES[s.stage].stage}`, 16, 36, '#cfc6d8', 11, 'left');
+      G.txt(c, `Stage ${G.BIOMES[s.stage].stage}`, 16, 36, '#cfc6d8', 11, 'left'); if (s.challenge) { c.font = `700 11px ${G.FONT}`; const x = 16 + c.measureText(`Stage ${G.BIOMES[s.stage].stage}`).width, m = (x + 96) / 2; G.Challenge.mark(c, m, 35.5, 15, Math.round(m - 12), 25, 24, 21); } // (js/challenges.js)
       G.button(c, 'Map', 96, 27, 42, 17, '#5a4a6a', () => { if (!s.map) RN.genMap(); pick = null; peek = G.MapScene({ peek: true, close: () => { peek = null; say('mapBack'); }, march: next }); }, { size: 10 });
       G.panel(c, 12, 46, 128, 28, '#1a1220'); G.drawMoney(c, 22, 60, 15);
       { // the interest you sit at, beside your gold: gold-coloured once it is at its cap
@@ -1327,7 +1333,7 @@ G.ShopScene = (opts = {}) => {
       c.restore();
       if (rel.max > 0) { const bh = Math.max(8, (wh * wh) / full), by = wy + ((wh - bh) * rel.y) / rel.max; G.scrollBar(130, wy, 13, wh, bh, () => rel.y / rel.max, (k) => { rel.y = k * rel.max; }); c.fillStyle = 'rgba(0,0,0,0.45)'; c.fillRect(136, wy, 3, wh); c.fillStyle = '#c89a3c'; c.fillRect(136, by, 3, bh); c.fillStyle = '#ffe08a'; c.fillRect(136, by, 1, bh); }
       if (elite) G.prose(c, '', 16, noteY, 0, { fit: nfit, col: '#d8c8a0' });
-      else { const rc = RN.rerollCost(shop), ry = leaveY - 39; G.button(c, `Reroll $${rc}`, 16, ry, 120, 32, '#3d8b4a', reroll, { disabled: s.money < rc, size: 13 }); if (s.money < rc) G.hit(16, ry, 120, 32, { click: () => deny('Not enough gold', 'broke') }); }
+      else { const rc = RN.rerollCost(shop), ry = leaveY - 39; G.button(c, rc < 1e9 ? `Reroll $${rc}` : 'No rerolls', 16, ry, 120, 32, '#3d8b4a', reroll, { disabled: s.money < rc, size: 13 }); if (s.money < rc) G.hit(16, ry, 120, 32, { click: () => (rc < 1e9 ? deny('Not enough gold', 'broke') : deny('Nothing is restocked on this run')) }); }
       G.button(c, elite ? 'Leave' : 'Next Round', 16, leaveY, 120, 34, '#c0602a', () => { if (performance.now() - (G.soldAt || -1e9) > 400) next(); /* (a quick second tap on Sell, whose place this takes) */ }, { size: 13 }); // (its words as large as the Reroll button's above it) // (clear of the hand's box below)
       // ---- the stock: one card size; a paper price tag under each slot, the green Buy once it is picked ----
       const plateY = (yy) => yy + ch + 4, lift2 = L.y2 - (L.y1 + ch + 29) >= 12 ? 0.5 : Math.max(3, Math.min(8, Math.round((L.y2 - L.y1 - ch - 26 - 4) / 1.9))); // (lift2: how far a thing of the lower row rises, pointed at and picked: never over the tags above it, nor over the RELIC and BOOSTER PACKS plaques where they hang close over it: there it only grows a little)

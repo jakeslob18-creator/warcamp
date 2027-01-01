@@ -177,7 +177,7 @@
     G.txt(c, 'YOUR CAMP HAS FALLEN', cx, 44, '#ff4a4a', 28, 'center', true, true);
     const B = G.bodyPx('body', 12); G.txt(c, why || '', cx, 72, '#e8d0d0', G.fitPx(c, why || '', W - 40, B), 'center');
     const stg = G.BIOMES[s.stage || 0];
-    G.txt(c, `Reached ${stg ? stg.stage : '?'} · ${st.wins || 0} battle${st.wins === 1 ? '' : 's'} won · ${fmtT(st.time)} in the field`, cx, 92, '#fff', B, 'center');
+    G.txt(c, `Reached ${stg ? stg.stage : '?'}${G.Challenge.now() ? ` under ${G.Challenge.now().name}` : ''} · ${st.wins || 0} battle${st.wins === 1 ? '' : 's'} won · ${fmtT(st.time)} in the field`, cx, 92, '#fff', B, 'center');
     const qb = G.flavorText(c, `"${sc.quip}"`, cx, 112, W - 60, { size: 11, col: '#ffcf8a', lines: 2 });
     // on the left the best of the run (once a world is won: the MVP of each world, as it was then), on the right the figures beside the save's records
     const m = sc.mvp, R = sc.rec, y = Math.max(136, Math.round(qb + 10)), half = Math.min(340, W / 2 - 12), RX = cx + 8, RW = half - 8, LX = cx - half, LW = half - (R ? 14 : -half), many = sc.worlds.length > 1 && sc.worlds.filter(Boolean).length > 1, a = Math.min(1, (t - sc.t0 - 0.4) / 0.5);
@@ -260,6 +260,7 @@
       ['Units lost', st.lost || 0, fmtN],
       ['Damage dealt', st.dmg || 0, fmtN, 'dmg'],
       ...(st.pets > 0 ? [['Dogs petted', st.pets, fmtN, 'pets']] : []),
+      ...(G.Challenge.now() ? [['Challenge won', 1, () => G.Challenge.now().name]] : []),
     ], RH = rows.length > 6 ? 20.5 : 24;
     const mvps = G.runMVPs(), quip = G.quip('runWin');
     const fmtK = (v) => { v = Math.round(v || 0); return v >= 10000 ? Math.round(v / 1000) + 'k' : v >= 1000 ? (v / 1000).toFixed(1) + 'k' : String(v); };

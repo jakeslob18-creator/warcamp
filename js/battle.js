@@ -2399,6 +2399,7 @@ G.ELDER = 0.25; // the Elder Wyrm's share of the other Dragonkind's attack and h
     FX.update(dt);
     const SD = (G.SUDDEN_DEATH || 120) + (B.sdShift || 0); // overtime: after this many seconds everyone starts to wither, faster and faster
     if (B.time > SD && !B.over) for (const u of B.units) if (u.alive) damageTick(u, u.maxhp * 0.02 * (B.time - SD) * dt * 0.5); // (not once it's over: survivors stand on the field for the result / view)
+    if (B.bell && B.time > B.bell && !B.over) for (const u of B.units) if (u.alive && u.team === 0) damageTick(u, u.maxhp * G.BELL.k * dt); // (the bell has tolled: js/challenges.js)
     if (!B.over) lastCharmed();
     if (!B.over) { // a side is beaten only when every one of ITS units is dead: a charmed enemy still counts as an enemy (it turns back)
       const home = (u) => (u.charm ? u.charm.team : u.team);

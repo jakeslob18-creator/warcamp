@@ -242,12 +242,12 @@
   //  THE TRICKSTER'S CARDS — follow your card through his shuffle. $10 a play. His cards are epic or better (70% epic,
   //  20% legendary, 10% mythic). Find yours and you keep it... unless he cheats (half the time he swaps it anyway).
   // =====================================================================================================================
-  const trickRarity = () => { const x = rnd(); return x < 0.7 ? 'epic' : x < 0.9 ? 'legendary' : 'mythic'; };
+  const trickRarity = () => { const x = rnd(); return x < 0.7 || G.chal('common') ? 'epic' : x < 0.9 ? 'legendary' : 'mythic'; };
   const trickCards = () => {
     const out = [], used = new Set();
     for (let g = 0; out.length < 3 && g < 60; g++) {
       let rar = trickRarity();
-      let l = Object.values(G.UNITS).filter((d) => d.rarity === rar && !d.hidden && !d.enemyOnly && !used.has(d.id) && !(rar === 'mythic' && RN.s.hand.some((c) => c.id === d.id)));
+      let l = Object.values(G.UNITS).filter((d) => d.rarity === rar && !d.hidden && !d.enemyOnly && !used.has(d.id) && (!G.CHALLENGE_LOCKS || G.onSale(d)) && !(rar === 'mythic' && RN.s.hand.some((c) => c.id === d.id)));
       if (!l.length) { rar = 'legendary'; l = Object.values(G.UNITS).filter((d) => d.rarity === rar && !d.hidden && !d.enemyOnly && !used.has(d.id)); }
       if (!l.length) continue; const d = pick(l); used.add(d.id); out.push({ id: d.id, kind: 'unit', tier: 1, uid: 'tr_' + d.id, recruit: 1 });
     }
@@ -404,7 +404,7 @@
   const many = (cd) => (G.tierStats(G.UNITS[cd.id], cd.tier || 1).count || 1) > 1; // a squad card reads as plural ("your Footmen fall"), a single unit doesn't
   const vb = (cd, one, more) => (many(cd) ? more : one);
   const an = (w) => (/^[aeiou]/i.test(w) ? 'an ' : 'a ') + w;
-  const gemUp = (rar) => { const i = Math.min(4, G.RAR[rar].idx + 1); return G.RARITIES[i].id; };
+  const gemUp = (rar) => { const i = Math.min(G.chal('common') ? 3 : 4, G.RAR[rar].idx + 1); return G.RARITIES[i].id; };
   const person = (g, x, y, o) => { // a small standing or sitting figure: hood/hat, face, body, arms (o: skin, robe, robeD, hood, beard, sit)
     const by = o.sit ? y - 4 : y;
     poly(g, [[x - 5, by], [x - 4, by - 12], [x + 4, by - 12], [x + 5, by]], o.robe); poly(g, [[x + 1, by - 12], [x + 4, by - 12], [x + 5, by], [x + 2, by]], o.robeD);
@@ -499,7 +499,7 @@
       if (G.EventArt) G.EventArt.maiden(g, t); else for (let i = 0; i < 7; i++) { const ph = (t * 0.9 + i / 7) % 1, a = i * 0.9; px(g, 50 + Math.cos(a) * 6 * ph, 34 - Math.sin(ph * Math.PI) * 8 + ph * 14, '#bfe8ff'); }
       for (let i = 0; i < 6; i++) if (Math.sin(t * 4 + i * 1.3) > 0.4) px(g, 32 + hash(i + 90) * 36, 44 + hash(i + 95) * 10, '#ffffff'); },
     light: (c, L, t, x, res) => G.ArtA ? G.ArtA.fountain.light(c, L, t, x, res) : glow(c, L.ax + 50 * S, L.ay + (50 + L.oy) * S, 80, 'rgba(120,200,255,A)', 0.25),
-    options: () => [{ label: 'Drink', act: () => { const l = units().filter((cd) => (cd.tier || 1) < 3 && G.UNITS[cd.id].rarity !== 'mythic');
+    options: () => [{ label: 'Drink', act: () => { const l = units().filter((cd) => (cd.tier || 1) < G.topTier() && G.UNITS[cd.id].rarity !== 'mythic');
       if (!l.length) { const gem = G.rollGem('found', rnd); RN.s.gems.push(gem); G.Sfx.play('gem'); return { head: 'A gift', msg: `None of your units can grow stronger, so the ${font().stuff} leaves ${an(G.gemInfo(gem).name)} gemstone in the basin.`, good: true, gem }; }
       const v = pick(l); v.tier = (v.tier || 1) + 1; G.Sfx.play('tierup'); return { head: 'Strength flows', msg: `Your ${G.UNITS[v.id].name} ${vb(v, 'drinks deep and evolves', 'drink deep and evolve')} to Tier ${v.tier}!`, good: true, card: v }; } },
       { label: 'Walk on', col: '#7a4a3a', act: () => ({ head: 'You move on', msg: font().bye }) }] });
@@ -521,7 +521,7 @@
       for (const [bx2, by2] of [[24, 19], [55, 18], [82, 19]]) { px(g, bx2, by2, '#141014'); px(g, bx2 - 1, by2 - 1 + (Math.sin(t * 3 + bx2) > 0.8 ? 0 : 1), '#141014'); px(g, bx2 + 1, by2 - 1, '#141014'); }
       if (G.EventArt) G.EventArt.doctor(g, t); }, // a beaked plague doctor keeps watch at the edge of the village
     light: (c, L, t) => { if (G.EventArtB) return G.EventArtB.plagueLight(c, L, t); glow(c, L.ax + 50 * S, L.ay + (34 + L.oy) * S, 110, 'rgba(150,200,80,A)', 0.15); glow(c, L.ax + 95 * S, L.ay + (48 + L.oy) * S, 34 + Math.sin(t * 6) * 3, 'rgba(140,255,110,A)', 0.3); },
-    options: (x) => [{ label: said('plague').tend, disabled: (() => { const l = units(); if (!l.length) return true; const rk = (cd) => G.RAR[G.UNITS[cd.id].rarity].idx * 3 + (cd.tier || 1), lo = Math.min(...l.map(rk)); return !l.some((cd) => rk(cd) === lo && RN.canTake(cd)); })(), act: () => { const l = units(); const v = weakest(l); if (!v) return null; RN.s.hand.splice(RN.s.hand.indexOf(v), 1); const i0 = G.RAR[G.UNITS[v.id].rarity].idx, gem = G.RARITIES[Math.min(i0 + 1, G.RAR.legendary.idx)].id; RN.s.gems.push(gem); // a gem one rarity up
+    options: (x) => [{ label: said('plague').tend, disabled: (() => { const l = units(); if (!l.length) return true; const rk = (cd) => G.RAR[G.UNITS[cd.id].rarity].idx * 3 + (cd.tier || 1), lo = Math.min(...l.map(rk)); return !l.some((cd) => rk(cd) === lo && RN.canTake(cd)); })(), act: () => { const l = units(); const v = weakest(l); if (!v) return null; RN.s.hand.splice(RN.s.hand.indexOf(v), 1); const gem = gemUp(G.UNITS[v.id].rarity); RN.s.gems.push(gem); // a gem one rarity up
       return { head: said('plague').head, msg: `Your ${nameOf(v)} ${vb(v, ...said('plague').stay)}. T${said('plague').folk.slice(1)} press ${an(G.RAR[gem].name)} gemstone into your hand.`, bad: true, card: v, gem }; } },
       { label: `Go around  -$${x.toll}`, col: '#7a4a3a', act: () => { RN.s.money -= x.toll; const w = said('plague'); return { head: w.round[0].toUpperCase() + w.round.slice(1), msg: x.toll ? `The detour ${w.round} costs you $${x.toll} in ${w.spoilt} supplies.` : w.none, bad: !!x.toll }; } }] });
 

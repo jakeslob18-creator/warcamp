@@ -99,6 +99,9 @@
   const HEART = [['.kk.kk.', 'kwpkrrk', 'kprrrRk', 'krrrrRk', '.krrRk.', '..kRk..', '...k...'], ['..kk.kk..', '.kwpkprk.', 'kwpprrrRk', 'kpprrrrRk', 'kprrrrrRk', '.krrrrRk.', '..krrRk..', '...kRk...', '....k....']];
   const FLAME = [['...y...', '..yo...', '..oYo..', '.kkykk.', 'kYokook', 'kYoooOk', 'kyooOOk', '.koOOk.', '..kOk..', '...k...'], ['....y....', '...yo....', '...oYy...', '..oyYo...', '.kkoYokk.', 'kYyokoook', 'kYyooooOk', 'kyooooOOk', '.koooOOk.', '..koOOk..', '...kOk...', '....k....']]; // (a heart with a flame on it)
   const PAW = ['...kk.kk...', '..kcCkcCk..', 'kkkcCkcCkkk', 'kcCkkkkkcCk', 'kcCkccCkcCk', '.kkccccCkk.', '..kccccCk..', '..kccCcCk..', '...kk.kk...'];
+  // ...and on a small screen: larger, a dark line all round it (user, 31 Dec: "so the paw above his head to pet him is more visible")
+  const PAW2 = ['....kkk...kkk....', '...kWcck.kWcck...', '...kWcCk.kWcCk...', '.kkkWcCk.kWcCkkk.', 'kWckkcCk.kcCkkWck', 'kWcCkkkkkkkkkWcCk', 'kccCkkWWcckkkccCk', '.kCkkWWccccCkkCk.', '..kkWWcccccCCkk..', '...kWccccccCCk...', '...kccccccCCCk...', '...kccCkkkCCCk...', '....kkk...kkk....'], PAWPAL = { k: '#160a0e', W: '#fffbee', c: '#f6dfb0', C: '#c99a62' }, tiny = () => (G.S || 1) / (G.dpr || 1) < 1.7;
+  const calls = (q) => q.eager && q.P.last < 0, shows = (q) => (calls(q) ? 3.8 : 2); // (seconds it is shown: on the title longer, and again soon, until he has been petted once)
   // the warlord's hand, let down from above: a steel cuff with gold rims, bare weathered fingers. st: 'open' (held over it), 'flat' (stroking), 'curl' (fingers scratching); tint: fingers 'hot' or 'cold'
   const ARM = ['..kkkkkkkkk...', '..kYggggGGk...', '..kkkkkkkkk...', '...kWwssdk....', '...kWwssdk....', '...kWwssdk....', '..kYggggGGk...', '..kkkkkkkkk...', '...kLtttmk....'], ARM2 = ARM.map((l) => '..' + l + '..');
   const HMAP = { flat: [...ARM, '..kLtttttmkk..', '.kLttttttttmk.', 'kLttttttttttmk', 'kLtkLtkLtkLtmk', 'kttkttkttkttmk', 'kmmkttkttkttk.', '.kkkmmkmmkmmk.', '....kk.kk.kk..'], curl: [...ARM, '..kLtttttmkk..', '.kLttttttttmk.', 'kLttttttttttmk', 'kttkLtkLtkLtmk', 'kmmkttkttkttk.', '.kkkmmkmmkmmk.', '....kk.kk.kk..'],
@@ -127,7 +130,7 @@
     P.until = Math.max(P.until, now + 0.2 + STROKE * (q.dog.way === 'three' ? 6.4 : TAP));
     if (q.dog.way === 'three' && !on) { P.d = 0; P.hs = 0; let b = 1e9; for (let i = 0; i < 3; i++) { const m = spot(q, i, 'mid'), d = Math.hypot(m[0] - x, m[1] - y); if (d < b) { b = d; P.h = i; } } }
     I.drag = { keep: true, move: (a, b) => { const l = Math.hypot(a - P.mx, b - P.my); P.mx = a; P.my = b; if (near(q, a, b)) { P.rub += l; P.until = Math.max(P.until, now + 0.75); P.joy += l * 0.012; if (P.rub > 34) { P.rub = 0; if (P.hand > 0.8 && !P.hot) heart(q, P.joy > 3); } } }, drop: () => { P.down = false; }, cancel: () => { P.down = false; } }; }
-  const box = (q) => { const w = Math.max(slack, q.w * 0.86), h = Math.max(slack, q.h * (q.P.z || 1) + 4); return [q.x - w / 2, q.y - h + 3, w, h]; };
+  const box = (q) => { const k = q.eager ? 1.35 : 1 /* (the title's, by himself: room for a thumb) */, w = Math.max(slack * k, q.w * 0.86), h = Math.max(slack * k, q.h * (q.P.z || 1) + 4); return [q.x - w / 2, q.y - h + (q.eager ? 6 : 3), w, h]; };
   const near = (q, x, y, m = 14) => { const [a, b, w, h] = box(q); return x > a - m && x < a + w + m && y > b - m && y < b + h + m; };
 
   // a stroke has gone over its head
@@ -174,7 +177,7 @@
     for (const q of dogs) { const P = q.P; P.hv = clamp(P.hv + (q === over ? dt : -dt) / 0.14, 0, 1); if (q === over && !petted(q) && !P.act) { P.look = Math.max(P.look || 0, t + 0.12); P.px = I.x; } if (P.down && !(I.down && I.drag)) P.down = false; if (P.down) P.until = Math.max(P.until, t + 0.12); tick(q, dt); P.on = !!(P.act || P.hand > 0 || P.hv > 0 || (P.joyT || 0) > t || (P.look || 0) > t);
       const [x, y, w, h] = box(q); G.hit(x, y, w, h, { pet: q, down: (mx, my) => press(nearest(mx, my) || q, mx, my) }); }
     // now and then one of them looks up at you
-    if (t > nextInv) { nextInv = t + rnd(5, 9); const l = dogs.filter((q) => !q.P.on); if (l.length && !dogs.some((q) => petted(q))) { const q = pick(l); q.P.look = t + 2; q.P.inv = t; } }
+    if (t > nextInv) { nextInv = t + rnd(5, 9); const l = dogs.filter((q) => !q.P.on); if (l.length && !dogs.some((q) => petted(q))) { const q = pick(l); q.P.look = t + shows(q); q.P.inv = t; if (calls(q)) nextInv = t + shows(q) + rnd(1.4, 2.6); } }
     if (warm.length && t - sceneAt > 1.2 && ++beat % 3 === 0) { // (their petted pictures are painted ahead, one every third frame)
       const [q, p] = warm[0]; if (frameOf(q, p, t || 1) !== undefined) warm.shift(); } }
   const nearest = (x, y) => { let b = null, d = 1e9; for (const q of dogs) if (near(q, x, y, 2)) { const [a, r, w, h] = box(q), e = Math.hypot(x - a - w / 2, y - r - h / 2); if (e < d) { d = e; b = q; } } return b; };
@@ -191,7 +194,7 @@
 
   function draw(c, t, men, top) { if (!dogs.length || men !== cur) return; const sm = c.imageSmoothingEnabled; c.imageSmoothingEnabled = false; const put = (im, x, y, a = 1) => { c.globalAlpha = a; c.drawImage(im, Math.round(x - im.width / 2), Math.round(y - im.height / 2)); };
     for (const q of dogs) { const P = q.P, v = Math.max(P.hand, P.hv);
-      if (P.look > t && !P.hv && P.inv && t - P.inv < 2 && v <= 0) { const [x, y] = spot(q, q.dog.way === 'three' ? 0 : 0), u = t - P.inv, a = Math.min(1, u / 0.25, (2 - u) / 0.3); put(map('paw', PAW), x, y - 11 - Math.sin(u * 5) * 1.5, a * (0.82 + 0.18 * Math.sin(u * 14))); }
+      if (P.look > t && !P.hv && P.inv && t - P.inv < shows(q) && v <= 0) { const [x, y] = spot(q, q.dog.way === 'three' ? 0 : 0), u = t - P.inv, a = Math.min(1, u / 0.25, (shows(q) - u) / 0.3); const big = tiny(), under = q.roof && y - (big ? 21 : 18) < q.roof, k = Math.sin(u * (big ? 3.4 : 5)); /* (under: no room over his head, the title's buttons are there: over his back, right under them) */ put(big ? map('paw2', PAW2, PAWPAL) : map('paw', PAW), under ? x - q.sx * 18 : x, under ? q.roof + (big ? 8 : 6) + k : y - (big ? 12 : 11) - k * 1.5, big ? a : a * (0.82 + 0.18 * Math.sin(u * 14))); }
       if (v > 0) { let [x, y, st, tint] = handAt(q); if (P.hand <= P.hv && !petted(q) && !P.act && !(P.hot > now)) { st = 'open'; x += clamp((P.px - x) * 0.35, -6, 6); } if (P.shx != null && t - P.sht < 0.1) { P.shx += (x - P.shx) * 0.55; P.shy += (y - P.shy) * 0.7; } else { P.shx = x; P.shy = y; } P.sht = t; const f = hand(st, tint), o = (1 - S1(v)) * -26; c.globalAlpha = Math.min(1, v * 1.6); c.save(); c.translate(Math.round(P.shx), Math.round(P.shy + o)); c.scale(q.sx, 1); c.drawImage(f.c, -f.ax, -f.ay); c.restore(); c.globalAlpha = 1;
         if (P.hot > now && Math.random() < 0.3) bit('smoke', P.shx + rnd(-3, 5), P.shy - 6, { vx: rnd(-4, 4), vy: -rnd(14, 24), life: rnd(0.6, 1), s: Math.random() < 0.4 ? 1 : 0 }); } else P.shx = null; }
     bits = bits.filter((b) => t - b.t0 < b.life && t >= b.t0); const dt = Math.min(0.05, G.PETDT == null ? (draw.at ? t - draw.at : 0) : G.PETDT); draw.at = t;

@@ -29,13 +29,13 @@ G.evolveTarget = (card, allowOwned) => {
   if (!allowOwned) { if (card.live || card.noEv || RN.took(card) || G.overlay || (G.scene && G.scene.noEvolve)) return null; allowOwned = !!(G.gemSel && RN.s.gems[G.gemSel.gi] === G.gemSel.rar && G.gemFits(G.gemSel.rar, card)); }
   if (card.kind === 'spell') { // spells evolve too: a copy of a spell you hold takes it up a tier
     if (!G.SPELLS[card.id]) return null;
-    if (RN.s.spells.includes(card)) return allowOwned && (card.tier || 1) < 3 ? card : null;
-    return RN.s.spells.find((c) => c.id === card.id && (c.tier || 1) < 3) || null;
+    if (RN.s.spells.includes(card)) return allowOwned && (card.tier || 1) < G.topTier(card) ? card : null;
+    return RN.s.spells.find((c) => c.id === card.id && (c.tier || 1) < G.topTier(card)) || null;
   }
   if (card.kind !== 'unit') return null;
   const def = G.UNITS[card.id]; if (!def || def.rarity === 'mythic') return null;
-  if (RN.s.hand.includes(card)) return allowOwned && (card.tier || 1) < 3 ? card : null;
-  return RN.s.hand.find((c) => c.id === card.id && (c.tier || 1) < 3) || null;
+  if (RN.s.hand.includes(card)) return allowOwned && (card.tier || 1) < G.topTier(card) ? card : null;
+  return RN.s.hand.find((c) => c.id === card.id && (c.tier || 1) < G.topTier(card)) || null;
 };
 G.drawEvolve = (c, owned, x, y, w, t) => {
   if (owned.kind === 'spell') { const sp = G.SPELLS[owned.id], t0 = owned.tier || 1;
@@ -814,6 +814,16 @@ G.armyPopup = (look) => { look = look === true; G.popup = { tips: true, hold: lo
   cards.forEach((cd, i) => { const x = X0 + (i % cols) * (cw + 4), y = Math.round(top + ((i / cols) | 0) * (ch + gy)); G.drawCard(c, cd, x, y, cw, ch, { time: t }); G.hit(x, y, cw, ch, { info: cd }); });
 } }; };
 
+// a run begins (chal: under a challenge, js/challenges.js). The one it takes the place of still counts for the save's records
+G.newRun = (chal) => { { const d = RN.peek(); if (d && G.Records) G.Records.close(d, d.at && d.at.k === 'over' ? 'lost' : 'left', RN.slot); } if (G.Guide) G.Guide.start(); RN.fresh(); if (chal) RN.s.challenge = chal; RN.clear();
+  const open = () => G.go(G.PackScene('unit', RN.starterPack(), { free: true, title: 'Free Starter Pack', after: () => { RN.s.started = true; RN.s.opening = true; RN.save(); G.go(G.fight('tutorial')); } })), told = G.Story && G.Story.prologue(open); if (told) G.go(told); else open(); }; // (what all this is about, once a save and after every won run: js/story.js) // saved from the starter pack on: quitting in the opening battle keeps the run
+// the question before it, if the save holds a run that isn't over
+G.askNewRun = (c, keep, start) => { const info = RN.saveInfo(), PW = 340, PH = 142, PX = Math.round(G.W / 2 - PW / 2), PY = Math.round(G.H / 2 - PH / 2);
+  G.panel(c, PX, PY, PW, PH); c.fillStyle = '#c0402a'; c.fillRect(PX + 4, PY + 4, PW - 8, 2); G.hit(PX, PY, PW, PH, { click: () => {} });
+  G.txt(c, 'Start a new run?', G.W / 2, PY + 22, '#ffd23a', 15, 'center', true, true);
+  G.prose(c, `Your current run${info ? ` (at ${info.where}, ${info.units} unit${info.units === 1 ? '' : 's'}, $${info.money})` : ''} will be deleted. This can't be undone.`, PX + 18, PY + 45, PW - 36, { col: '#f0e4c8', h: 54 });
+  G.button(c, 'Keep my run', PX + 18, PY + PH - 50, 147, 38, '#3d6bff', keep, { size: 15 });
+  G.button(c, 'Start new', PX + PW - 165, PY + PH - 50, 147, 38, '#c0402a', start, { size: 15 }); };
 // ---------- title: its picture (js/titleart.js), the name (js/title.js) and the buttons ----------
 G.TitleScene = () => {
   G.setMusic('town1');
@@ -822,34 +832,29 @@ G.TitleScene = () => {
     isTitle: true,
     draw(c, t) {
       G.TitleArt.draw(c, t);
-      const pets = G.Pet && G.TitleArt.pets(); if (pets && pets.length) { for (const q of pets) q.hush = RN.hasSave(); G.Pet.hits(c, t, pets); G.Pet.draw(c, t, pets, 0); } // (the wolf by the fire: js/pet.js; before the buttons, which come first where they meet. hush: with a run waiting their row stands where his words would)
+      const pets = G.Pet && G.TitleArt.pets(); if (pets && pets.length) { for (const q of pets) { q.hush = RN.hasSave(); q.roof = q.hush ? 311 + Math.round((G.H - 360) / 2) : 0; } G.Pet.hits(c, t, pets); if (confirmNew) G.Pet.draw(c, t, pets, 0); } // (the wolf by the fire: js/pet.js; before the buttons, which come first where they meet. hush: with a run waiting their row stands where his words would)
       const oy = Math.round((G.H - 360) / 2), y = 88 + oy * 0.8 + Math.sin(t * 1.5) * 3;
       G.drawLogo(c, G.W / 2, y - 6, { w: 484, t });
       G.txt(c, 'Claim the land, card by card', G.W / 2, y + 50, '#f0e4c8', 14, 'center');
-      const drop = () => { const d = RN.peek(); if (d && G.Records) G.Records.close(d, d.at && d.at.k === 'over' ? 'lost' : 'left', RN.slot); }; // (a run given up still counts for the save's records)
-      const has = RN.hasSave(), startNew = () => { confirmNew = false; drop(); if (G.Guide) G.Guide.start(); RN.fresh(); RN.clear(); const open = () => G.go(G.PackScene('unit', RN.starterPack(), { free: true, title: 'Free Starter Pack', after: () => { RN.s.started = true; RN.s.opening = true; RN.save(); G.go(G.fight('tutorial')); } })), told = G.Story && G.Story.prologue(open); if (told) G.go(told); else open(); }; // (what all this is about, once a save and after every won run: js/story.js) // saved from the starter pack on: quitting in the opening battle keeps the run
+      const has = RN.hasSave(), startNew = () => { confirmNew = false; G.newRun(); };
       if (confirmNew && has) { // starting over deletes the run in progress: say so, and make keeping it the easy choice
-        const info = RN.saveInfo(), PW = 340, PH = 142, PX = Math.round(G.W / 2 - PW / 2), PY = Math.round(G.H / 2 - PH / 2);
         c.fillStyle = 'rgba(6,3,8,0.72)'; c.fillRect(0, 0, G.W, G.H); G.hit(0, 0, G.W, G.H, { click: () => {} }); // (eats clicks behind the panel)
-        G.panel(c, PX, PY, PW, PH); c.fillStyle = '#c0402a'; c.fillRect(PX + 4, PY + 4, PW - 8, 2);
-        G.txt(c, 'Start a new run?', G.W / 2, PY + 22, '#ffd23a', 15, 'center', true, true);
-        G.prose(c, `Your current run${info ? ` (at ${info.where}, ${info.units} unit${info.units === 1 ? '' : 's'}, $${info.money})` : ''} will be deleted. This can't be undone.`, PX + 18, PY + 45, PW - 36, { col: '#f0e4c8', h: 54 });
-        G.button(c, 'Keep my run', PX + 18, PY + PH - 50, 147, 38, '#3d6bff', () => { confirmNew = false; }, { size: 15 });
-        G.button(c, 'Start new', PX + PW - 165, PY + PH - 50, 147, 38, '#c0402a', startNew, { size: 15 });
-        G.txt(c, 'v0.9.262', G.W / 2, G.H - 12, '#a098b0', 10, 'center'); return;
+        G.askNewRun(c, () => { confirmNew = false; }, startNew);
+        G.txt(c, 'v0.9.263', G.W / 2, G.H - 12, '#a098b0', 10, 'center'); return;
       }
       if (has) { // a run in progress: Continue is the big button; New Run sits apart below it, smaller, and asks first
         G.button(c, 'Continue', G.W / 2 - 90, 182 + oy, 180, 36, '#3d6bff', () => G.continueRun(), { size: 15 }); // (js/resume.js)
         G.button(c, 'New Run', G.W / 2 - 60, 240 + oy, 120, 24, '#8a3a2a', () => { const i = RN.saveInfo(); if (i && i.over) { startNew(); return; } confirmNew = true; G.Sfx.play('cardSelect'); }, { size: 11 }); // (a run already lost needs no asking)
       } else G.button(c, 'New Run', G.W / 2 - 80, 186 + oy, 160, 34, '#c0402a', startNew, { size: 15 });
-      const fy = (has ? 280 : 232) + oy, row = [['Encyclopedia', '#3d6bff', () => G.Menu.codex()], ['Records', '#b07a1c', () => G.Menu.records()], ['Sandbox', '#8a5a2a', () => G.go(G.SandboxScene())], ['Settings', '#5a4a6a', () => G.Menu.settings()]];
+      const fy = (has ? 280 : 232) + oy, row = [['Encyclopedia', '#3d6bff', () => G.Menu.codex()], ['Challenges', '#8a2f4a', () => G.Menu.challenges()], ['Records', '#b07a1c', () => G.Menu.records()], ['Sandbox', '#8a5a2a', () => G.go(G.SandboxScene())], ['Settings', '#5a4a6a', () => G.Menu.settings()]];
       if (G.installPrompt) row.push(['Install app', '#3d8b4a', () => { const p = G.installPrompt; G.installPrompt = null; try { p.prompt(); } catch (e) {} }]);
-      const bw = row.length > 4 ? 114 : 118, gx = G.W / 2 - (row.length * bw + (row.length - 1) * 8) / 2;
-      row.forEach(([lab, col, fn], i) => G.button(c, lab, gx + i * (bw + 8), fy, bw, 26, col, fn, { size: 11 }));
+      const bw = Math.min(G.H > 400 ? 112 : 98, Math.floor((G.W - 18) / row.length) - 7), gx = G.W / 2 - (row.length * bw + (row.length - 1) * 7) / 2; // (five in the room of the four there were before, a hair wider: the picture keeps its own. A tall screen has steps between its letter sizes that need a little more)
+      row.forEach(([lab, col, fn], i) => G.button(c, lab, gx + i * (bw + 7), fy, bw, 26, col, fn, { size: 11, as: ['Encyclopedia', bw] })); // (all in letters of one size)
+      if (pets && pets.length) G.Pet.draw(c, t, pets, 0); // (the hand and the paw: over the row, where it is low)
       // the three saves, bottom right: small tabs like those of the records page; over them what the chosen one holds
-      { const w = 62, h = 22, y = G.H - h - 9; let x = G.W - 8 - RN.slots * (w + 4) + 4; const I = RN.saveInfo(), note = I ? (I.over ? `Fallen at ${I.where}` : `${I.where} · ${I.units} unit${I.units === 1 ? '' : 's'} · $${I.money}`) : 'Empty'; G.txt(c, note, G.W - 9, y - 9, I ? '#e8dcc0' : '#a89cb4', G.bodyPx('note', 10), 'right');
+      { const w = 62, h = 22, y = G.H - h - 9; let x = G.W - 8 - RN.slots * (w + 4) + 4; const I = RN.saveInfo(), note = I ? (I.over ? `Fallen at ${I.where}` : `${I.where} · ${I.units} unit${I.units === 1 ? '' : 's'} · $${I.money}`) : 'Empty'; const nz = G.bodyPx('note', 10); G.txt(c, note, G.W - 9, y - 9, I ? '#e8dcc0' : '#a89cb4', nz, 'right'); if (I && I.chal) { c.font = `700 ${nz}px ${G.FONT}`; G.Challenge.icon(c, I.chal.pic, G.W - 9 - c.measureText(note).width - 11, y - 9.5, 14); } /* (a run under a challenge: its icon) */
         for (let k = 1; k <= RN.slots; k++, x += w + 4) { const on = k === RN.slot; G.button(c, `Save ${k}`, x, y, w, h, on ? '#b08a2a' : '#4a3e58', () => { if (!on) RN.useSlot(k); }, { size: 11 }); if (!on && RN.hasSave(k)) { c.fillStyle = '#140c10'; c.fillRect(x + w - 8, y - 2, 6, 6); c.fillStyle = '#ffd23a'; c.fillRect(x + w - 7, y - 1, 4, 4); } } } // (a gold stud: a run waits in there)
-      G.txt(c, 'v0.9.262', G.W / 2, G.H - 12, '#a098b0', 10, 'center'); if (G.Menu.slow) G.hit(G.W / 2 - 34, G.H - 22, 68, 22, { click: () => G.Menu.slow() }); // (js/slowlog.js)
+      G.txt(c, 'v0.9.263', G.W / 2, G.H - 12, '#a098b0', 10, 'center'); if (G.Menu.slow) G.hit(G.W / 2 - 34, G.H - 22, 68, 22, { click: () => G.Menu.slow() }); // (js/slowlog.js)
     },
   };
 };
@@ -1145,9 +1150,9 @@ G.MapScene = (o = {}) => {
   const NAME = { camp: 'Camp', battle: 'Battle', elite: 'Fortress', event: 'Mystery', tame: 'Wild Beast', shop: 'Merchant', special: 'Merchant', boss: 'BOSS', trove: 'Treasure', chest: 'Treasure' };
   // (a treasure node explains nothing: user, 27 Dec: "Treasure doesn't need to explain anything when hovering it", "Make the treasure icon just say 'Treasure'": its name and no more)
   // every other one says in a line or two what it is, as the dens show their beast (user, 31 Dec: "Click and hold on a note should give a brief description like tame notes currently do")
-  const WG = (k) => G.WIN_GOLD[k] != null ? G.WIN_GOLD[k] : G.WIN_GOLD.battle, SAYS = {
-    camp: ['Our camp', '#8fc4ff', () => 'This stage\'s march began here.'], battle: ['Battle', '#ffe9b8', () => `An enemy army holds this ground. Winning pays $${WG('battle')}, and Snik opens his shop.`],
-    elite: ['Fortress', '#ff9a6a', () => `A harder fight, behind walls. Winning pays $${WG('elite')}, and there is a strongbox inside.`], event: ['Mystery', '#d0a8ff', () => 'A random event. It could be luck, it could be trouble.'],
+  const WG = (k) => G.WIN_GOLD[k] != null ? G.WIN_GOLD[k] : G.WIN_GOLD.battle, debt = () => (G.chal('gold') ? ' less the war debt' : ''), SAYS = {
+    camp: ['Our camp', '#8fc4ff', () => 'This stage\'s march began here.'], battle: ['Battle', '#ffe9b8', () => `An enemy army holds this ground. Winning pays $${WG('battle')}${debt()}, and Snik opens his shop.`],
+    elite: ['Fortress', '#ff9a6a', () => `A harder fight, behind walls. Winning pays $${WG('elite')}${debt()}, and there is a strongbox inside.`], event: ['Mystery', '#d0a8ff', () => 'A random event. It could be luck, it could be trouble.'],
     shop: ['Merchant', '#ffd23a', () => 'No fight. A traveling merchant with rarer goods: epic and better cards are 3× as likely.'], tame: ['Wild Beast', '#9fe08a', () => 'A beast\'s den. Beat the beast, then tame it or claim its bounty.'],
     boss: ['Boss', '#ff6a5a', () => (RN.s.stage >= G.BIOMES.length - 1 ? 'The throne itself. Whoever sits on it has to fall.' : `Whoever rules this land. Win, and stage ${G.BIOMES[RN.s.stage].stage} is ours.`)], chest: ['Treasure', '#ffd23a', () => ''] }; SAYS.special = SAYS.shop; SAYS.trove = SAYS.chest;
   const said = new Map(), saysOf = (n) => { const S = SAYS[n.type]; if (!S) return null; const had = n.type !== 'camp' && RN.s.visited.includes(n.id) && RN.s.inBattle !== n.id && (n.type !== 'boss' || RN.s.bossCleared), id = RN.s.stage + n.type + had; let v = said.get(id); if (!v) said.set(id, (v = { status: { k: 'node_' + n.type + (had ? '_had' : ''), pol: 0, name: S[0], col: S[1], desc: had ? 'Taken. This ground is ours.' : S[2](), icon: G.icons[iconOf(n)] } })); return v; }; // (one object each: what is shown must not flicker)
@@ -1155,7 +1160,7 @@ G.MapScene = (o = {}) => {
   const dens = new Map(), denCard = (n) => {
     if (n.type !== 'tame' || !n.beast || !G.UNITS[n.beast] || RN.s.visited.includes(n.id)) return null;
     let cd = dens.get(n.id); if (cd && cd.id === n.beast) return cd;
-    const tier = G.tameTier ? G.tameTier(RN.s.stage, n.beast) : 1; // you tame it at the tier you fight it
+    const tier = Math.min(G.topTier(), G.tameTier ? G.tameTier(RN.s.stage, n.beast) : 1); // you tame it at the tier you fight it
     cd = { id: n.beast, kind: 'unit', tier, uid: 'den_' + n.id, noEv: true, bounty: G.Bounty ? G.Bounty.of(n) : null }; dens.set(n.id, cd); return cd;
   };
   const labOf = (n) => { const den = denCard(n); return den ? `${G.RAR[G.UNITS[den.id].rarity].name} Beast` : NAME[n.type]; };
@@ -1185,7 +1190,7 @@ G.MapScene = (o = {}) => {
       if (peek) { G.hit(0, 0, G.W, G.H, { click: () => o.close && o.close() }); G.hit(MX - 8, MY - 8, MW + 16, MH + 16, { click: () => { sel = null; } }); } // a tap outside the board closes the peek
       { // header: the stage on a plaque right of the menu button (x 0-28 stays free for it); money and team on one at the right
         const title = `Stage ${B.stage} · ${B.name}`; c.font = `700 13px ${G.FONT_H}`; const tw = Math.ceil(c.measureText(title).width);
-        plaque(c, 32, 3, tw + 26, 32); G.txt(c, title, 45, 19.5, '#ffe9b0', 13, 'left', true, true);
+        plaque(c, 32, 3, tw + 26, 32); G.txt(c, title, 45, 19.5, '#ffe9b0', 13, 'left', true, true); if (RN.s.challenge) { const x = 32 + tw + 26 + 4; plaque(c, x, 3, 32, 32); G.Challenge.mark(c, x + 16, 19, 19, x, 3, 32, 32); } // (js/challenges.js)
         const m = G.moneyShown == null ? RN.s.money : G.moneyShown, team = String(RN.teamMax());
         c.font = `700 15px ${G.FONT}`; const mw = 17 + Math.ceil(c.measureText('$' + Math.round(m)).width); const tmw = 17; // (the standard)
         const pw = 12 + mw + 19 + tmw + 12, px = Math.round(G.W - 6 - pw); plaque(c, px, 3, pw, 32);

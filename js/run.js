@@ -55,7 +55,8 @@ G.partAround = (army) => {
 // does gem g evolve this card? A rarity's gem fits units and spells of that rarity; the Prismatic gem fits any of them. Never a
 // card already at tier 3, or a mythic (mythics don't evolve). gemTargets: every card you hold that it would evolve
 G.gemTargets = (g) => [...RN.s.hand, ...RN.s.spells].filter((cd) => G.gemFits(g, cd));
-G.gemFits = (g, cd) => { const d = cd && (cd.kind === 'spell' ? G.SPELLS : G.UNITS)[cd.id]; return !!d && (cd.tier || 1) < 3 && d.rarity !== 'mythic' && g !== 'mythic' && (g === 'prismatic' || d.rarity === g); };
+G.topTier = (cd) => (G.chal('stars') && !(cd && cd.kind === 'spell') && (G.Run.s.hand || []).filter((c) => (c.tier || 1) > 2).length >= G.STARS ? 2 : 3); // (how high a card of yours can evolve now: js/challenges.js)
+G.gemFits = (g, cd) => { const d = cd && (cd.kind === 'spell' ? G.SPELLS : G.UNITS)[cd.id]; return !!d && (cd.tier || 1) < G.topTier(cd) && d.rarity !== 'mythic' && g !== 'mythic' && (g === 'prismatic' || d.rarity === g); };
 // How often an evolve gem turns up, all in one place. They are a find, not the way up: what tiers a warband up are copies, from packs, shops and
 // rerolls (G.KIN: the share of cards there, units and spells, that are drawn from those you already own and can still evolve, at the same odds of rarity; never one you have at Tier 3, not even for a second copy).
 // fort, boss: in a strongbox; world: in that of a boss that ends a world (1-3, 2-3); chest: in a lone treasure chest; trove: one of its three; cache, bush: events; fish: its weight among the catches; shop: an elite merchant's shelf, never two at once
@@ -69,7 +70,7 @@ G.GEM_ODDS = { found: [44, 29, 16, 7, 2.5, 1.5], // caches, bushes, sunken chest
   fort: [[60, 40, 0, 0, 0, 0], [30, 45, 25, 0, 0, 0], [0, 50, 35, 15, 0, 0]], boss: [[0, 65, 35, 0, 0, 0], [0, 50, 36, 14, 0, 0], [0, 40, 35, 19, 6, 0]], // strongboxes
   world: [[0, 30, 38, 20, 8, 4], [0, 15, 38, 28, 12, 7], [0, 15, 38, 28, 12, 7]] }; // those of the bosses that end a world: a finer gem on average, a Prismatic one now and then (user, 23 Dec: it used to be certain)
 G.rollGem = (kind, R, best) => { // best: a giant's gullet
-  const RN = G.Run, s = (RN && RN.s) || {}, T = G.GEM_ODDS[best ? 'giant' : kind] || G.GEM_ODDS.found, w0 = Array.isArray(T[0]) ? T[G.worldOf(s.stage)] : T, k = s.relics && RN.has('clover') ? 2 : s.relics && RN.has('clover3') ? 1.5 : 1, w = w0.map((v, i) => (i >= 3 ? v * k : v)), tot = w.reduce((a, b) => a + b, 0);
+  const RN = G.Run, s = (RN && RN.s) || {}, T = G.GEM_ODDS[best ? 'giant' : kind] || G.GEM_ODDS.found, w0 = Array.isArray(T[0]) ? T[G.worldOf(s.stage)] : T, k = s.relics && RN.has('clover') ? 2 : s.relics && RN.has('clover3') ? 1.5 : 1, w = w0.map((v, i) => (i === 4 && G.chal('common') ? 0 : i >= 3 ? v * k : v)) /* (no legendaries: no gem for them) */, tot = w.reduce((a, b) => a + b, 0);
   const one = () => { let x = R() * tot, i = 0; while (i < 5 && (x -= w[i]) > 0) i++; while (!w[i]) i--; return i; }, i = one(); return i === 5 ? 'prismatic' : G.RARITIES[i].id; };
 // units that are found and not bought (chests, strongboxes, hoards, bushes, castaways, deserters): the further the run, the better, by
 // degrees. up: what the weight of each rarity gains with every stage (common to mythic); t2: the chance, per stage, that it comes as Tier 2.
@@ -105,7 +106,7 @@ G.TAME_ODDS = { legendary: 0.031, epic: 0.2, up: 1.5 };
 G.worldOf = (st) => Math.min(2, Math.floor((st || 0) / 3)); // 0 the overworld, 1 the underdark, 2 hell
 G.tameOdds = (st) => { const O = G.TAME_ODDS, k = Math.pow(O.up, G.worldOf(st)), legendary = O.legendary * k, epic = O.epic * k; return { rare: 1 - legendary - epic, epic, legendary }; };
 // what the merchants, the boosters and the road have to offer in this run: every card there is, and whom you tamed that no merchant knows (the dragon turtle: js/sea.js). User, 29 Dec: "If the player chooses to tame the turtle, it then becomes accessible in the shops like normal cards for that run"
-G.onSale = (d) => (!d.hidden && !d.enemyOnly) || !!(d.seaTame && G.Run && G.Run.s && (G.Run.s.tamed || []).includes(d.id));
+G.onSale = (d) => (!d.hidden && !d.enemyOnly && !(G.CHALLENGE_LOCKS && G.CHALLENGES.some((q) => q.mythic === d.id) && !G.challengeWon(d.id))) || !!(d.seaTame && G.Run && G.Run.s && (G.Run.s.tamed || []).includes(d.id));
 G.tameTier = (st, id) => { const w = G.worldOf(st), r = id ? G.UNITS[id].rarity : ''; return r === 'legendary' && w === 2 && st < 8 ? 2 : r === 'rare' && st >= 2 ? Math.min(3, w + 2) : w + 1; }; // every beast of a den, and the card you tame, is of the world's own tier; but a legendary one is Tier 3 only at 3-3, the last stage (3-1, 3-2: Tier 2), and a rare one is a tier up from 1-3 on (user, 30 Dec: "Rares in tame battles in 1-3 and up should be tier 2 or higher, so they don't have such a large army, and theyre the strongest units in the battle": before, eight came with one at 2-3)
 G.tameRarity = (st) => G.TAME_RARITY[Math.min(G.TAME_RARITY.length - 1, Math.floor((st || 0) / 3))];
 // (stages: a mimic's fight takes its measure from these; a beast's den uses fights, below) den fights per stage (1-1 ... 3-3): [the alpha's tier (it also gets the boss bonus), how many lesser beasts (one rarity
@@ -186,7 +187,7 @@ G.Run = (() => {
     hasSave(k = slot) { return !!RN.saveInfo(k); },
     // what the title says about a save's run; null: none (asked every frame, so it is read again only when the save has changed)
     saveInfo(k = slot) { const raw = rawSave(k), I = INFO[k]; if (!raw) return null; if (I && I.raw === raw) return I.v; let v = null;
-      try { const d = readSave(k), st = (d && d.stage) || 0; if (d && d.started) v = { where: `${Math.floor(st / 3) + 1}-${(st % 3) + 1}`, stage: st, units: (d.hand || []).filter((c) => c.kind !== 'spell').length, money: d.money || 0, time: (d.stats && d.stats.time) || 0, over: !!(d.at && d.at.k === 'over') }; } catch (e) { v = null; }
+      try { const d = readSave(k), st = (d && d.stage) || 0; if (d && d.started) v = { where: `${Math.floor(st / 3) + 1}-${(st % 3) + 1}`, stage: st, units: (d.hand || []).filter((c) => c.kind !== 'spell').length, money: d.money || 0, time: (d.stats && d.stats.time) || 0, over: !!(d.at && d.at.k === 'over'), chal: (d.challenge && G.CHAL[d.challenge]) || null }; } catch (e) { v = null; }
       INFO[k] = { raw, v }; return v; },
     clear() { delete MEM[slot]; try { localStorage.removeItem(keyOf(slot)); } catch (e) {} },
     has: (r) => RN.s.relics.includes(r),
@@ -195,7 +196,7 @@ G.Run = (() => {
     luck: (p, good = true) => !RN.s || !RN.s.relics.includes('dice') ? p : good ? Math.max(p, Math.min(0.95, p * 1.25)) : p * 0.75,
     teamMax: () => G.teamSizeForStage(RN.s.stage) + (RN.has('banner') ? 3 : RN.has('pennant') ? 1 : 0) + (RN.s.bonusTeam || 0),
     unitMax: () => 10, // the unit hand's slots (the count plate over the hand shows them)
-    spellMax: () => 2 + (RN.has('bandolier') ? 1 : 0), // (user, 28 Dec: 2 instead of 3, and 3 instead of 4 with the relic; a run that holds more already keeps them)
+    spellMax: () => (G.chal('spells') ? 0 : 2 + (RN.has('bandolier') ? 1 : 0)), // (user, 28 Dec: 2 instead of 3, and 3 instead of 4 with the relic; a run that holds more already keeps them)
     biome: () => RN.s.stage,
 
     // ---- collection: duplicates merge into higher tiers ----
@@ -203,13 +204,13 @@ G.Run = (() => {
       if (card.kind === 'spell') { // spells evolve like units: a copy of one you hold takes it up a tier
         if (RN.s.spells.some((c) => c.id === card.id && (c.tier || 1) < 3)) return 'merge';
         return RN.s.spells.length < RN.spellMax() ? 'ok' : 'Spell slots full'; }
-      const def = G.UNITS[card.id], same = RN.s.hand.find((c) => c.id === card.id && (c.tier || 1) < 3);
+      const def = G.UNITS[card.id], same = RN.s.hand.find((c) => c.id === card.id && (c.tier || 1) < G.topTier());
       if (def.rarity === 'mythic' && RN.s.hand.some((c) => c.id === card.id)) return 'Mythics are unique';
       if (same && def.rarity !== 'mythic') return 'merge';
       return RN.s.hand.length < RN.unitMax() ? 'ok' : `Unit hand full (${RN.unitMax()})`;
     },
     // a copy takes a card up a tier: from the higher of the two (a Tier 2 beast tamed for your Tier 1 one makes a Tier 3)
-    mergedTier: (same, card) => Math.min(3, Math.max(same.tier || 1, card.tier || 1) + 1),
+    mergedTier: (same, card) => Math.min(G.topTier(card), Math.max(same.tier || 1, card.tier || 1) + 1),
     // Taken is taken: the screen it lay on is still drawn while it fades out, with the card by now in your hand. So the very card you took doesn't say EVOLVES there (it did,
     // on a unit you had just got your first copy of), and a second tap on Take within that moment doesn't take it again, which did make it a Tier 2 at once.
     // (User, 26 Dec: "Ensure no immediate 'evolve' when you pick up a unit. I got that bug when opening a chest")
@@ -217,20 +218,20 @@ G.Run = (() => {
     addCard(card) { const was = TAKEN.get(card), now = performance.now(); if (was && now - was.t < 900) return was.r; const r = RN.addCard0(card); if (r.ok) TAKEN.set(card, { t: now, r }); return r; },
     addCard0(card) {
       const r = RN.canAdd(card);
-      if (r === 'merge') { const same = (card.kind === 'spell' ? RN.s.spells : RN.s.hand).find((c) => c.id === card.id && (c.tier || 1) < 3); if (same.oath) G.Traitor.joined(same, card); same.tier = RN.mergedTier(same, card); return { ok: true, merged: same }; }
+      if (r === 'merge') { const same = (card.kind === 'spell' ? RN.s.spells : RN.s.hand).find((c) => c.id === card.id && (c.tier || 1) < G.topTier(card)); if (same.oath) G.Traitor.joined(same, card); same.tier = RN.mergedTier(same, card); delete same.rest; /* (fresh troops: the card can march again) */ return { ok: true, merged: same }; }
       if (r !== 'ok') return { ok: false, msg: r };
-      const c = { uid: G.uid(), id: card.id, kind: card.kind, tier: card.tier || 1 };
+      const c = { uid: G.uid(), id: card.id, kind: card.kind, tier: Math.min(G.topTier(card), card.tier || 1) };
       RN.insertCard(card.kind === 'spell' ? RN.s.spells : RN.s.hand, c); return { ok: true, card: c };
     },
     // softlock guard: you always keep at least one unit that fits your team size (a mythic found early can't be fielded yet,
     // so selling everything else would leave you with nothing to put on the field)
-    fieldable(card) { const d = card && card.kind !== 'spell' && G.UNITS[card.id]; return !!d && RN.costIn(card) <= RN.teamMax(); },
+    fieldable(card) { const d = card && card.kind !== 'spell' && G.UNITS[card.id]; return !!d && !card.rest && RN.costIn(card) <= RN.teamMax(); }, // (rest: it sits out the next fight, js/challenges.js)
     // what a card takes of the team right now. A legendary that has outgrown the whole team (evolved in the first stage) fills it
     // instead of sitting out, so an upgrade can never leave you with nobody to field
     costIn(card) { const d = card && G.UNITS[card.id]; if (!d) return 0; const c = G.costOf(card), m = RN.teamMax(); return c > m && (G.costAt(d, 1) <= m || RN.onlyBig(card)) ? m : c; },
     // nobody in your hand fits the team, at any tier (your one unit has become too large for it, or a mythic is all you have left): then whichever of them you send fills it, so that you are never left with nobody to field
     // (user, 30 Dec: "if you run into the random event that upgrades your unit, and upgrading your only unit puts you past the team size max early on, you are allowed to play that unit anyway" / "As not to soft lock")
-    onlyBig(card) { const U = (RN.s.hand || []).filter((o) => o.kind !== 'spell' && G.UNITS[o.id]); return U.includes(card) && !U.some(RN.fitsTeam); }, fitsTeam: (o) => o.kind !== 'spell' && !!G.UNITS[o.id] && (G.costAt(G.UNITS[o.id], 1) <= RN.teamMax() || G.costOf(o) <= RN.teamMax()),
+    onlyBig(card) { const U = (RN.s.hand || []).filter((o) => o.kind !== 'spell' && G.UNITS[o.id]); return U.includes(card) && !U.some(RN.fitsTeam); }, fitsTeam: (o) => o.kind !== 'spell' && !!G.UNITS[o.id] && !o.rest && (G.costAt(G.UNITS[o.id], 1) <= RN.teamMax() || G.costOf(o) <= RN.teamMax()),
     // …unless you are at a merchant who stocks a unit that fits your team that you could buy now, or with the money the sale
     // brings (extra): then your last one may go (the shop then holds you until you've bought one: ShopScene keepOne)
     shopRescue(extra = 0) { const sh = RN.s.shop; if (!sh || !RN.s.resumeShop) return null; let best = null;
@@ -246,7 +247,7 @@ G.Run = (() => {
     // (elite path) merchants triple the chance of epic, legendary and mythic, the Four-Leaf Clover doubles it (the
     // Three-Leaf one: half as much again), and the two stack (6x, 4.5x). The extra comes out of the lower rarities in proportion; special merchants still sell no commons.
     rarityOdds(mode) {
-      const base = G.RARITIES.map((r) => r.weight), tot = base.reduce((a, b) => a + b, 0), p = base.map((v) => (v / tot) * 100);
+      const base = G.RARITIES.map((r, i) => (i > 3 && G.chal('common') ? 0 : r.weight)), tot = base.reduce((a, b) => a + b, 0), p = base.map((v) => (v / tot) * 100);
       if (mode === 'starter') return p.map((v, i) => (G.RARITIES[i].id === 'legendary' || G.RARITIES[i].id === 'mythic' ? 0 : v)); // the free starter pack: nothing above epic
       const k = (mode === 'special' || mode === 'elite' ? 3 : 1) * (RN.s && RN.has('clover') ? 2 : RN.s && RN.has('clover3') ? 1.5 : 1), hi = (i) => i >= G.RAR.epic.idx; // 'elite': the elite merchants' booster packs
       const high = p.map((v, i) => (hi(i) ? v * k : 0)), lowOK = p.map((v, i) => (!hi(i) && !(mode === 'special' && i === G.RAR.common.idx) && !(mode === 'elite' && i !== G.RAR.rare.idx) ? v : 0)); // elite packs: rare or better only
@@ -264,7 +265,7 @@ G.Run = (() => {
     foundUnit(R, o = {}) { const st = (RN.s && RN.s.stage) || 0, lo = o.min ? G.RAR[o.min].idx : 0, hi = o.max ? G.RAR[o.max].idx : 5, w = RN.foundOdds(o.mode).map((v, i) => ((i < lo && !o.best) || i > hi ? 0 : v)), tot = w.reduce((a, b) => a + b, 0), draw = () => { let x = R() * tot; for (let i = 0; i < w.length; i++) { x -= w[i]; if (w[i] && x <= 0) return i; } return lo; };
       let r = draw(); if (o.best) r = Math.max(r, draw(), lo); let L = []; for (let k = r; k >= 0 && !L.length; k--) { L = Object.values(G.UNITS).filter((d) => d.rarity === G.RARITIES[k].id && G.onSale(d)); r = k; } return { id: L[Math.floor(R() * L.length)].id, kind: 'unit', tier: R() < G.FOUND.t2[r] * st ? 2 : 1 }; },
     // a card for sale is a unit or a spell as often as there are units and spells in the game (149 : 44 in v0.9.81, so 77 / 23%; it follows whatever is added; user, 23 Dec)
-    unitShare() { const u = Object.values(G.UNITS).filter((d) => !d.hidden && !d.enemyOnly).length, s = Object.values(G.SPELLS).filter((d) => !d.hidden).length; return u / Math.max(1, u + s); },
+    unitShare() { if (G.chal('spells')) return 1; const u = Object.values(G.UNITS).filter((d) => !d.hidden && !d.enemyOnly).length, s = Object.values(G.SPELLS).filter((d) => !d.hidden).length; return u / Math.max(1, u + s); },
     rollKind() { return rnd() < RN.unitShare() ? 'unit' : 'spell'; },
     // of these legendaries, the ones whose species or class you have at least three units of, on the field or in reserve (user, 25 Dec); none you hold at Tier 3
     kinLegends(pool) { const n = {}, h = (RN.s && RN.s.hand) || []; for (const c of h) { const d = G.UNITS[c.id]; if (!d) continue; for (const k of [d.race, d.cls]) if (k) n[k] = (n[k] || 0) + 1; } const K = G.KIN_LEG, enough = (k) => n[k] >= ((K.of && K.of[k]) || K.n); return pool.filter((d) => (enough(d.race) || (d.cls && enough(d.cls))) && !h.some((c) => c.id === d.id && (c.tier || 1) >= 3)); },
@@ -272,12 +273,12 @@ G.Run = (() => {
       for (let tries = 0; tries < 30; tries++) {
         const rar = RN.rollRarity(mode);
         const pool = Object.values(kind === 'spell' ? G.SPELLS : G.UNITS).filter((d) => d.rarity === rar && (kind === 'spell' || G.onSale(d)));
-        if (pool.length) { const mine = RN.s && (kind === 'spell' ? RN.s.spells : RN.s.hand), own = mine && rnd() < (kind === 'spell' ? G.KIN_SPELL : G.KIN) ? pool.filter((d) => { const have = d.rarity === 'mythic' ? [] : mine.filter((c) => c.id === d.id); return have.length && have.every((c) => (c.tier || 1) < 3); }) : []; /* (units and spells alike) */ const kin = kind !== 'spell' && rar === 'legendary' && !own.length && rnd() < G.KIN_LEG.share ? RN.kinLegends(pool) : []; return { id: pick(own.length ? own : kin.length ? kin : pool).id, kind, tier: 1 }; }
+        if (pool.length) { const mine = RN.s && (kind === 'spell' ? RN.s.spells : RN.s.hand), own = mine && rnd() < (kind === 'spell' ? G.KIN_SPELL : G.KIN) ? pool.filter((d) => { const have = d.rarity === 'mythic' ? [] : mine.filter((c) => c.id === d.id); return have.length && have.every((c) => (c.tier || 1) < G.topTier(c)); }) : []; /* (units and spells alike) */ const kin = kind !== 'spell' && rar === 'legendary' && !own.length && rnd() < G.KIN_LEG.share ? RN.kinLegends(pool) : []; return { id: pick(own.length ? own : kin.length ? kin : pool).id, kind, tier: 1 }; }
       }
       return { id: kind === 'spell' ? 'heal' : 'goblin_stabbers', kind, tier: 1 };
     },
     // the relics that could turn up now: none you own, no lesser one whose greater half you own, no greater one before you own its lesser half
-    relicPool() { const own = new Set(RN.s.relics), over = new Set(RN.s.relics.map((r) => (G.RELICS[r] || {}).from)); return Object.values(G.RELICS).filter((r) => !own.has(r.id) && !over.has(r.id) && (!r.from || own.has(r.from))); },
+    relicPool() { if (G.chal('relics')) return []; const out = G.chal('reroll') ? ['silvercoin', 'haggler', 'napkin', 'iou'] : G.chal('spells') ? ['bandolier', 'echo'] : null; /* (of no use there) */ const own = new Set(RN.s.relics), over = new Set(RN.s.relics.map((r) => (G.RELICS[r] || {}).from)); return Object.values(G.RELICS).filter((r) => !(out && out.includes(r.id)) && !own.has(r.id) && !over.has(r.id) && (!r.from || own.has(r.from))); },
     // one of them, for shops, packs, hoards and events: greater ones are rare finds; a relic for a species in your warband comes up
     // three times as often as one for a species you don't have
     pickRelic(not = [], R = rnd) { const s = RN.s, sp = new Set(s.hand.map((cd) => (G.UNITS[cd.id] || {}).race)), L = RN.relicPool().filter((r) => !not.includes(r.id)); if (!L.length) return null;
@@ -295,8 +296,8 @@ G.Run = (() => {
       const mk = RN.shopPack;
       // elite merchants from world 2 on (2-1 … 3-3) also stock one elite Creature and one elite Magic pack: always jumbo, rare or
       // better only, epic and up at the merchant's tripled odds, and dear
-      const packs = special ? (RN.s.stage >= 3 ? [{ kind: 'unit', jumbo: true, elite: true, price: RN.price(G.ELITE_PACK_PRICE.unit) }, { kind: 'spell', jumbo: true, elite: true, price: RN.price(G.ELITE_PACK_PRICE.spell) }] : [])
-        : [mk('unit'), mk(rnd() < G.MAGIC_PACK ? 'spell' : 'unit')]; if (!special && RN.has('wagon')) packs.push(mk(RN.rollKind()));
+      const packs = special ? (RN.s.stage >= 3 ? [{ kind: 'unit', jumbo: true, elite: true, price: RN.price(G.ELITE_PACK_PRICE.unit) }, { kind: 'spell', jumbo: true, elite: true, price: RN.price(G.ELITE_PACK_PRICE.spell) }].slice(0, G.chal('spells') ? 1 : 2) : [])
+        : [mk('unit'), mk(rnd() < G.MAGIC_PACK && !G.chal('spells') ? 'spell' : 'unit')]; if (!special && RN.has('wagon')) packs.push(mk(RN.rollKind()));
       const s = RN.s; s.shop = { special: !!special, rerolls: 0, slots: [], packs, relic: null, relicPrice: 0, disc: RN.discount() };
       RN.fillSlots();
       if (!special) { s.shop.relic = RN.pickRelic(); s.shop.relicPrice = RN.relicPrice(s.shop.relic); }
@@ -336,7 +337,7 @@ G.Run = (() => {
       if (it.type === 'relic') return { name: G.RELICS[it.id].name, desc: G.relicText(it.id) + ' (Lasts the whole run.)', col: G.relicCol(it.id) };
       return { name: 'Muster Horn', desc: '+1 team size for the rest of the run.', col: '#6aa8ff' };
     },
-    rerollCost(shop) { const sh = shop || RN.s.shop; if (!sh) return 5; if (sh.special) return Infinity; const c = (RN.has('haggler') ? 0 : RN.has('silvercoin') ? 3 : 5) + sh.rerolls; return RN.has('iou') ? Math.min(5, c) : RN.has('napkin') ? Math.min(7, c) : c; }, // $5 and a dollar more each time; the Haggler's coins start it lower, Snik's papers cap it
+    rerollCost(shop) { const sh = shop || RN.s.shop; if (!sh) return 5; if (sh.special || G.chal('reroll')) return Infinity; const c = (RN.has('haggler') ? 0 : RN.has('silvercoin') ? 3 : 5) + sh.rerolls; return RN.has('iou') ? Math.min(5, c) : RN.has('napkin') ? Math.min(7, c) : c; }, // $5 and a dollar more each time; the Haggler's coins start it lower, Snik's papers cap it
 
     // ---- rewards ----
     // Unused team slots pay out: field a leaner army for more gold (high risk, high reward).
@@ -396,6 +397,7 @@ G.Run = (() => {
       const byId = Object.fromEntries(nodes.map((nd) => [nd.id, nd])), notShop = () => { let x = rnd() * 71; for (const [t, w] of [['battle', 42], ['event', 18], ['elite', 11]]) { x -= w; if (x <= 0) return t; } return 'battle'; };
       for (let pass = 0; pass < 3; pass++) for (const [a, b2] of edges) { const A = byId[a], Bn = byId[b2]; if (A.type === 'shop' && Bn.type === 'shop') { if (!Bn.fixed) Bn.type = notShop(); else if (!A.fixed) A.type = notShop(); else Bn.type = 'event'; } }
       if (G.placeTreasure) G.placeTreasure(nodes, edges, teach ? 1 : 0); // Treasure Troves and Treasure Chests (js/treasure.js): never on a fixed stop, never two in a row
+      if (G.chal('forts') && RN.s.stage) for (const nd of nodes) if (nd.type === 'battle') nd.type = 'elite'; // (every battle is a fortress: js/challenges.js)
       for (const nd of nodes) delete nd.fixed;
       return { nodes, edges };
     },
@@ -403,7 +405,7 @@ G.Run = (() => {
 
     // ---- beast dens: the wild beast's rarity is rolled for each den (G.tameOdds), its tier is the world's; you fight it as the
     // alpha of its pack, and lesser beasts of the pack run ahead of it (G.BEAST_DEN.fights) ----
-    rollTame(st) { const o = G.tameOdds(st), x = rnd(); return x < o.legendary ? 'legendary' : x < o.legendary + o.epic ? 'epic' : 'rare'; },
+    rollTame(st) { const o = G.tameOdds(st), x = rnd(); return x < o.legendary && !G.chal('common') ? 'legendary' : x < o.legendary + o.epic ? 'epic' : 'rare'; },
     pickBeast(st, r0) {
       const rar = r0 || RN.rollTame(st), bk = G.BIOME_KEYS[st] || 'forest', here = G.tameables().filter((d) => !(G.coldIn && G.coldIn(bk, d.id))), at = (r) => here.filter((d) => d.rarity === r); let l = at(rar);
       if (!l.length) for (const r of ['epic', 'rare', 'legendary']) if (!l.length) l = at(r); // (no beast of that rarity lives in this land: another of its own, never one from elsewhere)
@@ -491,7 +493,7 @@ G.Run = (() => {
       const x = rnd(), map = RN.has('treasuremap'), extra = map ? 4 : 0;
       if (x < 0.35) return { type: 'gold', amount: 6 + ((rnd() * 10) | 0) + (map ? 6 : 0), extraGold: 0 };
       if (x < 0.35 + G.GEMS.cache) return { type: 'gem', rarity: G.rollGem('found', rnd), extraGold: extra }; // (once in a long while a Prismatic one)
-      if (x < 0.76) return { type: 'scroll', options: RN.packCards('spell').slice(0, 3), extraGold: extra };
+      if (x < 0.76 && !G.chal('spells')) return { type: 'scroll', options: RN.packCards('spell').slice(0, 3), extraGold: extra };
       return { type: 'card', card: Object.assign(RN.foundUnit(rnd), { recruit: 1 }), extraGold: extra };
     },
     sellGem(i) { const g = RN.s.gems[i]; if (!g) return 0; const p = G.gemSell(g); RN.s.gems.splice(i, 1); RN.s.money += p; return p; },

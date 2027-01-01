@@ -34,7 +34,7 @@
 
   R.close = (s, how, k = RN.runSlot) => {
     if (!s || !s.stats) return null; if (s.closed) return s.closed; if (!s.stats.battles) return null; // (never got past the opening battle: not a run)
-    const b = JSON.parse(JSON.stringify(R.read(k))), out = { first: !b.runs, how, m: {} };
+    const all = JSON.parse(JSON.stringify(R.read(k))), ch = s.challenge, b = ch ? ((all.chal || (all.chal = {}))[ch] || (all.chal[ch] = blank())) : all, out = { first: !b.runs, how, m: {} };
     for (const m of M) { const v = m.of(s, how); if (v == null) continue; const p = b.best[m.k], prev = p ? p.v : null, neu = (m.low || v > 0) && beats(m, v, prev);
       if (neu) { const w = m.who && m.who(s); b.best[m.k] = Object.assign({ v, stage: s.stage || 0 }, w ? { id: w.id, tier: w.tier || 1 } : null); } out.m[m.k] = [v, prev, neu ? 1 : 0]; }
     b.runs++; if (how === 'won') { b.won++; b.streak++; b.bestStreak = Math.max(b.bestStreak, b.streak); } else b.streak = 0;
@@ -42,7 +42,7 @@
     for (const q of ['dmg', 'kills', 'time', 'battles']) b.sum[q] += s.stats[q] || 0;
     const list = G.runMVPs(s).filter(Boolean), one = list.length ? null : G.runMVP(s); if (one) list.push(one); // each world's MVP counts once
     for (const m of list) { const u = b.units[m.id] || (b.units[m.id] = { n: 0, t: {}, dmg: 0 }); u.n++; u.t[m.tier || 1] = (u.t[m.tier || 1] || 0) + 1; u.dmg = Math.max(u.dmg, Math.round(m.dmg || 0)); }
-    write(k, b); s.closed = out; return out;
+    write(k, all); if (ch && G.Challenge) G.Challenge.note(s, how); s.closed = out; return out; // (a run under a challenge is measured against those under the same one, and leaves the others alone: js/challenges.js)
   };
   // the units that were MVP most often; tier: the one they usually were in (of two as frequent, the higher)
   R.favorites = (b) => Object.entries(b.units).filter(([id]) => G.UNITS[id]).map(([id, u]) => ({ id, n: u.n, dmg: u.dmg, tier: +Object.entries(u.t).sort((x, y) => y[1] - x[1] || y[0] - x[0]).map((q) => q[0])[0] || 1 })).sort((x, y) => y.n - x.n || y.dmg - x.dmg);
@@ -75,7 +75,7 @@
         G.button(c, '◂ Back', 6, 6, 64, 22, '#5a4a6a', () => o.back(), { size: 11 }); G.txt(c, 'Personal Records', 80, 17, GOLD, 15, 'left', true, true);
         for (let i = RN.slots, x = W - 8; i >= 1; i--) { x -= 66; G.button(c, `Save ${i}`, x, 6, 62, 22, i === RN.slot ? '#b08a2a' : '#4a3e58', () => RN.useSlot(i), { size: 11 }); }
         const m0 = 12, gap = 12, top = 44, foot = Math.round(24 * k), ph = H - top - foot - 6, lw = Math.round((W - m0 * 2 - gap) * 0.5), rx = m0 + lw + gap, rw = W - m0 - rx;
-        const line = b.runs ? [`${N(b.runs)} run${b.runs === 1 ? '' : 's'}`, `${N(b.won)} won`, b.bestStreak > 1 ? `${b.bestStreak} wins in a row at best` : null, `${K(b.sum.dmg)} damage`, `${K(b.sum.kills)} slain`, `${T(b.sum.time)} in the field`].filter(Boolean).join('  ·  ') : 'No run has ended on this save yet. Win one or lose one, and its best is kept here.';
+        const line = b.runs ? [`${N(b.runs)} run${b.runs === 1 ? '' : 's'}`, `${N(b.won)} won`, b.bestStreak > 1 ? `${b.bestStreak} wins in a row at best` : null, `${K(b.sum.dmg)} damage`, `${K(b.sum.kills)} slain`, `${T(b.sum.time)} in the field`, G.Challenge && G.Challenge.won() ? `${G.Challenge.won()} of ${G.CHALLENGES.length} challenges won` : null].filter(Boolean).join('  ·  ') : 'No run has ended on this save yet. Win one or lose one, and its best is kept here.';
         G.txt(c, line, W / 2, H - foot / 2 - 3, '#d8ccb8', G.fitPx(c, line, W - 24, G.bodyPx('body', 12 * k)), 'center');
         best(c, t, m0, top, lw, ph, k, b, live); mvps(c, t, rx, top, rw, ph, k, b, live, cardOf);
       } };

@@ -193,7 +193,7 @@ G.BIOMES = [
 G.landOf = (i) => { const B = G.BIOMES[i]; return B && B.land != null ? B.land : i | 0; };
 
 // Team size starts at 5 and grows each stage
-G.teamSizeForStage = (i) => 6 + i * 2; // starts at 6, +2 per stage (6 ... 22; was +3 until v0.9.25)
+G.teamSizeForStage = (i) => (G.chal('team') ? G.TIGHT + i : 6 + i * 2); // starts at 6, +2 per stage (6 ... 22; was +3 until v0.9.25)
 
 // Tier scaling. Swarms (count >= 3) gain bodies; everyone gains stats.
 // shields: def.shield = true (every tier) or [tiers]. Uncommon and rarer shield bearers block ranged shots (75% less damage) while not fighting.

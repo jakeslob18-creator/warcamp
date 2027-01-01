@@ -17,11 +17,11 @@
   T.might = (id, tier) => { const d = G.UNITS[id], q = G.tierStats(d, tier), n = q.count || 1; return n * Math.sqrt((q.hp / (1 - Math.min(0.85, Math.max(0, d.armor || 0) / 100)) * q.atk) / Math.max(0.4, d.aspd || 1)); };
   T.ceiling = (st) => T.CAP * Math.min(...G.tameables().filter((d) => d.rarity === 'rare').map((d) => T.might(d.id, G.worldOf(st) + 1)));
   T.onRoad = (R) => { const st = RN.s.stage, L = T.ROAD[Math.min(2, G.worldOf(st))], top0 = T.ceiling(st), all = Object.values(G.UNITS).filter((d) => !d.hidden && !d.enemyOnly), fits = L.map(([r, t]) => all.filter((d) => d.rarity === r && T.might(d.id, t) <= top0)); let x = R() * L.reduce((a, l, i) => a + (fits[i].length ? l[2] : 0), 0), k = 0;
-    for (let i = 0; i < L.length; i++) { if (!fits[i].length) continue; k = i; x -= L[i][2]; if (x <= 0) break; } return { id: fits[k][Math.floor(R() * fits[k].length)].id, kind: 'unit', tier: L[k][1] }; };
+    for (let i = 0; i < L.length; i++) { if (!fits[i].length) continue; k = i; x -= L[i][2]; if (x <= 0) break; } return { id: fits[k][Math.floor(R() * fits[k].length)].id, kind: 'unit', tier: Math.min(G.topTier(), L[k][1]) }; };
   // the one from the road joins you
   T.recruit = (card) => {
     if (!card || card.kind === 'spell' || !G.UNITS[card.id]) return RN.addCard(card);
-    const own = RN.canAdd(card) === 'merge' ? RN.s.hand.find((c) => c.id === card.id && (c.tier || 1) < 3) : null, t0 = own ? own.tier || 1 : 0, was = own && own.oath ? now(own.oath, t0) : null; if (own) delete own.oath;
+    const own = RN.canAdd(card) === 'merge' ? RN.s.hand.find((c) => c.id === card.id && (c.tier || 1) < G.topTier()) : null, t0 = own ? own.tier || 1 : 0, was = own && own.oath ? now(own.oath, t0) : null; if (own) delete own.oath;
     const r = RN.addCard(card); if (!r.ok) return r;
     const c = r.merged || r.card, bad = RN.rnd() < T.odds() && !G.UNITS[card.id].econ ? 1 : 0, /* (money units never fight for the enemy) */ t1 = card.tier || 1; let o = { turn: bad, tier: t1, rest: t0 };
     if (was && was.turn) o = bad ? { turn: 1, tier: top(Math.max(was.tier, t1) + 1), rest: was.rest } : { turn: 1, tier: was.tier, rest: was.rest ? top(Math.max(was.rest, t1) + 1) : t1 }; // (two recruits in one card before any fight: either may be the one)

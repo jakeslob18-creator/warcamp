@@ -112,7 +112,7 @@
     const has = () => s.relics.includes(RELIC);
     // the throw: the voyage's own seed decides, whenever and however often the button is pressed
     const hold = () => { if (out) return; const lucky = SEA.forceSong ? SEA.forceSong === 'resisted' : hash((v.seed | 0) ^ 0x51e5) < p; out = v.step = lucky ? 'resisted' : 'lured';
-      if (lucky) { if (has()) { v.gave = { gold: Math.round((16 + 2.4 * s.stage) * SEA.PAY) }; s.money += v.gave.gold; } else { v.gave = { relic: RELIC }; s.relics.push(RELIC); if (RN.gotRelic) RN.gotRelic(RELIC); } }
+      if (lucky) { if (has() || G.chal('relics')) { v.gave = { gold: Math.round((16 + 2.4 * s.stage) * SEA.PAY) }; s.money += v.gave.gold; } else { v.gave = { relic: RELIC }; s.relics.push(RELIC); if (RN.gotRelic) RN.gotRelic(RELIC); } }
       RN.save(); ot = 0; G.setMusic(SEA.tune(lucky ? '' : 'sirens')); if (lucky) { Song.stop(0.25); G.Sfx.play('snap'); } else { Song.stop(2.6); G.Sfx.play('creak'); } };
     const on = () => { if (busy) return; busy = true; if (out === 'lured') { v.step = 'fight'; RN.save(); G.go(G.fight('sirens')); } else SEA.arrive(); };
     const CL = [0, 1, 2, 3, 4].map((i) => { const f = i < 3; return [i + 40, f ? 80 + i * 30 : 150 + (i % 3) * 40, f ? G.Hy.mix(mood.cloud, mood.sky[1], 0.45) : mood.cloud, f ? G.Hy.mix(mood.lit, mood.sky[1], 0.4) : mood.lit]; });

@@ -226,7 +226,7 @@
       else t.prizes.push({ type: 'cards', cards: rollUnits(R, 2), extra: map ? 4 : 0 });
     } else { // a trove: three chests, three prizes
       t.prizes.push({ type: 'gold', amount: 14 + Math.floor(R() * 9) + 3 * w + (map ? 6 : 0) });
-      if (R() < G.GEMS.trove) t.prizes.push({ type: 'gem', rarity: G.rollGem('trove', R) }); else t.prizes.push({ type: 'cards', cards: rollSpells(R, 3) }); // (a gem, or more often old scrolls: a spell to learn)
+      if (R() < G.GEMS.trove) t.prizes.push({ type: 'gem', rarity: G.rollGem('trove', R) }); else t.prizes.push({ type: 'cards', cards: G.chal('spells') ? rollUnits(R, 3) : rollSpells(R, 3) }); // (a gem, or more often old scrolls: a spell to learn)
       t.prizes.push({ type: 'cards', cards: rollUnits(R, 3, 'special') });
       for (let i = 2; i > 0; i--) { const j = Math.floor(R() * (i + 1)); [t.prizes[i], t.prizes[j]] = [t.prizes[j], t.prizes[i]]; } // which chest holds what
     }
