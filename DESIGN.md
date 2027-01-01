@@ -1914,6 +1914,11 @@ A place just taken is greyed out under its flag on the map, a beaten boss too. G
 - Challenges: thirteen runs with a rule of their own, one for each species, from "no rerolls" to "the largest card that fell sits out the next fight". The button is on the title; a won challenge crowns its mythic
 - The wolf on the title sits alone in the light of the fire, and the paw above him is larger on small screens
 
+## v0.9.264
+- New mythic: the Clockwork Colossus (Constructs). Maul, drill, claw and saw; it winds itself up to twice its speed, overheats in a blast of steam, spins with all four arms, and has to wind up again
+- The Elves' stag is their mythic now: always the Full Moon Stag, team size 10
+- The Roc Rider is a legendary now, stronger at every tier: team size 6, 8 and 10
+
 ## Next up / ideas
 - More spells and relics, and more map events
 - Real boss fights for each stage and the demon lord

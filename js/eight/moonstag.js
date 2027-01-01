@@ -1,7 +1,7 @@
-// ===== WARCAMP — option B (js/eight.js): the MOONSTAG (js/units/moonstag.js), a legend of the Elves =====
+// ===== WARCAMP — option B (js/eight.js): the FULL MOON STAG (js/units/moonstag.js), the Elves' mythic =====
 // A spirit in the shape of a very great stag: a body of night-blue moonlight, a mane and a tail that stream like mist (locks of whole pixels, no soft edges), antlers that bend round
 // into a crescent, a moon hanging between them, hooves that glow.
-//   T1 silver: a thin new moon · T2 moonlit blue: the half moon, dapples of light on its flanks · T3 midnight: the full moon with a halo of stars, a night sky on its coat
+//   midnight: the full moon with a halo of stars, a night sky on its coat. (It had three tiers until v0.9.261, silver under a thin new moon, moonlit blue under the half moon, and this one; a mythic has only the one, so whatever tier is asked for, this is painted: LOOK)
 // One painter for all eight ways, in the kit of js/eight/oddities.js (E.OddKit), lit as the hydra is. Its poses are moments of a movement (E.moments), feet and all: every hoof has its own place.
 //   the blows: antlers thrust; p.var 'toss': from low on one side up to the other; p.var 'rear': up on its haunches, down with both forehooves. All around: p.aoe 'swipe' / 'sweep', 'slam'
 //   p.aoe 'leap': it gathers itself, flies, comes down (js/units/moonstag.js lifts it off the ground)   p.aoe 'die': it kneels and lies down (js/deaths.js lets it go up in light)
@@ -10,7 +10,7 @@
   const E = G.Eight, A = G.Art, Q = E && E.OddKit; if (!Q) return;
   const { stand, clock, own, FLAT0, spline, add, sub, mix3, len, norm, clamp, lerp, S1 } = Q;
   const PI = Math.PI, TAU = PI * 2, S0 = Math.sin, C0 = Math.cos, sg = [1, -1], KEY = 'moonstag', Hy = G.Hy;
-  const SIZE = [1.5, 1.66, 1.84]; // (px to one of its units)
+  const LOOK = 3, SIZE = [1.84, 1.84, 1.84]; // (px to one of its units)
   const bell = (v, a, b) => (v <= a || v >= b ? 0 : S0((v - a) / (b - a) * PI)), hsh = (i) => { const x = S0(i * 127.1 + 11.7) * 43758.5453; return x - Math.floor(x); };
   // a frame of reference at o: turned to its right by yaw, nose up by pitch, over on its side by roll
   const frame3 = (o, yaw = 0, pitch = 0, roll = 0) => { const cy = C0(yaw), sy = S0(yaw), cp = C0(pitch), sp = S0(pitch), cr = C0(roll), sr = S0(roll), v = ([f, z, y]) => { const z1 = z * cr + y * sr, y1 = y * cr - z * sr, F = f * cp - y1 * sp, Y = f * sp + y1 * cp; return [F * cy - z1 * sy, F * sy + z1 * cy, Y]; }, fr = (p) => { const q = v(p); return [q[0] + o[0], q[1] + o[1], q[2] + o[2]]; }; fr.v = v; return fr; };
@@ -62,7 +62,7 @@
   // where it looks through the standing loop: such a rack is turned slowly
   const LK = [[0, 0], [0.06, 0], [0.24, 0.75], [0.34, 0.75], [0.6, -0.6], [0.7, -0.6], [0.92, 0], [1, 0]], lookAt = (t) => { let i = 0; while (i < LK.length - 2 && LK[i + 1][0] <= t) i++; return lerp(LK[i][1], LK[i + 1][1], S1((t - LK[i][0]) / (LK[i + 1][0] - LK[i][0]))); };
 
-  const paint = (V, p, T, key) => {
+  const paint = (V, p, T, key) => { T = LOOK;
     const k = SIZE[T - 1] * G.artScale(key, T), H = clock(p), { L, a, B: BL } = H, n = V.n, C = COL[T - 1], t2 = T > 1, t3 = T > 2, blow = p.k != null, s = p.s != null ? p.s : BL.s || 0, side = n === 'e', dead = p.aoe === 'die', leap = p.aoe === 'leap', pure = V.c === 0;
     const W = p.walk != null && (!blow || p.go) ? (p.var === 'pace' ? paceAt(p.walk, V, k) : p.st && p.st.feet && p.st.feet.length === 4 ? p.st : null) : null, gal = W && W.go === 'gallop', ph = (p.walk || 0) * PI / 2;
     const R = p.aoe ? (dead ? DIE : leap ? LEAP : p.aoe === 'slam' || p.aoe === 'stomp' ? STAMP : SWEEP) : p.var === 'toss' ? TOSS : p.var === 'rear' ? HOOVES : THRUST, P = blow ? track(R, s) : Object.assign({}, REST);

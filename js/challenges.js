@@ -22,7 +22,7 @@ G.CHALLENGES = [ // (mythic: null where its species has none yet: put the unit's
   { id: 'dark', name: 'Before First Light', sp: 'Dragonkind', mythic: 'dawnwyrm', say: 'The enemy stays in the dark until the fight begins.', more: 'You place your units without seeing theirs.' },
   { id: 'forts', name: 'Siege Season', sp: 'Orcs', mythic: 'orc_khan', say: 'From stage 1-2 on, every battle is a fortress.', more: 'Each of them holds a strongbox, as always.' },
   { id: 'hurt', name: 'Trial by Fire', sp: 'Demons', mythic: 'balor', say: 'Your units start every fight at 75% health.', more: 'They can be healed past it, if you live that long.' },
-  { id: 'bell', name: 'The Bell Tolls', sp: 'Constructs', mythic: null, say: 'After 15 seconds your units lose 3% health a second.', more: 'Win before it tolls, or soon after. Against the last boss it tolls anew.' },
+  { id: 'bell', name: 'The Bell Tolls', sp: 'Constructs', mythic: 'construct_clock', say: 'After 15 seconds your units lose 3% health a second.', more: 'Win before it tolls, or soon after. Against the last boss it tolls anew.' },
   { id: 'alike', name: 'Mixed Company', sp: 'Elves', mythic: 'moonstag', say: 'At most two cards of a species on the field.', more: 'You may own as many of a kind as you like.' },
   { id: 'stars', name: 'Fading Stars', sp: 'Aberrations', mythic: 'aberration_starless', say: 'No more than five of your unit cards can be Tier 3.', more: 'Sell one, and there is room for another.' },
   { id: 'relics', name: 'Swallowed Whole', sp: 'Beasts', mythic: 'purple_wurm', say: 'There are no relics.', more: 'Something ate them.' },

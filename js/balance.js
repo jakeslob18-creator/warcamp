@@ -560,4 +560,10 @@
   // ===== the Elf Hawkmasters (user, 31 Dec: "Look into elf hawkmasters balance"). Among the uncommons: duels 40 / 50 / 53 %, the same army on both sides 52 / 57 / 66 %: Tier 1 and 2 are right, Tier 3 too strong: its three hawks at once deal three fifths of all it does (284 damage a fight, other uncommons
   // 117; without them 41 % of the armies). Each strikes for 2 x attack instead of 2.5 x now: 43 and 62 %. Nothing else changed =====
   if (G.HawkCall) { G.HawkCall.N.dmg[2] = 2; const L = G.ABILITY_UP && G.ABILITY_UP.hunting_hawk; if (L) L[1] = 'T3: Three hawks, 2× damage each, and marks last 7s. They start with a quarter of their mana.'; }
+  // ===== the Elves' ranks (user, 1 Jan: "For elves, the stag / tier 3 stag can become their epic" (their mythic, that is). "I would like their roc rider to be buffed up to match their legendary") =====
+  // The stag is always what it was at Tier 3, in looks, leaps and light, for 10 of the team; as it stood (1320 health, 92.4 attack) it beat the other seven mythics in 96 % of its duels and 69 % of the armies that are the same but for the two of them. Now 46 and 54 %,
+  // and 14 % one to one against Tier 3 legendaries (the other mythics 4 to 52). The roc, as an epic, won none of its duels with the legendaries and 19 / 10 / 11 % of the armies: now 44 / 48 / 52 % by tier and 58 / 60 / 57 % of the armies (the Arch Mage 66 / 60 / 63 and 63 / 60 / 60),
+  // its rider on foot and its harder ability (js/units/elves2.js G.SKYSNATCH) counted in. What stands above for either of them no longer counts: here are all of their numbers
+  { const d = G.UNITS.moonstag; if (d) Object.assign(d, { hp: 1000, atk: 78, armor: 30, tierMul: [1, 1, 1] }); }
+  { const d = G.UNITS.roc, f = G.UNITS.roc_rider_foot; if (d) Object.assign(d, { hp: 355, atk: 23, armor: 25, tierMul: [1, 1.891, 4.24], tierHp: [1, 0.961, 0.91] }); if (f) Object.assign(f, { hp: 95, atk: 15, armor: 28, tierMul: [1, 2.1, 3.2] }); }
 })();

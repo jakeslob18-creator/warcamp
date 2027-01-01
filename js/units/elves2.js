@@ -1,4 +1,4 @@
-// ===== WARCAMP — elves of the high eyries: Hawk Riders (uncommon), the Eagle Knight (rare) and the Roc Rider (epic) =====
+// ===== WARCAMP — elves of the high eyries: Hawk Riders (uncommon), the Eagle Knight (rare) and the Roc Rider (legendary; an epic until v0.9.261) =====
 // Unit data, sprite generators and abilities. The Roc's Sky Snatch uses the battle's carry grab (js/battle.js: snatch /
 // carryTick / fallLand): it swoops on a small enemy, climbs with it helpless in its talons, then drops it.
 (() => {
@@ -342,12 +342,12 @@
     eagle_knight_foot: { name: 'Grounded Eagle Knight', tierNames: ['Grounded Eagle Knight', 'Grounded Eagle Lord', 'Grounded Sky Marshal'], race: 'Elves', cls: 'brawler', rarity: 'rare', hidden: true, count: 1, hp: 15, atk: 5.2, armor: 15,
       range: 16, speed: 36, aspd: 1.15, cost: 3, tierMul: [1, 1.74, 2.92], sprite: 'elf_eagleknight_foot', weapon: 'spear', hover: false, foot: [2, 'boot'], passive: 'dismounted',
       fromMount: { sprite: 'elf_eagleknight', unarmed: true, race: 'Beasts', body: 'quad', rad: 11, off: 5 } },
-    roc: { name: 'Roc Rider', tierNames: ['Roc Rider', 'Roc Captain', 'Storm Rider'], race: 'Elves', cls: 'brawler', rarity: 'epic', count: 1, hp: 250, atk: 20, armor: 25,
-      range: 20, speed: 40, aspd: 1.25, cost: 5, tierMul: [1, 1.66, 2.85], sprite: 'elf_roc', weapon: 'bite', fly: true, hover: true, poise: 70, rad: [15, 16, 17], body: 'quad', foot: [5, 'claw'], biomes: ['forest', 'tundra'],
+    roc: { name: 'Roc Rider', tierNames: ['Roc Rider', 'Roc Captain', 'Storm Rider'], race: 'Elves', cls: 'brawler', rarity: 'legendary', count: 1, hp: 250, atk: 20, armor: 25,
+      range: 20, speed: 40, aspd: 1.25, cost: 6, tierMul: [1, 1.66, 2.85], sprite: 'elf_roc', weapon: 'bite', fly: true, hover: true, poise: 80, rad: [15, 16, 17], body: 'quad', foot: [5, 'claw'], biomes: ['forest', 'tundra'],
       transform: { at: 0, into: 'roc_rider_foot', heal: 1 },
-      ability: { id: 'elf_skysnatch', mana: 60, name: 'Sky Snatch', desc: 'Carries a smaller enemy high into the sky and drops it for heavy damage. When the roc falls, its rider fights on.', up: ['T2: Climbs higher and drops it onto its friends.', 'T3: Lifts bigger prey, and snatches a second victim straight after.'] } },
-    roc_rider_foot: { name: 'Grounded Roc Rider', tierNames: ['Grounded Roc Rider', 'Grounded Roc Captain', 'Grounded Storm Rider'], race: 'Elves', cls: 'brawler', rarity: 'epic', hidden: true, count: 1, hp: 59, atk: 8.8, armor: 28,
-      range: 14, speed: 40, aspd: 1, cost: 5, tierMul: [1, 2.17, 2.94], sprite: 'elf_rocrider_foot', weapon: 'twinblades', hover: false, foot: [2, 'boot'], passive: 'dismounted',
+      ability: { id: 'elf_skysnatch', mana: 60, name: 'Sky Snatch', desc: 'Carries a smaller enemy high into the sky and drops it onto its friends, hurting them all. With nothing to lift, it rakes its target and dazes it. When the roc falls, its rider fights on.', up: ['T2: Lifts bigger prey and climbs higher: a harder fall.', 'T3: Higher still, and it snatches a second victim straight after.'] } },
+    roc_rider_foot: { name: 'Grounded Roc Rider', tierNames: ['Grounded Roc Rider', 'Grounded Roc Captain', 'Grounded Storm Rider'], race: 'Elves', cls: 'brawler', rarity: 'legendary', hidden: true, count: 1, hp: 59, atk: 8.8, armor: 28,
+      range: 14, speed: 40, aspd: 1, cost: 6, tierMul: [1, 2.17, 2.94], sprite: 'elf_rocrider_foot', weapon: 'twinblades', hover: false, foot: [2, 'boot'], passive: 'dismounted',
       fromMount: { sprite: 'elf_roc', unarmed: true, race: 'Beasts', body: 'quad', rad: 16, off: 6, big: true } },
     giant_eagle: { name: 'Giant Eagle', tierNames: ['Giant Eagle', 'Mountain Eagle', 'King of the Peaks'], race: 'Beasts', cls: 'brawler', rarity: 'rare', count: 1, hp: 77, atk: 11.2, armor: 10,
       range: 18, speed: 45, aspd: 1.15, cost: 3, tierMul: [1, 1.74, 2.8], sprite: 'beast_eagle', weapon: 'bite', fly: true, hover: true, poise: 30, rad: [12, 12.5, 13], body: 'quad', foot: [4, 'claw'], grabP: 0.08, tameable: true, biomes: ['forest', 'tundra'],
@@ -399,16 +399,19 @@
     // the one whose friends stand thickest about it, archers and casters before the others
     const friends = (v) => api.enemies(u).filter((w) => w !== v && !api.flying(w) && api.dist(v, w) < 60).length, worth = (v) => Math.min(3, friends(v)) * 60 + (v.def.ranged ? 90 : 0) + v.atk * 3 - api.dist(u, v) * 0.5; prey.sort((a, b) => worth(b) - worth(a));
     if (api.snatch(u, prey[0], { h, mul, splash: true, again: T >= 3, medium: true })) { api.label(u, 'Talon Drop!'); api.S.play('roar'); } };
+  // (a legendary since v0.9.262. User, 1 Jan: "I would like their roc rider to be buffed up to match their legendary": it drops its prey onto the others from Tier 1 on (was Tier 2), lifts bigger prey from Tier 2 on (was Tier 3), and what it can't lift it rakes harder, and dazes)
+  // (fall: how hard it falls, x; h: from how high, px; bigger, again: from which tier on. rake: x its attack; daze: seconds, half as long for the great ones)
+  const SS = (G.SKYSNATCH = { fall: [1, 1.12, 1.4], h: [58, 70, 78], splash: 1, bigger: 2, again: 3, rake: [3, 3.1, 3.2], daze: 0.6, big: 0.5 });
   ABI.elf_skysnatch = (api, u, t, T) => {
-    const medium = T >= 3, mul = T >= 3 ? 1.4 : T >= 2 ? 1.12 : 1, est = u.atk * ap(u) * mul * (1 + (T >= 3 ? 78 : T >= 2 ? 70 : 58) / 40);
+    const medium = T >= SS.bigger, mul = SS.fall[T - 1], h = SS.h[T - 1], est = u.atk * ap(u) * mul * (1 + h / 40);
     const prey = api.enemies(u).filter((v) => api.canSnatch(u, v, medium) && api.dist(u, v) < 220);
     if (!prey.length) { // nothing it can lift: a raking stoop on its target instead
-      const tg = t && t.alive ? t : api.nearest(u, api.enemies(u)); if (!tg) return;
-      api.damage(u, tg, u.atk * ap(u) * (T >= 3 ? 2.2 : 1.8), { knock: 40 }); api.FX.blood(tg.x, tg.y, 10, 6, u.face, tg); api.S.play('hit'); return;
+      const tg = t && t.alive ? t : api.nearest(u, api.enemies(u)); if (!tg) return; if (api.dist(u, tg) > u.rad + tg.rad + 30) { u.mana = u.manaMax * 0.9; return; } // (its claws don't reach him yet: in a moment)
+      api.damage(u, tg, u.atk * ap(u) * SS.rake[T - 1], { knock: 40 }); if (tg.alive) api.stun(tg, SS.daze * (tg.big || tg.heavy || /legendary|mythic/.test(tg.def.rarity) ? SS.big : 1)); api.FX.blood(tg.x, tg.y, 10, 6, u.face, tg); api.S.play('hit'); return;
     }
     // prefer prey the fall will kill, then the most dangerous (ranged / casters), then the nearest
     prey.sort((a, b) => ((b.hp <= est ? 1000 : 0) + (b.def.ranged ? 200 : 0) + b.atk * 4 - api.dist(u, b) * 0.5) - ((a.hp <= est ? 1000 : 0) + (a.def.ranged ? 200 : 0) + a.atk * 4 - api.dist(u, a) * 0.5));
-    const ok = api.snatch(u, prey[0], { h: T >= 3 ? 78 : T >= 2 ? 70 : 58, mul: mul * ap(u), splash: T >= 2, again: T >= 3, medium });
+    const ok = api.snatch(u, prey[0], { h, mul: mul * ap(u), splash: T >= SS.splash, again: T >= SS.again, medium });
     if (ok) { api.label(u, 'Sky Snatch!'); api.S.play('roar'); }
   };
 })();
