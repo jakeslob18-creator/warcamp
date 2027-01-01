@@ -353,16 +353,16 @@
     B.sdShift = B.time; // the overtime clock starts over for his last stand
     const api = B.api; api.FX.ring(u.x, u.y, 96, MAGMA); api.FX.ring(u.x, u.y, 64, EMBER); embers(api, u.x, u.y, 4, 60, MAGMA, 120);
     /* (no crater: he got to his feet, he did not come out of the ground) */
-    api.text(u.x, u.y - u.spr.h - 30, 'VHARZUL REFORGED', EMBER, 1.8); api.S.play('roar'); api.S.play('boom'); B.shake = Math.max(B.shake || 0, 16);
+    api.text(u.x, u.y - u.spr.h - 30, 'VHARZUL REFORGED', EMBER, 1.8); if (!o.roared) api.S.play('roar'); api.S.play('boom'); B.shake = Math.max(B.shake || 0, o.roared ? 9 : 16);
     for (const v of api.enemies(u)) if (v.alive && Math.hypot(v.x - u.x, v.y - u.y) < 70 + v.rad && !v.big) { const d = Math.hypot(v.x - u.x, v.y - u.y) || 1; v.vx = (v.x - u.x) / d * 160; v.vy = (v.y - u.y) / d * 60; v.vz = 40; }
-    if (G.FinalMoves) G.FinalMoves.play(u, 'vr_howl', 0.4); /* (he roars as he stands) */ if (!o.quiet && G.setMusic) G.setMusic('final');
+    if (G.FinalMoves) { if (o.roared) G.FinalMoves.home(u); else G.FinalMoves.play(u, 'vr_howl', 0.4); } /* (he roars as he stands, unless he just has: js/finalboss.js cry) */ if (!o.quiet && G.setMusic) G.setMusic('final');
     return u;
   }
 
   function scene(getB, s, restart) {
     addFlavor();
     return FB.controller(getB, s, restart, {
-      phaseKey: 'vzPhase', p1Key: 'vzP1', revive: (B) => revive(B), sprite2: 'vharzul2', riseAt: 3.25, spawnAt: 2.2, cine: G.WinScenes.vharzul, // (how he takes the win screen: js/winscenes.js)
+      phaseKey: 'vzPhase', p1Key: 'vzP1', revive, sprite2: 'vharzul2', cry: { sfx: 'roarForge', cols: ['#fff6d8', '#ffb040', '#f0701a', '#4a2418'] }, riseAt: 3.25, spawnAt: 2.2, cine: G.WinScenes.vharzul, // (how he takes the win screen: js/winscenes.js)
      
       col: { husk: '#2a1a14', a: '#f0701a', b: '#ffb040', core: '#fff6d8', ring: '#ffb040', tint: MAGMA },
       riseFx: (api, f, dt) => { if (Math.random() < dt * 40) embers(api, f.x + (Math.random() - 0.5) * 50, f.y + (Math.random() - 0.5) * 10, 2, 1, Math.random() < 0.3 ? EMBER : MAGMA, 30); },

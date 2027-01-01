@@ -6,8 +6,8 @@
 // G.EvFolk.say.<event>: the names and words that change with the world (js/events.js asks for them). Rules, chances and prices are the same everywhere.
 (() => {
   const { spr, R, P, E, L, Q } = G.EventArt, V = G.EvLand, T = V.tool, { mix, rim, hash } = T;
-  const layer = (key, paint) => spr('folk:' + key, 100, 80, (g) => { g.translate(0, 16); paint(g); }), put = (g, c, dx = 0, dy = 0) => g.drawImage(c, dx, dy - 16); // a whole-picture layer, painted once
-  const breathe = (g, c, cut, b) => { put(g, c); if (b) g.drawImage(c, 0, 0, 100, cut + 16, 0, b - 16, 100, cut + 16); }; // the part above `cut` sinks a pixel
+  const layer = (key, paint) => spr('folk:' + key, 100, 80, (g) => { g.translate(0, 16); paint(g); }), put = T.stamp; // a whole-picture layer, painted once; stamped: only what there is of it, and (front) what nothing hides (js/eventlands.js cells)
+  const breathe = (g, c, cut, b) => { put(g, c); if (b) for (const [x, y, w, h] of T.cells(c)) { const n = Math.min(h, cut + 16 - y); if (n > 0) g.drawImage(c, x, y, w, n, x, y + b - 16, w, n); } }; // the part above `cut` sinks a pixel
   const flat = (g, paint) => { const c = document.createElement('canvas'); c.width = 100; c.height = 80; paint(c.getContext('2d', { willReadFrequently: true })); g.drawImage(c, 0, -16); }; // painted apart (so that light can be laid on its edges), then put down
   const seen = new WeakMap(), since = (res, t) => { if (!res) return 0; if (!seen.has(res)) seen.set(res, t); return Math.max(0, t - seen.get(res)); }; // seconds since the choice was made
   const glow = (c, x, y, r, col, a) => { const gr = c.createRadialGradient(x, y, 1, x, y, r); gr.addColorStop(0, col.replace('A', a)); gr.addColorStop(1, col.replace('A', 0)); c.fillStyle = gr; c.fillRect(x - r, y - r, r * 2, r * 2); };
@@ -20,6 +20,6 @@
   const lit = (g, col, a = 0.55, dirs = [[-1, 0]], keep) => rim(g, dirs, col, a, keep); // the fire along their edges
   const ink = (g, col = '#0c080e') => { const d = g.getImageData(0, 0, 100, 80); G.EventArt.outline(g, 100, 80, col); return d; };
   // the faces and poses somebody will need next, painted ahead while nothing happens: one picture every third frame, so that no mood begins with a hitch (the user plays at 120 pictures a second)
-  const ahead = new Map(), soon = (key, list) => { let q = ahead.get(key); if (!q) { q = { l: list(), n: 0 }; ahead.set(key, q); } if (q.l.length && ++q.n % 3 === 0) q.l.shift()(); };
+  const ahead = new Map(), soon = (key, list) => { let q = ahead.get(key); if (!q) { q = { l: list(), n: 0 }; ahead.set(key, q); } if (q.l.length && ++q.n % 3 === 0) { const c = q.l.shift()(); if (c && c.getContext) T.cells(c); } };
   G.EvFolk = { layer, put, breathe, flat, since, glow, FIRE, LIGHT, flames, sparks, lit, ink, soon, land: () => V.of(), say: {} };
 })();

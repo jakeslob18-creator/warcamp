@@ -219,7 +219,7 @@
           coinFace(c, x, y, 7, phase === 'result' ? 0 : a, side === 'heads');
           if (phase === 'result') G.txt(c, side === 'heads' ? 'HEADS' : 'TAILS', x, y - 16, '#ffd23a', 11, 'center', true, true);
         }
-        if (phase === 'offer') { if (G.Voice) G.Voice.line('oldGoblin', variant === 'money' ? `${SY.hail || '"Heh heh... a little wager, warlord? Call the coin.'}"` : `${SY.trinkets || '"Coins bore me. Let\'s play for trinkets!'}"`);
+        if (phase === 'offer') { if (G.Voice) G.Voice.line(SY.voice || 'oldGoblin', variant === 'money' ? `${SY.hail || '"Heh heh... a little wager, warlord? Call the coin.'}"` : `${SY.trinkets || '"Coins bore me. Let\'s play for trinkets!'}"`);
           say(c, L, SY.who || 'Old Grizzlebeard', (variant === 'money'
             ? `${SY.hail || '"Heh heh... a little wager, warlord? Call the coin.'} Right, and I double your purse. Wrong, and it's mine. A hundred at most, either way." You have $${RN.s.money}${RN.s.money > 100 ? ', and $100 of it is at stake' : ''}.`
             : `${SY.trinkets || '"Coins bore me. Let\'s play for trinkets!'} Call it right and you get a relic from my sack. Call it wrong and I keep one of yours."`) + (RN.has('dice') ? ` (Loaded Dice: ${Math.round(RN.luck(0.5) * 100)}% that it falls your way.)` : ''));
@@ -228,7 +228,7 @@
         } else if (phase === 'flipping') {
           say(c, L, SY.who || 'Old Grizzlebeard', `You call ${call}. He flicks the coin high over the fire...`);
         } else {
-          if (G.Voice) G.Voice.line('oldGoblin', msg);
+          if (G.Voice) G.Voice.line(SY.voice || 'oldGoblin', msg);
           L.keep = 32; const y = say(c, L, won ? 'You win!' : 'You lose...', msg, won ? '#9affb0' : '#ff9a8a');
           if (wonRelic) relicIcon(c, wonRelic, L.px, y + 4, 28); if (lostRelic) relicIcon(c, lostRelic, L.px, y + 4, 28);
           onward(c, L, 'Leave his camp');
@@ -278,7 +278,7 @@
     if (mood === 'wink') { const k = (t * 6) % 1; px(g, cx - 8, 14 - k * 4, '#fff6c0'); px(g, cx - 9, 15 - k * 4, '#fff6c0'); px(g, cx - 7, 15 - k * 4, '#fff6c0'); }
   };
   const trickScene = (keep) => {
-    G.townMusic(); const SY = FS('trickster');
+    G.townMusic(); const SY = FS('trickster'), VO = SY.voice || 'trickster';
     const cards = keep ? keep.cards : trickCards(), slotOf = cards.map((_, i) => i);
     let phase = 'pick', chosen = null, swaps = [], si = 0, st = 0, guess = null, outcome = null, revealCard = null, mood = 'grin', rt = 0, kept = false, plays = 0, wonCard = null;
     if (keep) { const at = (i) => (i >= 0 ? cards[i] : null); ({ phase, swaps, guess, outcome, mood, kept, plays } = keep); chosen = at(keep.chosen); revealCard = at(keep.reveal); wonCard = outcome === 'win' ? chosen : null;
@@ -299,9 +299,9 @@
       revealCard = outcome === 'cheat' ? pick(cards.filter((cd) => cd !== chosen)) : at;
       mood = outcome === 'win' ? 'sad' : outcome === 'cheat' ? 'wink' : 'grin'; phase = 'reveal'; rt = 0; if (outcome === 'win') wonCard = chosen; RN.save(); G.Sfx.play('cardPlace');
       if (outcome === 'win') { wonCard = chosen; G.Sfx.play('win'); } else G.Sfx.play(outcome === 'cheat' ? 'whoosh' : 'deny');
-      if (G.Voice) { if (outcome === 'win') G.Voice.say('trickster', 'Hmph... hmm. Well played.'); // a sore loser's grumble
-        else if (outcome === 'cheat') { G.Voice.line('trickster', SY.cheat || '"Oh dear, not that one!"'); G.Voice.laugh('trickster', 'cackle', true); } // "wrong"... with a cackle
-        else G.Voice.laugh('trickster', 'giggle'); } // you really were wrong: a titter
+      if (G.Voice) { if (outcome === 'win') G.Voice.say(VO, 'Hmph... hmm. Well played.'); // a sore loser's grumble
+        else if (outcome === 'cheat') { G.Voice.line(VO, SY.cheat || '"Oh dear, not that one!"'); G.Voice.laugh(VO, 'cackle', true); } // "wrong"... with a cackle
+        else G.Voice.laugh(VO, 'giggle'); } // you really were wrong: a titter
     };
     const takeWin = () => { if (kept || !wonCard) return; const r = RN.addCard(wonCard); if (!r.ok) { G.toast(r.msg + ' — sell a card below to make room', '#ff7a7a'); G.Sfx.play('deny'); return; } kept = true; G.Sfx.play(r.merged ? 'tierup' : 'buy'); RN.save(); phase = 'done'; };
     const again = () => { if (RN.s.money < 10) return; for (let i = 0; i < 3; i++) slotOf[i] = i; phase = 'pick'; guess = null; outcome = null; revealCard = null; mood = 'grin'; };
@@ -338,7 +338,7 @@
         const full = outcome === 'win' && !kept && wonCard && !['ok', 'merge'].includes(RN.canAdd(wonCard));
         const ty = full ? slotY + CH + 12 : slotY + CH + 14, row = slotY + CH + 32;
         const B = (label, x, w, col, fn, dis) => G.button(c, label, Math.round(x), row, w, 26, col, fn, { disabled: dis, size: 12 });
-        if (G.Voice) { if (phase === 'pick' && !chosen) G.Voice.line('trickster', SY.pick || '"Pick a card, any card! Follow it through my shuffle and it\'s yours."'); else if (phase === 'flip' || phase === 'shuffle') G.Voice.line('trickster', SY.round || '"Round and round she goes..."'); }
+        if (G.Voice) { if (phase === 'pick' && !chosen) G.Voice.line(VO, SY.pick || '"Pick a card, any card! Follow it through my shuffle and it\'s yours."'); else if (phase === 'flip' || phase === 'shuffle') G.Voice.line(VO, SY.round || '"Round and round she goes..."'); }
         if (phase === 'pick') {
           { const l0 = chosen ? `Keep your eye on the ${G.cardDef(chosen).name}... one game, $10 (you have $${RN.s.money})` : SY.pick || '"Pick a card, any card! Follow it through my shuffle and it\'s yours."'; G.txt(c, l0, G.W / 2, ty, '#e8dcc0', G.fitPx(c, l0, G.W - 24, G.bodyPx()), 'center'); }
           B('Play  $10', G.W / 2 - 110, 104, '#3d8b4a', play, !chosen || RN.s.money < 10); B('Leave', G.W / 2 + 6, 104, '#7a4a3a', () => G.go(G.MapScene()));
@@ -369,7 +369,7 @@
   //  who, init() → ctx, text(ctx), art(g, t, ctx, res), light(c, L, t), show(c, L, y, t, ctx) (under the words),
   //  options(ctx) → [{ label, col, disabled, act(ctx) → { head, msg, good|bad, card, relic, gem } }], strip (hand row) }
   // =====================================================================================================================
-  const VOICE_OF = { get healer() { return G.ArtA.healer.words().voice; }, deserter: 'soldier', bridge: 'ferryman', dwarf: 'dwarf', trader: 'trader' }; // who speaks the quoted words (js/voice.js)
+  const VOICE_OF = { get healer() { return G.ArtA.healer.words().voice; }, deserter: 'soldier', bridge: 'ferryman', get dwarf() { return FS('dwarf').voice || 'dwarf'; }, get trader() { return FS('trader').voice || 'trader'; } }; // who speaks the quoted words (js/voice.js)
   const choiceEvent = (cfg) => (keep) => {
     G.townMusic(); if (G.Voice) G.Voice.reset();
     const ctx = keep ? revive(keep.ctx) : cfg.init ? cfg.init() : {}; let res = keep ? revive(keep.res) : null;

@@ -174,7 +174,7 @@ G.Battle = function (cfg) {
     if (r === 'Giants' && v.Giants) { u.maxhp *= 1 + v.Giants; u.hp = u.maxhp; u.stunImm = lv.Giants >= 2; u.quake = lv.Giants >= 3 ? 0.5 : 0; u.solo = G.SOLO[Math.min(3, lv.Giants) - 1] || 0; }
     if (r === 'Beasts' && v.Beasts) { u.ls += v.Beasts; u.packWild = lv.Beasts >= 3; }
     if (r === 'Plants' && v.Plants) { u.overgrow = v.Plants; u.overgrowLv = lv.Plants; } // (where it falls, brambles spring up: G.overgrowth, js/units/plants.js)
-    if (r === 'Undead' && v.Undead) { if (!u.def.emperor) u.undeadRise = v.Undead; /* (not Miasmar: he gets up in his second form as it is. User, 29 Dec: "Make it so miasmar doesnt recieve the revive passive of undead") */ u.raiser = lv.Undead >= 3; }
+    if (r === 'Undead' && v.Undead) { if (!u.def.emperor && !u.def.noRise) u.undeadRise = v.Undead; /* (not Miasmar: he gets up in his second form as it is. User, 29 Dec: "Make it so miasmar doesnt recieve the revive passive of undead") */ u.raiser = lv.Undead >= 3; }
     if (r === 'Demons' && v.Demons) { u.burnHit = Math.max(u.burnHit, v.Demons); u.vsBurn = X.burn || 0; }
     if (r === 'Angels' && v.Angels) u.angelAura = v.Angels;
     if (r === 'Aberrations' && v.Aberrations) { u.manaDrain = v.Aberrations; u.mindBreak = lv.Aberrations >= 3; }
@@ -1030,7 +1030,7 @@ G.Battle = function (cfg) {
     const h = u.def.hybrid, wise = h.weigh != null ? h.weigh : HY.all && !u.def.rooted; if (u.rangeR == null) u.rangeR = u.range;
     let nd = 1e9, nv = null;
     for (const v of B.units) if (v.alive && !v.gone && v.team !== u.team && !(v.invis > 0) && !v.swallowed && !(h.ground && !reachUp(u, v))) { const dd = dist(u, v) - u.rad - v.rad; if (dd < nd) { nd = dd; nv = v; } } // (h.ground: only foes it can bite count: flyers overhead stay targets for its shots)
-    const enter = (v, why) => { u.meleeMode = true; u._hyWhy = why; setReach(u, h.range * G.SCALE); u.tgt = v; u.retarget = why === 'near' ? 0.6 : 0.9; u._flee = false; HY.enter[why]++; };
+    const enter = (v, why) => { u.meleeMode = true; u._hyWhy = why; setReach(u, h.range * G.SCALE); u.tgt = v; u.retarget = why === 'near' ? 0.6 : 0.9; u._flee = false; u._ruT = 0; HY.enter[why]++; };
     const leave = () => { u.meleeMode = false; u._hyWhy = null; u.range = u.rangeB = u.rangeR; u.reachX = 0; u.retarget = 0; };
     if (B.time >= (u._hyNext || 0)) { u._hyNext = B.time + 0.4; u._hyPick = wise ? hyWeigh(u, h) : hyChoice(u, h); } // (re-weighed a couple of times a second)
     const pick = u._hyPick;
@@ -1126,6 +1126,38 @@ G.Battle = function (cfg) {
     else if (d > reach * (u.def.press && away > 3 ? u.def.press : 1)) u._chase = true; // (press: one with a long arm stays on the heels of whoever gives ground, instead of waiting till it is out of his reach) (it settles at 95 % of its reach and goes after it again only past the whole of it, or it would shuffle on the spot)
     return u._chase;
   }
+  // ---------- a way out ----------
+  // Whoever gives ground looks over his shoulder. Sixteen headings, each with a bend in it or none, are walked through in his mind, a step at a time, with the foes who are after him coming along as they really would (straight at him, at their own pace):
+  // how long their blades would reach him on that way, how near they come, and how open the ground is where it ends: a corner is the worst of it, sliding along an edge a poor way to run, a wall and flames the end of the road.
+  // The best goes into WAY: a: the heading, hurt: how much of the way he is within somebody's reach (0..1), gap: how near the nearest foe is that has nobody else to see to.
+  // (user, 31 Dec: "If a unit is retreating and they would soon be cornered, they will start running to the most open path instead of sticking themselves in the corner and panicking")
+  // step, legs: how far he looks, px and steps before and after the bend; brunt: with more of the way than this under their blades it is no clean way; bend, room, near: with so little room behind him he gives ground toward the open and no longer straight
+  // back, with this little he runs, if the foe is this much nearer than he lets one come; most, rest: a run, and till he can run again, s; dash, wind: the same where there is no clean way (past one or two at his throat, if they are no faster than fast x his
+  // own pace; else he stands and fights); air, midX, midY: he can breathe again: the foe so far off, or himself so far from the edges; run: his pace (1: all he has); pause: till his first shot afterwards; again: how often he looks; better: how much better another
+  // way must be; turn: how fast he bears round, rad/s. (1302 duels of shooters with melee units: they stood at an edge with a foe at hand 0.48 s a fight and now do 0.06 s, and win 36.5 % of them, 35.6 % before)
+  G.WAYOUT = Object.assign({ off: false, step: 12, legs: [4, 6], brunt: 0.5, room: 36, bend: 70, fast: 1.12, near: 28, air: 44, midX: 110, midY: 60, run: 1, most: 2.6, rest: 1.6, dash: 1.4, wind: 4, pause: 0.15, again: 0.25, better: 0.1, turn: 9 }, G.WAYOUT);
+  const WAY = { a: 0, hurt: 0, gap: 0, on: 0, fast: 0 }, WO = { y0: 0, m: 0, base: false, hot: false, n: 0, x: 0, y: 0, hurt: 0, slid: 0, near: 0 }, wo = (n) => new Float64Array(n), WX = wo(12), WY = wo(12), WR = wo(12), WV = wo(12), WB = wo(12), WPX = wo(12), WPY = wo(12), WQX = wo(12), WQY = wo(12), BEND = [0, 0.7, -0.7, 1.4, -1.4, 2.1, -2.1];
+  function leg(a, k) { const S = G.WAYOUT.step, c = Math.cos(a) * S, s = Math.sin(a) * S, W = WO; // k steps along a, and the foes after him
+    while (k--) { const ny = Math.max(W.y0, Math.min(Y1, W.y + s)), x1 = W.base ? Math.min(X1, T.baseAt(ny) - W.m) : X1, nx = Math.max(X0, Math.min(x1, W.x + c)); if (!W.hot || hotAt(nx, ny) < 1) { W.slid += S - Math.hypot(nx - W.x, ny - W.y); W.x = nx; W.y = ny; } else W.slid += S;
+      let near = 1e9, deep = 0; for (let j = 0; j < W.n; j++) { const dx = W.x - WPX[j], dy = W.y - WPY[j], r = WR[j]; let d = Math.sqrt(dx * dx + dy * dy); const g = Math.min(WV[j], d - r * 0.75); if (g > 0) { WPX[j] += dx / d * g; WPY[j] += dy / d * g; d -= g; } if (d - r < near) { near = d - r; deep = -near / r; } if (d < WB[j]) W.hurt += S * 2; }
+      if (near < 0) W.hurt += S * Math.min(1, 0.6 + deep); if (near < W.near) W.near = near; } }
+  function wayOut(u, mul, old, purse) { // (old: the heading he is running already, or null; purse: money folk keep to their own side as well, behind friends and out of the bowmen's sight) -> true: there is one
+    const W = G.WAYOUT, O = WO, S = W.step, [n1, n2] = W.legs, L = S * (n1 + n2), bd = T.baseAt ? bodyOf(u) : null, sp = Math.max(4, u.speed * mul * buff(u, 'spd') * slowed(u)); O.y0 = yTopOf(u); O.base = !!bd; O.m = bd ? 3 + Math.max(4, Math.min(46, bd[0], bd[1])) : 0; O.hot = wary(u); O.n = 0; let best = -1e9; WAY.gap = 1e9; WAY.on = WAY.fast = 0;
+    for (const v of B.units) { if (!v.alive || v.gone || v.team === u.team || rngd(v) || v.invis > 0 || flying(v) || v.swallowed || v.held) continue; const d = dist(u, v), r = v.range + v.rad + u.rad + 2, busy = taken(v, u), vs = busy ? 0 : (v.tgt === u ? 1 : 0.35) * v.speed * buff(v, 'spd') * slowed(v) / sp;
+      const g = busy ? 1e9 : d - r + (v.tgt === u ? 0 : 14); if (g < WAY.gap) WAY.gap = g; if (O.n < 12 && d - r < L * (1 + vs)) { WX[O.n] = v.x; WY[O.n] = v.y; WR[O.n] = r; WB[O.n] = (v.rad + u.rad) * 0.85 + girth(u, v) * G.GIRTH.foe + 2; WV[O.n++] = vs * S; } if (v.tgt === u && g < 0) { WAY.on++; if (vs > WAY.fast) WAY.fast = vs; } }
+    for (let k = old == null ? 0 : -1; k < 16; k++) { const a = k < 0 ? old : k * Math.PI / 8; O.x = u.x; O.y = u.y; O.hurt = O.slid = 0; O.near = 1e9; for (let j = 0; j < O.n; j++) { WPX[j] = WX[j]; WPY[j] = WY[j]; } if (k >= 0) leg(a, n1); // (k < 0: on as he runs, or bearing off from it now)
+      const x9 = O.x, y9 = O.y, h9 = O.hurt, s9 = O.slid, n9 = O.near; for (let j = 0; j < O.n; j++) { WQX[j] = WPX[j]; WQY[j] = WPY[j]; }
+      for (let b = 0; b < 7; b++) { if (b) { O.x = x9; O.y = y9; O.hurt = h9; O.slid = s9; O.near = n9; for (let j = 0; j < O.n; j++) { WPX[j] = WQX[j]; WPY[j] = WQY[j]; } } leg(a + BEND[b], k < 0 ? n1 + n2 : n2); const x = O.x, y = O.y, x1 = bd ? Math.min(X1, T.baseAt(y) - O.m) : X1; let air = 80; for (let j = 0; j < O.n; j++) air = Math.min(air, Math.hypot(WPX[j] - x, WPY[j] - y) - WR[j]);
+        let q = (-1.6 * O.hurt - 0.5 * O.slid) / L + (purse ? 0.65 : 0.45) * (Math.min(1, Math.min(x - X0, x1 - x) / 90) + Math.min(1, Math.min(y - O.y0, Y1 - y) / 70)) + Math.max(0, air) / 160 + Math.max(0, Math.min(24, O.near)) / 120 - (k < 0 ? 0.5 * (1 - Math.cos(BEND[b])) - (b ? 0 : W.better) : Math.abs(BEND[b]) * 0.04 + (old != null ? 0.5 * (1 - Math.cos(a - old)) : 0));
+        if (q + 0.5 <= best) continue; if (purse) { q += (u.team ? 0.08 : -0.08) * (x - u.x) / L; for (const v of B.units) if (v.alive && !v.gone && v !== u) { const g = Math.hypot(v.x - x, v.y - y); if (v.team !== u.team) { if (rngd(v)) q -= 4 / (g + 20); } else if (!v.def.econ && g < 90 && (v.x - x) * (u.team ? -1 : 1) > 0) q += 0.06; } }
+        if (q > best) { best = q; WAY.a = k < 0 ? a + BEND[b] : a; WAY.hurt = O.hurt / L; } } }
+    return WAY.hurt <= W.brunt; }
+  const bear = (a, to, dt) => { const d = Math.atan2(Math.sin(to - a), Math.cos(to - a)), q = G.WAYOUT.turn * dt; return a + (Math.abs(d) <= q ? d : Math.sign(d) * q); };
+  // he has turned and runs for it, all he has, his back to the foe and no arrow on the string, till he can breathe again. -> false: that's over
+  function runOn(u, far, dt) { const W = G.WAYOUT, ran = u._ruM - (u._ruT -= dt); let on = u._ruT > 0 && (ran < 0.5 || (far < W.air && !(Math.min(u.x - X0, maxX(u) - u.x) > W.midX && Math.min(u.y - yTopOf(u), Y1 - u.y) > W.midY)));
+    if (on && B.time >= u._ruN) { u._ruN = B.time + W.again; on = wayOut(u, W.run, u._ruG) || (WAY.on < 3 && WAY.fast < W.fast); if (on) u._ruG = WAY.a; }
+    if (!on) { u._ruT = 0; u._ruC = B.time + (u._ruK ? W.rest : W.wind); u._flee = false; u.atkT = Math.max(u.atkT, W.pause); return false; }
+    u._ruA = bear(u._ruA, u._ruG, dt); u._flee = true; moveTo(u, u.x + Math.cos(u._ruA) * 24, u.y + Math.sin(u._ruA) * 24, W.run, dt); return true; }
   // Money units are here for the pay, and the dead don't collect. When it looks grim (badly hurt with a foe at hand, or the
   // battle going against their side) or something far stronger comes for them, they stop fighting and run for the safest
   // ground: away from anything that can reach them, behind friends if there are any. A shooter with nobody near keeps
@@ -1154,20 +1186,15 @@ G.Battle = function (cfg) {
         if (m > mine * (thief ? G.THIEF.far : S.far) && v.maxhp > u.maxhp * (thief ? G.THIEF.big : 2.5) && g < (v.tgt === u ? S.near : 16)) brute = true; }
       const why = u._svW = brute ? 1 : close < S.near && u.hp < u.maxhp * S.hurt ? 2 : close < S.near * 1.3 && own < foe * S.grim ? 3 : 0;
       u._pals = pals; if (why) { if (!u._svN) { u._svN = 1; label(u, why === 1 ? 'Too big for me!' : why === 2 ? 'Not dying for this!' : 'Not worth it!'); } u._sv = why === 1 ? 0.6 : 0.9; } }
-    if (!(u._sv > 0)) return thief ? prowl(u, dt) : false; u._sv -= dt; u._slip = null;
+    if (!(u._sv > 0)) { u._svG = u._svA = null; return thief ? prowl(u, dt) : false; } u._sv -= dt; u._slip = null;
     if (!u._pals && (u._svAll = (u._svAll || 0) + dt) > S.stand) { u._stand = true; label(u, 'Fine! Have it your way!'); return false; }
-    // the best way to run: a dozen headings, the one that ends furthest from every blade, a little toward its own side and behind friends
-    if ((u._svD = (u._svD || 0) - dt) <= 0 || !u._svA) { u._svD = 0.22; let best = -1e9; const y0 = yTopOf(u), x1 = maxX(u);
-      for (let k = 0; k < 12; k++) { const a = k * Math.PI / 6, px = u.x + Math.cos(a) * 34, py = u.y + Math.sin(a) * 34; if (px < X0 + 2 || px > x1 - 2 || py < y0 || py > Y1) continue;
-        let sc = (u.team ? 1 : -1) * Math.cos(a) * 5 + (u._svA ? Math.cos(a - u._svA[0]) * 4 : 0); let gap = 1e9;
-        for (const v of B.units) { if (!v.alive || v.gone || v === u) continue; const g = Math.hypot(v.x - px, v.y - py);
-          if (v.team !== u.team) { if (!rngd(v)) gap = Math.min(gap, g - v.range - v.rad); else sc -= 300 / (g + 20); } else if (!v.def.econ && g < 90 && (v.x - px) * (u.team ? -1 : 1) > 0) sc += 5; }
-        sc += Math.min(gap, 130) * 0.6; if (sc > best) { best = sc; u._svA = [a, gap]; } } }
-    if (!u._svA) return false; const [a, gap] = u._svA; let now = 1e9; for (const v of B.units) if (v.alive && !v.gone && v.team !== u.team && !rngd(v)) now = Math.min(now, dist(u, v) - v.range - v.rad - u.rad);
-    if (now < 4 && gap < now + 6) return false; // nowhere to go: it fights
+    // the best way to run (wayOut), and it bears round to it
+    if ((u._svD = (u._svD || 0) - dt) <= 0 || u._svG == null) { u._svD = 0.22; wayOut(u, 1.08, u._svG, true); u._svG = WAY.a; u._svF = WAY.hurt; u._svQ = WAY.on < 3 && WAY.fast < G.WAYOUT.fast; if (u._svA == null) u._svA = WAY.a; }
+    let now = 1e9; for (const v of B.units) if (v.alive && !v.gone && v.team !== u.team && !rngd(v)) now = Math.min(now, dist(u, v) - v.range - v.rad - u.rad);
+    if (now < 4 && u._svF > G.WAYOUT.brunt && !(B.time < (u._svB || 0))) { if (u._svQ && B.time > (u._svR || 0)) { u._svB = B.time + 1.6; u._svR = B.time + 4.5; } else return false; } // nowhere to go: it fights, and every now and then, with only one or two at its throat, it makes a dash for it
     if (rngd(u) && now > 58) return false; // (nobody close: it can shoot from here)
     if (now > 120) { const t = u.tgt; if (t) faceTo(u, t.x); return true; } // safe enough: it waits and watches
-    u.pend = null; moveTo(u, u.x + Math.cos(a) * 24, u.y + Math.sin(a) * 24, 1.08, dt); return true;
+    u.pend = null; u._svA = bear(u._svA, u._svG, dt); moveTo(u, u.x + Math.cos(u._svA) * 24, u.y + Math.sin(u._svA) * 24, 1.08, dt); return true;
   }
   // ---------- burning ground ----------
   // Whoever walks looks where it goes. With flames or lava between it and its foe it works out the whole way round once, on a coarse map of what burns, and walks it: from corner to corner in straight lines, and it stays
@@ -1245,22 +1272,29 @@ G.Battle = function (cfg) {
       if (!v.alive || v.gone || v.team === u.team || rngd(v) || v.invis > 0 || flying(v) || v.stun > 0 || v.swallowed) continue;
       const dd = dist(u, v); if (dd < td) { td = dd; th = v; }
     }
-    const danger = th ? th.range + th.rad + u.rad + 24 : 0;
+    const danger = th ? th.range + th.rad + u.rad + 24 : 0, W = G.WAYOUT, yMin = yTopOf(u), pace = (u.def.kite ? 0.8 : 0.7) * KITE;
+    if (u._ruT > 0 && runOn(u, td - danger, dt)) return;
+    if (!W.off && th && td < danger + W.near && B.time >= (u._ruN || 0) && !u.pin) { // soon cornered? (so little room left the way he is backing)
+      const bx = (u.x - th.x) / (td || 1) * 0.85 + (u.team ? 0.15 : -0.15), by = (u.y - th.y) / (td || 1), room = Math.min(bx ? (bx < 0 ? u.x - X0 : maxX(u) - u.x) / Math.abs(bx) : 1e9, by ? (by < 0 ? u.y - yMin : Y1 - u.y) / Math.abs(by) : 1e9);
+      if (room >= W.bend) { u._bk = null; u._ruN = B.time + 0.1; }
+      else if (!(u.swing > 0) || u._flee) { u._ruN = B.time + W.again; if (room < W.room && !(u.swing > 0) && B.time >= (u._ruC || 0) && ((u._ruK = wayOut(u, W.run, null)) || (WAY.on < 3 && WAY.fast < W.fast)) && WAY.gap < 24 + W.near) { u._ruT = u._ruM = u._ruK ? W.most : W.dash; u._ruA = u._ruG = WAY.a; u._ruN = B.time + 0.5; u._corner = 0; if (runOn(u, 0, dt)) return; }
+        if (td < danger + 16) { wayOut(u, pace, u._bk); if (u._bk == null) u._bkA = Math.atan2(by, bx); u._bk = WAY.a; if (WAY.gap > 1e8) u._corner = 0; } } } // (there is time yet, or he is out of breath: he gives ground toward the open, shooting, and not into the corner)
     if (th && td < danger + (u._flee ? 16 : 0) && !(u._corner > 0)) {
       u._flee = true; u._fleeT = (u._fleeT || 0) + dt;
       let ax = u.x - th.x, ay = u.y - th.y; const n = Math.hypot(ax, ay) || 1; ax = ax / n * 0.85 + (u.team ? 0.15 : -0.15); ay /= n; // away, drifting back toward our own side
-      const yMin = Math.max(Y0, 26 + (u.big ? 62 : u.spr.h > 40 ? 30 : 0)), yMid = (yMin + Y1) / 2;
-      if (Math.abs(ay) < 0.3) ay += u.y < yMid ? 0.3 : -0.3; // slide toward open ground, not into an edge
+      const yMid = (yMin + Y1) / 2;
+      if (u._bk != null) { u._bkA = bear(u._bkA, u._bk, dt * 0.5); ax = Math.cos(u._bkA); ay = Math.sin(u._bkA); }
+      else if (Math.abs(ay) < 0.3) ay += u.y < yMid ? 0.3 : -0.3; // slide toward open ground, not into an edge
       if ((ax < 0 && u.x - X0 < 10) || (ax > 0 && maxX(u) - u.x < 10)) ax = 0;
       if ((ay < 0 && u.y - yMin < 8) || (ay > 0 && Y1 - u.y < 8)) ay = 0;
-      if (Math.hypot(ax, ay) < 0.25 || u._fleeT > 4) { u._corner = 2.5; u._fleeT = 0; u._flee = false; } // cornered, or run long enough: stand and fight
-      else { moveTo(u, u.x + ax * 24, u.y + ay * 24, (u.def.kite ? 0.8 : 0.7) * KITE, dt); faceTo(u, t.x); eyesOn(u); return; } // backpedal, facing the fight (slowed: shooting while moving)
-    } else { u._flee = false; if (!th || td > danger + 40) u._fleeT = Math.max(0, (u._fleeT || 0) - dt); }
+      if (Math.hypot(ax, ay) < 0.25 || (u._fleeT > 4 && (u._bk == null || u._fleeT > 7 || Math.min(u.x - X0, maxX(u) - u.x, u.y - yMin, Y1 - u.y) > 30))) { u._corner = 2.5; u._fleeT = 0; u._flee = false; } // cornered, or run long enough: stand and fight
+      else { moveTo(u, u.x + ax * 24, u.y + ay * 24, pace, dt); faceTo(u, t.x); eyesOn(u); return; } // backpedal, facing the fight (slowed: shooting while moving)
+    } else { u._flee = false; u._bk = null; if (!th || td > danger + 40) u._fleeT = Math.max(0, (u._fleeT || 0) - dt); }
     // hold position near the edge of range: close in when out of reach, stop at ~88%, ease back if something is right on top of us
     if (!u._appr && d > reach * 0.97) u._appr = true;
     if (u._appr && d <= reach * 0.88) u._appr = false;
     if (u._appr) { moveTo(u, t.x, t.y, 1, dt); return; }
-    if (!u._back && d < reach * 0.5 && !u.drainDip) u._back = true; // (a draining spirit doesn't give ground: it rises out of reach between swoops instead)
+    if (!u._back && d < reach * 0.5 && !u.drainDip && !(u._corner > 0)) u._back = true; // (a draining spirit doesn't give ground: it rises out of reach between swoops instead)
     if (u._back && d >= reach * 0.72) u._back = false;
     if (u._back) { const a = Math.atan2(u.y - t.y, u.x - t.x); moveTo(u, u.x + Math.cos(a) * 20, u.y + Math.sin(a) * 20, 0.5 * KITE, dt); faceTo(u, t.x); eyesOn(u); }
     else if (leaveFire(u, t, reach, dt)) eyesOn(u);
@@ -1990,7 +2024,7 @@ G.ELDER = 0.25; // the Elder Wyrm's share of the other Dragonkind's attack and h
     // under a distant flyer, so it can pelt it with rocks from there)
     if (u.def.holeFight) { u.vx = 0; u.vy = 0; }
     if (u.def.burrow && (u.burrowCd -= dt) <= 0 && (u.def.holeFight ? d > reach + 4 && !(u.riseT > 0) : d > 70) && (!flying(t) || (u.def.holeFight && d > 110)) && !u.pend) { burrow(u, t.x, t.y); finishStep(u, ox, oy, dt); return; }
-    u.atkT -= dt * (rngd(u) && u._flee ? 0.75 : 1); // shooting while backpedalling is a bit slower too
+    u.atkT -= dt * (rngd(u) && u._flee && !(u._ruT > 0) && u._bk == null ? 0.75 : 1); // shooting while backpedalling is a bit slower too (not with an edge at his back: he used to stand there and shoot as fast as he could, and is worth no less for keeping out of it)
     if (plucks(u) && u.atkT <= 0.1 && !u.pend && !u.lift && !u.throwA && u.alt < 4 && u.z < 2 && pluckTick(u, t, aspd, dt)) { finishStep(u, ox, oy, dt); return; } // out of the air with it
     if (G.Props && G.Props.tick(B.api, u, t, d, reach, dt)) { finishStep(u, ox, oy, dt); return; } // big brutes tear up rocks / logs / trees to hurl or club with (js/props.js)
     if (u.def.econ && !u.def.brave && saveSelf(u, dt)) { finishStep(u, ox, oy, dt); return; } // money folk look after themselves first (not the Bounty Taker, def.brave: his money is in his kills)
@@ -2032,7 +2066,7 @@ G.ELDER = 0.25; // the Elder Wyrm's share of the other Dragonkind's attack and h
     else if (u.def.fly && flying(u) && !u.pend && u.atkT > 0.35) strafe(u, t, reach * 0.85, 0.65, dt); // between strikes, weave; hold steady for the dive
     if (u.lowT > 0) u.lowT -= dt;
     const onto = t.sw && t.aloft && !rngd(u) && !u.aloft; if (onto && t.sw.ph === 'low' && u.atkT < FLT.brace) u.atkT = Math.min(u.atkT, 0); // (set for it as it sweeps by)
-    if (d <= reach && u.atkT <= 0 && !sneaking(u, t) && !(slanted(u) && !rngd(u)) && !(u.def.fly && !rngd(u) && !flying(t) && (winged(u) ? u.aloft && !(u.sw && u.sw.open) : u.alt > 8)) && !(u.drainDip && u.alt > G.DRAIN_DIP.fireAlt) && (rngd(u) || u.alt >= 6 || reachUp(u, t))) {
+    if (d <= reach && u.atkT <= 0 && !(u._ruT > 0 && rngd(u)) && !sneaking(u, t) && !(slanted(u) && !rngd(u)) && !(u.def.fly && !rngd(u) && !flying(t) && (winged(u) ? u.aloft && !(u.sw && u.sw.open) : u.alt > 8)) && !(u.drainDip && u.alt > G.DRAIN_DIP.fireAlt) && (rngd(u) || u.alt >= 6 || reachUp(u, t))) {
       if (u.drainDip) u._dipT = G.DRAIN_DIP.linger; // (it lingers low while the drain lands)
       if (u.def.fly && !rngd(u) && !flying(t)) u.lowT = 0.45; // a melee flyer lingers low after its strike
       const late = u.sw && u.aloft ? 1 - u.atkT / aspd : 1, wait = u.sw && u.aloft ? clamp1(late, 1, FLT.catchUp) * FLT.kinds[diveKind(u)].blow : 1; if (u.sw) u.sw.n++; // (atkT runs on below 0 while it wheels round, ready: a blow after a wide turn is worth the wait)

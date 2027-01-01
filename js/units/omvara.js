@@ -208,7 +208,7 @@
     if (kind === 'fire') { api.S.play('boom'); if (api.T.scorch) api.T.scorch(x, y, 10); if (api.T.ignite) api.T.ignite(x, y, 10, 0.5); for (const v of L) { api.damage(src, v, m * O.fire, { type: 'fire', noStatus: true }); stat(api, v, 'burn', 2.5, m * 0.09, u); } } else { api.S.play('splat'); for (const v of L) { api.damage(src, v, m * O.fire * 0.6, { type: 'poison', noStatus: true }); stat(api, v, 'poison', 4, m * O.rain, u); } } }
   const w0 = (x) => Math.round(x) & 63;
   PS.omvara2 = {
-    onStart(api, u) { act(u, 'ou_wake', 1.35, { hit: 0.18 }); u.stunImm = true; u._cd = 2.4; u._st = 0; u._cl = 0; u._tw = 0; },
+    onStart(api, u) { if (!api.B.roared) act(u, 'ou_wake', 1.35, { hit: 0.18 }); /* (she has roared already: js/finalboss.js cry) */ u.stunImm = true; u._cd = 2.4; u._st = 0; u._cl = 0; u._tw = 0; },
     onTick(api, u, dt) { free(u); u._cd -= dt; u._tw -= dt; if (api.R() < dt * 9) motes(api, u.x + rr(-1, 1) * u.rad, u.y, u.spr.h * rr(0.2, 0.7), 1, PALE, 14); if (u.channel || !api.B.started) return; const h = u.hp / u.maxhp;
       if (u._cl < (h < 0.36 ? 2 : h < 0.72 ? 1 : 0)) { u._cl++; u._cd = Math.max(u._cd, 2); let on = false; move(api, u, 'roar', 0.5, 0.5, (ap, me, el) => { if (!on && el >= 0.5) { on = true; call(ap, me); } }); return; }
       if (u._tw <= 0 && !u.pend && tail(api, u)) { u._tw = 4; return; } if (u._cd > 0 || u.pend) return; const k = u._st % 2; u._st++; if ((k ? longBreath(api, u) || dive(api, u) : dive(api, u) || longBreath(api, u))) u._cd = N.rest + (u._om ? u._om.end : 1); else u._cd = 0.5; }, // (N.rest: how long she stands within everybody's reach)
@@ -218,9 +218,9 @@
   // ======================================================================================
   // THE SECOND PHASE, THE JAW, THE HUSK
   // ======================================================================================
-  function revive(B, o = {}) { if (!B || !B.api) return null; const d = B.units.find((u) => u.def && u.def.id === ID), f = B.finalFall || (d ? { x: d.x, y: d.y, face: d.face } : { x: (B.T.W || 640) - 90, y: (B.T.H || 272) / 2, face: -1 }), u = B.api.summon(null, ID2, 1, f.x, f.y, { team: 1 }); if (!u) return null;
+  function revive(B, o = {}) { if (!B || !B.api) return null; B.roared = !!o.roared; const d = B.units.find((u) => u.def && u.def.id === ID), f = B.finalFall || (d ? { x: d.x, y: d.y, face: d.face } : { x: (B.T.W || 640) - 90, y: (B.T.H || 272) / 2, face: -1 }), u = B.api.summon(null, ID2, 1, f.x, f.y, { team: 1 }); if (!u) return null;
     u.summoned = false; u.card.boss = true; u.card.uid = 'boss2'; if (B.crownAgain) B.crownAgain(u); /* (she wears the crown of bones on, js/battle.js) */ u.face = f.face || -1; u.mana = u.manaMax * 0.3; B.finalFall = null; B.finalPhase = 2; B.over = false; B.winner = -1; B.endT = 0; B.sdShift = B.time; // (the overtime clock starts over)
-    const api = B.api; api.FX.ring(u.x, u.y, 96, PALE[2]); api.FX.ring(u.x, u.y, 64, PALE[4]); motes(api, u.x, u.y, 6, 60, PALE, 130); /* (no crater: he got to his feet, he did not come out of the ground) */ api.text(u.x, u.y - u.spr.h - 30, 'OMVARA UNBOUND', PALE[3], 1.8); api.S.play('roar'); api.S.play('boom'); shake(api, 16);
+    const api = B.api; api.FX.ring(u.x, u.y, 96, PALE[2]); api.FX.ring(u.x, u.y, 64, PALE[4]); motes(api, u.x, u.y, 6, 60, PALE, 130); /* (no crater: he got to his feet, he did not come out of the ground) */ api.text(u.x, u.y - u.spr.h - 30, 'OMVARA UNBOUND', PALE[3], 1.8); if (o.roared) u._home = 1; else api.S.play('roar'); api.S.play('boom'); shake(api, o.roared ? 9 : 16);
     for (const v of api.enemies(u)) if (v.alive && Math.hypot(v.x - u.x, v.y - u.y) < 70 + v.rad && !v.big) { const q = Math.hypot(v.x - u.x, v.y - u.y) || 1; v.vx = (v.x - u.x) / q * 160; v.vy = (v.y - u.y) / q * 60; v.vz = 40; }
     if (!o.quiet && G.setMusic) G.setMusic('final'); return u; }
 
@@ -229,7 +229,7 @@
   const picOf = (key, pose) => { const E = G.Eight; return E && E.lives(key) ? E.frame(key, 1, 'e', pose) : null; };
   function drawWorld(c, t, ctl, B) { const f = B.finalFall, r = ctl.rise; if (!f) return true; const flip = (f.face || -1) < 0 ? -1 : 1, X = Math.round(f.x), Y = Math.round(f.y), ownS = G.Eight && G.Eight.lives(ID), sink = ez(f.t / 1.4), s = Math.min(0.96, (Math.floor(sink * 12) + 0.5) / 12), fr = f.spr && ((ownS && picOf(ID, { aoe: 'fall', s, k: Math.floor(s * 9) })) || f.spr.walk[0]); f.fr = fr;
     if (fr && !r) { c.save(); c.translate(X, Y); c.scale(flip, 1); if (!ownS) c.scale(1, 1 - 0.34 * sink); c.drawImage(fr.c, -Math.round(fr.ax), -Math.round(fr.ay)); const T2 = G.tintOf && G.tintOf(fr.c, '#0a1a20'); if (T2) { c.globalAlpha = 0.3 + 0.3 * Math.min(1, f.t); c.drawImage(T2, -Math.round(fr.ax), -Math.round(fr.ay)); } c.restore(); }
-    if (r) { const Q = { husk: '#0a1a20', tint: PALE[3], a: PALE[2], b: PALE[1], core: PALE[4] || '#ffffff', ring: PALE[3] }; G.FinalBoss.riseGlow(c, t, f, r, Q); if (!r.spawned) G.FinalBoss.standUp(c, t, f, r, 'omvara2', Q); } // (she gets up again: js/finalboss.js)
+    if (r) { const Q = { husk: '#0a1a20', tint: PALE[3], a: PALE[2], b: PALE[1], core: PALE[4] || '#ffffff', ring: PALE[3] }; G.FinalBoss.riseGlow(c, t, f, r, Q); ctl.getUp(c, t, f, r, Q); } // (she gets up again: js/finalboss.js)
     return true; }
   const riseFx = (api, f, dt) => { if (Math.random() < dt * 40) motes(api, f.x + rr(-26, 26), f.y + rr(-6, 6), 3, 1, PALE, 30); };
 
@@ -239,7 +239,7 @@
   function army() { const s = G.Run && G.Run.s; if (s && s[PK] === 2) return army2(); return G.FinalBoss.court(ID); } // (js/finalboss.js FB.COURTS)
   // after a reload in the second phase: her last form and a few of her brood
   function army2() { const a = [{ card: { id: ID2, kind: 'unit', tier: 1, boss: true, uid: 'boss2' }, x: G.BOSS_X, y: 146 }]; [['drakebrute', 2, 440, 146], ['dragonfolk', 2, 460, 92], ['dragonfolk', 2, 460, 200]].forEach(([id, tier, x, y], i) => { if (G.UNITS[id]) a.push({ card: { id, kind: 'unit', tier, uid: 'e' + i }, x, y }); }); return a; }
-  function scene(getB, s, restart) { addWords(); const ctl = G.FinalBoss.controller(getB, s, restart, { phaseKey: PK, p1Key: P1K, revive, sprite2: 'omvara2', riseAt: 3.42, spawnAt: 2.2, col: { husk: '#0a1a20', a: PALE[2], b: PALE[1], core: '#ffffff', ring: PALE[3], tint: PALE[3] }, riseFx, cine: G.WinScenes.omvara, drawWorld }); API._ctl = ctl; return ctl; }
+  function scene(getB, s, restart) { addWords(); const ctl = G.FinalBoss.controller(getB, s, restart, { phaseKey: PK, p1Key: P1K, revive, sprite2: 'omvara2', riseAt: 3.42, spawnAt: 2.2, col: { husk: '#0a1a20', a: PALE[2], b: PALE[1], core: '#ffffff', ring: PALE[3], tint: PALE[3] }, riseFx, cine: G.WinScenes.omvara, drawWorld, cry: { sfx: 'roarMother', cols: ['#ffffff', '#b8f4ee', '#6cc8d4', '#2f7c98'] } }); API._ctl = ctl; return ctl; }
   const API = { id: ID, N, army, army2, scene, revive, eggPic, _ctl: null };
   G.FinalBoss.register({ id: ID, name: 'Omvara, the First Mother', unit: ID, unit2: ID2, race: 'Dragonkind', phaseKey: PK, p1Key: P1K, voice: 'omvara', lord: 'Empress', fallLine: 'Omvara falls, and every dragon in the world lifts its head, and looks at you.', army, army2, scene, revive, handSprite: (closed) => API.jaw(closed ? 0 : 1).c, // (js/eight/omvara.js)
     api: API });

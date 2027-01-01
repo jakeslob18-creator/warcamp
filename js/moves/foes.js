@@ -80,6 +80,6 @@
   MV.reg(['goblin_bare', 'goblin_bare_f'], { acts: { fo_flail: {} } });
 
   // ================================================================ what some of them do as the fight begins (the horn: js/battle.js B.start) ================================================================
-  const FIRST = { goblin_bare: ['fo_flail', 1.4] }; FIRST.goblin_bare_f = FIRST.goblin_bare; for (const k of ['mimic_wood', 'mimic_iron', 'mimic_gold', 'mimic_big', 'mimicling']) FIRST[k] = ['mi_wake', 1.5, { hit: 0.7 }]; FIRST.kraken_tentacle = FIRST.kraken_tentacle_low = ['kr_up', 1.1, { hit: 0.5 }]; // (the arms: wound up, and cracked over your heads like a whip)
+  const FIRST = { goblin_bare: ['fo_flail', 1.4] }; FIRST.goblin_bare_f = FIRST.goblin_bare; for (const k of ['mimic_wood', 'mimic_iron', 'mimic_gold', 'mimic_big', 'mimicling']) FIRST[k] = ['mi_wake', 1.5, { hit: 0.7 }]; FIRST.kraken_tentacle = FIRST.kraken_tentacle_low = FIRST.kraken_tentacle_styx = FIRST.kraken_tentacle_styx_low = ['kr_up', 1.1, { hit: 0.5 }]; // (the arms: wound up, and cracked over your heads like a whip)
   const horn = G.onBattleStart; G.onBattleStart = (B) => { if (horn) horn(B); if (!B || !B.units) return; for (const u of B.units) { const q = u.alive && u.def && FIRST[MV.keyOf(u)]; if (q) MV.act(u, q[0], q[1], Object.assign({}, q[2])); } };
 })();

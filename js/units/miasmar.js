@@ -185,9 +185,9 @@
     B.finalFall = null; B.finalPhase = 2; B.over = false; B.winner = -1; B.endT = 0;
     B.sdShift = B.time; // the overtime clock starts over for his last stand
     const api = B.api; api.FX.ring(u.x, u.y, 96, ICHOR); api.FX.ring(u.x, u.y, 64, BRUISE); motes(api, u.x, u.y, 4, 60, ICHOR, 120); motes(api, u.x, u.y, 40, 30, FLY, 120);
-    /* (no crater: he got to his feet, he did not come out of the ground) */ api.S.play('roar'); api.S.play('toll'); B.shake = Math.max(B.shake || 0, 16);
+    /* (no crater: he got to his feet, he did not come out of the ground) */ if (!o.roared) api.S.play('roar'); api.S.play('toll'); B.shake = Math.max(B.shake || 0, o.roared ? 9 : 16);
     for (const v of api.enemies(u)) if (v.alive && Math.hypot(v.x - u.x, v.y - u.y) < 70 + v.rad && !v.big) { const d = Math.hypot(v.x - u.x, v.y - u.y) || 1; v.vx = (v.x - u.x) / d * 160; v.vy = (v.y - u.y) / d * 60; v.vz = 40; } // the blast shoves back whoever stood over his body
-    if (G.FinalMoves) G.FinalMoves.play(u, 'mu_wake', 0.55); /* (they rise as his arms go up) */ const n = riseAll(B, u, 0.55); G.FinalBoss.say(api, u, n ? 'rise' : 'alone'); api.text(u.x, u.y - u.spr.h - 30, n ? 'RISE, MY FLOCK' : 'THE MASK IS BROKEN', ICHOR, 1.8);
+    const n = riseAll(B, u, 0.55); if (G.FinalMoves) { if (n || !o.roared) G.FinalMoves.play(u, 'mu_wake', 0.55); else G.FinalMoves.home(u); } /* (they rise as his arms go up; with nobody to raise, his roar has said it all) */ G.FinalBoss.say(api, u, n ? 'rise' : 'alone'); api.text(u.x, u.y - u.spr.h - 30, n ? 'RISE, MY FLOCK' : 'THE MASK IS BROKEN', ICHOR, 1.8);
     if (!o.quiet && G.setMusic) G.setMusic('final');
     return u;
   }
@@ -222,7 +222,7 @@
   function scene(getB, s, restart) {
     addFlavor();
     return G.FinalBoss.controller(getB, s, restart, {
-      phaseKey: 'plaguePhase', p1Key: 'plagueP1', revive: (B) => revive(B), sprite2: 'miasmar2', riseAt: 3.1, spawnAt: 2.2, cine: G.WinScenes.miasmar, fallen: (B, s2) => { s2.plagueDead = dead(B); },
+      phaseKey: 'plaguePhase', p1Key: 'plagueP1', revive, sprite2: 'miasmar2', cry: { sfx: 'roarPlague', cols: ['#f4ffc0', '#c8f04a', '#8fb82a', '#45601a'], fly: 1 }, riseAt: 3.1, spawnAt: 2.2, cine: G.WinScenes.miasmar, fallen: (B, s2) => { s2.plagueDead = dead(B); },
       col: { husk: '#2c2c1e', a: '#9ac02a', b: '#6a3a6a', core: '#f8ffe0', ring: ICHOR, tint: ICHOR },
       riseFx: (api, f, dt) => { if (Math.random() < dt * 40) motes(api, f.x + (Math.random() - 0.5) * 50, f.y + (Math.random() - 0.5) * 10, 2, 1, Math.random() < 0.5 ? FLY : ICHOR, 34); },
     });

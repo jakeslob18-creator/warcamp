@@ -58,7 +58,7 @@ G.Deaths = (() => {
   //  hawk_rider_foot eagle_knight_foot elf_outrider_foot roc roc_rider_foot elf_archmage · forest_troll cyclops ogre hill_giant frost_giant fire_giant storm_giant · dire_wolves worgs giant_rats wolves wild_boars
   //  giant_spiders brown_bear ice_wolves owlbear minotaur werewolf werewolf_beast yeti chimera purple_wurm giant_crocodile giant_ape giant_scorpion spider_queen spiderling ·
   //  kobolds kobold_slingers dragonfolk drake_rider drake_rider_foot wyvern hydra red_dragon white_dragon green_dragon blue_dragon black_dragon dragon_turtle · merfolk_warrior merfolk_tidecaller)
-  const kindOf = (def) => (def ? BY_ID[def.id] || BY_RACE[def.race] || 'fall' : 'fall');
+  const kindOf = (def) => (def ? BY_ID[def.id] || (def.like && BY_ID[def.like]) || BY_RACE[def.race] || 'fall' : 'fall');
   // (key: a sprite of someone who comes apart at the joints: js/eight.js notes on all his pictures which part each pixel is)
   let PK = null; const inParts = (key) => { if (!PK) { PK = new Set(); for (const id in G.UNITS) { const d = G.UNITS[id], q = kindOf(d); if (q && (q.k === 'parts' || q.over === 'parts') && !q.cut) PK.add(d.sprite); } } return PK.has(key); };
   const spec = (def) => { const s = kindOf(def); return typeof s === 'string' ? null : s; };
@@ -575,7 +575,7 @@ G.Deaths = (() => {
   // ---------------------------------------------------------------- struck by a ray that leaves only dust ----------------------------------------------------------------
   // js/battle.js damage(..., { dust: the ray's colour, sky: 1 if it comes down from above }). The body dies as it always did, by the same dice and with the same corpse to raise or to find a spear in, only
   // unseen (js/fx.js quiet); what you see is this. In a fight nobody looks at there is none of it. Those with an end of their own keep it (ENDS); the great plants, which wither by their own painters, go to dust too (SOFT)
-  const ENDS = /^(phoenix|miasmar(_unmasked)?|vharzul(_reforged)?|chain_queen2?|omvara(_unbound|_egg)?|kraken_tentacle)$/, SOFT = { flytrap: 1, strangler_vine: 1, gorgebloom: 1, mandrake: 2 };
+  const ENDS = /^(phoenix|miasmar(_unmasked)?|vharzul(_reforged)?|chain_queen2?|omvara(_unbound|_egg)?|kraken_tentacle(_styx)?)$/, SOFT = { flytrap: 1, strangler_vine: 1, gorgebloom: 1, mandrake: 2 };
   const grit = (B, u, src, o, f, sx, x, y, up, lvl) => ({ dz: 'dust', B, u, def: u.def, x: Math.round(x), y: Math.round(y), face: 1, t: 0, age: 0, alt: 0, rad: u.rad || 8, big: !!(u.big || u.rad > 17), up: up < 3 ? 0 : Math.round(up), dir: src ? Math.sign(u.x - src.x) || -u.face : -u.face, pw: 1, P: [], pt: -1, f, sx, s: { k: 'dust', c: o.dust, sky: o.sky || !src }, tint: u.zombie ? [hx('#5a8a2a'), 0.45] : u.status && u.status.frozen > 0 && !stony(u) ? [hx('#9ae4ff'), 0.5] : null, lvl });
   // -> the death, not begun yet (begin does that), or null. hp: what health it had before the blow (its wounds as they were seen)
   function dust(B, u, src, o, hp) { if (api.off || !B.iconHits || !u.spr || !u.spr.walk || ENDS.test(u.def.id)) return null;

@@ -253,7 +253,7 @@
     for (const z of [-1, 1]) { C.far = far(z); const W = flapW(z > 0 ? P.WR : P.WL, z); wing(C, CP(8, 11 * z, 8), W, z, { g: z > 0 ? 30 : 31, torn: 0.7, mem: 19, hide: 20, br: 1.22, swell: 8, scallop: 0.17 }); } C.far = 0;
 
     // ---- her head, and the fire on her crown ----
-    const h = head(C, { pos: X[N], yaw: alive || mv ? turnQ(P.A[0]) : P.A[0], pitch: alive || mv ? turnQ(P.A[1]) : P.A[1], s: 1.42, kind: 3, open: clamp(P.A[2], 0, 1), g: P.A[3] * (1 - Z.cold), bl: (I && I.bl) || down > 0.9, gr: 50, lit: down < 0.9 });
+    const h = head(C, { pos: X[N], yaw: alive || mv ? turnQ(P.A[0]) : P.A[0], pitch: alive || mv ? turnQ(P.A[1]) : P.A[1], s: 1.42, kind: 3, open: clamp(P.A[2], 0, 1.4), g: P.A[3] * (1 - Z.cold), bl: (I && I.bl) || down > 0.9, gr: 50, lit: down < 0.9 });
     if (P.cr > 0.25 && !Z.cold) h.tips.forEach(([q, s1], i) => { fire(C, add(q, UP, -3), (15 + 5 * s1) * P.cr * (1 + 0.2 * (P.gl - 0.7)), 5.2 * s1, CROWN, Z.t * TAU, { seed: i, n: 2 + (i % 2) }); if (i % 4 === 0) C.glow(q, 15, '#b8fff4', 0.3); });
     if (!Z.cold) { for (let i = 0; i < 9; i++) { const t = fr(Z.t + i * 0.37), u = Math.floor((0.15 + fr(i * 0.29) * 0.8) * N), q = X[u]; if (t > 0.9) continue; C.dot([q[0] + S0(i * 5 + t * 6) * 9, q[1] + C0(i * 3) * 16, q[2] + 12 + t * 34], t < 0.5 ? '#eafff8' : '#7cd0d8', 1, 1, { any: 1, b: 2 }); } }
     const f = C.hy(MAT, LOOK); if (!f) return null; const Jx = (q) => { const a = C.pt(q); return [a[0], a[1]]; }, hp = Jx(h.mid); f.h = 134 * k; f.face = p.card ? { x: hp[0], y: hp[1] - 5, r: 14 } : { x: hp[0], y: hp[1], r: 16 * k }; f.mouths = [Jx(h.mouth)]; f.mouth = f.mouths[0]; f.pr = { core: Jx(ch), crown: Jx(h.Hp(-6, 30)) }; f.bone = [...Jx(h.Hp(3, 0.5)), 38]; return f; }; // (bone: the crown of bones, round the gold one)

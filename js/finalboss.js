@@ -29,7 +29,7 @@
 //                     tear(x,y,w,h)  "Accolades" was pressed on the false victory: the boss comes for the box
 //                     update(dt)     drawWorld(c, t) (inside the camera)   drawScreen(c, t) -> true while it draws
 //                     label()        the button's text            active()  the cinematic is running
-//   revive(B, o) -> spawn the second form where the first fell and resume the battle (B.over = false...); o.quiet: no music
+//   revive(B, o) -> spawn the second form where the first fell and resume the battle (B.over = false...); o.quiet: no music, o.roared: he has just roared at us (FB.cry), so he needn't howl again as he begins
 //   handSprite(closed) (optional) the hand's art, for the frame sheets
 //   api        (optional) an object holding any of the functions above (entries may keep them there instead)
 //
@@ -101,6 +101,7 @@ G.finalPick = (seed, n) => { let h = Math.imul(seed | 0, 2654435761) >>> 0; h = 
   //     frame, while the false victory stands there. cin = { t, x, y, w, h, coins }; draw paints the whole screen layer over the battle (the box is
   //     no longer drawn by the scene while the cinematic runs)
   //   drawWorld(c, t, ctl, B)    (optional) extra world drawing; return true to replace the husk and column entirely
+  //   cry: { sfx, cols: [light ... dark], fly, back(c, T, f, q, dir) }   his roar, when he stands (FB.cry below): its sound, the colours of what comes out of his mouth (fly: and flies), back: what flies out behind him
   //   fallen(B, s)               (optional) the false victory is in: what the save must keep of phase 1 for his last form
   //   label                      ('Accolades')
   // }
@@ -120,9 +121,32 @@ G.finalPick = (seed, n) => { let h = Math.imul(seed | 0, 2654435761) >>> 0; h = 
   // a low fire round him on the ground while it happens, and one ring running out from him as he stands
   FB.riseGlow = (c, t, f, r, col) => { const a = clamp01(r.t / 0.5) * (1 - clamp01((r.t - 2.5) / 0.5)), w = 44 + 26 * ease(r.t / 1.6) + 3 * Math.sin(t * 9); c.save(); c.translate(Math.round(f.x), Math.round(f.y)); c.scale(1, 0.4); const g = c.createRadialGradient(0, 0, 2, 0, 0, w); g.addColorStop(0, rgba(col.core, 0.5 * a)); g.addColorStop(0.35, rgba(col.a, 0.42 * a)); g.addColorStop(1, rgba(col.b, 0)); c.fillStyle = g; c.beginPath(); c.arc(0, 0, w, 0, 7); c.fill(); c.restore();
     const q = clamp01((r.t - 1.7) / 0.7); if (q > 0 && q < 1) { c.strokeStyle = rgba(col.ring, 0.8 * (1 - q)); c.lineWidth = 2; c.beginPath(); c.ellipse(f.x, f.y, 26 + 70 * ease(q), (26 + 70 * ease(q)) * 0.36, 0, 0, 7); c.stroke(); } };
+  // ===================================================================================================================
+  // HE ROARS (user, 31 Dec: "Have the final bosses turn their heads to the camera and roar upon reviving for phase 2, before turning back to fight"): he stands, his head comes round to us, the mouth opens, he roars, and he turns back to them. Only then revive() is called,
+  // just as before: till that moment the battle is still the one that was won, nobody can be hurt in it, and what goes on begins exactly as it always did, two seconds later. His pictures are a move like his others (js/moves/finals.js G.Roar); they are painted
+  // while the box of the false victory stands there, by the second painter if there is one (ctl.cryPaint). Behind him rings of sound run out, before him what he breathes: small pictures, made once, placed by the clock alone.
+  // ===================================================================================================================
+  const CRY_AT = STAND + 0.04, HX = (i, j) => { const v = Math.sin(i * 127.1 + j * 311.7) * 43758.5453; return v - Math.floor(v); };
+  FB.criesFor = (spec) => !!(spec.cry && spec.sprite2 && G.Roar && G.Roar.OF[spec.sprite2] && G.Eight && G.Eight.lives(spec.sprite2));
+  // a ring of a roar: ragged, thinner and with more gaps the further out it is; and the puffs: a small bright one, growing, darkening, coming apart
+  FB.cryArt = (cols) => { const P = cols.map(rgb), cv = (w) => { const c = document.createElement('canvas'); c.width = c.height = w; const g = c.getContext('2d'), I = g.createImageData(w, w); return [c, g, I, (x, y, q, a = 255) => { x |= 0; y |= 0; if (x < 0 || y < 0 || x >= w || y >= w) return; const i = (y * w + x) * 4; I.data[i] = q[0]; I.data[i + 1] = q[1]; I.data[i + 2] = q[2]; I.data[i + 3] = a; }]; };
+    const rings = Array.from({ length: 34 }, (_, n) => { const k = n / 33, r = 12 + 92 * k, w = Math.ceil(r + 5) * 2, [c, g, I, px] = cv(w), N = Math.round(r * 8); for (let i = 0; i < N; i++) { const a = i / N * 6.2832, e = r + 1.6 * Math.sin(a * 7 + 1) + 1.1 * Math.sin(a * 13 + 2), gap = 0.5 + 0.5 * Math.sin(a * 5 + 0.7) * Math.cos(a * 3); if (gap < k * 0.72) continue; for (let t = 0; t < (k < 0.35 ? 3 : 2); t++) px(w / 2 + Math.cos(a) * (e - t), w / 2 + Math.sin(a) * (e - t) * 0.86, P[t ? 2 : 1], t === 2 ? 130 : 255); } g.putImageData(I, 0, 0); return c; });
+    const puffs = Array.from({ length: 8 }, (_, a) => [0, 1, 2].map((v) => { const r = [0.9, 1.4, 2, 2.7, 3.3, 3.8, 4.1, 4][a], w = 14, [c, g, I, px] = cv(w); for (let y = 0; y < w; y++) for (let x = 0; x < w; x++) { const dx = x + 0.5 - w / 2, dy = y + 0.5 - w / 2, d = Math.hypot(dx * (1 + 0.1 * (v - 1)), dy) + 0.7 * (HX(x + v * 9, y + a * 5) - 0.5); if (d > r || HX(x + a * 3, y + v * 7) < (a - 3.4) * 0.17) continue; const l = (-dx - dy * 1.4) / Math.max(1, r); px(x, y, P[Math.max(0, Math.min(3, Math.floor(a * 0.42 + (l > 0.5 ? -0.5 : l < -0.7 ? 1 : 0.3))))]); } g.putImageData(I, 0, 0); return c; })); return { rings, puffs }; };
+  // where his mouth is on the field
+  FB.mouthOf = (f, fr) => { const d = (f.face || -1) < 0 ? -1 : 1, q = fr.mouth || (fr.face ? [fr.face.x, fr.face.y + 3] : [fr.ax, fr.ay * 0.3]); return [f.x + (q[0] - fr.ax) * d, f.y + q[1] - fr.ay]; };
+  FB.cry = (c, f, T, spec, art) => { const R = G.Roar, E = G.Eight, key = spec.sprite2, d = (f.face || -1) < 0 ? -1 : 1, q = R.at(Math.min(1, T / R.SEC)); let i = Math.min(R.N - 1, Math.floor(T / R.SEC * R.N)); if (G.LOW) i -= i % 2; { const ok = (n) => n >= 0 && n < R.N && E.ready(key, 1, 'e', R.pose(key, n)); if (!ok(i)) for (let e = 1; e < 5; e++) { if (ok(i - e)) { i -= e; break; } if (ok(i + e)) { i += e; break; } } } /* (not there after all: the nearest one that is) */ const fr = E.frame(key, 1, 'e', R.pose(key, i)) || f.fr; if (!fr) return; f.fr = fr; const X = Math.round(f.x), Y = Math.round(f.y), [mx, my] = FB.mouthOf(f, fr), on = 0.42, off = 1.3;
+    if (art) for (let n = 0; n < (G.LOW ? 2 : 4); n++) { const a = (T - on - n * 0.24) / 0.85; if (a <= 0 || a >= 1) continue; const p = art.rings[Math.min(33, Math.floor((1 - Math.pow(1 - a, 1.5)) * 34))]; c.globalAlpha = 0.85 * (1 - a) * (1 - n * 0.14); c.drawImage(p, Math.round(mx - p.width / 2), Math.round(my - p.height / 2)); } c.globalAlpha = 1;
+    if (spec.cry.back) spec.cry.back(c, T, f, q, d);
+    c.save(); c.translate(X, Y); if (d < 0) c.scale(-1, 1); c.drawImage(fr.c, -Math.round(fr.ax), -Math.round(fr.ay)); c.restore();
+    if (art) { const N = G.LOW ? 30 : 64, C = spec.cry.cols; for (let n = 0; n < N; n++) { const big = n % 3 === 0, life = (big ? 0.55 : 0.34) + 0.3 * HX(n, 1), a = (T - on - (off - on) * n / N - 0.05 * HX(n, 2)) / life; if (a <= 0 || a >= 1) continue; const e = 1 - Math.pow(1 - a, 2);
+      if (!big) { const z = HX(n, 3) * 6.2832, r = 5 + e * (30 + 52 * HX(n, 4)), x = mx + Math.cos(z) * r, y = my + Math.sin(z) * r * 0.8 + 16 * a * a; if (spec.cry.fly && n % 3 === 1) { const w = T * 23 + n; c.fillStyle = '#14100e'; c.fillRect(Math.round(x + Math.cos(w) * 3), Math.round(y + Math.sin(w * 1.3) * 3), 2, 1); continue; } c.fillStyle = C[a < 0.3 ? 0 : a < 0.65 ? 1 : 2]; const s = a < 0.5 && n % 2 ? 2 : 1; c.fillRect(Math.round(x), Math.round(y), s, s); continue; } // (sparks, or spittle, on all sides; flies)
+      const z = 1.5708 + (HX(n, 3) - 0.5) * 2.5, r = 4 + e * (20 + 34 * HX(n, 4)), x = mx + Math.cos(z) * r * 1.1, y = my + Math.sin(z) * r; /* (his breath: toward us and down, never over his eyes) */ c.drawImage(art.puffs[Math.floor(a * 8)][n % 3 + (n % 2)], Math.round(x) - 7, Math.round(y) - 7); } } };
+  // the ground trembles under it, and the small ones flinch (js/fx.js: only seen, nothing in the fight knows of it)
+  FB.cryStep = (B, f, T, k, spec) => { const q = G.Roar.at(Math.min(1, T / G.Roar.SEC)); if (!k.on && T > 0.38) { k.on = 1; G.Sfx.play(spec.cry.sfx); B.shake = Math.max(B.shake || 0, 5); if (B.api && B.api.FX) B.api.FX.dust(f.x, f.y, 12); } if (q.o > 0.3) { B.shake = Math.max(B.shake || 0, 2.6 * q.o); if (B.api && B.api.FX && T > (k.d || 0.5)) { k.d = T + 0.16; B.api.FX.dust(f.x + (HX(T * 91, 5) - 0.5) * 60, f.y + (HX(T * 57, 6) - 0.5) * 10, 2); } }
+    if (k.on) for (const u of B.units) { if (!u.alive || u.gone || u.big || u.team !== 0) continue; const s = Math.hypot(u.x - f.x, u.y - f.y); if (s > 260) continue; const at = 0.42 + s / 420, n = Math.floor((T - at) / 0.34); if (n < 0 || n > 2 || HX(u.x, n) < n * 0.3) continue; const K = k.fl || (k.fl = new Map()); if ((K.get(u) || 0) > n) continue; K.set(u, n + 1); u.flinch = Math.max(u.flinch || 0, 0.17); u.flinchDir = Math.sign(u.x - f.x) || 1; } };
   FB.controller = (getB, s, restart, spec) => {
     const PK = spec.phaseKey || 'finalPhase', P1K = spec.p1Key || 'finalP1', col = Object.assign({ husk: '#2a2a2a', a: '#ff8a2a', b: '#ff3a1a', core: '#fff4e0', ring: '#ffb04a' }, spec.col || {});
-    const RISE_AT = spec.riseAt || 3.9, SPAWN_AT = spec.spawnAt || 2.2;
+    const RISE_AT = spec.riseAt || 3.9, UP_AT = spec.spawnAt || 2.2, CRIES = FB.criesFor(spec), SPAWN_AT = CRIES ? Math.max(UP_AT, CRY_AT + G.Roar.SEC) : UP_AT; // (the roar between his standing up and the fight)
     const ctl = { stage: s[PK] === 2 ? 2 : 1, cin: null, rise: null, spec }, voice = (FB.current(s) || {}).voice, VF = voice && G.Voice && G.Voice.fight; if (VF) VF.begin(voice, ctl.stage);
     ctl.fake = () => { const B = getB(); return ctl.stage === 1 && !!B && B.over && B.winner === 0; };
     ctl.label = () => spec.label || 'Accolades';
@@ -135,7 +159,7 @@ G.finalPick = (seed, n) => { let h = Math.imul(seed | 0, 2654435761) >>> 0; h = 
       const B = getB();
       if (won && ctl.stage === 1 && B) {
         if (VF) VF.ready(2); s[PK] = 2; s.inBattle = s.node; if (spec.fallen) spec.fallen(B, s);
-        { const f = FB.current(s), E = G.Eight; if (spec.sprite2 && f && E && E.prewarm && E.lives(spec.sprite2)) E.prewarm([{ spr: G.Art.sprite(spec.sprite2, 1), def: G.UNITS[f.unit2] }]); } // (while the box stands there, his last form is painted from every side, a little at a time)
+        { const f = FB.current(s), E = G.Eight; if (spec.sprite2 && f && E && E.prewarm && E.lives(spec.sprite2)) E.prewarm([{ spr: G.Art.sprite(spec.sprite2, 1), def: G.UNITS[f.unit2] }]); ctl.cryAsk(); } // (while the box stands there, his last form is painted from every side, a little at a time)
         let rows = []; try { rows = B.statRows ? B.statRows() : []; } catch (e) { rows = []; }
         s[P1K] = { kills: B.units.filter((u) => u.team === 1 && !u.alive).length, lost: B.units.filter((u) => u.team === 0 && !u.summoned && !u.alive).length,
           rows: rows.filter((r) => r.team === 0).map((r) => ({ team: 0, spell: r.spell, dmg: r.dmg || 0, tank: r.tank || 0, heal: r.heal || 0, card: r.card ? { uid: r.card.uid } : null, id: r.id, tier: r.tier, summoned: r.summoned, key: r.key })) };
@@ -155,10 +179,13 @@ G.finalPick = (seed, n) => { let h = Math.imul(seed | 0, 2654435761) >>> 0; h = 
     const cine = spec.cine || {}, art = {}, W = (ctl.W = G.WinBreak.board());
     ctl.pic = (k) => { if (art[k] === undefined) { art[k] = null; art[k] = cine.art[k](ctl); } return art[k]; };
     ctl.ready = () => (ctl.stage !== 1 ? [] : [() => { if (spec.sprite2) G.Art.sprite(spec.sprite2, 1); }].concat(Object.keys(cine.art || {}).filter((k) => art[k] === undefined).map((k) => () => { ctl.pic(k); }), spec.sprite2 && G.Eight && G.Eight.lives(spec.sprite2) ? Array.from({ length: UPS + 1 }, (_, i) => () => { G.Eight.frame(spec.sprite2, 1, 'e', FB.upPose(UPS - i)); }) : [])); // (his last form first: it is the largest of them, and used to be painted the moment he climbs out of the ground)
+    // the pictures of his roar: asked of the second painter when the false victory is in; what it has not brought shortly before they are wanted is painted here, a little at a time
+    let cry = null; ctl.cryAsk = () => { if (!CRIES || cry) return; const R = G.Roar, L = []; for (const [a, st] of G.LOW ? [[0, 4], [2, 4]] : [[0, 4], [2, 4], [1, 2]]) for (let i = a; i < R.N; i += st) L.push(R.pose(spec.sprite2, i)); /* (every fourth first, then those between: should time run short he still moves) */ cry = { L, i: 0, art: null }; G.Eight.want(L.map((p) => [spec.sprite2, 1, 'e', p]), true); };
+    ctl.cryPaint = (ms, soon, frames) => { if (!cry) return; const E = G.Eight, t0 = performance.now(); if (!cry.art) { cry.art = FB.cryArt(spec.cry.cols); return; } let must = soon ? Math.min(6, Math.ceil((cry.L.length - cry.i) / Math.max(1, frames))) : 0; /* (so many in every frame that is left, or they won't all be there) */ while (cry.i < cry.L.length && (must-- > 0 || performance.now() - t0 < ms)) { const p = cry.L[cry.i]; if (!soon && G.Easel && G.Easel.on && !E.ready(spec.sprite2, 1, 'e', p)) return; E.frame(spec.sprite2, 1, 'e', p); cry.i++; } };
     // js/scenes.js drawResult has just drawn the box of the false victory (o: what is on it, js/winbreak.js W.fit): get ready for it, or take it as it is once the button was pressed
     ctl.box = (c, o) => {
       if (!ctl.fake()) return; const c2 = ctl.cin; if (W.fit(o)) { if (cine.box) cine.box(ctl, W); for (const f of ctl.ready()) W.job(f); }
-      if (!c2) { W.work(G.LOW ? 2 : 3); return; } if (!c2.wait) return;
+      if (!c2) { W.work(G.LOW ? 2 : 3); if (!W.jobs.length) ctl.cryPaint(2); return; } if (!c2.wait) return;
       W.take(c, o); c2.wait = false; c2.coins = o.coins; const B = getB(); if (cine.start) cine.start(c2, ctl, B); else { G.Sfx.play('thud'); if (B) B.shake = Math.max(B.shake || 0, 4); }
     };
     // the trap is sprung: the box is drawn once more, and from then on it is his
@@ -170,7 +197,7 @@ G.finalPick = (seed, n) => { let h = Math.imul(seed | 0, 2654435761) >>> 0; h = 
       if (B && B.finalFall) B.finalFall.t += dt;
       const c2 = ctl.cin; if (c2 && c2.wait) return false;
       if (c2) {
-        c2.t += dt; if (W.jobs.length) W.work(6);
+        c2.t += dt; if (W.jobs.length) W.work(6); else if (!ctl.rise || ctl.rise.t < CRY_AT) ctl.cryPaint(4, c2.t > RISE_AT - 0.6, (ctl.rise ? CRY_AT - ctl.rise.t : RISE_AT + CRY_AT - c2.t) / Math.max(0.004, dt) - 2);
         if (spec.cine && spec.cine.update) spec.cine.update(c2, dt, ctl, B);
         if (c2.t > RISE_AT && !ctl.rise) { ctl.rise = { t: 0, spawned: false }; G.Sfx.play('roar'); }
       }
@@ -179,12 +206,15 @@ G.finalPick = (seed, n) => { let h = Math.imul(seed | 0, 2654435761) >>> 0; h = 
         r.t += dt;
         const f = B && B.finalFall;
         if (B && r.t > 0.35 && !r.cr) { r.cr = true; B.shake = Math.max(B.shake || 0, 4); G.Sfx.play('boom'); } if (B && r.t > 1.3 && !r.cr2) { r.cr2 = true; B.shake = Math.max(B.shake || 0, 7); G.Sfx.play('thud'); if (B.api && B.api.FX && f) B.api.FX.dust(f.x, f.y, 16); }
-        if (f && r.t < SPAWN_AT && B.api && spec.riseFx) spec.riseFx(B.api, f, dt);
-        if (!r.spawned && r.t > SPAWN_AT) { r.spawned = true; if (B) spec.revive(B); ctl.stage = 2; s[PK] = 2; s.inBattle = s.node; G.Run.save(); restart(); }
-        if (r.t > 3) { ctl.rise = null; ctl.cin = null; W.free(); for (const k in art) delete art[k]; }
+        if (f && r.t < UP_AT && B.api && spec.riseFx) spec.riseFx(B.api, f, dt);
+        if (CRIES && f && !r.spawned && r.t > CRY_AT) FB.cryStep(B, f, r.t - CRY_AT, r, spec);
+        if (!r.spawned && r.t > SPAWN_AT) { r.spawned = true; if (B) spec.revive(B, { roared: CRIES }); ctl.stage = 2; s[PK] = 2; s.inBattle = s.node; G.Run.save(); restart(); }
+        if (r.t > SPAWN_AT + 0.8) { ctl.rise = null; ctl.cin = null; cry = null; W.free(); for (const k in art) delete art[k]; }
       }
       return false;
     };
+    // he gets to his feet, and roars
+    ctl.getUp = (c, t, f, r, Q) => { if (r.spawned || !spec.sprite2) return; if (CRIES && r.t >= CRY_AT) FB.cry(c, f, r.t - CRY_AT, spec, cry && cry.art); else FB.standUp(c, t, f, r, spec.sprite2, Q); };
     // in the world (inside the camera): his fallen husk, then the rising
     ctl.drawWorld = (c, t) => {
       const B = getB(); if (!B) return; ctl.M = c.getTransform();
@@ -202,7 +232,7 @@ G.finalPick = (seed, n) => { let h = Math.imul(seed | 0, 2654435761) >>> 0; h = 
         c.restore();
         if (!r && Math.random() < 0.35) { c.fillStyle = rgba(col.husk, 0.5); const sx = f.x + (Math.random() - 0.5) * 40, sy = f.y - Math.random() * 70; c.fillRect(sx | 0, sy | 0, 2, 2); }
       }
-      if (r && f) { FB.riseGlow(c, t, f, r, col); if (!r.spawned && spec.sprite2) FB.standUp(c, t, f, r, spec.sprite2, { husk: col.husk, tint: col.tint || col.ring }); } // (the light of it at his feet, and he gets up)
+      if (r && f) { FB.riseGlow(c, t, f, r, col); ctl.getUp(c, t, f, r, { husk: col.husk, tint: col.tint || col.ring }); } // (the light of it at his feet, and he gets up)
     };
     // on screen: the hand's own cinematic (the box is drawn by it, as it was when the button was pressed)
     ctl.drawScreen = (c, t) => {

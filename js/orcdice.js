@@ -114,8 +114,8 @@
   // a die on its way, (x, y) the middle of its top, turned by a: the same block as the die at rest, so it comes to rest without a jump. cut: [x, y, dx, dy] a point in the mouth of the cup and the way out of it: nothing on the inner side of that shows
   // (user, 28 Dec: "Ensure the dice coming out of the cup doesn't look like theyre clipping through it weird at all and looks smooth")
   const past = (pts, c) => { if (!c) return pts; const d = (p) => (p[0] - c[0]) * c[2] + (p[1] - c[1]) * c[3], out = []; pts.forEach((p, i) => { const q = pts[(i + 1) % pts.length], a = d(p), b = d(q); if (a >= 0) out.push(p); if ((a >= 0) !== (b >= 0)) { const k = a / (a - b); out.push([p[0] + (q[0] - p[0]) * k, p[1] + (q[1] - p[1]) * k]); } }); return out; };
-  const tumbling = (g, x, y, a, n, cut) => { const cs = Math.cos(a), sn = Math.sin(a), W = (u, v) => [x + (u * cs - v * sn), y + (u * sn + v * cs) * 0.92], sq = (r, dy, col) => { const l = past([[-r, -r], [r, -r], [r, r], [-r, r]].map(([u, v]) => { const q = W(u, v); return [q[0], q[1] + dy]; }), cut); if (l.length > 2) Q(g, l, col); };
-    for (let k = 5; k >= 0; k--) sq(6, k, '#160b0a'); for (let k = 4; k >= 1; k--) sq(5, k, k === 4 ? '#8a7650' : '#c4b084'); sq(5, 0, '#f0e4c0'); for (const [u, v] of PIP[n]) { const q = W((u - 3.5) * 0.95, (v - 3.5) * 0.95); if (!cut || (q[0] - cut[0]) * cut[2] + (q[1] - cut[1]) * cut[3] > 0.5) R(g, q[0] - 1, q[1] - 1, 2, 2, '#2a1010'); } };
+  const tumbling = (g, x, y, a, n, cut, [K, A0, A1, A2, PC] = ['#160b0a', '#8a7650', '#c4b084', '#f0e4c0', '#2a1010']) => { const cs = Math.cos(a), sn = Math.sin(a), W = (u, v) => [x + (u * cs - v * sn), y + (u * sn + v * cs) * 0.92], sq = (r, dy, col) => { const l = past([[-r, -r], [r, -r], [r, r], [-r, r]].map(([u, v]) => { const q = W(u, v); return [q[0], q[1] + dy]; }), cut); if (l.length > 2) Q(g, l, col); };
+    for (let k = 5; k >= 0; k--) sq(6, k, K); for (let k = 4; k >= 1; k--) sq(5, k, k === 4 ? A0 : A1); sq(5, 0, A2); for (const [u, v] of PIP[n]) { const q = W((u - 3.5) * 0.95, (v - 3.5) * 0.95); if (!cut || (q[0] - cut[0]) * cut[2] + (q[1] - cut[1]) * cut[3] > 0.5) R(g, q[0] - 1, q[1] - 1, 2, 2, PC); } };
 
   // when things happen in a roll (seconds): the dice go into the cup, he shakes it, throws, they come to rest, everybody has read them
   const T = { scoop: 0.24, shake: 0.84, thrown: 0.98, back: 1.3, rest: 1.68, end: 1.9 }, AT = [[42, 54], [57, 53]], REST = [83, 42], POUR = [81, 34], ease = (k) => { k = Math.max(0, Math.min(1, k)); return k * k * (3 - 2 * k); };
@@ -125,36 +125,38 @@
     const e = ease((ft - T.back) / 0.34); return [POUR[0] + (REST[0] - POUR[0]) * e, POUR[1] + (REST[1] - POUR[1]) * e, Math.round((1 - e) * 10) / 10]; };
   const OUTWARD = [Math.sin(-1.95), -Math.cos(-1.95)], MOUTH = [POUR[0] + OUTWARD[0] * 13.4, POUR[1] + OUTWARD[1] * 13.4]; // (the mouth of the cup when it is tipped, and the way out)
   const fall = (u) => (u < 0.4 ? 1 - (u / 0.4) ** 2 : u < 0.72 ? 0.42 * Math.sin(((u - 0.4) / 0.32) * Math.PI) : u < 0.9 ? 0.12 * Math.sin(((u - 0.72) / 0.18) * Math.PI) : 0); // how high it is over the drum: out of the cup, a hop and a little one
-  const coins = (g, n, x, y) => { const m = Math.min(28, 6 + Math.round((n - 10) * 0.28)), base = Math.ceil((Math.sqrt(8 * m + 1) - 1) / 2); let left = m; // (a heap: each row stands on the one under it)
-    E(g, x + 1, y + 1.4, base * 2.1 + 2, 1.6, '#7a5230'); for (let row = 0; row < base && left > 0; row++) { const w = Math.min(left, base - row); left -= w; for (let k = 0; k < w; k++) { const i = row * 11 + k, cx = Math.round(x + (k - (w - 1) / 2) * 4), cy = y - row * 2 + (hash(i + 7) > 0.6 ? 1 : 0); R(g, cx - 2, cy - 1, 5, 3, '#4a2a0c'); R(g, cx - 1, cy - 1, 3, 2, i % 4 === 3 ? '#c8861e' : '#e8ae2a'); R(g, cx - 1, cy - 1, 2, 1, hash(i) > 0.3 ? '#ffdc5a' : '#fff4bc'); } } };
+  const coins = (g, n, x, y, sh = '#7a5230') => { const m = Math.min(28, 6 + Math.round((n - 10) * 0.28)), base = Math.ceil((Math.sqrt(8 * m + 1) - 1) / 2); let left = m; // (a heap: each row stands on the one under it)
+    E(g, x + 1, y + 1.4, base * 2.1 + 2, 1.6, sh); for (let row = 0; row < base && left > 0; row++) { const w = Math.min(left, base - row); left -= w; for (let k = 0; k < w; k++) { const i = row * 11 + k, cx = Math.round(x + (k - (w - 1) / 2) * 4), cy = y - row * 2 + (hash(i + 7) > 0.6 ? 1 : 0); R(g, cx - 2, cy - 1, 5, 3, '#4a2a0c'); R(g, cx - 1, cy - 1, 3, 2, i % 4 === 3 ? '#c8861e' : '#e8ae2a'); R(g, cx - 1, cy - 1, 2, 1, hash(i) > 0.3 ? '#ffdc5a' : '#fff4bc'); } } };
   // st: { phase, ft (seconds into the roll), rt (seconds since it came out), d: [a, b], pot, seven }
   const paint = (g, t, st) => { const { phase, ft, rt, d, pot } = st, rolling = phase === 'rolling', lost = phase === 'lost', safe = phase === 'safe', out = phase === 'out';
     const br = Math.sin(t * 1.7) > 0.5 ? 1 : 0, ha = lost ? (Math.sin(rt * 17) > 0 ? 1 : 0) : 0, blink = (t * 0.27) % 1 > 0.965;
-    put(g, tent()); flame(g, t); put(g, body(), 0, br);
+    const W = G.EvFolk && G.EvFolk.dice && G.EvFolk.dice(); // (every other land has its own place, table and dice, World 2 and 3 somebody else behind them: js/eventart_dice.js. He moves the same way everywhere)
+    if (W) W.back(g, t); else { put(g, tent()); flame(g, t); } if (W) W.body(g, br, body); else put(g, body(), 0, br); if (W && W.ahead && phase === 'offer') W.ahead();
     const pose = lost ? 'laugh' : rolling ? 'watch' : safe && rt < 2.6 ? 'scowl' : out ? 'nod' : 'grin';
-    g.drawImage(head(pose, blink && !lost), 23, -18 + br - ha + (rolling && ft > T.scoop && ft < T.shake ? -1 : 0) + (lost ? -1 : 0));
-    put(g, drum());
+    const dy = br - ha + (rolling && ft > T.scoop && ft < T.shake ? -1 : 0) + (lost ? -1 : 0); if (W && W.head) W.head(g, pose, blink && !lost, dy); else g.drawImage(head(pose, blink && !lost), 23, -18 + dy); if (W && W.face) W.face(g, t, dy, pose);
+    if (W) W.table(g); else put(g, drum());
     // the near arm: his fist by the pot; it hammers on the drum when he wins, pushes gold over when he must pay
     let hx = 27, hy = 48; if (lost) { const u = rt % 0.42; if (rt < 1.26) hy = 48 - Math.round(Math.sin(Math.min(1, u / 0.42) * Math.PI) * 9); else { const v = Math.min(1, (rt - 1.26) / 0.5); hx = Math.round(38 - 11 * v); hy = 51; } } else if (safe && rt < 0.7) hx = 27 + Math.round(Math.sin((rt / 0.7) * Math.PI) * 5); else if (out) hx = 27 + Math.round(Math.min(1, rt / 0.4) * 6);
-    g.drawImage(armL(hx, hy), -4, 14);
+    g.drawImage((W && W.armL || armL)(hx, hy), -4, 14);
     // the pot: raked in, pushed over to you, or where it lies
-    if (phase !== 'offer') { const v = lost ? Math.max(0, Math.min(1, (rt - 1.26) / 0.5)) : 0, w = out ? Math.min(1, Math.max(0, (rt - 0.1) / 0.6)) : 0; if (v < 1 && w < 1) coins(g, pot, 19 - v * 18, 59 - v * 3 + Math.round(w * w * 14)); }
+    if (phase !== 'offer') { const v = lost ? Math.max(0, Math.min(1, (rt - 1.26) / 0.5)) : 0, w = out ? Math.min(1, Math.max(0, (rt - 0.1) / 0.6)) : 0; if (v < 1 && w < 1) coins(g, pot, 19 - v * 18, 59 - v * 3 + Math.round(w * w * 14), W ? W.sh[1] : undefined); }
     // the dice (never drawn while they are in the cup)
     const jump = lost && rt < 1.26 ? Math.max(0, Math.sin(((rt % 0.42) / 0.42) * Math.PI * 2 - 0.4)) * 3 * (rt > 0.36 ? 1 : 0) : 0;
     const dice = (front) => { if (d) d.forEach((n, i) => { const [x1, y1] = AT[i]; // (front: those that are clear of the cup, in front of it; the others are still coming out from behind its rim)
       if (rolling) { const t0 = T.thrown + i * 0.07, u = (ft - t0) / (T.rest - 0.07 + i * 0.07 - t0); if (u < 0) return; if (u < 1) { const e = 1 - Math.pow(1 - u, i ? 2.6 : 2), xa = MOUTH[0] - OUTWARD[0] * 7, ya = MOUTH[1] - OUTWARD[1] * 7, x = xa + (x1 - xa) * e, h = fall(u) * (y1 - 1.5 - ya), a = Math.pow(1 - u, 1.6) * (i ? 7.8 : -11), k = Math.floor((Math.abs(a) + 0.78) / 1.571), cut = u < 0.45 ? [MOUTH[0], MOUTH[1], OUTWARD[0], OUTWARD[1]] : null, y = y1 - 1.5 - h, clear = !cut || (x - MOUTH[0]) * OUTWARD[0] + (y - MOUTH[1]) * OUTWARD[1] > 9; if (clear !== front) return;
-        E(g, x + 1, y1 + 6, Math.max(3, 7 - h * 0.25), 1.6, '#8a6238'); tumbling(g, x, y, a, k ? 1 + ((n + k * 2 + i) % 6) : n, clear ? null : cut); return; } }
+        E(g, x + 1, y1 + 6, Math.max(3, 7 - h * 0.25), 1.6, W ? W.sh[0] : '#8a6238'); tumbling(g, x, y, a, k ? 1 + ((n + k * 2 + i) % 6) : n, clear ? null : cut, W ? W.tum : undefined); return; } }
       if (!front) return;
-      E(g, x1 + 1, y1 + 6, 7, 2, '#7a5230'); g.drawImage(die(n, lost), x1 - 6, y1 - 7 - Math.round(jump * (i ? 1 : 0.7))); }); };
+      E(g, x1 + 1, y1 + 6, 7, 2, W ? W.sh[1] : '#7a5230'); g.drawImage((W && W.die || die)(n, lost), x1 - 6, y1 - 7 - Math.round(jump * (i ? 1 : 0.7))); }); };
     // the far arm and the cup
     const [hx2, hy2, a] = rolling ? cupAt(ft) : [REST[0], REST[1], 0], cx = Math.round(hx2), cy = Math.round(hy2);
-    dice(false); g.drawImage(armR(cx, cy, a), 46, -2); dice(true); };
-  G.OrcDiceArt = { paint, T, AT };
+    dice(false); g.drawImage((W && W.armR || armR)(cx, cy, a), 46, -2); dice(true); };
+  G.OrcDiceArt = { paint, T, AT, PIP, elbow, cupAt };
 
   // ---------- the scene ----------
+  const says0 = () => (G.EvFolk && G.EvFolk.say.dice && G.EvFolk.say.dice[G.EvLand.world()]) || {}; // (his name and words, by the world: js/eventart_dice.js)
   const SAFE = ['"Hrrgh. No seven."', '"Bah! The bones like you."', '"Grrr. Lucky fingers, warlord."', '"Hah! You sweat. I smell it."', '"Hrm. My bones are sleeping."'];
   const scene = (keep) => {
-    G.townMusic(); let phase = 'offer', n = 0, d = null, ft = 0, rt = 0, gained = 0, knock = 0, stake = 0, pot = 0; // (n: the rolls you came through; d: the dice; pot: what lies on the drum)
+    G.townMusic(); const SY = says0(), WHO = SY.who || 'Gorzug Bonethrower', LEAVE = SY.leave || 'Leave his tent'; let phase = 'offer', n = 0, d = null, ft = 0, rt = 0, gained = 0, knock = 0, stake = 0, pot = 0; // (n: the rolls you came through; d: the dice; pot: what lies on the drum)
     if (keep) { ({ phase, n, d, gained } = keep); stake = keep.stake || 10; pot = keep.pot || Math.round(10 * Math.pow(1.2, n)); /* (a game begun before v0.9.195) */ rt = 9; } // (dice in the air come down as they were going to: the roll was settled when you made it)
     const again = () => { d = roll(); phase = 'rolling'; ft = 0; knock = 0; G.Sfx.play('cardPlace', { pitch: 3 }); RN.save(); };
     const play = () => { if (phase !== 'offer' || stakeNow() < 1) return; stake = pot = stakeNow(); RN.s.money -= stake; G.Sfx.play('coin'); again(); };
@@ -164,19 +166,19 @@
       tick(dt) { rt += dt; if (phase !== 'rolling') return; const was = ft; ft += dt; const beat = (at) => was < at && ft >= at;
         for (let q = T.scoop + 0.06; q < T.shake; q += 0.12) if (beat(q)) G.Sfx.play('cardPlace', { pitch: 6 + (knock++ % 3) }); if (beat(T.shake)) G.Sfx.play('whoosh'); for (const q of [1.23, 1.33, 1.44, 1.54]) if (beat(q)) G.Sfx.play('cardPlace', { pitch: 2 }); if (ft > T.end) settle(); },
       body(c, t) {
-        const F0 = frame(c, "The Orc's Dice", '#ff9a5a'), e = art('orcdice', '#0d0708'), sum = d ? d[0] + d[1] : 0; paint(e.g, t, { phase, ft, rt, d, pot, seven: phase === 'lost' }); blitArt(c, e, F0);
-        clipArt(c, F0, () => { glow(c, F0.ax + TORCH[0] * S, F0.ay + (TORCH[1] - 5 + F0.oy) * S, 130 + Math.sin(t * 9) * 7, 'rgba(255,150,60,A)', 0.22);
+        const W = G.EvFolk && G.EvFolk.dice && G.EvFolk.dice(), LAMP = W ? W.lamp : [TORCH[0], TORCH[1] - 5], F0 = frame(c, SY.title || "The Orc's Dice", '#ff9a5a'), e = art('orcdice', W ? W.sky : '#0d0708'), sum = d ? d[0] + d[1] : 0; paint(e.g, t, { phase, ft, rt, d, pot, seven: phase === 'lost' }); blitArt(c, e, F0);
+        clipArt(c, F0, () => { glow(c, F0.ax + LAMP[0] * S, F0.ay + (LAMP[1] + F0.oy) * S, 130 + Math.sin(t * 9) * 7, W ? W.light : 'rgba(255,150,60,A)', 0.22);
           const X = (x) => F0.ax + x * S, Y = (y) => F0.ay + (y + F0.oy) * S; if (phase === 'safe' || phase === 'rolling') { const up = phase === 'safe' && rt < 0.3 ? Math.sin((rt / 0.3) * Math.PI) * 5 : 0; G.txt(c, `$${pot}`, X(20), Y(46) - up, '#ffd23a', 14, 'center', true, true); }
           if (phase === 'safe' || phase === 'lost') G.txt(c, `${sum}`, X(80), Y(57), phase === 'lost' ? '#ff6a4a' : '#fff2d0', 18, 'center', true, true); });
-        const says = (l) => { if (G.Voice) G.Voice.line('orcDice', l); }, pc = Math.round(chance() * 100);
-        if (phase === 'offer') { const st = stakeNow(), full = st >= STAKE, l = full ? `"Ha! ${st > STAKE ? '$' + st : 'Twenty gold'} on the drum, warlord, and we roll the bones!` : st > 0 ? `"Only $${st}? Hah! Then all of it goes on the drum, warlord, and we roll the bones!` : '"No gold? Then no bones, warlord.'; says(l + '"');
-          say(c, F0, 'Gorzug Bonethrower', st > 0 ? `${l} No seven, and your pot grows by a fifth. Roll again as long as you dare. But one seven, and I take it all!" (${RN.has('dice') ? 'Loaded Dice: only ' : ''}${pc}% for a seven.)${full ? ` You have $${RN.s.money}.` : ''}` : l + '"');
+        const says = (l) => { if (G.Voice) G.Voice.line(SY.voice || 'orcDice', l); }, pc = Math.round(chance() * 100);
+        if (phase === 'offer') { const st = stakeNow(), full = st >= STAKE, on = SY.on || 'on the drum, warlord, and we roll the bones!', l = full ? `"Ha! ${st > STAKE ? '$' + st : 'Twenty gold'} ${on}` : st > 0 ? `"Only $${st}? Hah! Then all of it goes ${on}` : SY.none || '"No gold? Then no bones, warlord.'; says(l + '"');
+          say(c, F0, WHO, st > 0 ? `${l} No seven, and your pot grows by a fifth. Roll again as long as you dare. But one seven, and I take it all!" (${RN.has('dice') ? 'Loaded Dice: only ' : ''}${pc}% for a seven.)${full ? ` You have $${RN.s.money}.` : ''}` : l + '"');
           choices(c, F0, [{ label: st > 0 ? `Play $${st}` : 'Play', fn: play, col: '#3d8b4a', disabled: st < 1 }, { label: 'Walk away', col: '#b0402a', fn: () => G.go(G.MapScene()) }]);
-        } else if (phase === 'rolling') say(c, F0, 'Gorzug Bonethrower', n ? `The bones rattle in his cup. $${pot} is on the drum...` : 'He sweeps your gold together. The bones rattle in his cup...');
-        else if (phase === 'safe') { const l = SAFE[(n - 1) % SAFE.length]; says(l); say(c, F0, `${d[0]} + ${d[1]} = ${sum}`, `${l} Your pot is $${pot}. Roll again and it is $${more(pot)}, or lose it all to a seven (${pc}%).`);
+        } else if (phase === 'rolling') { const rt0 = SY.rattle || 'The bones rattle in his cup'; say(c, F0, WHO, n ? `${rt0}. $${pot} is on the ${SY.slab || 'drum'}...` : `He sweeps your gold together. ${rt0}...`); }
+        else if (phase === 'safe') { const l = (SY.safe || SAFE)[(n - 1) % SAFE.length]; says(l); say(c, F0, `${d[0]} + ${d[1]} = ${sum}`, `${l} Your pot is $${pot}. Roll again and it is $${more(pot)}, or lose it all to a seven (${pc}%).`);
           choices(c, F0, [{ label: `Roll for $${more(pot)}`, col: '#3d8b4a', fn: again, size: 12 }, { label: `Take $${pot}`, col: '#b0402a', fn: take }]); // (user, 29 Dec: "red is leave and green is gamble more")
-        } else if (phase === 'lost') { says('"HAR HAR HAR! Seven! All mine!"'); say(c, F0, 'Seven! You lose...', `${d[0]} + ${d[1]} = 7. "HAR HAR HAR! All mine!" He rakes in ${n ? `the whole pot, $${pot} of it` : `your $${stake}`}.`, '#ff9a8a'); onward(c, F0, 'Leave his tent'); }
-        else { says('"Hmph. Smart. Smart is boring."'); say(c, F0, `You walk off with $${pot}`, `"Hmph. Smart. Smart is boring." He shoves the gold across the drum. ${gained > 0 ? `You are $${gained} up.` : ''}`, '#9affb0'); onward(c, F0, 'Leave his tent'); }
+        } else if (phase === 'lost') { says('"HAR HAR HAR! Seven! All mine!"'); say(c, F0, 'Seven! You lose...', `${d[0]} + ${d[1]} = 7. "HAR HAR HAR! All mine!" He rakes in ${n ? `the whole pot, $${pot} of it` : `your $${stake}`}.`, '#ff9a8a'); onward(c, F0, LEAVE); }
+        else { const sm = SY.smart || '"Hmph. Smart. Smart is boring."'; says(sm); say(c, F0, `You walk off with $${pot}`, `${sm} He shoves the gold across the ${SY.slab || 'drum'}. ${gained > 0 ? `You are $${gained} up.` : ''}`, '#9affb0'); onward(c, F0, LEAVE); }
       } };
     const sc = mkScene(o); sc._dbg = () => ({ phase, n, d, pot, stake, gained }); sc._roll = again; sc._play = play; sc._take = take; sc.evState = () => ({ phase, n, d, gained, stake, pot }); return sc;
   };

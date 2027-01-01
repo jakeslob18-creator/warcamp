@@ -213,7 +213,7 @@
     },
   };
   PS.chain_queen2 = {
-    onStart(api, u) { u.stunImm = true; u._wc = 0; act(u, 'cu_wake', 1.35, { hit: 0.14 }); crack(api, u, 0.8); },
+    onStart(api, u) { u.stunImm = true; u._wc = 0; if (!api.B.roared) act(u, 'cu_wake', 1.35, { hit: 0.14 }); /* (she has screamed already: js/finalboss.js cry) */ crack(api, u, 0.8); },
     onTick(api, u, dt) { aura(api, u, dt, 58, 0.65, 0.06, true); },
     onHit(api, u, t) { cleave(api, u, t, 30, 0.5, true); },
     onDeath(api, u) { // the true death: her chains go slack and the fire in her goes out in one last burst
@@ -419,7 +419,7 @@
   function revive(B, o = {}) {
     if (!B || !B.api) return null;
     const f = B.finalFall || (() => { const d = B.units.find((u) => u.def && u.def.id === ID); return d ? { x: d.x, y: d.y, face: d.face } : { x: (B.T && B.T.W ? B.T.W : 640) - 90, y: (B.T && B.T.H ? B.T.H : 272) / 2, face: -1 }; })();
-    const u = B.api.summon(null, ID2, 1, f.x, f.y, { team: 1 });
+    B.roared = !!o.roared; const u = B.api.summon(null, ID2, 1, f.x, f.y, { team: 1 });
     if (!u) return null;
     u.summoned = false; u.card.boss = true; u.card.uid = 'boss2';
     u.face = f.face || -1; u.mana = u.manaMax * 0.5;
@@ -428,7 +428,7 @@
     B.sdShift = B.time; // the overtime clock starts over for her last stand
     const api = B.api; api.FX.ring(u.x, u.y, 96, FIRE); api.FX.ring(u.x, u.y, 64, BRAND); embers(api, u.x, u.y, 4, 60, 120);
     /* (no crater: he got to his feet, he did not come out of the ground) */
-    api.text(u.x, u.y - u.spr.h - 30, 'VEXHARA UNCHAINED', HOT, 1.8); api.S.play('roar'); api.S.play('boom'); B.shake = Math.max(B.shake || 0, 16);
+    api.text(u.x, u.y - u.spr.h - 30, 'VEXHARA UNCHAINED', HOT, 1.8); if (o.roared) u._home = 1; else api.S.play('roar'); api.S.play('boom'); B.shake = Math.max(B.shake || 0, o.roared ? 9 : 16);
     for (const v of api.enemies(u)) if (v.alive && Math.hypot(v.x - u.x, v.y - u.y) < 70 + (v.rad || 6) && !v.big) { const d = Math.hypot(v.x - u.x, v.y - u.y) || 1; v.vx = ((v.x - u.x) / d) * 160; v.vy = ((v.y - u.y) / d) * 60; v.vz = 40; } // the blast shoves back whoever stood over her
     if (!o.quiet && G.setMusic) G.setMusic('final');
     return u;
@@ -460,7 +460,7 @@
     }
     // the chains of the pit: out of the ground, over her, staked down; they heat up as she stirs and burst when she rises
     const wrap = ease((f.t - 0.2) / 0.7), heat = r ? clamp01(r.t / 1.2) : 0, sinkH = fh * (1 - 0.3 * ease(f.t / 1.1));
-    if (r && !r.spawned) { G.FinalBoss.riseGlow(c, t, f, r, RISE); G.FinalBoss.standUp(c, t, f, r, 'chainqueen2', RISE); } // (she gets up again, js/finalboss.js: the chains hold her down once more, and burst)
+    if (r && !r.spawned) { G.FinalBoss.riseGlow(c, t, f, r, RISE); ctl.getUp(c, t, f, r, RISE); } // (she gets up again, js/finalboss.js: the chains hold her down once more, and burst)
     if (r && r.t > 1.28 && !r.burst) { r.burst = true; if (B.api) { G.Sfx.play('clank'); G.Sfx.play('boom');
       for (const [ox, oy, , fy] of BINDS) for (let i = 0; i < 6; i++) { const x = f.x + ox * (0.3 + i * 0.12), y = f.y + oy * 0.5, a = Math.random() * 6.283, v = 60 + Math.random() * 120;
         if (B.parts && B.parts.length < 1400) B.parts.push({ k: 'gib', x, y, z: sinkH * fy * (1 - i * 0.12), vx: Math.cos(a) * v, vy: Math.sin(a) * v * 0.4, vz: 60 + Math.random() * 80, life: 3, c: i % 2 ? '#ffb060' : '#6a6470', w: 2, h: 1, g: 360, bounce: 1, dry: true }); } } }
@@ -474,6 +474,9 @@
     }
     return true;
   }
+  // and as she screams they fly out of her back on all sides, quivering, and are drawn in again (js/finalboss.js cry)
+  const FLUNG = [[-2.95, 66], [-2.5, 84], [-2.08, 96], [-1.5, 88], [-1.0, 92], [-0.56, 80], [-0.12, 64]].map(([a, l], i) => ({ a, l, i, r: { s: Object.assign({}, BOUND_H, { segs: 12 }), n: 12, x: new Float32Array(13), y: new Float32Array(13) } }));
+  const fling = (c, T, f, q, dir) => { if (q.o < 0.02) return; const x0 = f.x - dir * 3, y0 = f.y - (f.fr ? f.fr.h : 120) * 0.72; for (const { a, l, i, r } of FLUNG) { const L = l * q.o * (0.94 + 0.06 * Math.sin(T * 31 + i * 2)), dx = Math.cos(a) * dir * -1, dy = Math.sin(a); for (let n = 0; n <= 12; n++) { const t = n / 12, w = Math.sin(t * 7 - T * 19 + i * 1.7) * 7 * t * (0.5 + 0.5 * q.o) + (1 - q.o) * 16 * Math.sin(t * 3.1 + i); r.x[n] = x0 + dx * L * t - dy * w; r.y[n] = y0 + dy * L * t + dx * w + 9 * t * t; } G.drawRope(c, r, 0, 0, 1); } };
   const riseFx = (api, f, dt) => { if (Math.random() < dt * 40) embers(api, f.x + (Math.random() - 0.5) * 50, f.y + (Math.random() - 0.5) * 10, 2, 1, 30); };
 
   // ======================================================================================
@@ -497,7 +500,7 @@
     addFlavor();
     const FB = FBm(); if (!FB || !FB.controller) return null;
     const ctl = FB.controller(getB, s, restart, { phaseKey: PK, p1Key: P1K, revive, sprite2: 'chainqueen2', riseAt: 3.4, spawnAt: 2.2,
-      col: { husk: '#1a0808', a: '#ff7a1a', b: '#c4280a', core: '#fff0b0', ring: '#ffa030', tint: '#ff9a3a' }, riseFx, cine: G.WinScenes.chain_queen, drawWorld });
+      col: { husk: '#1a0808', a: '#ff7a1a', b: '#c4280a', core: '#fff0b0', ring: '#ffa030', tint: '#ff9a3a' }, riseFx, cine: G.WinScenes.chain_queen, drawWorld, cry: { sfx: 'roarChains', cols: ['#fff0b0', '#ffa030', '#e04a10', '#5a1408'], back: fling } });
     API._ctl = ctl; // (a peek for the test scripts: the cinematic's clock)
     return ctl;
   }

@@ -37,7 +37,8 @@
     if (land === 'ice') { for (const [x, h, l] of [[47, 5, -1], [50, 7, 0], [53, 5, 1]]) shard(g, x, 56, h, 3, l, V.ICEC); } else if (land === 'magma') { E(g, 50, 56, 5, 1.4, '#ff7a12'); E(g, 50, 56, 3, 0.8, '#ffe070'); } else if (/styx|hell|throne/.test(land)) { L(g, 45, 56, 54, 54, V.BONE[1]); L(g, 46, 54, 55, 56, V.BONE[2]); P(g, 45, 55, V.BONE[2]); P(g, 55, 55, V.BONE[1]); } else { L(g, 45, 56, 54, 54, land === 'cave' ? '#68746c' : '#5a3a22'); L(g, 46, 54, 55, 56, land === 'cave' ? '#a4b098' : '#6a4428'); }
     E(g, 30, 60.4, 7, 1, C.groundD); E(g, 30, 57, 3.4, 3, '#16141a'); E(g, 29.4, 56.4, 2.8, 2.2, '#34323c'); R(g, 26, 53, 9, 2, '#26242c'); R(g, 26, 53, 9, 1, '#6a6874'); E(g, 30, 53, 3, 0.6, lc); for (const x of [27, 33]) R(g, x, 59, 1, 2, '#16141a'); // the pot
     seat(g, land); });
-  const ground = (g, t, land) => { V.back(g, t, land, BACK[land]); put(g, camp(land)); const FC = FIRE[land]; for (let i = 0; i < 3; i++) { const ph = (t * 0.5 + i / 3) % 1; P(g, 30 + Math.sin(t + i * 2) * 1.5, 51 - ph * 8, ph < 0.6 ? mix('#9a98a4', FC[1], 0.3) : V.pal[land].rock[1]); }
+  const HIM = {}, him = (l) => HIM[l] || (HIM[l] = /cave|ice|magma/.test(l) ? [paleBody(l)] : /styx|hell|throne/.test(l) ? [deadBody(l)] : []); for (const l in BACK) BACK[l].front = () => [camp(l), ...him(l)]; // (no paint behind what never leaves its place: js/eventlands.js cells)
+  const ground = (g, t, land) => { V.back(g, t, land, BACK[land]); put(g, camp(land), 0, 0, him(land)); const FC = FIRE[land]; for (let i = 0; i < 3; i++) { const ph = (t * 0.5 + i / 3) % 1; P(g, 30 + Math.sin(t + i * 2) * 1.5, 51 - ph * 8, ph < 0.6 ? mix('#9a98a4', FC[1], 0.3) : V.pal[land].rock[1]); }
     flames(g, 50, 56, t, land === 'ice' ? 3 : 4, land === 'ice' ? 9 : 8, FC); sparks(g, 50, 50, t, 6, FC); };
 
   // ---------- World 1: the same old goblin, dressed for it. js/events.js draws him; these go in between ----------
@@ -162,6 +163,6 @@
   F.goblin = goblin; F.goblinSky = () => { const l = V.of(); return l === 'forest' ? '#1c1430' : V.pal[l].sky[0]; }; F.goblinLight = () => LIGHT[V.of()];
 
   // ---------- his words ----------
-  F.say.goblin = { 1: {}, 2: { title: "The Pale Hermit's Coin", who: 'Old Palecap', hail: '"Hsss... so much light on you, warlord. Call the coin.', trinkets: '"Coins? I can\'t even see them. Let\'s play for trinkets!', deal: '"Hsss. A deal\'s a deal."', grin: 'with a toothless grin', hands: 'He sniffs at it and hands over' },
-    3: { title: "The Dead Goblin's Coin", who: 'Old Hollowgrin', hail: '"Heh heh... I wagered my skin once, warlord. Call the coin.', trinkets: '"Coins? I was buried with plenty. Let\'s play for trinkets!', deal: '"Hrmph. I\'ve kept worse deals."', grin: 'with the only grin he has left', hands: 'His jaw drops. He hands over' } };
+  F.say.goblin = { 1: {}, 2: { voice: 'palecap', title: "The Pale Hermit's Coin", who: 'Old Palecap', hail: '"Hsss... so much light on you, warlord. Call the coin.', trinkets: '"Coins? I can\'t even see them. Let\'s play for trinkets!', deal: '"Hsss. A deal\'s a deal."', grin: 'with a toothless grin', hands: 'He sniffs at it and hands over' },
+    3: { voice: 'hollowgrin', title: "The Dead Goblin's Coin", who: 'Old Hollowgrin', hail: '"Heh heh... I wagered my skin once, warlord. Call the coin.', trinkets: '"Coins? I was buried with plenty. Let\'s play for trinkets!', deal: '"Hrmph. I\'ve kept worse deals."', grin: 'with the only grin he has left', hands: 'His jaw drops. He hands over' } };
 })();

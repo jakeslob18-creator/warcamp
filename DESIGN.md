@@ -1895,6 +1895,13 @@ A place just taken is greyed out under its flag on the map, a beaten boss too. G
 - After a lost run the story opens with the revolution that was halted
 - The final boss's skull fits inside its place on the map
 
+## v0.9.260
+- The final bosses turn to you and roar as they rise for their second fight, each in its own voice
+- The River Styx is a river of the dead: a rotting kraken, drowned merfolk, dead sirens, and a travel view with ferrymen, grave lanterns and the gate
+- Shooters and money units no longer back into a corner: with an enemy on their heels they run for the open side of the field
+- The Orc's Dice: a troll throws them in the caves, a devil in the hells
+- The new people of the events have voices of their own, and their scenes cost your device less
+
 ## Next up / ideas
 - More spells and relics, and more map events
 - Real boss fights for each stage and the demon lord
