@@ -2075,8 +2075,8 @@ G.ELDER = 0.25; // the Elder Wyrm's share of the other Dragonkind's attack and h
       const critRoll = (u.critC && R() < u.critC) || u.sure || (u.shot4 != null && rngd(u) && ++u.shot4 % 4 === 0) ? 1.8 : null; u.sure = false; // (sure: an Elf who has just dodged)
       const hy = u.def.hybrid;
       if (rngd(u)) {
-        u.swingKind = 'shot';
-        shoot(u, t, { kind: u.def.proj || 'arrow', dmg: u.atk * u.shotMul * (hy ? hy.shot || 1 : 1), speed: u.def.proj === 'rock' ? 170 : 230, lead: BL ? BL[0] : 0, crit: critRoll || (u.shotMul > 1 ? 1 : null), type: u.def.dmgType, basic: true, ray: u.def.ray, color: u.def.projColor, look: u.def.shotLook && u.def.shotLook(u),
+        u.swingKind = 'shot'; const own = G.Shots && G.Shots[u.def.id]; // (own: one whose arrows fly by rules of their own: js/units/starbow.js)
+        (own ? (a, b, o) => own(B.api, a, b, o) : shoot)(u, t, { kind: u.def.proj || 'arrow', dmg: u.atk * u.shotMul * (hy ? hy.shot || 1 : 1), speed: u.def.proj === 'rock' ? 170 : 230, lead: BL ? BL[0] : 0, crit: critRoll || (u.shotMul > 1 ? 1 : null), type: u.def.dmgType, basic: true, ray: u.def.ray, color: u.def.projColor, look: u.def.shotLook && u.def.shotLook(u),
           knock: u.shotKnock || (u.shotMul > 1 ? 50 : 0), stun: u.shotStun || 0, pierceLine: !!u.shotPierce });
         u.shotMul = 1; u.shotStun = 0; u.shotKnock = 0; u.shotPierce = false;
       } else {

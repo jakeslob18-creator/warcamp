@@ -1902,6 +1902,11 @@ A place just taken is greyed out under its flag on the map, a beaten boss too. G
 - The Orc's Dice: a troll throws them in the caves, a devil in the hells
 - The new people of the events have voices of their own, and their scenes cost your device less
 
+## v0.9.261
+- Fixed a freeze of several seconds that could strike when a field of 3-2 was being set up
+- The pause menu has a second page, Accessibility, with the color settings and the language. More languages are being translated now
+- The game can write with accents and in Cyrillic in its own letters
+
 ## Next up / ideas
 - More spells and relics, and more map events
 - Real boss fights for each stage and the demon lord

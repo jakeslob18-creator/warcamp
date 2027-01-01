@@ -484,6 +484,7 @@ G.Sfx = (() => {
       try { SND[n](voice(ac, master, n, o)); ends.push(t + 0.6); } catch (e) {}
     },
     names: Object.keys(SND),
+    add(o) { for (const n in o) SND[n] = (V) => o[n](V, { tone, noise, bell, R }); }, // (sounds of their own for those with files of their own: js/units/starbow.js)
     // testing: render one sound offline -> Promise<AudioBuffer>
     _render(n, o = {}, secs = 1.6) {
       const C = window.OfflineAudioContext || window.webkitOfflineAudioContext; const ctx = new C(1, Math.ceil(44100 * secs), 44100);
