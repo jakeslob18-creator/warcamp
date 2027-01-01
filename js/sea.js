@@ -103,7 +103,7 @@
       swing: ['...sS...', '...sS...', '..TTsS..', '.TTttUs.', '.aSsse..', '..Smmmmm', '.CCccK..', 'CCcccK..', '.CccckK.', '..bybkkk', '..kkkkkk', '..kk..kk', '..bb..bb'],
       haul0: ['.b.......S....S.', 'bb......sS...sS.', 'kkbbCCCCcs..s...', '.kkcccccKKsTTT..', '...cKKKKKSSTttU.', '..........Sse.U.'], haul1: ['...b......SS....', '..bb.....sSsS...', '.kkbCCCCcsss....', '.kkcccccKKsTTT..', '...cKKKKKSSTttU.', '..........Sse.U.'] };
     // name, its coat, its hood or kerchief; -> a picture with a dark line round it. ax, ay: its middle, its top
-    const fig = (n, coat, trim, line) => keep(['fig', n, coat, trim].join(), () => { const M = FIG[n], W = Math.max(...M.map((q) => q.length)) + 2, H = M.length + 2, [c, g] = A.canvas(W, H), C = COATS[coat], T = COATS[trim] || C, P = Object.assign({ C: C[0], c: C[1], K: C[2], T: T[0], t: T[1], U: T[2] }, INK), at = (x, y) => (M[y] && M[y][x] && M[y][x] !== '.' ? P[M[y][x]] : null); for (let y = -1; y <= M.length; y++) for (let x = -1; x < W - 1; x++) { const q = at(x, y) || (at(x - 1, y) || at(x + 1, y) || at(x, y - 1) || at(x, y + 1) ? line || '#140c12' : null); if (q) { g.fillStyle = q; g.fillRect(x + 1, y + 1, 1, 1); } } return { c, ax: W >> 1, ay: 1 }; });
+    const fig = (n, coat, trim, line) => keep(['fig', n, coat, trim].join(), () => { const M = FIG[n], W = Math.max(...M.map((q) => q.length)) + 2, H = M.length + 2, [c, g] = A.canvas(W, H), C = COATS[coat], T = COATS[trim] || C, P = Object.assign({ C: C[0], c: C[1], K: C[2], T: T[0], t: T[1], U: T[2] }, INK, C.ink), at = (x, y) => (M[y] && M[y][x] && M[y][x] !== '.' ? P[M[y][x]] : null); for (let y = -1; y <= M.length; y++) for (let x = -1; x < W - 1; x++) { const q = at(x, y) || (at(x - 1, y) || at(x + 1, y) || at(x, y - 1) || at(x, y + 1) ? line || '#140c12' : null); if (q) { g.fillStyle = q; g.fillRect(x + 1, y + 1, 1, 1); } } return { c, ax: W >> 1, ay: 1 }; });
     // who stands where along the rail
     const CREW = { ours: [[-94, 'mate', 'blue', 'red'], [-72, 'spear', 'blue'], [-49, 'bow', 'green', 'tan'], [-29, 'spear', 'grey'], [-12, 'bow', 'rust', 'tan'], [22, 'spear', 'blue'], [38, 'mate', 'rust', 'blue'], [99, 'bow', 'green', 'tan']], pirates: [[-86, 'hat', 'plum'], [-71, 'raider', 'tan', 'red'], [-47, 'raider', 'slate', 'bone'], [-26, 'raider', 'plum', 'red'], [-13, 'hat', 'tan'], [14, 'raider', 'tan', 'bone'], [27, 'raider', 'slate', 'red'], [40, 'raider', 'plum', 'bone'], [88, 'hat', 'slate']] }; // (nobody stands where the foresail would hide all of him but a sliver)
     // a cutlass and the arm that shakes it, two ways: [x, y, w, h, colour] from the figure's middle and top
@@ -125,7 +125,7 @@
       // gunports: lids up, muzzles run out
       const ports = []; for (let x = -68; x < 78; x += 18) { const y = D.sh(x) - 3.6; ports.push([x, y]); S.rect(x - 4, y - 0.6, 8, 5.6, '#120a0c', { on: 1, mk: 0 }); S.poly([[x - 5, y - 3.6], [x + 5, y - 3.6], [x + 4, y - 0.4], [x - 4, y - 0.4]], M[D.black ? 'band' : 'trim'], { on: 1, mk: 0, n: [0, -0.7] }); S.ball(x + 0.4, y + 2.6, 2.2, 2, 0, S.mat('#50505e', { tex: 'metal' }), { on: 1, mk: 0 }); S.dot(x + 0.5, y + 2.6, '#0c0a10'); }
       // the stern gallery: lit windows between gilt frames; on the raiders' a red glow behind the bars
-      { const y = rail(-96) + 8.5, wn = D.black ? ['#e0522a', '#8a1c14'] : ['#ffd46a', '#e08a2c']; for (let i = 0; i < 4; i++) { const x = -109 + i * 8; if (x < stern(y) + 3) continue; S.rect(x - 1, y - 1.5, 7, 9, M.trim, { on: 1, mk: 0 }); for (let b = 0; b < 6; b++) for (let a = 0; a < 5; a++) S.dot(x + a, y + b - 0.5, a === 2 || b === 3 ? (D.black ? '#1a0c0c' : '#7a4a1c') : wn[a + b > 5 ? 1 : 0]); } S.rect(stern(y + 9) + 2, y + 8.6, -79 - stern(y + 9) - 2, 1.4, M.trim, { on: 1, mk: 0 }); }
+      { const y = rail(-96) + 8.5, wn = D.black ? D.win || ['#e0522a', '#8a1c14'] : ['#ffd46a', '#e08a2c']; for (let i = 0; i < 4; i++) { const x = -109 + i * 8; if (x < stern(y) + 3) continue; S.rect(x - 1, y - 1.5, 7, 9, M.trim, { on: 1, mk: 0 }); for (let b = 0; b < 6; b++) for (let a = 0; a < 5; a++) S.dot(x + a, y + b - 0.5, a === 2 || b === 3 ? (D.black ? '#1a0c0c' : '#7a4a1c') : wn[a + b > 5 ? 1 : 0]); } S.rect(stern(y + 9) + 2, y + 8.6, -79 - stern(y + 9) - 2, 1.4, M.trim, { on: 1, mk: 0 }); }
       // channels where the shrouds come down
       for (const [x] of D.masts) S.rect(x - 16, D.sh(x) - 7.4, 25, 2, S.mat(D.yard, { tex: 'wood' }), { on: 1, mk: 0, z: 1 });
       if (D.black) { // a ram shod with iron under the bow, horns along the rail, chains
@@ -133,7 +133,7 @@
       } else { // the beakhead: a knee of oak before her stem, that carries the drake (below); it lies behind her planks
         const at = (y, d) => [stem(y) + d, y]; S.part('knee', { z: -16 }); S.poly([at(-3, -3), at(-10, 2), at(-17, 3), at(-24, 7), at(-31, 9), at(-35, 6), at(-38, 1), at(-40, -5)], S.mat(D.wood, { tex: 'wood' }), { bevel: 1, mk: 0 }); }
       // the lantern on the taffrail
-      const lx = D.L + 6, ly = rail(-104) - 7; S.part('lamp', { z: 4 }); S.tube([[lx, ly + 8, 1], [lx, ly + 3, 1]], D.yard, { mk: 0 }); S.rect(lx - 2.5, ly - 3, 5.4, 6, D.black ? '#ff6a3a' : '#ffd66a', { mk: 0, spec: 0 }); S.rect(lx - 3, ly - 4.4, 6.4, 1.6, M.cap, { mk: 0 }); S.rect(lx - 3, ly + 2.4, 6.4, 1.6, M.cap, { mk: 0 }); S.glow(lx, ly, 11, D.black ? '#ff5a30' : '#ffc860', 0.3);
+      const lx = D.L + 6, ly = rail(-104) - 7; S.part('lamp', { z: 4 }); S.tube([[lx, ly + 8, 1], [lx, ly + 3, 1]], D.yard, { mk: 0 }); S.rect(lx - 2.5, ly - 3, 5.4, 6, D.black ? D.fire || '#ff6a3a' : '#ffd66a', { mk: 0, spec: 0 }); S.rect(lx - 3, ly - 4.4, 6.4, 1.6, M.cap, { mk: 0 }); S.rect(lx - 3, ly + 2.4, 6.4, 1.6, M.cap, { mk: 0 }); S.glow(lx, ly, 11, D.black ? D.fire || '#ff5a30' : '#ffc860', 0.3); if (D.more) D.more(S, { rail, sheer, stern, stem, HY, BOX }); // (the wreck of the Styx: js/sea_styxship.js)
       const F = S.done({ line: D.line }), [back, b0] = A.canvas(BOX.W, BOX.H), [c, g1] = A.canvas(BOX.W, BOX.H); let g = b0; g.save(); g.translate(BOX.x, BOX.y);
       // masts stepped behind the bulwark, round and lit from the left; the tops (the crew stands between this sheet and the next)
       const css = (v) => '#' + [v & 255, (v >> 8) & 255, (v >> 16) & 255].map((n) => n.toString(16).padStart(2, '0')).join(''), RC = Array.from(ramp(D.spar), css), YC = Array.from(ramp(D.yard), css), bar = (x, y, w, h, q) => { g.fillStyle = D.line; g.fillRect(x - 1, y - 1, w + 2, h + 2); g.fillStyle = q[4]; g.fillRect(x, y, w, h); g.fillStyle = q[7]; g.fillRect(x, y, w, 1); g.fillStyle = q[1]; g.fillRect(x, y + h - 1, w, 1); };
@@ -146,7 +146,7 @@
       if (!D.black) { const M = DRAKE, P = { h: '#c88a2c', L: '#ffe9a4', G: '#e8b448', g: '#b87c26', d: '#7c4c1a', e: '#2a1408' }, at = (x, y) => (M[y] && M[y][x] && M[y][x] !== '.' ? P[M[y][x]] : null); for (let y = -1; y <= M.length; y++) for (let x = -1; x < 27; x++) { const q = at(x, y) || (at(x - 1, y) || at(x + 1, y) || at(x, y - 1) || at(x, y + 1) ? D.line : null); if (q) { g.fillStyle = q; g.fillRect(105 + x, -37 + y, 1, 1); } } }
       // the stays from the foremast down to the bowsprit (behind the sails, as all her stays), and the lashing that holds it to her stem
       { const [fx, ft, , fk] = D.masts[0], on = (u) => { const [a, b] = u < 0.6 ? [spr[0], spr[1]] : [spr[1], spr[2]], k = u < 0.6 ? u / 0.6 : (u - 0.6) / 0.4; return [a[0] + (b[0] - a[0]) * k, a[1] + (b[1] - a[1]) * k - (a[2] + (b[2] - a[2]) * k)]; }; for (const [x, y, u] of [[fx + fk + 1, ft + 5, 0.97], [fx + fk * 0.66 + 2, ft * 0.735 + 2, 0.66]]) { const [X, Y] = on(u); line(g, x, y, X, Y, rp); g.fillStyle = rp; g.fillRect(Math.round(X) - 1, Math.round(Y), 3, 2); } }
-      g.restore();
+      if (D.over) D.over(g, b0, { rail, sheer, stern, stem, line }); g.restore();
       return { c, back, D, rail, stern, stem, ports, lamp: [lx, ly], jack: [D.masts[1][0] + D.masts[1][3], D.masts[1][1]], fore: [D.masts[0][0] + D.masts[0][3], D.masts[0][1]], aft: [D.L + 12, rail(-110) - 4] }; }); }
     // each sail with its yard, a loop of NS pictures
     const NS = () => (G.LOW ? 6 : 10);
@@ -160,13 +160,13 @@
     // the crew at her rail: ours lean out and look, the raiders jeer and shake their blades
     function crew(g, kind, q, f) { CREW[kind].forEach(([x, n, coat, trim], i) => { const p = fig(n, coat, trim, q.D.line), b = kind === 'ours' ? (Math.floor(f / 9 + i * 1.7) % 5 === 0 ? 1 : 0) : Math.floor(f / 2 + i * 1.3) % 2, X = BOX.x + x + (kind === 'ours' && Math.floor(f / 23 + i * 0.6) % 4 === 0 ? 1 : 0), Y = BOX.y + Math.round(q.rail(x)) - (n === 'spear' ? 12 : 11) + b; if (kind !== 'ours' && n === 'raider') { const B = BLADE[Math.floor(f / 2 + i * 1.3) % 2]; g.fillStyle = q.D.line; for (const [a, c, w, h] of B) g.fillRect(X + a - 1, Y + c - 1, w + 2, h + 2); for (const [a, c, w, h, k] of B) { g.fillStyle = INK[k]; g.fillRect(X + a, Y + c, w, h); } } g.drawImage(p.c, X - p.ax, Y - p.ay); }); }
     const SH = {}; function ship(kind, t, o = {}) { const q = hull(kind), still = !ready(kind), Q = SH[kind] || (SH[kind] = {}); if (!Q.c) [Q.c, Q.g] = A.canvas(BOX.W, BOX.H); const g = Q.g, n = NS(), f = Math.floor(t * (o.fps || 8)); if (Q.f === f && Q.lk === o.look) return Q.c; Q.f = f; Q.lk = o.look; g.clearRect(0, 0, BOX.W, BOX.H); g.drawImage(q.back, 0, 0); crew(g, kind, q, f); g.drawImage(q.c, 0, 0); q.D.sails.forEach((e, k) => { const p = sailPic(kind, k, still ? 0 : Math.floor(f * n / 16) + k * 3); g.drawImage(p.c, BOX.x + p.x, BOX.y + p.y); });
-      const X = BOX.x, Y = BOX.y; if (kind === 'ours') { pen(g, FLAGS.ours(), f, X + q.jack[0], Y + q.jack[1] - 1); line(g, X + q.aft[0], Y + q.aft[1] - 24, X + q.aft[0], Y + q.aft[1] + 4, '#4a3018'); pen(g, FLAGS.ens(), f + 3, X + q.aft[0] + 1, Y + q.aft[1] - 23); } else pen(g, FLAGS.pirates(), f, X + q.jack[0] + 1, Y + q.jack[1] - 5); if (o.tint) o.tint(g, BOX.W, BOX.H); return Q.c; }
+      const X = BOX.x, Y = BOX.y; if (kind === 'ours') { pen(g, FLAGS.ours(), f, X + q.jack[0], Y + q.jack[1] - 1); line(g, X + q.aft[0], Y + q.aft[1] - 24, X + q.aft[0], Y + q.aft[1] + 4, '#4a3018'); pen(g, FLAGS.ens(), f + 3, X + q.aft[0] + 1, Y + q.aft[1] - 23); } else pen(g, (FLAGS[kind] || FLAGS.pirates)(), f, X + q.jack[0] + 1, Y + q.jack[1] - 5); if (o.tint) o.tint(g, BOX.W, BOX.H); return Q.c; }
     // what must be painted before her sails move, one sail at a time: more(kinds, ms) paints for about that long, false when all is there
     const OK = {}; function ready(kind) { const n = NS(), id = kind + n; if (OK[id] && KEEP.has(OK[id])) return true; for (let k = SHIP[kind].sails.length - 1; k >= 0; k--) for (let i = n - 1; i >= 0; i--) if (!KEEP.has('sail' + kind + n + '_' + k + '_' + i)) return false; OK[id] = 'sail' + kind + n + '_0_0'; return true; }
     function more(kinds, ms = 3) { const n = NS(), t0 = performance.now(); for (const kind of kinds) { if (ready(kind)) continue; if (!KEEP.has('hull' + kind)) { hull(kind); return true; } for (let i = 0; i < n; i++) for (let k = 0; k < SHIP[kind].sails.length; k++) if (!KEEP.has('sail' + kind + n + '_' + k + '_' + i)) { sailPic(kind, k, i); if (performance.now() - t0 > ms) return true; } } return false; }
 
     // all of that as a list of small jobs, for a scene that opens (js/ui.js making(): they run while the screen is black)
-    const jobs = (kinds) => { const L = []; for (const kind of kinds) { L.push(() => hull(kind), () => crew(A.canvas(BOX.W, BOX.H)[1], kind, hull(kind), 0), () => (kind === 'ours' ? [FLAGS.ours(), FLAGS.ens()] : FLAGS.pirates())); for (let k = 0; k < SHIP[kind].sails.length; k++) L.push(() => { for (let i = 0; i < NS(); i++) sailPic(kind, k, i); }); } return L; };
+    const jobs = (kinds) => { const L = []; for (const kind of kinds) { L.push(() => hull(kind), () => crew(A.canvas(BOX.W, BOX.H)[1], kind, hull(kind), 0), () => (kind === 'ours' ? [FLAGS.ours(), FLAGS.ens()] : (FLAGS[kind] || FLAGS.pirates)())); for (let k = 0; k < SHIP[kind].sails.length; k++) L.push(() => { for (let i = 0; i < NS(); i++) sailPic(kind, k, i); }); } return L; };
 
     // ---------- how she rides: drawn pitched by whole pixels (columns up and down, rows to and fro), so her lines stay clean ----------
     let TC = null, TG = null; function ride(g, c, ox, oy, x, y, p) { const W = c.width, H = c.height, m = 16; if (!TC || TC.width < W || TC.height < H + m * 2) [TC, TG] = A.canvas(W, H + m * 2); x = Math.round(x); y = Math.round(y); if (Math.abs(p) * W < 1.5) { g.drawImage(c, x - ox, y - oy); return; }
@@ -271,7 +271,7 @@
     function doing(t, t1, P, ph, hold = 1.3) { const up = ease((t - t1) / 1.5); const w = { up, sway: 1, rear: 0, slam: 0, grip: 0 }, q = t - t1 - 1.7 - ph; if (q < 0) return w; const c = q % P, a = ease(c / 0.55), b = ease((c - 0.72) / 0.17), d = ease((c - 0.95) / 0.3), e = ease((c - 0.95 - hold) / 0.9); w.rear = a * (1 - b); w.slam = b * (1 - d); w.grip = d * (1 - e) * (b); w.sway = 1 - a + e * a; const n = w.rear + w.slam + w.grip + w.sway; w.rear /= n; w.slam /= n; w.grip /= n; w.sway /= n; return w; }
     const struck = (t, t1, P, ph) => { const q = t - t1 - 1.7 - ph; return q < 0 ? -1 : q % P - 0.95; }; // seconds since its last blow landed (under 0: still to come)
 
-    return { spine, doing, struck, ramp, limb, sheet, drip, fig, jobs, ship, hull, sailPic, ready, more, ride, afloat, layer, reflect, mirror, foam, bow, wake, froth, crown, strip, TILE, swell, sky, cloud, head, drawHead, flag, FLAGS, pen, line, jaws, arms, frames, BOX, SHIP, ARMS, keep, ease, fr, KEEP }; })();
+    return { spine, doing, struck, ramp, limb, sheet, drip, fig, jobs, ship, hull, sailPic, ready, more, ride, afloat, layer, reflect, mirror, foam, bow, wake, froth, crown, strip, TILE, swell, sky, cloud, head, drawHead, flag, FLAGS, pen, line, jaws, arms, frames, BOX, SHIP, CREW, COATS, ARMS, keep, ease, fr, KEEP }; })();
   G.Sea.Art = ART;
   // ART>>
 
@@ -288,6 +288,7 @@
   };
   const SOUL_FOAM = ['#e4fff2', '#8af0c4', '#c4ffe2']; // pale ectoplasmic froth (in place of white foam)
   // is this crossing the one into the last world? (its seas, wakes and spray are soul ectoplasm)
+  const ofStyx = (here, there) => (soulCrossing() ? there : here); // (one thing on the living sea, another on the Styx: js/sea_styxfish.js)
   const soulCrossing = () => { const s = G.Run && G.Run.s, v = s && s.voyage; return !!(v && G.BIOMES && v.to >= G.BIOMES.length - 3); };
   G.Sea = Object.assign(G.Sea || {}, { soulSea: (...a) => soulSea(...a), soulCrossing: () => soulCrossing() }); // (js/terrain.js: the last world's ectoplasm ponds)
   // the ectoplasm's life over a stretch of its surface (k: pixel scale): slow, thick swells of paler slime, a glow welling
@@ -1054,7 +1055,7 @@ dk(-1, -5, 6, 13); q(0, -4, 4, 11, PALE, 4); q(0, -4, 1, 11, PALE, 7); q(3, -4, 
       // the open water round the bow and the stern, where the hull narrows
       sea(ctx, time + 3, L.RT + 2, L.WL - 1, 0, L.BW, true); sea(ctx, time + 5, L.RT + 2, L.WL - 1, L.BX, W, true);
       if (kind !== 'fishing') bowWave(ctx, time);
-      if (T.pirate) pirateShip(ctx, time);
+      if (T.pirate) (T.styxShip || pirateShip)(ctx, time);
       if (T.kraken) krakenBody(ctx, time);
       if (T.beside) T.beside(ctx, time); // (what lies beyond her far rail: js/sirens.js)
       foamLine(ctx, time, 0, -1); foamLine(ctx, time, 0, 1);
@@ -1138,7 +1139,7 @@ dk(-1, -5, 6, 13); q(0, -4, 4, 11, PALE, 4); q(0, -4, 1, 11, PALE, 7); q(3, -4, 
       } else if (kind === 'turtle') {
         // before the mast, on the very planks it came down on when it was hauled aboard (landX, landY in G.FishingScene), as far as those are on its own side of the deck
         // (user, 26 Dec: "Ensure dragon turtle starts in front of that wooden pillar in combat, looking like it does when it is first fished out of the water")
-        const W = Math.max(640, Math.ceil(G.W || 640)), mast = masts(W)[1], v = RN().s.voyage; add('dragon_turtle', worldOf(st), clamp((v && v.turtleX) || mast + 10, mast - 6, W * 0.79) - (W - 640), layout(W, 272).MID + 30, { boss: true });
+        const W = Math.max(640, Math.ceil(G.W || 640)), mast = masts(W)[1], v = RN().s.voyage; add(SEA.turtleId(), worldOf(st), clamp((v && v.turtleX) || mast + 10, mast - 6, W * 0.79) - (W - 640), layout(W, 272).MID + 30, { boss: true });
       }
       return scale(out, kind);
     },
@@ -1215,8 +1216,8 @@ dk(-1, -5, 6, 13); q(0, -4, 4, 11, PALE, 4); q(0, -4, 1, 11, PALE, 7); q(3, -4, 
           else T.fx.push({ y: () => b.land[1], life: () => !b.done, draw: (c) => SEA.drawBoarder(c, T, st, false) }); }
         b.t += dt;
         if (b.t >= b.T) { b.done = true; u.gone = null; u.x = b.land[0]; u.y = b.land[1]; u.z = 3; u.vz = 40; u.vx = -20; u.vy = 0; u.face = -1; u.stun = 0.12; u.retarget = 0;
-          B.api.FX.dust(u.x, u.y, 8); B.shake = Math.max(B.shake || 0, 1.5); if (Math.random() < 0.45 || u.card.boss) { const w = u.card.boss ? 'AVAST!' : ['Arr!', 'Yarr!', 'Board!', 'Har har!'][(Math.random() * 4) | 0]; B.api.text(u.x, u.y - u.spr.h - 8, w, u.card.boss ? '#ff6a4a' : '#ffe0a0', u.card.boss ? 1.4 : 0.9);
-            if (G.Voice) G.Voice.bark(/^merfolk/.test(u.def.id) ? 'merfolk' : u.card.boss ? 'pirateCaptain' : 'pirate', w); } // a shout as they land
+          B.api.FX.dust(u.x, u.y, 8); B.shake = Math.max(B.shake || 0, 1.5); if (Math.random() < 0.45 || u.card.boss) { const w = u.def.shout ? u.def.shout(u.card.boss) : u.card.boss ? 'AVAST!' : ['Arr!', 'Yarr!', 'Board!', 'Har har!'][(Math.random() * 4) | 0]; B.api.text(u.x, u.y - u.spr.h - 8, w, u.card.boss ? '#ff6a4a' : '#ffe0a0', u.card.boss ? 1.4 : 0.9);
+            if (G.Voice) G.Voice.bark(/^merfolk/.test(u.def.id) ? 'merfolk' : u.def.unferried ? (u.card.boss ? 'styxCaptain' : 'styxPirate') : u.card.boss ? 'pirateCaptain' : 'pirate', w); } // a shout as they land
           if (u.card.boss) G.Sfx.play('roar'); else G.Sfx.play('thud'); }
       }
       return busy;
@@ -1258,7 +1259,7 @@ dk(-1, -5, 6, 13); q(0, -4, 4, 11, PALE, 4); q(0, -4, 1, 11, PALE, 7); q(3, -4, 
       v.step = 'loot'; v.won = !!won; v.fought = kind; v.loot = null; v.kept = null; RN().save(); G.go(G.SeaLootScene());
     },
     // the turtle as it would come along with you: of the tier a tamed legendary beast is here (js/run.js G.tameTier)
-    turtleCard: () => ({ id: 'dragon_turtle', kind: 'unit', tier: G.tameTier(RN().s.stage, 'dragon_turtle') }),
+    turtleCard: () => ({ id: SEA.turtleId(), kind: 'unit', tier: G.tameTier(RN().s.stage, 'dragon_turtle') }),
     // pays out once (recorded on the voyage), so a reload on the loot screen can't pay twice
     loot() {
       const s = RN().s, v = s.voyage, st = s.stage, rnd = RN().rnd; if (v.loot) return v.loot;
@@ -1273,7 +1274,7 @@ dk(-1, -5, 6, 13); q(0, -4, 4, 11, PALE, 4); q(0, -4, 1, 11, PALE, 7); q(3, -4, 
           // warband, but never your only unit nor the last that can fight (canTake)
           const may = s.hand.filter((cd) => cd.kind !== 'spell' && RN().canTake(cd)), u = may.length ? may[(rnd() * may.length) | 0] : null;
           if (u) { s.hand.splice(s.hand.indexOf(u), 1); L.drowned = u; L.lines.push([`${G.unitName ? G.unitName(G.UNITS[u.id], u.tier) : G.UNITS[u.id].name} was dragged into the water and never seen again`, '']); }
-          else L.lines.push(['The dragon turtle slides back into the deep', '']);
+          else L.lines.push([ofStyx('The dragon turtle slides back into the deep', 'The carrion turtle slides back to where it lay'), '']);
         }
         s.money -= L.lost;
       } else {
@@ -1309,7 +1310,7 @@ dk(-1, -5, 6, 13); q(0, -4, 4, 11, PALE, 4); q(0, -4, 1, 11, PALE, 7); q(3, -4, 
   };
   G.VoyageScene = () => {
     const s = G.Run.s, v = s.voyage || { kind: 'fishing' }, kind = v.kind, base = VOY_MOOD[kind] || VOY_MOOD.fishing, nb = G.BIOMES[s.stage] || G.BIOMES[0];
-    const mood = soulCrossing() ? Object.assign({}, base, VOY_SOUL, { chop: base.chop * 0.5 }) : base, R = ART, S0 = Math.sin, C0 = Math.cos, pir = kind === 'pirates', mer = kind === 'merfolk';
+    const mood = soulCrossing() ? Object.assign({}, base, VOY_SOUL, { chop: base.chop * 0.5 }) : base, R = ART, S0 = Math.sin, C0 = Math.cos, pir = kind === 'pirates', mer = kind === 'merfolk', RK = mood.soul && R.SHIP.styx ? 'styx' : 'pirates', rag = (n) => (RK === 'styx' ? 's_' + n : n);
     const FO = mood.soul ? ['#e4fff2', '#8af0c4', '#3aa888'] : mer ? ['#dceef6', '#9cc4d6', '#4e7e98'] : ['#ffffff', '#cfe8f2', '#86b8cc'], tier = clamp(s.stage <= 1 ? 1 : s.stage <= 4 ? 2 : 3, 1, 3), low = () => !!G.LOW;
     let t0 = 0, revealed = false, rows = null, key = '', jolt = 0, joltAt = -9, lastHit = {}; const [lc, lg] = A.canvas(360, 240), SL = []; // SL: a canvas for each arm, painted again and again
     G.setMusic(SEA.tune());
@@ -1328,15 +1329,15 @@ dk(-1, -5, 6, 13); q(0, -4, 4, 11, PALE, 4); q(0, -4, 1, 11, PALE, 7); q(3, -4, 
       if (c < P - lp - 0.25) { const k = R.ease(c / 0.5) * (1 - R.ease((c - (P - lp - 0.65)) / 0.4)), f = MF.walk[(Math.floor(t * 3 + i) % MF.walk.length)]; if (k > 0.05) { put(f, X, Y + f.ay * (1 - k * 0.62) + S0(t * 2 + i) * 1.5, Y, 0); R.froth(g, X, Y, 7, t + i, FO, 0.9); } }
       else { const k = clamp((c - (P - lp)) / lp, 0, 1), f = MF.atk ? MF.atk[k < 0.5 ? 0 : 1] : MF.walk[0]; if (c >= P - lp) { const px = X + d * 58 * k, h = 4 * k * (1 - k) * 46, a = Math.atan2(-(1 - 2 * k) * 184, 58) * 0.5; put(f, px, Y + f.ay * 0.5 - h, Y + 1, d * (a + 0.12)); } const z = c - (P - lp); R.crown(g, X, Y, z, 7, FO); R.crown(g, X + d * 58, Y, z - lp * 0.86, 9, FO); } }
     // the raiders' grapnels: thrown over in an arc, they bite and the lines draw taut. Then the first of them come across hand over hand
-    function grapnels(g, px, py, x, y, t, pq, oq) { const H = R.hull('pirates'), O = R.hull('ours'), L = [[70, 0.0], [84, 0.35], [52, 0.75]], T = [[-112, 0], [-96, 1], [-84, 2]]; L.forEach(([fx, d], i) => { const z = t - 4.35 - d; if (z < 0) return; const k = Math.min(1, z / 0.55), ax = px + fx, ay = py + H.rail(fx) - fx * pq, tx = x + T[i][0], ty = y + O.rail(T[i][0]) - T[i][0] * oq, bx = mix(ax, tx, k), by = mix(ay, ty, k) - S0(k * PI) * 34 * (1 - i * 0.12), sag = k < 1 ? 10 * (1 - k) : 5 * Math.exp(-(z - 0.55) * 2.4) + 3 + S0(t * 2 + i) * 1; const n = 30; for (let j = 0; j <= n; j++) { const u = j / n, X = Math.round(mix(ax, bx, u)), Y = Math.round(mix(ay, by, u) + S0(u * PI) * sag); g.fillStyle = '#1c1410'; g.fillRect(X, Y, Math.ceil(Math.abs(bx - ax) / n) + 1, 1); g.fillStyle = j % 2 ? '#c8a878' : '#8a6e4a'; g.fillRect(X, Y - 1, Math.ceil(Math.abs(bx - ax) / n) + 1, 1); }
+    function grapnels(g, px, py, x, y, t, pq, oq) { const H = R.hull(RK), O = R.hull('ours'), L = [[70, 0.0], [84, 0.35], [52, 0.75]], T = [[-112, 0], [-96, 1], [-84, 2]]; L.forEach(([fx, d], i) => { const z = t - 4.35 - d; if (z < 0) return; const k = Math.min(1, z / 0.55), ax = px + fx, ay = py + H.rail(fx) - fx * pq, tx = x + T[i][0], ty = y + O.rail(T[i][0]) - T[i][0] * oq, bx = mix(ax, tx, k), by = mix(ay, ty, k) - S0(k * PI) * 34 * (1 - i * 0.12), sag = k < 1 ? 10 * (1 - k) : 5 * Math.exp(-(z - 0.55) * 2.4) + 3 + S0(t * 2 + i) * 1; const n = 30; for (let j = 0; j <= n; j++) { const u = j / n, X = Math.round(mix(ax, bx, u)), Y = Math.round(mix(ay, by, u) + S0(u * PI) * sag); g.fillStyle = '#1c1410'; g.fillRect(X, Y, Math.ceil(Math.abs(bx - ax) / n) + 1, 1); g.fillStyle = j % 2 ? '#c8a878' : '#8a6e4a'; g.fillRect(X, Y - 1, Math.ceil(Math.abs(bx - ax) / n) + 1, 1); }
         g.fillStyle = '#14121a'; g.fillRect(Math.round(bx) - 2, Math.round(by) - 3, 6, 6); g.fillStyle = '#b8bcc8'; g.fillRect(Math.round(bx), Math.round(by) - 2, 1, 4); g.fillRect(Math.round(bx) - 1, Math.round(by) + 1, 1, 1); g.fillRect(Math.round(bx) + 2, Math.round(by) + 1, 1, 1); g.fillRect(Math.round(bx) + 1, Math.round(by) + 2, 1, 1);
         // hand over hand along the line, legs hooked round it
-        if (z > 1.0) { const u = ((z - 1.0) * 0.34 + i * 0.1) % 1.3; if (u < 1) { const X = Math.round(mix(ax, tx, u)), Y = Math.round(mix(ay, ty, u) + S0(u * PI) * sag), p = R.fig('haul' + (Math.floor(t * 6 + i) % 2), ['tan', 'plum', 'slate'][i], i === 1 ? 'bone' : 'red'); g.drawImage(p.c, X - p.ax, Y - 2); } } }); }
+        if (z > 1.0) { const u = ((z - 1.0) * 0.34 + i * 0.1) % 1.3; if (u < 1) { const X = Math.round(mix(ax, tx, u)), Y = Math.round(mix(ay, ty, u) + S0(u * PI) * sag), p = R.fig('haul' + (Math.floor(t * 6 + i) % 2), rag(['tan', 'plum', 'slate'][i]), rag(i === 1 ? 'bone' : 'red')); g.drawImage(p.c, X - p.ax, Y - 2); } } }); }
     // and one after another they swing across on a line from their yard's end, a blade in their teeth, and drop behind our rail; the line swings back
-    function swingers(g, px, py, x, y, t, pq, oq) { const H = R.hull('pirates'), O = R.hull('ours'), z = t - 5.1; if (z < 0) return; const P = 2.9, n = Math.floor(z / P), c = z % P, vx = px + 70, vy = py - 112 - 70 * pq, ax = px + 24, ay = py + H.rail(24) - 24 * pq + 2, lx = x - 97 + (n % 3) * 5, ly = y + O.rail(-96) + 96 * oq - 1, La = Math.hypot(ax - vx, ay - vy), Lb = Math.hypot(lx - vx, ly - vy) - 9, A0 = Math.atan2(ax - vx, ay - vy), A1 = Math.atan2(lx - vx, ly - vy); let a, L, on = c < 1.25;
+    function swingers(g, px, py, x, y, t, pq, oq) { const H = R.hull(RK), O = R.hull('ours'), z = t - 5.1; if (z < 0) return; const P = 2.9, n = Math.floor(z / P), c = z % P, vx = px + 70, vy = py - 112 - 70 * pq, ax = px + 24, ay = py + H.rail(24) - 24 * pq + 2, lx = x - 97 + (n % 3) * 5, ly = y + O.rail(-96) + 96 * oq - 1, La = Math.hypot(ax - vx, ay - vy), Lb = Math.hypot(lx - vx, ly - vy) - 9, A0 = Math.atan2(ax - vx, ay - vy), A1 = Math.atan2(lx - vx, ly - vy); let a, L, on = c < 1.25;
       if (on) { const k = c / 1.25, e = 0.5 - 0.5 * C0(PI * k); a = mix(A0, A1, e); L = mix(La, Lb, k) * (1 - 0.17 * S0(PI * k)); } else { const q = c - 1.25; a = mix(A1, A0 * 0.5, 1 - Math.exp(-q * 1.7)) * 1 + S0(q * 3.4) * 0.34 * Math.exp(-q * 1.1); L = mix(Lb, La, Math.min(1, q)); if (n >= 0 && q > P - 1.7) a = mix(a, A0, R.ease((q - (P - 1.7)) / 0.4)); }
       const hx = vx + S0(a) * L, hy = vy + C0(a) * L; R.line(g, vx, vy, hx, hy + (on ? 0 : 3), '#1c1410'); R.line(g, vx + 1, vy, hx + 1, hy + (on ? 0 : 3), '#b89868', 2);
-      const p = R.fig('swing', ['plum', 'tan', 'slate'][n % 3], n % 2 ? 'bone' : 'red'); if (on) g.drawImage(p.c, Math.round(hx) - p.ax, Math.round(hy) - 2); else if (c < 1.55) { const q = (c - 1.25) / 0.3, Y = Math.round(hy0(ly, q)); const h = Math.min(p.c.height, Math.round(ly + 2 - Y)); if (h > 0) g.drawImage(p.c, 0, 0, p.c.width, h, Math.round(lx) - p.ax, Y, p.c.width, h); } }
+      const p = R.fig('swing', rag(['plum', 'tan', 'slate'][n % 3]), rag(n % 2 ? 'bone' : 'red')); if (on) g.drawImage(p.c, Math.round(hx) - p.ax, Math.round(hy) - 2); else if (c < 1.55) { const q = (c - 1.25) / 0.3, Y = Math.round(hy0(ly, q)); const h = Math.min(p.c.height, Math.round(ly + 2 - Y)); if (h > 0) g.drawImage(p.c, 0, 0, p.c.width, h, Math.round(lx) - p.ax, Y, p.c.width, h); } }
     const hy0 = (ly, q) => ly - 11 + q * q * 14;
     // far off, a sail: no more than a dark notch on the horizon
     const speck = (g, x, y, k) => { g.fillStyle = mood.soul ? '#2a1420' : '#3c4a58'; g.fillRect(x - 5 * k, y - 2 * k, 10 * k, 2 * k); g.fillRect(x - 4 * k, y - 3 * k, 2 * k, k); for (const [a, h, w] of [[-3, 6, 2], [0, 8, 3], [3, 6, 2]]) g.fillRect(Math.round(x + a * k - w * k / 2), y - (h + 2) * k, w * k, h * k - 1); };
@@ -1347,9 +1348,9 @@ dk(-1, -5, 6, 13); q(0, -4, 4, 11, PALE, 4); q(0, -4, 1, 11, PALE, 7); q(3, -4, 
     const sea = (w, h) => { const k9 = w + '|' + h + '|' + G.LOW; if (key !== k9) { if (key) for (const q of [...R.KEEP.keys()]) if (/^(sky|strip)/.test(q)) R.KEEP.delete(q); /* (the window was resized) */ key = k9; rows = R.swell(h, Math.round(h * 0.42), mood, 1, Math.round(h * 0.72) + 3); } return rows; };
     return {
       ready() { // everything the crossing shows, painted while the screen is still black
-        const w = Math.round(G.W), h = Math.round(G.H), touch = (f) => f && f.c; const L = [() => R.sky(w, Math.round(h * 0.42), mood), ...CL.map((q) => () => R.cloud(...q)), ...sea(w, h).map((r) => () => r.c()), ...R.jobs(pir ? ['ours', 'pirates'] : ['ours']), () => R.mirror('ours', G.Hy.mix(rows[rows.at].base, '#04101a', 0.34))];
+        const w = Math.round(G.W), h = Math.round(G.H), touch = (f) => f && f.c; const L = [() => R.sky(w, Math.round(h * 0.42), mood), ...CL.map((q) => () => R.cloud(...q)), ...sea(w, h).map((r) => () => r.c()), ...R.jobs(pir ? ['ours', RK] : ['ours']), () => R.mirror('ours', G.Hy.mix(rows[rows.at].base, '#04101a', 0.34))];
         if (mer) L.push(() => R.head(tier), () => { MF = A.sprite('merfolk_warrior', tier); }, ...[0, 1, 2, 3].map((i) => () => touch(MF.walk[i])), ...[0, 1].map((i) => () => MF.atk && touch(MF.atk[i])));
-        if (pir) L.push(() => { for (const [n, co, tr] of [['swing', 'plum', 'red'], ['swing', 'tan', 'bone'], ['swing', 'slate', 'red'], ['swing', 'plum', 'bone'], ['swing', 'tan', 'red'], ['swing', 'slate', 'bone'], ['haul0', 'tan', 'red'], ['haul1', 'tan', 'red'], ['haul0', 'plum', 'bone'], ['haul1', 'plum', 'bone'], ['haul0', 'slate', 'red'], ['haul1', 'slate', 'red']]) R.fig(n, co, tr); });
+        if (pir) L.push(() => { for (const [n, co, tr] of [['swing', 'plum', 'red'], ['swing', 'tan', 'bone'], ['swing', 'slate', 'red'], ['swing', 'plum', 'bone'], ['swing', 'tan', 'red'], ['swing', 'slate', 'bone'], ['haul0', 'tan', 'red'], ['haul1', 'tan', 'red'], ['haul0', 'plum', 'bone'], ['haul1', 'plum', 'bone'], ['haul0', 'slate', 'red'], ['haul1', 'slate', 'red']]) R.fig(n, rag(co), rag(tr)); });
         return L; },
       update(dt) { t0 += dt; if (t0 > 0.8 && warm.length && ++tick % 5 === 0) warm.shift()(); if (t0 > 3.4 && !revealed) { revealed = true; G.Sfx.play(kind === 'fishing' ? 'coin' : 'horn'); if (kind !== 'fishing') G.setMusic(SEA.tune(kind)); /* (they are upon us: their music, right into the fight) */ } },
       draw(c, t) {
@@ -1369,8 +1370,8 @@ dk(-1, -5, 6, 13); q(0, -4, 4, 11, PALE, 4); q(0, -4, 1, 11, PALE, 7); q(3, -4, 
           if (i === at - 1 && (mood.sun || mood.moon)) { const mx = w * 0.87; g.globalAlpha = 0.8; for (let j = 0; j < 34; j++) { const p = j / 34, y = hz + 2 + Math.pow(p, 1.6) * (wl - hz) * 0.95, l = (3 + p * 13) * (0.55 + 0.45 * S0(T * 2.6 + j * 2.1)); if (S0(T * 1.9 + j * 5) < -0.35) continue; g.fillStyle = mood.sun ? (j % 3 ? '#fff4c4' : '#ffe08a') : (j % 3 ? '#b8ccdc' : '#7e9cb4'); g.fillRect(Math.round(mx - l / 2 + S0(j * 7.3 + T * 0.8) * (2 + p * 12)), Math.round(y), Math.max(1, Math.round(l)), 1); } g.globalAlpha = 1; } }
         if (mood.soul) soulSea(g, T, 0, hz + 1, w, wl, 91, 1);
         // ---- behind her: the raider, or the kraken ----
-        if (pir && T > 2.0) { const px = Math.round(mix(-230, sx - 246, re)), py = wl - 8 + S0(T * 1.05 + 1.3) * 3, pp = S0(T * 1.05 + 0.4) * 0.022 + (1 - rk) * 0.012; R.wake(g, px - 88, py + 2, T + 3, 120, FO); R.layer(c, lc, g, w, h); R.afloat(c, 'pirates', T + 1.7, px, py, pp, w, h, Math.round(Math.max(py, wl - 8) + 2) + 2); R.bow(g, px + 88, Math.max(py, wl - 8) + 2, T + 0.4, 190, 0.75 + (1 - rk) * 0.5 + pp * 10, FO);
-          const gz = T - 3.55; if (gz > 0 && gz < 1.7) { const gx = px + 72, gy = py - 22; if (gz < 0.09) { g.fillStyle = '#fff4b0'; g.fillRect(gx, gy - 3, 13, 7); g.fillStyle = '#ffb040'; g.fillRect(gx + 9, gy - 1, 9, 3); } for (let i = 0; i < 9; i++) { const k = gz / 1.7, r = (2 + hash(i) * 4) * (1 - k) + 1.2; if (hash(i * 3) < k * 0.9) continue; R.foam(g, gx + 6 + (10 + hash(i * 7) * 26) * Math.sqrt(k), gy - k * 12 * hash(i * 5) + (hash(i * 9) - 0.5) * 9, r, ['#f0ece4', '#c4c0bc', '#8a8890']); } } // a shot across her stern
+        if (pir && T > 2.0) { const px = Math.round(mix(-230, sx - 246, re)), py = wl - 8 + S0(T * 1.05 + 1.3) * 3, pp = S0(T * 1.05 + 0.4) * 0.022 + (1 - rk) * 0.012; R.wake(g, px - 88, py + 2, T + 3, 120, FO); R.layer(c, lc, g, w, h); R.afloat(c, RK, T + 1.7, px, py, pp, w, h, Math.round(Math.max(py, wl - 8) + 2) + 2); R.bow(g, px + 88, Math.max(py, wl - 8) + 2, T + 0.4, 190, 0.75 + (1 - rk) * 0.5 + pp * 10, FO);
+          const gz = T - 3.55; if (gz > 0 && gz < 1.7) { const gx = px + 72, gy = py - 22; if (gz < 0.09) { g.fillStyle = '#fff4b0'; g.fillRect(gx, gy - 3, 13, 7); g.fillStyle = '#ffb040'; g.fillRect(gx + 9, gy - 1, 9, 3); } for (let i = 0; i < 9; i++) { const k = gz / 1.7, r = (2 + hash(i) * 4) * (1 - k) + 1.2; if (hash(i * 3) < k * 0.9) continue; R.foam(g, gx + 6 + (10 + hash(i * 7) * 26) * Math.sqrt(k), gy - k * 12 * hash(i * 5) + (hash(i * 9) - 0.5) * 9, r, RK === 'styx' ? ['#d8fff0', '#8ad8b8', '#3f8f78'] : ['#f0ece4', '#c4c0bc', '#8a8890']); } } // a shot across her stern
           R.crown(g, sx - 142, wl + 4, T - 3.95, 10, FO); rows._px = [px, py, pp]; }
         if (mer && T > 2.4) { const up = R.ease((T - 2.7) / 2.2), hx = sx + (w - sx > 330 ? 236 : 206), hy = wl - 2 + (1 - up) * 92 + S0(T * 0.9) * 2.5, clipY = wl - 1; if (up > 0.02) { const bl = (T * 0.23 + 0.3) % 1; g.save(); g.beginPath(); g.rect(0, 0, w, clipY); g.clip(); R.drawHead(g, hx, hy, tier, { open: up < 0.55 ? 0.25 : bl < 0.03 ? 0 : 1, look: -0.8 + S0(T * 0.6) * 0.25, angry: T > 4.6 }); g.restore(); const hw = 40 + 52 * up; R.sheet(g, hx - hw, hx + hw + 4, clipY + 4, (X) => { const u = (X - hx) / hw; return (2.2 + 2.2 * (0.5 + 0.5 * S0(X * 0.21 + T * 3.1)) + (1 - up) * 5) * Math.min(1, (1 - u * u) * 4); }, S0(T * 0.9) * 14, FO, 21); if (T < 5.4) { R.crown(g, hx - 30, clipY, T - 3.05, 13, FO); R.crown(g, hx + 26, clipY, T - 3.4, 15, FO); R.crown(g, hx - 4, clipY, T - 3.85, 12, FO); } } for (let i = 0; i < 3; i++) arm(g, i, sx, wl, T); }
         // ---- herself: wake, hull, the water torn along her side ----
@@ -1382,7 +1383,7 @@ dk(-1, -5, 6, 13); q(0, -4, 4, 11, PALE, 4); q(0, -4, 1, 11, PALE, 7); q(3, -4, 
         // ---- gulls, or rain ---- (no bird flies over the Styx: user, 25 Dec)
         if (!mer && !mood.soul) for (let i = 0; i < (kind === 'fishing' ? 6 : 3); i++) { const gx = Math.round(((i * 142 + T * (24 + i * 8)) % (w + 60)) - 30), gy = Math.round(38 + i * 17 + S0(T * 1.3 + i) * 7), f = Math.floor(T * 5 + i * 1.7) % 4, a = f === 0 ? -3 : f === 2 ? 2 : 0; g.fillStyle = '#39424e'; for (const d of [-1, 1]) { R.line(g, gx, gy + 1, gx + d * 4, gy - 1 + a * 0.4 + 1, '#39424e'); R.line(g, gx + d * 4, gy + a * 0.4, gx + d * 8, gy + a + 1, '#39424e'); R.line(g, gx, gy, gx + d * 4, gy - 1 + a * 0.4, '#f6f6f2'); R.line(g, gx + d * 4, gy - 1 + a * 0.4, gx + d * 8, gy + a, '#c8d0d8'); } g.fillStyle = '#f6f6f2'; g.fillRect(gx - 1, gy, 4, 2); g.fillStyle = '#e8a030'; g.fillRect(gx + 3, gy, 1, 1); }
         else if (mer && !mood.soul) { g.fillStyle = '#8aa4bc'; for (let i = 0, n = low() ? 40 : 90; i < n; i++) { const q = R.fr(T * (1.7 + hash(i) * 0.6) + hash(i * 7)), x = hash(i * 13 + Math.floor(T * (1.7 + hash(i) * 0.6) + hash(i * 7)) * 5) * (w + 60) - 20 - q * 34, y = q * (h + 20) - 10, l = 4 + (i % 3) * 2; for (let j = 0; j < l; j += 2) g.fillRect(Math.round(x - j * 0.2), Math.round(y + j), 1, 2); } }
-        R.more(pir ? ['ours', 'pirates'] : ['ours'], low() ? 2 : 4);
+        R.more(pir ? ['ours', RK] : ['ours'], low() ? 2 : 4);
         R.layer(c, lc, g, w, h);
         G.midBlock(c, () => this.body(c, t));
       },
@@ -1390,7 +1391,7 @@ dk(-1, -5, 6, 13); q(0, -4, 4, 11, PALE, 4); q(0, -4, 1, 11, PALE, 7); q(3, -4, 
         const cx = G.W / 2;
         G.txt(c, `Setting sail for ${nb.stage} · ${nb.name}`, cx, 26, '#fff4d0', 16, 'center', true, true);
         if (!revealed) { G.txt(c, 'The crossing takes a day and a night...', cx, 46, '#d8e8f0', G.bodyPx(), 'center'); G.hit(0, 0, G.W, G.H, { click: () => { t0 = Math.max(t0, 3.4); } }); return; }
-        const [a, b2, btn] = EVTXT[kind] || EVTXT.fishing, k = clamp((t0 - 3.4) * 3, 0, 1);
+        const [a, b2, btn] = (mood.soul && SEA.SOULTXT && SEA.SOULTXT[kind]) || EVTXT[kind] || EVTXT.fishing, k = clamp((t0 - 3.4) * 3, 0, 1);
         c.save(); c.globalAlpha = k; G.panel(c, cx - 210, 52, 420, 54, 'rgba(20,14,24,0.85)');
         G.txt(c, a, cx, 72, kind === 'pirates' ? '#ff8a6a' : kind === 'merfolk' ? '#9ad8ff' : '#ffe08a', 18, 'center', true, true); G.txt(c, b2, cx, 93, '#e8e0f0', G.fitPx(c, b2, 400, G.bodyPx()), 'center'); c.restore();
         if (t0 > 3.8) G.button(c, btn, cx - 70, G.H - 60, 140, 32, kind === 'fishing' ? '#3a7ab0' : '#b0402a', go, { size: 14 });
@@ -1410,7 +1411,7 @@ dk(-1, -5, 6, 13); q(0, -4, 4, 11, PALE, 4); q(0, -4, 1, 11, PALE, 7); q(3, -4, 
   ];
   function rollCatch(rnd, st, allowTurtle) {
     const forced = SEA.forceCatch && SEA.forceCatch.length ? SEA.forceCatch.shift() : null; // (test scripts: queue up what bites next)
-    if (forced === 'turtle' || (!forced && allowTurtle && rnd() < SEA.TURTLE)) return { id: 'turtle', name: 'DRAGON TURTLE!' };
+    if (forced === 'turtle' || (!forced && allowTurtle && rnd() < SEA.TURTLE)) return { id: 'turtle', name: ofStyx('DRAGON TURTLE!', 'CARRION TURTLE!') };
     // Loaded Dice: junk (boots, kelp) bites 25% less often
     const dice = RN().s && RN().s.relics.includes('dice'), wt = (e) => (dice && (e[0] === 'boots' || e[0] === 'kelp') ? e[2] * 0.75 : e[2]);
     let x = rnd() * CATCH.reduce((a, e) => a + wt(e), 0), c = CATCH[0]; for (const e of CATCH) { x -= wt(e); if (x <= 0) { c = e; break; } }
@@ -1421,7 +1422,7 @@ dk(-1, -5, 6, 13); q(0, -4, 4, 11, PALE, 4); q(0, -4, 1, 11, PALE, 7); q(3, -4, 
     if (c[0] === 'bottle') o.gold = 4 + ((rnd() * 3) | 0);
     if (c[0] === 'gem') o.gem = G.rollGem('found', rnd);
     if (c[0] === 'card') o.card = Object.assign(RN().foundUnit(rnd), { recruit: 1 });
-    return o;
+    return soulCrossing() ? SEA.styxCatch(o, rnd) : o;
   }
   SEA._rollCatch = rollCatch; // (test scripts: the catch odds)
   SEA.nextNote = () => nextNote(); SEA.readNote = (s) => readNote(s); // (and the bottles' notes)
@@ -1435,7 +1436,7 @@ dk(-1, -5, 6, 13); q(0, -4, 4, 11, PALE, 4); q(0, -4, 1, 11, PALE, 7); q(3, -4, 
     else if (id === 'turtle') { r(2, 6, 11, 6, '#1a2a20'); r(3, 7, 9, 4, '#3a6a4e'); r(12, 7, 3, 3, '#3a7a6a'); r(13, 7, 1, 1, '#ffd23a'); for (let k = 0; k < 3; k++) r(4 + k * 3, 5, 1, 2, '#e8dcc0'); }
     const o = c; CACHE.set(key, o); return o;
   }
-  const iconOf = (it) => it.id === 'chest' ? G.icons.chest : it.id === 'gem' ? G.gemIcon[it.gem] : catchIcon(it.id);
+  const iconOf = (it) => (soulCrossing() && SEA.styxIcon(it)) || (it.id === 'chest' ? G.icons.chest : it.id === 'gem' ? G.gemIcon[it.gem] : catchIcon(it.id));
 
   // ---- the anglers: how every creature holds its little rod ----
   // A creature with arms holds the rod in its near hand: the arm is lifted off its drawing (js/art.js record: the layers it is
@@ -1523,7 +1524,7 @@ dk(-1, -5, 6, 13); q(0, -4, 4, 11, PALE, 4); q(0, -4, 1, 11, PALE, 7); q(3, -4, 
   // a little rod: a cork grip with a brass reel slung under it, a slim cane tapering to a ringed tip that bends under load.
   // a: its angle, bow: how hard the tip is pulled down (px), hold: how far up the grip the hand reaches. Returns the tip
   const drawRod = (c, x, y, len, a, bow, hold = 1.5) => {
-    const big = len > 36 ? 1 : 0, dx = Math.cos(a), dy = Math.sin(a), s = dx >= 0 ? 1 : -1, butt = -hold - 2 - big, cork = hold + 1, at = (d) => { const k = Math.max(0, d / len); return [x + dx * d, y + dy * d + bow * k * k]; }, dot = (d, w, col, o = 0) => { const [px, py] = at(d); c.fillStyle = col; c.fillRect(Math.round(px - dy * o * s - w / 2), Math.round(py + dx * o * s - w / 2), w, w); };
+    const big = len > 36 ? 1 : 0, dx = Math.cos(a), dy = Math.sin(a), s = dx >= 0 ? 1 : -1, butt = -hold - 2 - big, cork = hold + 1, at = (d) => { const k = Math.max(0, d / len); return [x + dx * d, y + dy * d + bow * k * k]; }, TN = SEA.rodTint(), dot = (d, w, col, o = 0) => { const [px, py] = at(d); c.fillStyle = (TN && TN[col]) || col; c.fillRect(Math.round(px - dy * o * s - w / 2), Math.round(py + dx * o * s - w / 2), w, w); };
     const wide = (d) => (d < cork + big || (big && d < len * 0.3) ? 2 : 1);
     for (let d = butt; d <= len; d += 0.7) dot(d, wide(d) + (d < len * (big ? 0.42 : 0.55) ? 2 : 1), '#22140a'); // its outline
     for (let d = butt; d <= len; d += 0.7) dot(d, wide(d), d < butt + 1.2 ? '#6a4020' : d < cork ? '#dcb47c' : d < cork + 1.5 ? '#6a4020' : d < len * 0.6 ? '#a06a36' : '#cc9a58');
@@ -1666,7 +1667,7 @@ dk(-1, -5, 6, 13); q(0, -4, 4, 11, PALE, 4); q(0, -4, 1, 11, PALE, 7); q(3, -4, 
   ];
   SEA.NOTES = NOTES;
   const NKEY = 'warcamp_bottles'; let seenNotes = null; // (kept on this machine from run to run; in memory only where storage is off)
-  function nextNote() {
+  function nextNote() { if (soulCrossing()) return SEA.styxNote();
     if (!seenNotes) { let a = null; try { a = JSON.parse(localStorage.getItem(NKEY) || '[]'); } catch (e) { a = null; } seenNotes = Array.isArray(a) ? a.filter((s) => NOTES.includes(s)) : []; }
     let left = NOTES.filter((s) => !seenNotes.includes(s)); if (!left.length) { const last = seenNotes[seenNotes.length - 1]; seenNotes = []; left = NOTES.filter((s) => s !== last); }
     const s = left[Math.floor(Math.random() * left.length)]; seenNotes.push(s); try { localStorage.setItem(NKEY, JSON.stringify(seenNotes)); } catch (e) { /* no storage here */ } return s;
@@ -1750,7 +1751,7 @@ dk(-1, -5, 6, 13); q(0, -4, 4, 11, PALE, 4); q(0, -4, 1, 11, PALE, 7); q(3, -4, 
       return out.sort((p, q) => q[2] - p[2]); };
     const home = (a) => a.home || (a.home = water(a)[0]);
     // the float: a red cap over a white belly and a quill on top, its waterline at (x, y); dip: px it is pulled under; free: in the air, all of it seen
-    const FLT = ['...y...', '...y...', '..kkk..', '.kpprk.', 'kprrrdk', 'krrrddk', 'kwwwssk', 'kwwsssk', '.kwssk.', '..kkk..'], FC = { k: '#1c0e14', y: '#ffd84a', p: '#ff9a78', r: '#ea3524', d: '#a81a1c', w: '#ffffff', s: '#c2cede' }, FF = T.soul ? ['#e4fff2', '#8af0c4'] : ['#ffffff', '#bfe2ee'];
+    const [FLT, FC] = T.soul ? SEA.STYX_FLOAT : [['...y...', '...y...', '..kkk..', '.kpprk.', 'kprrrdk', 'krrrddk', 'kwwwssk', 'kwwsssk', '.kwssk.', '..kkk..'], { k: '#1c0e14', y: '#ffd84a', p: '#ff9a78', r: '#ea3524', d: '#a81a1c', w: '#ffffff', s: '#c2cede' }], FF = T.soul ? ['#e4fff2', '#8af0c4'] : ['#ffffff', '#bfe2ee'];
     const drawFloat = (c, x, y, dip, free, time) => { x = Math.round(x); y = Math.round(y); const wet = free ? 0 : 2, top = y - (FLT.length - wet) + Math.round(dip || 0); if (!free) { c.fillStyle = 'rgba(6,26,40,0.42)'; c.fillRect(x - 3, y, 7, 2); c.fillRect(x - 2, y + 2, 5, 1); }
       FLT.forEach((row, j) => { if (!free && top + j >= y) return; for (let i = 0; i < 7; i++) if (FC[row[i]]) { c.fillStyle = FC[row[i]]; c.fillRect(x - 3 + i, top + j, 1, 1); } });
       if (!free) { const w = Math.round(Math.sin(time * 2.4 + x)); c.fillStyle = FF[0]; c.fillRect(x - 5 - (w > 0 ? 1 : 0), y, 3, 1); c.fillRect(x + 3 + (w < 0 ? 1 : 0), y, 3, 1); c.fillStyle = FF[1]; c.fillRect(x - 3, y + 1, 7, 1); } return [x, Math.min(y, top)]; };
@@ -1781,7 +1782,7 @@ dk(-1, -5, 6, 13); q(0, -4, 4, 11, PALE, 4); q(0, -4, 1, 11, PALE, 7); q(3, -4, 
     // the dragon turtle takes the bait: first a darkness that spreads under the float and a boil of water over it, then its shell and head break the surface beyond the rail,
     // it gets its claws over and heaves itself aboard, and the deck jumps as it comes down. -> { y: where it stands among the others, draw } and the shake of it all
     const FW3 = T.soul ? ['#e4fff2', '#8af0c4', '#3aa888'] : ['#ffffff', '#cfe8f2', '#86b8cc'], RISE = 0.5, landX = (C) => clamp(C.bx + 34, FW * 0.42, FW * 0.76), landY = L.MID + 30, POSE = [{ k: 4, s: 0.38 }, { k: 7, s: 0.5 }, { k: 9, s: 0.62 }, { k: 6, s: 0.46 }], idleAt = (i) => ({ idle: 1, in: 24, ii: i % 24 }); let lastF = null;
-    const pic = (p, time) => { const f = G.Eight.frame(G.UNITS.dragon_turtle.sprite, worldOf(st), 'e', p, time || 1); if (f) lastF = f; return f || lastF; }; // (its pictures are painted one now and then while the float still bobs: update())
+    const pic = (p, time) => { const f = G.Eight.frame(G.UNITS[SEA.turtleId()].sprite, worldOf(st), 'e', p, time || 1); if (f) lastF = f; return f || lastF; }; // (its pictures are painted one now and then while the float still bobs: update())
     function beast(C, time) { const w0 = 62, wl = L.RT - 1, lx = landX(C), E = ART.ease; if (C.phase === 'bite') { const k = clamp(C.t / 1.5, 0, 1); return { y: -5, draw: (c) => { c.save(); c.beginPath(); c.rect(0, 0, FW, wl); c.clip(); c.fillStyle = T.soul ? '#0a3028' : '#0e3c56'; for (const [q, a] of [[1, 0.35], [0.74, 0.4]]) { c.globalAlpha = a * k; c.beginPath(); c.ellipse(Math.round(C.bx + 6), C.by + 9, (10 + w0 * E(k)) * q, (4 + 15 * E(k)) * q, 0, 0, 7); c.fill(); } c.globalAlpha = 1; if (k > 0.35) ART.froth(c, C.bx + 6, C.by + 10, 8 + 44 * E((k - 0.35) / 0.65), time * 1.6, FW3, 1 + k); c.restore(); } }; }
       if (C.phase === 'reel') { const t = C.t, up = E(t / RISE), over = clamp((t - RISE * 0.8) / (1.3 - RISE * 0.8), 0, 1), e = over < 1 ? E(over) : 1; let x, y, h; if (over <= 0) { x = C.bx + 6; y = wl + 58 - 50 * up; h = 0; } else { x = mix(C.bx + 6, lx, e); y = mix(wl + 8, landY, Math.pow(e, 1.15)); h = Math.sin(over * PI) * 26; } const f = pic(POSE[over < 0.62 ? 0 : 1], time);
         return { y: over < 0.3 ? -4 : y, draw: (c) => { if (!f) return; c.save(); if (over < 0.3) { c.beginPath(); c.rect(0, -60, FW, wl + 60 + (over > 0.12 ? 16 : 0)); c.clip(); } else { c.fillStyle = 'rgba(10,6,2,0.3)'; c.beginPath(); c.ellipse(x, y, w0 * 0.62, 9, 0, 0, 7); c.fill(); } c.translate(Math.round(x), Math.round(y - h)); c.scale(-1, 1); c.drawImage(f.c, -Math.round(f.ax), -Math.round(f.ay)); c.restore();
@@ -1823,7 +1824,7 @@ dk(-1, -5, 6, 13); q(0, -4, 4, 11, PALE, 4); q(0, -4, 1, 11, PALE, 7); q(3, -4, 
         if (cast && (cast.phase === 'reel' || cast.phase === 'turtle')) { const C = cast, turtle = C.res.id === 'turtle', [tx, ty] = rodTip(C.a);
           if (!turtle) { const k = clamp(C.t / 0.9, 0, 1), x = mix(C.bx, C.a.x + 18, k), y = mix(C.by, C.a.y + 8, k) - Math.sin(k * PI) * 40;
             c.strokeStyle = 'rgba(240,240,240,0.7)'; c.lineWidth = 0.6; c.beginPath(); c.moveTo(tx, ty); c.lineTo(x, y - 6); c.stroke();
-            c.save(); c.translate(Math.round(x), Math.round(y)); c.rotate(Math.sin(st0 * 12) * 0.4); const ic = iconOf(C.res.id === 'card' ? { id: 'bottle' } : C.res); if (C.res.id === 'card') { c.fillStyle = '#e8dcc0'; c.fillRect(-6, -8, 12, 16); c.fillStyle = '#8a5a30'; c.fillRect(-5, -7, 10, 14); c.fillStyle = '#ffd23a'; c.fillRect(-1, -2, 2, 2); } else c.drawImage(ic, -8, -8, 16, 16); c.restore(); }
+            c.save(); c.translate(Math.round(x), Math.round(y)); c.rotate(Math.sin(st0 * 12) * 0.4); const ic = iconOf(C.res.id === 'card' && !T.soul ? { id: 'bottle' } : C.res); if (C.res.id === 'card' && !T.soul) { c.fillStyle = '#e8dcc0'; c.fillRect(-6, -8, 12, 16); c.fillStyle = '#8a5a30'; c.fillRect(-5, -7, 10, 14); c.fillStyle = '#ffd23a'; c.fillRect(-1, -2, 2, 2); } else c.drawImage(ic, -8, -8, 16, 16); c.restore(); }
         }
         for (const p of parts) { c.fillStyle = p.c; c.globalAlpha = Math.min(1, p.t * 2); c.fillRect(Math.round(p.x), Math.round(p.y), 2, 2); } c.globalAlpha = 1;
         T.drawAmbient(c, time);
@@ -1834,7 +1835,7 @@ dk(-1, -5, 6, 13); q(0, -4, 4, 11, PALE, 4); q(0, -4, 1, 11, PALE, 7); q(3, -4, 
         G.txt(c, `Fishing · cast ${Math.min(3, v.casts + (cast ? 1 : 0))} of 3`, 12, by + 10, '#ffe08a', 12, 'left', true, true);
         v.haul.forEach((h, i) => catchBox(c, h, 10 + i * 154, by + 20, 148, 44, time));
         if (last && last.t < 2.2) { const a = Math.min(1, (2.2 - last.t) * 2), r = last.r; c.save(); c.globalAlpha = a; G.txt(c, r.name + '!', cx, FH * z * 0.42 - last.t * 10, r.id === 'boots' || r.id === 'kelp' ? '#c8c0b0' : '#ffe08a', 18, 'center', true, true); G.txt(c, r.desc || '', cx, FH * z * 0.42 + 19 - last.t * 10, '#e8e0f0', G.fitPx(c, r.desc || '', G.W - 24, G.bodyPx('body', 10)), 'center'); c.restore(); }
-        if (cast && cast.phase === 'turtle') { const sc = 1 + Math.max(0, 0.3 - cast.t) * 2; c.save(); c.translate(cx, FH * z * 0.3); c.scale(sc, sc); G.txt(c, 'DRAGON TURTLE!', 0, 0, '#ff6a4a', 26, 'center', true, true); c.restore();
+        if (cast && cast.phase === 'turtle') { const sc = 1 + Math.max(0, 0.3 - cast.t) * 2; c.save(); c.translate(cx, FH * z * 0.3); c.scale(sc, sc); G.txt(c, ofStyx('DRAGON TURTLE!', 'CARRION TURTLE!'), 0, 0, '#ff6a4a', 26, 'center', true, true); c.restore();
           G.txt(c, 'It hauls itself onto the deck. Fight it!', cx, FH * z * 0.3 + 24, '#ffd8a0', G.bodyPx('body', 12), 'center');
           if (cast.t > 0.8) G.button(c, 'Fight!', G.W - 150, by + 8, 130, 30, '#b0402a', () => { G.go(G.fight('turtle')); }, { size: 14 }); return; }
         if (done) G.button(c, 'Make landfall', G.W - 160, by + 8, 140, 30, '#3d8b4a', () => { v.step = 'loot'; v.fought = 'fishing'; v.won = true; RNr.save(); G.go(G.SeaLootScene()); }, { size: 13 });
@@ -1853,7 +1854,7 @@ dk(-1, -5, 6, 13); q(0, -4, 4, 11, PALE, 4); q(0, -4, 1, 11, PALE, 7); q(3, -4, 
     const choose = (k) => { if (v.kept) return; v.kept = k; G.Sfx.play(k === 'tame' ? 'tierup' : 'cashTotal'); const L = SEA.loot(); if (L.tamed) { const r = RNr.addCard(L.tamed); if (r.ok) { L.aboard = r.merged ? 'merged' : 'in'; L.now = (r.merged || r.card).tier || 1; } } RNr.save(); G.go(G.SeaLootScene()); };
     return { band: true, update() {}, draw(c, t) { deep(c, t, soul); G.midBlock(c, () => this.body(c, t)); },
       body(c, t) { const bz = G.bodyPx('body', 12), nz = G.bodyPx('note', 10), cx = G.W / 2, w = Math.min(G.W - 16, 440), gap = 12, pw = Math.floor((w - gap) / 2), x = Math.round(cx - w / 2), Y0 = 62, HH = 232, Rx = x + pw + gap;
-        G.txt(c, 'The Dragon Turtle yields', cx, 24, '#ffd23a', 20, 'center', true, true); { const s1 = 'Tame it, or cut out what it has swallowed over the years?'; G.txt(c, s1, cx, 45, '#e8d8b8', G.fitPx(c, s1, G.W - 24, G.bodyPx()), 'center'); }
+        G.txt(c, ofStyx('The Dragon Turtle yields', 'The Carrion Turtle yields'), cx, 24, '#ffd23a', 20, 'center', true, true); { const s1 = ofStyx('Tame it, or cut out what it has swallowed over the years?', 'Tame it, or pick out what has caught between its ribs over the years?'); G.txt(c, s1, cx, 45, '#e8d8b8', G.fitPx(c, s1, G.W - 24, G.bodyPx()), 'center'); }
         const side = (px, col) => { c.fillStyle = '#120a14'; c.fillRect(px - 1, Y0 - 1, pw + 2, HH + 2); c.fillStyle = '#2c2032'; c.fillRect(px, Y0, pw, HH); c.strokeStyle = col; c.lineWidth = 1; c.strokeRect(px + 0.5, Y0 + 0.5, pw - 1, HH - 1); }, ln = (px, s1, col, yy, z = bz) => G.txt(c, s1, px + pw / 2, yy, col, G.fitPx(c, s1, pw - 12, z), 'center');
         { side(x, '#7dc88a'); const cw = 80, ch = 112, kx = Math.round(x + pw / 2 - cw / 2); G.drawCard(c, card, kx, Y0 + 10, cw, ch, { time: t }); G.hit(kx, Y0 + 10, cw, ch, { info: card });
           const add = RNr.canAdd(card), same = add === 'merge' && s.hand.find((q) => q.id === card.id && (q.tier || 1) < 3); ln(x, '100% chance', '#7dff8a', Y0 + 137); ln(x, same ? `Evolves yours to Tier ${RNr.mergedTier(same, card)}` : add === 'ok' ? 'It joins your army' : 'You will have to make room', '#d8d0e4', Y0 + 155); ln(x, 'and turns up in shops from now on', '#b8b0c8', Y0 + 172);
@@ -1868,8 +1869,9 @@ dk(-1, -5, 6, 13); q(0, -4, 4, 11, PALE, 4); q(0, -4, 1, 11, PALE, 7); q(3, -4, 
     const fishCard = (v.haul || []).map((h) => h.card).find((cd) => cd) || null; let fishTook = !fishCard || v.fishCardTaken;
     const noRoom = (cd) => !['ok', 'merge'].includes(RNr.canAdd(cd)), full = () => (L.tamed && !L.aboard ? noRoom(L.tamed) : won && kind !== 'fishing' && !L.tamed ? !took && L.cards.length > 0 && L.cards.every(noRoom) : !fishTook && noRoom(fishCard)), MORE = ' — sell a card below to make room';
     G.setMusic(SEA.tune(kind === 'fishing' ? 'fishing' : won ? '' : 'mist')); // (sailing on; or, beaten, hardly a sound)
-    const title = kind === 'fishing' ? 'The Day\'s Catch' : !won ? (kind === 'turtle' ? (L.drowned ? 'Dragged Under' : 'It Got Away') : 'Driven Off') : kind === 'pirates' ? 'Plunder from the Pirates' : kind === 'merfolk' ? 'The Merfolk\'s Tribute' : L.tamed ? 'The Dragon Turtle is Yours' : 'The Dragon Turtle\'s Hoard';
-    const sub = kind === 'fishing' ? 'Whatever the sea gave up' : !won ? (L.lines[0] ? L.lines[0][0] : '') : kind === 'merfolk' ? 'The kraken is gone; the merfolk hand over their treasure' : kind === 'pirates' ? 'Their captain\'s strongbox and a hold full of loot' : L.tamed ? 'It swims beside your ship, and climbs ashore with you' : 'Pearls, wreck-gold and a gem from its gullet';
+    const title = kind === 'fishing' ? 'The Day\'s Catch' : !won ? (kind === 'turtle' ? (L.drowned ? 'Dragged Under' : 'It Got Away') : 'Driven Off') : kind === 'pirates' ? 'Plunder from the Pirates' : kind === 'merfolk' ? 'The Merfolk\'s Tribute' : L.tamed ? ofStyx('The Dragon Turtle is Yours', 'The Carrion Turtle is Yours') : ofStyx('The Dragon Turtle\'s Hoard', 'The Carrion Turtle\'s Hoard');
+    const sub = kind === 'fishing' ? ofStyx('Whatever the sea gave up', 'Whatever the Styx could spare') : !won ? (L.lines[0] ? L.lines[0][0] : '') : kind === 'merfolk' ? 'The kraken is gone; the merfolk hand over their treasure' : kind === 'pirates' ? 'Their captain\'s strongbox and a hold full of loot' : L.tamed ? ofStyx('It swims beside your ship, and climbs ashore with you', 'It walks along the bottom under your ship, and climbs ashore with you') : ofStyx('Pearls, wreck-gold and a gem from its gullet', 'Pearls, wreck-gold and a gem from between its ribs');
+    const SW = (soul && SEA.soulLoot && SEA.soulLoot(kind, won, L)) || null; // (on the Styx its own words: [title, line under it]: js/sea_styxship.js)
     return {
       band: true, update(dt) { t0 += dt; },
       draw(c, t) {
@@ -1878,7 +1880,7 @@ dk(-1, -5, 6, 13); q(0, -4, 4, 11, PALE, 4); q(0, -4, 1, 11, PALE, 7); q(3, -4, 
       },
       body(c, t) {
         const cx = G.W / 2, strip = full();
-        G.txt(c, title, cx, 24, won ? '#ffd23a' : '#ff9a7a', 20, 'center', true, true); G.txt(c, sub, cx, 44, '#e8d8b8', G.fitPx(c, sub, G.W - 24, G.bodyPx()), 'center');
+        G.txt(c, SW ? SW[0] : title, cx, 24, won ? '#ffd23a' : '#ff9a7a', 20, 'center', true, true); G.txt(c, SW ? SW[1] : sub, cx, 44, '#e8d8b8', G.fitPx(c, SW ? SW[1] : sub, G.W - 24, G.bodyPx()), 'center');
         let y = strip && won && kind !== 'fishing' ? 53 : 58;
         if (kind === 'fishing') { // the haul, item by item
           const hl = v.haul || [], tot = hl.reduce((a, h) => a + (h.gold || 0), 0);
@@ -1891,7 +1893,7 @@ dk(-1, -5, 6, 13); q(0, -4, 4, 11, PALE, 4); q(0, -4, 1, 11, PALE, 7); q(3, -4, 
           const u = L.aboard === 'merged' ? Object.assign({}, L.tamed, { tier: L.now }) : L.tamed, fx = fishCard && !fishTook && L.aboard ? 70 : 0, ch = strip ? 116 : 136, cw = Math.round(ch * 0.72), x = Math.round(cx - fx - cw / 2);
           G.drawCard(c, u, x, y + 4, cw, ch, { time: t }); G.hit(x, y + 4, cw, ch, { info: u }); const say = (s1, yy, col) => G.txt(c, s1, cx, yy, col, G.fitPx(c, s1, G.W - 24, G.bodyPx('body', 12)), 'center');
           if (!L.aboard) { G.button(c, 'Take it along', x + cw + 14, y + 44, 112, 28, '#3d8b4a', () => { const r = RNr.addCard(L.tamed); if (!r.ok) { G.toast(r.msg + MORE, '#ff7a7a'); G.Sfx.play('deny'); return; } G.Sfx.play(r.merged ? 'tierup' : 'buy'); L.aboard = r.merged ? 'merged' : 'in'; L.now = (r.merged || r.card).tier || 1; RNr.save(); }, { size: 13 }); say(strip ? 'Your army is full: sell a card below to make room for it' : 'There is room for it now', y + ch + 16, '#ffcf8a'); }
-          else { say(L.aboard === 'merged' ? `Yours is Tier ${L.now} now` : 'It joins your army', y + ch + 20, '#7dff8a'); if (!strip) { say('From now on dragon turtles turn up in shops and boosters, for the rest of this run', y + ch + 38, '#e0d8ea'); if ((v.haul || []).length) say(`You keep the day's catch (${v.haul.length} item${v.haul.length > 1 ? 's' : ''})`, y + ch + 54, '#cfe4ff'); } }
+          else { say(L.aboard === 'merged' ? `Yours is Tier ${L.now} now` : 'It joins your army', y + ch + 20, '#7dff8a'); if (!strip) { say(ofStyx('From now on dragon turtles turn up in shops and boosters, for the rest of this run', 'From now on carrion turtles turn up in shops and boosters, for the rest of this run'), y + ch + 38, '#e0d8ea'); if ((v.haul || []).length) say(`You keep the day's catch (${v.haul.length} item${v.haul.length > 1 ? 's' : ''})`, y + ch + 54, '#cfe4ff'); } }
           if (fx) { const x2 = cx + 34, yy = y + 6; G.drawOffer(c, fishCard, x2, yy, 72, 100, { time: t }); G.hit(x2, yy, 72, 100, { info: fishCard });
             G.button(c, 'Take', x2 - 4, yy + 104, 80, 25, '#3d8b4a', () => { const r = G.Run.addCard(fishCard); if (!r.ok) { G.toast(r.msg + MORE, '#ff7a7a'); G.Sfx.play('deny'); return; } G.Sfx.play(r.merged ? 'tierup' : 'buy'); v.fishCardTaken = true; fishTook = true; RNr.save(); }, { size: 15 }); }
         } else if (!won && L.drowned) { // whom the turtle took: the card, sinking a little and going dark under the water line, with bubbles

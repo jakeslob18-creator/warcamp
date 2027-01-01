@@ -76,7 +76,7 @@ G.liveStats = (u, B) => {
   const alive = B && B.units ? B.units.filter((q) => q.alive && q.card === u.card).length : 1;
   const L = { atk: u.atk * prod('atk'), armor: Math.max(0, u.armor + sum('armor')) * eat, maxhp: u.maxhp, aspd: prod('aspd') * (u.aspdMul || 1) * slow, spd: prod('spd') * slow, alive };
   if (B && !B.started && !B.over) { // before the fight: what the coming battle adds the moment it begins (a blessing or curse from the road; the aura of the Support it stands beside)
-    const nb = u.team === 0 && B.boon; if (nb) { if (nb.atkMul) L.atk *= nb.atkMul; if (nb.armorAdd) L.armor = Math.min(90, L.armor + nb.armorAdd); }
+    const nb = u.team === 0 && B.boon; if (nb) { if (nb.atkMul) L.atk *= nb.atkMul; if (nb.armorAdd) L.armor = Math.max(0, Math.min(90, L.armor + nb.armorAdd)); }
     let o = null; if (!B.dry) for (const a of B.units) if (a.supportAura && a.team === u.team && Math.hypot(a.x - u.x, a.y - u.y) < 70 && (!o || a.supportAura > o.supportAura)) o = a; if (o) { L.aspd *= 1 + o.supportAura; L.armor += o.supportArmor || 0; } }
   return L;
 };
@@ -836,7 +836,7 @@ G.TitleScene = () => {
         G.prose(c, `Your current run${info ? ` (at ${info.where}, ${info.units} unit${info.units === 1 ? '' : 's'}, $${info.money})` : ''} will be deleted. This can't be undone.`, PX + 18, PY + 45, PW - 36, { col: '#f0e4c8', h: 54 });
         G.button(c, 'Keep my run', PX + 18, PY + PH - 50, 147, 38, '#3d6bff', () => { confirmNew = false; }, { size: 15 });
         G.button(c, 'Start new', PX + PW - 165, PY + PH - 50, 147, 38, '#c0402a', startNew, { size: 15 });
-        G.txt(c, 'v0.9.258', G.W / 2, G.H - 12, '#a098b0', 10, 'center'); return;
+        G.txt(c, 'v0.9.259', G.W / 2, G.H - 12, '#a098b0', 10, 'center'); return;
       }
       if (has) { // a run in progress: Continue is the big button; New Run sits apart below it, smaller, and asks first
         G.button(c, 'Continue', G.W / 2 - 90, 182 + oy, 180, 36, '#3d6bff', () => G.continueRun(), { size: 15 }); // (js/resume.js)
@@ -849,7 +849,7 @@ G.TitleScene = () => {
       // the three saves, bottom right: small tabs like those of the records page; over them what the chosen one holds
       { const w = 62, h = 22, y = G.H - h - 9; let x = G.W - 8 - RN.slots * (w + 4) + 4; const I = RN.saveInfo(), note = I ? (I.over ? `Fallen at ${I.where}` : `${I.where} · ${I.units} unit${I.units === 1 ? '' : 's'} · $${I.money}`) : 'Empty'; G.txt(c, note, G.W - 9, y - 9, I ? '#e8dcc0' : '#a89cb4', G.bodyPx('note', 10), 'right');
         for (let k = 1; k <= RN.slots; k++, x += w + 4) { const on = k === RN.slot; G.button(c, `Save ${k}`, x, y, w, h, on ? '#b08a2a' : '#4a3e58', () => { if (!on) RN.useSlot(k); }, { size: 11 }); if (!on && RN.hasSave(k)) { c.fillStyle = '#140c10'; c.fillRect(x + w - 8, y - 2, 6, 6); c.fillStyle = '#ffd23a'; c.fillRect(x + w - 7, y - 1, 4, 4); } } } // (a gold stud: a run waits in there)
-      G.txt(c, 'v0.9.258', G.W / 2, G.H - 12, '#a098b0', 10, 'center'); if (G.Menu.slow) G.hit(G.W / 2 - 34, G.H - 22, 68, 22, { click: () => G.Menu.slow() }); // (js/slowlog.js)
+      G.txt(c, 'v0.9.259', G.W / 2, G.H - 12, '#a098b0', 10, 'center'); if (G.Menu.slow) G.hit(G.W / 2 - 34, G.H - 22, 68, 22, { click: () => G.Menu.slow() }); // (js/slowlog.js)
     },
   };
 };
@@ -1212,7 +1212,7 @@ G.MapScene = (o = {}) => {
         c.fillStyle = '#140c10'; c.beginPath(); c.arc(x, y, r * pul + 2, 0, 7); c.fill();
         const own = vis && RN.s.inBattle !== n.id && (n.type !== 'boss' || RN.s.bossCleared), here = cur && !(own && n.type !== 'camp'); /* (taken: dark, our flag on it, a beaten boss as well (user, 28 Dec: "I want it greyed with the flag"); here: what lies under us is lit only as long as it isn't done with. User, 28 Dec: "Ensure that the node that has just been visited is greyed out when youre selecting the next one in both graphics settings") */ c.fillStyle = here ? '#ffd23a' : can ? '#fff4dc' : vis ? '#8a7658' : '#d2bc90'; c.beginPath(); c.arc(x, y, r * pul, 0, 7); c.fill();
         if (can) { const on = sel === n; if (on) { c.strokeStyle = '#140c10'; c.lineWidth = 6; c.beginPath(); c.arc(x, y, r * pul + 5, 0, 7); c.stroke(); } c.strokeStyle = on ? G.sg('#7dff8a') : '#ffd23a'; c.lineWidth = on ? 3.5 : 2; c.beginPath(); c.arc(x, y, r * pul + (on ? 5 : 4), 0, 7); c.stroke(); }
-        const ik = iconOf(n), s = ik === 'finalskull' ? 42 : n.type === 'boss' ? 26 : n.type === 'camp' ? 20 : own ? 24 : 18; /* (taken: larger, so that it is seen round the flag that lies on it) */ c.globalAlpha = can || here || ik === 'finalskull' ? 1 : own ? 0.95 : 0.65; c.drawImage(G.icons[ik], x - s / 2, y - s / 2, s, s); c.globalAlpha = 1; if (own && !here && n.type !== 'camp') { c.fillStyle = 'rgba(16,8,14,0.38)'; c.beginPath(); c.arc(x, y, r, 0, 7); c.fill(); } if (own && n.type !== 'camp') flags.push([x, y, r, n]); /* (the camp we start from is ours anyway: its tent is blue and bears no flag. User, 27 Dec) */
+        const ik = iconOf(n), DS = G.S || 1, dz = Math.floor(34 * DS / 42), s = ik === 'finalskull' ? (dz > 1 ? 42 * dz / DS : 33) : /* (horns and all inside the ring, each of its pixels as large as the next. User, 31 Dec: "Boss node looks good, but make sure it fits within the node") */ n.type === 'boss' ? 26 : n.type === 'camp' ? 20 : own ? 24 : 18; /* (taken: larger, so that it is seen round the flag that lies on it) */ c.globalAlpha = can || here || ik === 'finalskull' ? 1 : own ? 0.95 : 0.65; c.drawImage(G.icons[ik], Math.round((x - s / 2) * DS) / DS, Math.round((y - s / 2) * DS) / DS, s, s); c.globalAlpha = 1; if (own && !here && n.type !== 'camp') { c.fillStyle = 'rgba(16,8,14,0.38)'; c.beginPath(); c.arc(x, y, r, 0, 7); c.fill(); } if (own && n.type !== 'camp') flags.push([x, y, r, n]); /* (the camp we start from is ours anyway: its tent is blue and bears no flag. User, 27 Dec) */
         const den = denCard(n); // a beast den: ring in the beast's rarity colour; hover / hold shows the card you can tame
         if (den) { c.strokeStyle = G.RAR[G.UNITS[den.id].rarity].color; c.lineWidth = 1.5; c.globalAlpha = can || here ? 1 : 0.7; c.beginPath(); c.arc(x, y, r * pul + 1, 0, 7); c.stroke(); c.globalAlpha = 1; }
         if (den && den.bounty) { const nw = G.Bounty.noteW(c, den.bounty), N = { x: Math.round(Math.max(4, Math.min(G.W - nw - 4, x - nw / 2))), y: Math.round(y + r - 3), w: nw, h: G.Bounty.NOTE_H, b: den.bounty, dim: !can, den, click: can ? (peek ? () => choose(n) : () => enter(n)) : null }; hang(N, n, notes); notes.push(N); } // (the price on its head, hung on its lower rim. User, 27 Dec: "Have the bounty board sit on the bottom of the tame node")
@@ -1302,15 +1302,15 @@ G.EventScene = (o = {}) => {
     },
     body(c, t) {
       if (mst) return G.Mimic.chestBody(c, t, mst, D);
-      G.txt(c, 'Abandoned Supply Cache', G.W / 2, 26 + G.dropTitle(D), '#fff', 18, 'center', true, true);
+      const ev0 = G.EvRoads && G.EvRoads.cacheLand(), title = () => G.txt(c, ev0 ? G.EvRoads.cacheTitle() : 'Abandoned Supply Cache', G.W / 2, 26 + G.dropTitle(D), '#fff', 18, 'center', true, true); if (!ev0) title(); // (elsewhere than in 1-1 the goods stand taller: there it is written over them)
       const F = full(); if (open && F && (ev.type === 'scroll' || ev.type === 'card')) G.button(c, 'Leave it', G.W - 118, 8, 106, 26, '#7a4a3a', back, { size: 12 }); // (the hand strip is up: Leave goes to the top corner)
-      G.shiftBlock(c, D, () => this.inside(c, t, F));
+      G.shiftBlock(c, D, () => this.inside(c, t, F)); if (ev0) title();
     },
     inside(c, t, F) {
       const sh = !open ? Math.sin(t * 8) * 0.8 : 0;
       // the same chest the treasure screens open (js/treasure.js); while the hand strip is up everything sits higher and smaller
-      if (G.drawSupplies) G.drawSupplies(c, G.W / 2, F ? 96 : 140, F ? 3 : 4); // (the crates, sacks and barrels it was left with)
-      if (G.drawTreasureChest) G.drawTreasureChest(c, 0, G.W / 2, F ? 96 : 140, F ? 3 : 4, open ? Math.min(1, ot * 3) : 0, sh, ev.type === 'gem' ? ev.rarity : null, ev.type === 'gem' && !ev.extraGold ? { L: [], gem: ev.rarity, t: ot } : ev.type === 'scroll' ? { L: ev.options.map(() => 'spell'), t: ot } : ev.type === 'card' ? { L: [ev.card.kind === 'spell' ? 'spell' : 'unit'], t: ot } : null); // (cards in it: their backs come out, no coin)
+      if (G.drawSupplies) G.drawSupplies(c, G.W / 2, F ? 96 : 140, F ? 3 : 4, open); // (the crates, sacks and barrels it was left with)
+      if (G.drawTreasureChest) G.drawTreasureChest(c, G.EvRoads ? G.EvRoads.cacheChest() : 0, G.W / 2, F ? 96 : 140, F ? 3 : 4, open ? Math.min(1, ot * 3) : 0, sh, ev.type === 'gem' ? ev.rarity : null, ev.type === 'gem' && !ev.extraGold ? { L: [], gem: ev.rarity, t: ot } : ev.type === 'scroll' ? { L: ev.options.map(() => 'spell'), t: ot } : ev.type === 'card' ? { L: [ev.card.kind === 'spell' ? 'spell' : 'unit'], t: ot } : null); // (cards in it: their backs come out, no coin)
       else { const s = 6; c.drawImage(G.icons.chest, G.W / 2 - 8 * s + sh, 56 - (open ? Math.min(10, ot * 40) : 0), 16 * s, 16 * s); }
       if (!open) { G.txt(c, 'Tap to open', G.W / 2, 172, '#ffd23a', 14, 'center'); G.hit(G.W / 2 - 60, 50, 120, 120, { click: () => { open = true; G.Sfx.play('pack'); if (ev.type === 'gold') { RN.s.money += ev.amount; G.Sfx.play('coin'); } if (ev.type === 'gem') { RN.s.gems.push(ev.rarity); G.Sfx.play('gem'); } if (ev.extraGold) { RN.s.money += ev.extraGold; G.Sfx.play('cashTotal'); } RN.save(); } }); return; }
       if (ev.extraGold && ev.type !== 'gold') G.txt(c, `Treasure Map: +$${ev.extraGold}`, F ? G.W / 2 - (ev.options || [0]).length * 40 - 14 : G.W / 2, F ? 180 : 147, '#ffd23a', G.bodyPx(F ? 'note' : 'body'), F ? 'right' : 'center'); // (clear of the chest's foot and of the line below; with the hand up, left of the cards)

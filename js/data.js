@@ -131,6 +131,9 @@ for (const k in G.SPELLS) G.SPELLS[k].id = k;
 //   lesser: small helps, and the plain first halves of the strong ones · (none): the ordinary relic · greater: the strong halves.
 // from: a greater relic only ever turns up once you own the lesser one it grew out of, and it takes that one's place
 G.MEDIC = [0.006, 0.015]; // how much of its full health each of your units mends in a second: with the Roll of Bandages, with the Field Medic
+// (user, 31 Dec: "Balance the weak relics found": these two were worth under a third of the War Horn)
+G.CHALICE = 0.15; // how much of the damage they deal your units get back with the Blood Chalice (0.07 until v0.9.258)
+G.EMBER = { n: 3, hp: 0.5 }; // how many of your fallen the Ember Feather lifts in a battle, and with how much of their health (one until v0.9.258: nearly always a common out of a squad, a fortieth of the army)
 G.RELICS = {
   // --- shops and gold ---
   silvercoin:  { name: "Haggler's Silver", grade: 'lesser', desc: 'Rerolls in every shop start at $3 instead of $5.', icon: 'x_silver' },
@@ -167,9 +170,9 @@ G.RELICS = {
   warhorn:     { name: 'War Horn', desc: 'Your units deal +25% damage for the first 8s of each battle.', icon: 'horn' },
   barkchips:   { name: 'Ironbark Shavings', grade: 'lesser', desc: 'All your units +6 armor.', icon: 'x_bark' },
   ironskin:    { name: 'Ironbark Salve', grade: 'greater', from: 'barkchips', desc: 'All your units +12 armor.', icon: 'salve' },
-  chalice:     { name: 'Blood Chalice', desc: 'Your units heal for 7% of the damage they deal.', icon: 'x_chalice' },
+  chalice:     { name: 'Blood Chalice', desc: `Your units heal for ${+(G.CHALICE * 100).toFixed(2)}% of the damage they deal.`, icon: 'x_chalice' },
   thunderstone:{ name: 'Thunderstone', desc: 'Every 6s a small storm gathers over an enemy and strikes: lightning for it, a lighter jolt for those close by, and fire on dry ground. It grows with every stage.', icon: 'x_thunder' },
-  feather:     { name: 'Ember Feather', desc: 'Once per battle, your first unit to fall rises again at half health.', icon: 'x_feather' },
+  feather:     { name: 'Ember Feather', desc: `In each battle, your first ${G.EMBER.n} units to fall rise again at ${+(G.EMBER.hp * 100).toFixed(2)}% health.`, icon: 'x_feather' },
 };
 for (const k in G.RELICS) G.RELICS[k].id = k;
 
@@ -247,6 +250,7 @@ const CARD_NAMES = Object.fromEntries((
   'Risen Minotaur=Minotaur|Skeleton Dragon=Bone Dragon|Hellhound Rider=Hound Rider|Gibbering Mouther=Mouther|Grand Stringmaster=Grandmaster|Seraph of Mercy=Seraph|Wyvern Warlord=Warlord|Iron Tusk Riders=Iron Tusks|' +
   'Orc Ironplate=Ironplate|Orc Ironhide=Ironhide|Ironhide Warlord=Warlord|Skywatch Riders=Skywatchers|Gyrfalcon Riders=Gyrfalcons|High Arch Mage=High Mage|Starborn Arch Mage=Starborn|Merfolk Warriors=Merfolk|Tide Champions=Champions|' +
   'Merfolk Tidecaller=Tidecaller|Abyssal Tidecaller=Tidecaller|Kraken Tentacle=Tentacle|Elder Kraken Arm=Kraken Arm|Elder Dragon Turtle=Dragon Turtle|Ancient Dragon Turtle=Dragon Turtle|Pirate Deckhands=Deckhands|Pirate Musketeer=Musketeer|' +
+  'Drowned Deckhands=Deckhands|Deathless Corsairs=Corsairs|Rotted Musketeer=Musketeer|Hollow Sharpshooter=Sharpshooter|Coin-Eyed Deadeye=Deadeye|Weedbeard Bosun=Weedbeard|Barnacle Quartermaster=Quartermaster|Undrowned Bosun=Undrowned|Unferried Captain=Captain|Dead Man\'s Captain=Dead Captain|Lord of the Unferried=Unferried Lord|' + // (the dead pirates: js/units/styx_pirates.js)
   'Pirate Bosun=Bosun|Pirate Captain=Captain|Goblin Pickpockets=Pickpockets|Camp Paymaster=Paymaster|Orc Bounty Taker=Bounty Taker|Goblin Moneylender=Moneylender|Coinheart Golem=Coinheart|Gilded Coinheart=Coinheart|' +
   'Hoardheart Titan=Hoardheart|Thistle Darters=Darters|Thistle Slingers=Slingers|Thistle Snipers=Snipers|Gourd Guards=Gourds|Pumpkin Guards=Pumpkins|Ironrind Guards=Ironrinds|Elder Deathcaps=Deathcaps|' +
   'Sunpetal Healer=Sunpetal|Sunpetal Priestess=Priestess|Sunpetal Oracle=Oracle|Bramble Lashers=Lashers|Thorn Lashers=Lashers|Rosethorn Lashers=Rosethorns|Flytrap Stalker=Flytrap|Flytrap Devourer=Flytrap|Flytrap Tyrant=Flytrap|' +

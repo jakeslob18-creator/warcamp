@@ -158,7 +158,7 @@ G.BattleScene = (kind, col = 0, keep = null) => {
   // a spell card in the fight: a tap picks it (then tap the field, as before); pressing and dragging carries it out onto
   // the battlefield and casts it where it's let go. Let go back over the bar (or off the field) and nothing is spent
   function spellPress(sp) {
-    if (used.has(sp.uid) || B.over) return;
+    if (RP || used.has(sp.uid) || B.over) return;
     G.input.drag = { keep: true, spell: true,
       move: (x, y) => { if (!G.input.moved) return; if (!spellDrag) { spellSel = null; G.Sfx.play('cardSelect'); } spellDrag = { sp, x, y }; },
       drop: (x, y, moved) => { const d = spellDrag; spellDrag = null;
@@ -258,14 +258,21 @@ G.BattleScene = (kind, col = 0, keep = null) => {
     RN.save();
   }
   // where this fight stands, for a player who leaves now: its result screen, or the fight itself (it starts over)
-  function mark() {
+  function mark() { if (RP) return RP.mark; // (while the replay is on, everybody stands where he stood some time ago)
     if (kind === 'tutorial' && !res) return null; if (!res || (ORC && ORC.fake())) return { k: 'fight', kind, col };
     const by = (team) => { const m = new Map(); for (const u of B.units) if (u.alive && u.team === team && u.card && !u.summoned && !u.gone) { const e = m.get(u.card.uid) || { card: u.card, x: 0, y: 0, n: 0 }; e.x += u.x; e.y += u.y; e.n++; m.set(u.card.uid, e); } return [...m.values()].map((e) => ({ card: e.card, x: e.x / e.n / FW, y: e.y / e.n / FH, n: e.n })); };
     const { won, lines, total, tame, draw, greed, hoard, quip } = res; return { k: 'result', kind, col, st: { res: { won, lines, total, tame, draw, greed, hoard, quip }, ours: by(0), foes: by(1) } };
   }
+  // ---- the fight played again (js/replay.js) ----
+  let tape = null, RP = null; // RP: the replay that is on: where it stands (s), which way it runs, how fast
+  const moves = (q) => { if (phase === 'fight' && !res && G.Tape) { if (!tape || tape.B !== B) { tape = G.Tape(B); tape.B = B; } tape.step(q, () => B.update(q), speed > 1); } else B.update(q); };
+  const canReplay = () => !!tape && tape.B === B && tape.notes > 20 && !(ORC && ORC.fake());
+  function replay() { if (!canReplay() || RP) return; const m = mark(), was = view; tape.open(); RP = { s: tape.lo, dir: 1, paused: false, speed: G.battleSpeed(), held: false, mark: m, was }; view = true; spellSel = spellDrag = null; G.Sfx.play('cardSelect'); }
+  function replayEnd() { if (!RP) return; tape.close(); view = RP.was; RP = null; ST.at = -9; res.back = res.vt = G.time; G.Sfx.play('cardSelect'); }
+  function replayOn(dt) { if (!RP.paused && !RP.held) { const a = RP.s, b = Math.max(tape.lo, Math.min(tape.len, a + Math.min(dt, 1 / 30) * RP.speed * RP.dir)); if (b > a) tape.sounds(a, b); RP.s = b; if (RP.dir > 0 ? b >= tape.len : b <= tape.lo) RP.paused = true; } tape.seek(RP.s); }
   let left = false; // (one tap: a second one while the screen fades must not take the beast twice)
   function cont() {
-    if (left) return; left = true;
+    if (left) return; left = true; if (tape) { tape.drop(); tape = null; }
     if (SEAK) { RN.save(); G.Sea.after(SEAK, res.won); return; } // at sea: plunder (or losses), then landfall at the next level
     if (!res.won) { if (kind === 'tame' || kind === 'mimic' || kind === 'ambush') { G.go(G.MapScene()); return; } /* optional / surprise fights: a loss sends you back to the map */ G.go(G.GameOverScene(res.draw ? 'Every enemy fell, and so did every last one of yours.' : kind === 'bush' && G.BUSH_LOSS ? G.BUSH_LOSS : 'Your army was routed.')); return; }
     if (res.tame && res.tame.pick === '') { left = false; return; } // (first the choice)
@@ -280,12 +287,13 @@ G.BattleScene = (kind, col = 0, keep = null) => {
   }
 
   return {
-    noEvolve: true, rests() { if (res) { overAt = overAt || performance.now(); return performance.now() - overAt > 7000 ? 3 : 0; } overAt = 0; return phase === 'deploy' || paused ? 2 : 0; }, mark, onBack() { if (phase === 'fight' && !res && !B.over) paused = true; }, // (back from the main menu: the fight waits, paused)
+    noEvolve: true, rests() { if (RP) return RP.paused ? 2 : 0; if (res) { overAt = overAt || performance.now(); return performance.now() - overAt > 7000 ? 3 : 0; } overAt = 0; return phase === 'deploy' || paused ? 2 : 0; }, mark, onBack() { if (phase === 'fight' && !res && !B.over) paused = true; }, // (back from the main menu: the fight waits, paused)
     loading: 'The armies take the field', ready() { return (figs ? figs() : []).concat((c) => { this.draw(c, G.time); }).concat(ORC && ORC.ready ? ORC.ready() : []).concat(B.ahead || []).concat(G.Eight && G.Eight.load ? G.Eight.load(1200) : []); }, // (all that is made as it is first drawn, and the first pictures of both armies, while the screen is still black: js/ui.js making())
     update(dt) {
+      if (RP) { replayOn(dt); return; }
       if (phase === 'deploy') { if (TURN.length && !TURN.told) { TURN.told = true; G.Traitor.reveal(TURN); } B.update(dt); return; }
       if (paused && B.over) paused = false; // (Pause tapped in the very moment the last one falls: the fight is decided, the button is off, and it stood still for good. User, 29 Dec: "if you pause as the round ends you cannot unpause")
-      if (!paused || res) { if (speed < 1) B.update(Math.min(dt, 1 / 30) * speed); else for (let i = 0; i < speed; i++) B.update(Math.min(dt, 1 / 30)); } // ½× runs one slowed step; paused: nothing moves
+      if (!paused || res) { if (speed < 1) moves(Math.min(dt, 1 / 30) * speed); else for (let i = 0; i < speed; i++) moves(Math.min(dt, 1 / 30)); } // ½× runs one slowed step; paused: nothing moves
       if (AMB && phase === 'fight' && (!paused || res)) AMB.tick(B, Math.min(dt, 1 / 30) * speed);
       if (phase === 'fight' && B.over && B.endT <= 0) { phase = 'result'; finish(); }
       if (ORC) ORC.update(dt);
@@ -310,17 +318,17 @@ G.BattleScene = (kind, col = 0, keep = null) => {
       c.save(); c.beginPath(); c.rect(0, 0, G.W, FH); c.clip();
       c.translate(-cam.x * cam.z, -cam.y * cam.z); c.scale(cam.z, cam.z);
       B.viewTop = cam.y + (B.hudLow ? 48 : 25) / cam.z; // the world y under the title's plaque (and what hangs under it when there is no room beside it): health bars and status icons stay below it
-      G.drawBattle(c, B, t);
-      if (AMB) AMB.drawWorld(c, t);
-      if (ORC) ORC.drawWorld(c, t);
+      if (RP) tape.ready(); G.drawBattle(c, B, t);
+      if (AMB && !RP) AMB.drawWorld(c, t);
+      if (ORC && !RP) ORC.drawWorld(c, t);
       if (phase === 'deploy') worldDeploy(c, t);
       const aimSp = spellDrag ? spellDrag.sp : spellSel; // a spell being dragged, or picked and waiting for a tap: show where it lands
       if (aimSp && G.input.y < BT) { const sp = G.SPELLS[aimSp.id], r0 = G.spellTier ? G.spellTier(sp, aimSp.tier || 1).r : sp.radius, r = r0 > 200 ? 30 : r0, [wx, wy] = toWorld(G.input.x, G.input.y); c.strokeStyle = '#ffd23a'; c.lineWidth = 1.5 / cam.z; c.setLineDash([3, 2]); c.beginPath(); if (sp.aim) sp.aim(c, wx, wy, G.spellTier(sp, aimSp.tier || 1), B); else c.ellipse(wx, wy, r, r * 0.55, 0, 0, 7); c.stroke(); c.setLineDash([]); }
       c.restore();
-      if (AMB) AMB.drawHud(c, t);
+      if (AMB && !RP) AMB.drawHud(c, t);
       // header: the stage in the middle; in the fight how many still stand to the left of it, and what your money units have gathered to the right (user, 28 Dec: "Make the x vs x unit count sit to the left of the stage that
       // currently sits above it, and have any gold collected by econ units sit on the opposite side, to the right of the stage ui")
-      { const label = `${G.BIOMES[s.stage].stage} · ${title}`, on = phase !== 'deploy'; c.font = `700 12px ${G.FONT_H}`; const lw = Math.ceil(c.measureText(label).width) + 24, x0 = Math.round(G.W / 2 - lw / 2), x1 = x0 + lw;
+      { const label = `${RP ? 'Replay' : G.BIOMES[s.stage].stage} · ${title}`, on = phase !== 'deploy'; c.font = `700 12px ${G.FONT_H}`; const lw = Math.ceil(c.measureText(label).width) + 24, x0 = Math.round(G.W / 2 - lw / 2), x1 = x0 + lw;
         const gw = on ? goldPlate(c, t, 32, 2, 0, 22) || 0 : 0; // (before the fight it stands beside the Spells button: drawDeploy)
         G.plaque(c, x0, 1, lw, 23); G.txt(c, label, G.W / 2, 13, kind === 'boss' ? '#ff6a5a' : kind === 'elite' ? '#ffc531' : beastCol || '#fff', 12, 'center', true, true);
         if (on) { const a = B.units.filter((u) => u.alive && u.team === 0).length, e = B.units.filter((u) => u.alive && u.team === 1 && u.gone !== 'lurk').length;
@@ -337,7 +345,7 @@ G.BattleScene = (kind, col = 0, keep = null) => {
       }
       if (live) G.drawTraits(c, placed.map((p) => p.card), Math.round(((B.T.campX || 0) - cam.x) * cam.z) + 6 > 4 ? Math.min(150, Math.round(((B.T.campX || 0) - cam.x) * cam.z) + 6) : 4, 31, t, phase !== 'deploy');
       if (phase === 'deploy') drawDeploy(c, t); else drawFight(c, t);
-      if (ORC && ORC.drawScreen(c, t)) { /* the boss's hand takes the box down (js/finalboss.js) */ } else if (res && !view) { c.save(); c.globalAlpha = ORC && ORC.active() ? 1 : Math.min(1, Math.max(0.05, (G.time - (res.back || -9)) / 0.18)); drawResult(c, t); c.restore(); } else if (res) drawView(c, t); // (the box fades back in)
+      if (RP) drawReplay(c, t); else if (ORC && ORC.drawScreen(c, t)) { /* the boss's hand takes the box down (js/finalboss.js) */ } else if (res && !view) { c.save(); c.globalAlpha = ORC && ORC.active() ? 1 : Math.min(1, Math.max(0.05, (G.time - (res.back || -9)) / 0.18)); drawResult(c, t); c.restore(); } else if (res) drawView(c, t); // (the box fades back in)
       if (phase !== 'deploy') drawStats(c, t);
     },
   };
@@ -422,8 +430,9 @@ G.BattleScene = (kind, col = 0, keep = null) => {
     if (spellDrag && spellDrag.x != null) G.txt(c, spellDrag.y < BT ? `Release to cast ${G.SPELLS[spellDrag.sp.id].name}` : 'Drop it on the battlefield to cast (or back here to cancel)', G.W / 2, BT - 9, spellDrag.y < BT ? '#ffd23a' : '#d8c8ff', 12, 'center');
     else if (spellSel) G.txt(c, G.input.ptype && G.input.ptype !== 'mouse' ? `Touch and drag to aim ${G.SPELLS[spellSel.id].name}, let go to cast` : `Click the battlefield to cast ${G.SPELLS[spellSel.id].name}`, G.W / 2, BT - 9, '#ffd23a', 12, 'center');
     // speed: ½× → 1× → 2× → 3×, and pause / resume underneath (paused: nothing moves, but details, stats and the menu still work)
-    G.fightCtl(c, { TY, TCH, FH, speed, paused, B, speedTo: (v) => (speed = v), pause: () => (paused = !paused) });
-    if (paused && !B.over) { const py = BT - 14; c.fillStyle = 'rgba(10,6,12,0.6)'; c.fillRect(0, py - 13, G.W, 26); G.txt(c, 'PAUSED', G.W / 2, py - 2, '#ffd23a', 16, 'center', true, true); G.txt(c, 'tap Resume to continue', G.W / 2, py + 9, '#cfc6d8', 8, 'center'); }
+    if (RP) G.fightCtl(c, { TY, TCH, FH, speed: RP.speed, paused: RP.paused, B: { time: RP.s, over: false }, speedTo: (v) => (RP.speed = speed = v), pause: () => replayGo() });
+    else G.fightCtl(c, { TY, TCH, FH, speed, paused, B, speedTo: (v) => (speed = v), pause: () => (paused = !paused) });
+    if (!RP && paused && !B.over) { const py = BT - 14; c.fillStyle = 'rgba(10,6,12,0.6)'; c.fillRect(0, py - 13, G.W, 26); G.txt(c, 'PAUSED', G.W / 2, py - 2, '#ffd23a', 16, 'center', true, true); G.txt(c, 'tap Resume to continue', G.W / 2, py + 9, '#cfc6d8', 8, 'center'); }
     if (B.time > (G.SUDDEN_DEATH || 120)) G.txt(c, 'SUDDEN DEATH', G.W / 2, 38, '#ff4a4a', 14, 'center', true, true); // (under the stage)
   }
   // ---------- battle stats: the Stats button (top-right corner) slides out a panel on the right with each unit's share of
@@ -484,12 +493,26 @@ G.BattleScene = (kind, col = 0, keep = null) => {
   }
   // viewing the field after the fight: the dim lifts, survivors stand where the fight left them (idling: nothing left to
   // fight), hover / hold one for its details and current health; drag to pan, zoom as in the fight; Back brings the box back
+  // pause and go on, as in the fight; at the end of it (or, backwards, at its beginning) it starts anew from the other end
+  function replayGo(dir) { if (dir) { RP.dir = dir; RP.paused = false; return; } if (RP.paused && (RP.dir > 0 ? RP.s >= tape.len - 1e-3 : RP.s <= tape.lo + 1e-3)) RP.s = RP.dir > 0 ? tape.lo : tape.len; RP.paused = !RP.paused; }
+  // the strip over your cards: which way it runs, how far it has got (press or drag to go anywhere in it), and back to the result. Speed and pause are where they are in every fight
+  function drawReplay(c, t) { void t; const h = 24, y = BT - h - 5, x = 6, W = G.W - 12, fwd = RP.dir > 0, arrow = (ax, d, col) => { c.fillStyle = col; for (let i = 0; i < 5; i++) c.fillRect(ax + (d > 0 ? i : 4 - i), y + h / 2 - 5 + i, 1, 10 - 2 * i); };
+    G.hit(x, y - 2, W, h + 4, { click: () => {} }); c.fillStyle = 'rgba(14,8,12,0.78)'; c.fillRect(x, y, W, h); c.fillStyle = '#8a6a34'; c.fillRect(x, y, W, 1); c.fillRect(x, y + h - 1, W, 1); c.fillRect(x, y, 1, h); c.fillRect(x + W - 1, y, 1, h);
+    const bw = 84, bb = 78; G.button(c, '', x + 3, y + 3, bw, h - 6, fwd ? '#5a4a6a' : '#8a5a2a', null, { size: 11 }); G.hit(x + 3, y, bw, h, { label: fwd ? 'Play it backwards' : 'Play it forwards', click: () => { replayGo(fwd ? -1 : 1); G.Sfx.play('cardSelect'); } }); arrow(x + 10, fwd ? -1 : 1, '#ffd23a'); arrow(x + 15, fwd ? -1 : 1, '#ffd23a'); G.btnTxt(c, fwd ? 'Reverse' : 'Forward', x + 3 + 18 + (bw - 18) / 2, y + h / 2, '#fff', 11, bw - 24);
+    G.button(c, 'Results', x + W - bb - 3, y + 3, bb, h - 6, '#3d8b4a', replayEnd, { size: 11 });
+    const mmss = (v) => `${Math.floor(v / 60)}:${String(Math.floor(v % 60)).padStart(2, '0')}`, tw = 66, x0 = x + bw + 14, x1 = x + W - bb - 12 - tw, L = x1 - x0, k = Math.max(0, Math.min(1, (RP.s - tape.lo) / Math.max(0.01, tape.len - tape.lo))), my = y + h / 2;
+    c.fillStyle = '#0a0608'; c.fillRect(x0 - 1, my - 4, L + 2, 8); c.fillStyle = '#3a2c34'; c.fillRect(x0, my - 3, L, 6); c.fillStyle = '#c89a2a'; c.fillRect(x0, my - 3, Math.round(L * k), 6); c.fillStyle = '#ffe08a'; c.fillRect(x0, my - 3, Math.round(L * k), 1);
+    { const kx = Math.round(x0 + L * k); c.fillStyle = '#140c10'; c.fillRect(kx - 4, my - 8, 8, 16); c.fillStyle = '#ffd23a'; c.fillRect(kx - 3, my - 7, 6, 14); c.fillStyle = '#fff2c0'; c.fillRect(kx - 3, my - 7, 6, 1); c.fillRect(kx - 3, my - 7, 1, 14); c.fillStyle = '#8a6a20'; c.fillRect(kx - 1, my - 3, 1, 6); c.fillRect(kx + 1, my - 3, 1, 6); }
+    G.txt(c, `${mmss(RP.s)} / ${mmss(tape.len)}`, x1 + 8 + (tw - 4) / 2, my, '#f0e4c8', 10, 'center');
+    const to = (px) => { RP.s = tape.lo + Math.max(0, Math.min(1, (px - x0) / L)) * (tape.len - tape.lo); };
+    G.hit(x0 - 8, y - 4, L + 16, h + 8, { down: () => { RP.held = true; to(G.input.x); G.input.drag = { keep: true, move: (px) => { if (RP) to(px); }, drop: () => { if (RP) RP.held = false; }, cancel: () => { if (RP) RP.held = false; } }; } }); }
   function drawView(c, t) {
     const a = Math.max(0, 1 - (G.time - (res.vt || 0)) / 0.25); if (a > 0) { c.fillStyle = `rgba(8,4,10,${(0.62 * a).toFixed(3)})`; c.fillRect(0, 0, G.W, G.H); }
     const touch = G.input.ptype && G.input.ptype !== 'mouse', msg = touch ? 'Hold a unit for its details · drag to pan, pinch to zoom' : 'Hover or right-click a unit for its details · drag to pan, scroll to zoom';
     const nz = G.bodyPx(); c.font = `700 ${nz}px ${G.FONT}`; const mw = c.measureText(msg).width + 16; c.fillStyle = 'rgba(10,6,12,0.6)'; c.fillRect(Math.round(G.W / 2 - mw / 2), 48, Math.round(mw), Math.round(nz + 5)); G.txt(c, msg, G.W / 2, 48 + (nz + 5) / 2, '#e0d8ea', nz, 'center');
     const bw = 150, bx = Math.round(Math.max(6, Math.min(G.W / 2 - bw / 2, G.W - statsPW() * (ST.slide || 0) - bw - 12)));
-    G.button(c, res.won ? 'Back to results' : 'Back', bx, BT - 34, bw, 28, '#3d8b4a', () => { view = false; res.back = G.time; G.Sfx.play('cardSelect'); }, { size: 13 });
+    const again = canReplay(), rx = bx + (again ? -46 : 0); if (again) G.button(c, 'Replay', rx + bw + 8, BT - 34, 84, 28, '#4a5a8a', replay, { size: 13 });
+    G.button(c, res.won ? 'Back to results' : 'Back', rx, BT - 34, bw, 28, '#3d8b4a', () => { view = false; res.back = G.time; G.Sfx.play('cardSelect'); }, { size: 13 });
   }
   function lineStep() { const n = res ? res.lines.length : 0; return n > 4 ? Math.max(13, Math.round(19 - (n - 4) * 1.6)) : 19; } // result lines close up when economy units add more of them (a declaration: hoisted above the return)
   // THE DEN'S RESULT (v0.9.154, user 27 Dec: "Tame or slay is a cool idea, like a bounty system"): the beast's card on the left, to be tamed, the
@@ -518,8 +541,9 @@ G.BattleScene = (kind, col = 0, keep = null) => {
       if (b.gem && mine) G.hit(Rx + pw / 2 - pp / 2, Y0 + 11 + ph - 28, pp, 28, { info: { item: { type: 'gem', rarity: b.gem } } });
       if (T.pick === '') G.button(c, `Claim $${b.gold}${b.gem ? ' + gem' : ''}`, Rx + 12, Y0 + HH - 36, pw - 24, 28, '#a8761e', () => pickDen('bounty'), { size: 13 });
       else if (T.pick === 'bounty') { const s1 = `+$${b.gold}${b.gem ? ` and ${/^[aeiou]/i.test(G.gemInfo(b.gem).name) ? 'an' : 'a'} ${G.gemInfo(b.gem).name} gem` : ''}`; G.txt(c, s1, Rx + pw / 2, Y0 + 160, '#ffd23a', G.fitPx(c, s1, pw - 10, 13), 'center'); } }
-    G.button(c, 'View battlefield', over ? cx - 146 : cx - 64, y + h - 46, 128, 30, '#4a5a8a', () => { view = true; res.vt = G.time; spellSel = null; G.Sfx.play('cardSelect'); }, { size: 11 });
-    if (over) G.button(c, 'Back to map', cx - 4, y + h - 46, 150, 30, '#3d8b4a', cont, { size: 13 });
+    const den = canReplay(); if (den) G.button(c, 'Replay', over ? cx - 46 : cx + 32, y + h - 46, 74, 30, '#4a5a8a', replay, { size: 11 });
+    G.button(c, 'View battlefield', over ? cx - (den ? 182 : 146) : cx - (den ? 104 : 64), y + h - 46, 128, 30, '#4a5a8a', () => { view = true; res.vt = G.time; spellSel = null; G.Sfx.play('cardSelect'); }, { size: 11 });
+    if (over) G.button(c, 'Back to map', cx + (den ? 36 : -4), y + h - 46, 150, 30, '#3d8b4a', cont, { size: 13 });
     if (res.coins) for (const q of res.coins) if (q.y < G.H + 10) { const cw = Math.abs(Math.cos(q.r)) * 10 + 1; c.drawImage(G.icons.coin, q.x - cw / 2, q.y - 5, cw, 10); }
   }
   function drawResult(c, t) {
@@ -538,7 +562,8 @@ G.BattleScene = (kind, col = 0, keep = null) => {
     G.panel(c, x, y, w, h, '#211826', '#140c10', res.won ? '#ffd23a' : '#ff4a4a');
     G.hit(x, y, w, h, { click: () => {} });
     // tuck this box away and look over the field: who's left standing, the fallen, the scorch marks (stats: the top-right button)
-    G.button(c, 'View battlefield', (x + w / 2) - 64, y + h - 80, 128, 26, '#4a5a8a', () => { view = true; res.vt = G.time; spellSel = null; G.Sfx.play('cardSelect'); }, { size: 11 });
+    const again = canReplay(); if (again) G.button(c, 'Replay', x + w / 2 + 24, y + h - 80, 84, 26, '#4a5a8a', replay, { size: 11 }); // (user, 31 Dec: "Add an option to replay a battle, with the normal speed controls and a reverse option")
+    G.button(c, 'View battlefield', (x + w / 2) - (again ? 112 : 64), y + h - 80, 128, 26, '#4a5a8a', () => { view = true; res.vt = G.time; spellSel = null; G.Sfx.play('cardSelect'); }, { size: 11 });
     if (!res.won) {
       G.txt(c, SEAK ? G.Sea.kinds[SEAK].lost : kind === 'tame' ? 'The beast escaped' : kind === 'mimic' ? 'The mimic scuttled off' : kind === 'ambush' ? 'You broke out and fled' : 'DEFEAT', (x + w / 2), y + 44, '#ff6a5a', 26, 'center', true, true);
       G.prose(c, '', x + w / 2, y + 84, 0, { fit: sf, align: 'center', col: '#e8d0d0' }); quipAt(y + yQuip);

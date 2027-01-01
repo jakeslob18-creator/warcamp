@@ -160,13 +160,13 @@
     },
     // the chest scene when the chest is a mimic: it looks like any other cache until you open it
     chestBody(c, t, m, D = 0) { // (D: how far down it all stands, js/ui.js G.sceneDrop)
-      const cx = G.W / 2, S = 4, by = 140, look = (dx, dy, k) => { if (k) drawJaws(c, 0, cx, by + dy, S, k, dx); else G.drawTreasureChest(c, 0, cx, by + dy, S, 0, dx); }; // (the very chest, spot and size of the honest one: js/ui.js EventScene)
-      if (m.ot < 0.42) G.txt(c, 'Abandoned Supply Cache', cx, 26 + G.dropTitle(D), '#fff', 18, 'center', true, true); // (then the lid needs the room)
+      const cx = G.W / 2, S = 4, by = 140, gi = G.EvRoads ? G.EvRoads.cacheChest() : 0, look = (dx, dy, k) => { if (k) drawJaws(c, gi, cx, by + dy, S, k, dx); else G.drawTreasureChest(c, gi, cx, by + dy, S, 0, dx); }; // (the very chest, spot and size of the honest one: js/ui.js EventScene)
+      if (m.ot < 0.42) G.txt(c, G.EvRoads ? G.EvRoads.cacheTitle() : 'Abandoned Supply Cache', cx, 26 + G.dropTitle(D), '#fff', 18, 'center', true, true); // (then the lid needs the room)
       G.shiftBlock(c, D, () => {
       G.drawSupplies(c, cx, by, S);
       if (!m.open) {
         const twitch = Math.sin(t * 1.3) > 0.985 ? -3 : 0; // the only tell: now and then the lid twitches
-        G.drawTreasureChest(c, 0, cx, by + twitch, S, 0, Math.sin(t * 8) * 0.8);
+        G.drawTreasureChest(c, gi, cx, by + twitch, S, 0, Math.sin(t * 8) * 0.8);
         G.txt(c, 'Tap to open', cx, 172, '#ffd23a', 14, 'center');
         G.hit(cx - 60, 50, 120, 120, { click: () => { m.open = true; m.ot = 0; G.Sfx.play('pack'); } });
         return;

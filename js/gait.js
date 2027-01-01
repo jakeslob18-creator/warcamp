@@ -91,7 +91,7 @@
     const w = G.Eight.WAYS[G.Eight.wayOf(u, h[2])], a = { e: 0, se: PI / 4, s: PI / 2, ne: -PI / 4, n: -PI / 2 }[w[0]]; V[0] = Math.abs(Math.cos(a)) < 1e-6 ? 0 : Math.cos(a) * w[1]; V[1] = Math.sin(a) * EK; V[2] = Math.atan2(Math.sin(a), V[0]); return V; }
   // the painted foot is longer than the length its painter gave for the print (measured from the pictures: prints/measure.js): this many times
   const PRINT = { dm_cerberus: 1.14, dm_balor: 1.6, dm_quasit: 1.8, dm_chain: 1.25, dm_rider_foot: 1.3, pl_prickleback: 1.6, pl_mandrake: 1.7, pl_thistle: 1.6, pl_bramble: 1.4, pl_sprout: 1.2, pl_gourd: 1.2, pl_spore: 1.25,
-    omvara: 1.7, omvara2: 1.8, omvara_whelp: 1.8, u_skeleton: 1.3, u_skel_archer: 1.3, u_skel_minion: 1.3, dragon_turtle: 1.3, cel_devourer: 1.5, siren: 1.2, drakebrute: 1.2, beast_owlbear: 1.12, u_zombie: 1.12 };
+    omvara: 1.7, omvara2: 1.8, omvara_whelp: 1.8, u_skeleton: 1.3, u_skel_archer: 1.3, u_skel_minion: 1.3, dragon_turtle: 1.3, dragon_turtle_dead: 1.3, cel_devourer: 1.5, siren: 1.2, drakebrute: 1.2, beast_owlbear: 1.12, u_zombie: 1.12 };
   const EK = 0.55; // (how long a stride toward or away from you shows on the screen: at() above tells the painters, prints() lays the prints as flat)
   // how far along its own way a move of (dx, dy) on the screen takes it: that many px of stride (- : it is walking backward)
   function along(u, dx, dy, B) { const m = Math.hypot(dx, dy); if (!(m > 0)) return 0; const v = way(u, B), f = (dx * v[0] + dy * v[1]) / (v[0] * v[0] + v[1] * v[1]); const back = f < -0.3 * m; return (back ? -1 : 1) * clamp(Math.abs(f), 0.75 * m, 1.85 * m); }

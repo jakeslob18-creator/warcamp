@@ -21,6 +21,8 @@ G.Voice = (() => {
     orcDice: { f: 112, rng: 4, cps: 13, w: ['sawtooth', 'square'], fm: 0.84, q: 5, rasp: 0.6, growl: 21, glide: 0.8, vib: 0.2, vol: 0.86, gap: 0.14, fall: 2 }, // Gorzug, who throws the bones: deep, loud and rough
     trickster: { f: 285, rng: 6, cps: 15, w: ['triangle', 'square'], fm: 1.08, q: 9, nasal: 0.25, glide: 4, sing: 3, vib: 0.4, vol: 0.48, gap: 0.16, fall: 1 }, // sly, sliding, sing-song
     healer: { f: 300, rng: 3, cps: 13, w: ['sine', 'triangle'], fm: 1.15, q: 7, breath: 0.25, glide: 1.5, sing: 0.8, vib: 0.35, vol: 0.5, gap: 0.24, fall: 1.5 }, // Sister Maren: soft and warm
+    nan: { f: 215, rng: 4, cps: 12, w: ['triangle', 'square'], fm: 1.2, q: 7, nasal: 0.35, rasp: 0.2, breath: 0.2, glide: 2, sing: 1.2, vib: 0.8, vol: 0.5, gap: 0.24, fall: 1.5 }, // Nan Puffcap, the healer under the earth: old, warm, through the nose
+    marrow: { f: 196, rng: 2.5, cps: 9, w: ['triangle', 'sawtooth'], fm: 1.1, q: 9, rasp: 0.55, breath: 0.5, verb: 0.45, glide: -2, vib: 1, vol: 0.6, gap: 0.32, fall: 3 }, // Sister Marrow, the healer of the underworld: the same kind voice, with nothing behind it
     soldier: { f: 175, rng: 2.5, cps: 12, w: ['sawtooth', 'triangle'], fm: 0.98, q: 6, rasp: 0.25, breath: 0.15, glide: 0.5, vib: 0.2, vol: 0.99, gap: 0.24, fall: 3.5 }, // the deserter: tired, sinking
     ferryman: { f: 128, rng: 3, cps: 10, w: ['sawtooth', 'triangle'], fm: 0.92, q: 5, rasp: 0.7, breath: 0.3, glide: 0.5, vib: 1.4, vol: 0.9, gap: 0.28, fall: 3 }, // old, slow and gravelly
     dwarf: { f: 150, rng: 4, cps: 16, w: ['square', 'sawtooth'], fm: 0.9, q: 6, rasp: 0.3, glide: 1, vib: 0.3, vol: 0.76, gap: 0.14, fall: 1 }, // Borin: deep, loud, boisterous
@@ -29,6 +31,8 @@ G.Voice = (() => {
     vharzul: { f: 56, rng: 2, cps: 4.5, w: ['sawtooth', 'square'], fm: 0.62, q: 4, rasp: 0.75, growl: 24, verb: 0.45, glide: -2.5, vib: 0.2, vol: 1.4, gap: 0.14, fall: 3 },
     chainqueen: { f: 138, rng: 2.5, cps: 6, w: ['sawtooth', 'triangle'], fm: 1.02, q: 6, rasp: 0.32, growl: 19, breath: 0.22, verb: 0.55, glide: -2, vib: 0.35, vol: 1.1, gap: 0.14, fall: 2.5 },
     omvara: { f: 84, rng: 2.5, cps: 5, w: ['sawtooth', 'triangle'], fm: 0.8, q: 6, rasp: 0.4, growl: 13, breath: 0.35, verb: 0.7, glide: -1.5, vib: 0.5, vol: 1.2, gap: 0.16, fall: 3 },
+    styxPirate: { f: 148, rng: 3.5, cps: 11, w: ['sawtooth', 'triangle'], fm: 0.94, q: 9, rasp: 0.75, breath: 0.45, glide: -2, vib: 0.9, verb: 0.35, vol: 0.62, gap: 0.2, fall: 2.5 }, // (the dead ones of the Styx: hollow, breathing water)
+    styxCaptain: { f: 98, rng: 2.5, cps: 9, w: ['sawtooth', 'square'], fm: 0.84, q: 8, rasp: 0.8, breath: 0.4, growl: 15, glide: -2.5, vib: 0.7, verb: 0.5, vol: 0.85, gap: 0.16, fall: 3 },
     pirate: { f: 165, rng: 3, cps: 14, w: ['sawtooth', 'square'], fm: 0.96, q: 6, rasp: 0.4, glide: 1, vol: 0.63, gap: 0.12, fall: 1 },
     pirateCaptain: { f: 120, rng: 3, cps: 12, w: ['sawtooth', 'square'], fm: 0.9, q: 6, rasp: 0.5, glide: 1, verb: 0.15, vol: 0.84, gap: 0.1, fall: 1 },
     merfolk: { f: 240, rng: 4, cps: 14, w: ['sine', 'triangle'], fm: 1.1, q: 10, breath: 0.2, glide: 3, sing: 2, vib: 1.6, vol: 0.24, gap: 0.16, fall: 1 }, // burbling

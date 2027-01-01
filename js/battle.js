@@ -1663,6 +1663,7 @@ G.Battle = function (cfg) {
     B.shake = Math.max(B.shake, u.big ? 8 : 5); FX.dust(v.x, v.y, 16); B.rings.push({ x: v.x, y: v.y, r: 2, R: 18 + u.rad * 0.4, t: 0.3, c: '#e0cfa8' });
     T.crater(v.x, v.y, 4 + u.rad * 0.15); T.trample(v.x, v.y, 8, 1); S.play('thud');
     const eff = damage(u, v, g.dmg, { crit: g.crit, type: u.def.dmgType, explode: !!g.spike, solo: g.lone }); onBasicHit(u, v, eff);
+    crush(v, u, G.SPIKE.k); // (user, 31 Dec: "Grabbing a unit and spiking it on the ground in front of the larger unit does aoe damage just like throwing the unit to the backline does")
     if (v.alive) { v.z = 1; v.vz = 45; v.vx = g.face * 12; v.stun = Math.max(v.stun, G.THROWN_STUN); } // (a small bounce)
     u.swing = 0.12;
   }
@@ -1715,9 +1716,9 @@ G.Battle = function (cfg) {
   // a THROWN unit (hurled by a giant, a fling ability, api.toss) crashes into its own side where it lands: everyone near
   // the impact takes a blow (heavier bodies hit harder) and is shoved and dazed. Only the thrown unit's side: never the thrower's
   function tossLand(v, by, imp) {
-    const src = by && by.def && by.alive ? by : null, R0 = 12 + v.rad, k = Math.min(1.4, 0.7 + (imp || 0) / 300);
-    const dmg = ((src ? src.atk * 0.45 : 6) + v.maxhp * 0.06) * k;
-    B.rings.push({ x: v.x, y: v.y, r: 2, R: R0 + 6, t: 0.3, c: '#e0cfa8' }); FX.dust(v.x, v.y, 14); B.shake = Math.max(B.shake, 4); S.play('thud');
+    B.rings.push({ x: v.x, y: v.y, r: 2, R: 18 + v.rad, t: 0.3, c: '#e0cfa8' }); FX.dust(v.x, v.y, 14); B.shake = Math.max(B.shake, 4); S.play('thud'); crush(v, by, Math.min(1.4, 0.7 + (imp || 0) / 300)); }
+  G.SPIKE = G.SPIKE || { k: 1.3 }; // (k: how hard one who is spiked into the ground comes down among his friends, as tossLand reckons it: a throw lands with 1 to 1.4)
+  function crush(v, by, k) { const src = by && by.def && by.alive ? by : null, R0 = 12 + v.rad, dmg = ((src ? src.atk * 0.45 : 6) + v.maxhp * 0.06) * k;
     for (const w of B.units) if (w !== v && w.alive && !w.gone && w.team === v.team && !flying(w) && w.z < 6 && dist(v, w) < R0 + w.rad) {
       damage(src, w, dmg, { knock: 30, solo: false }); if (w.alive) stunU(w, 0.35); }
   }

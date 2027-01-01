@@ -77,7 +77,7 @@
     poly(g, [[a - 2, y0 + 1], [a - 6, y0 - 3], [a - 1, y0 - 1]], '#72b03c'); poly(g, [[b + 2, y0 + 1], [b + 6, y0 - 3], [b + 1, y0 - 1]], '#72b03c');
     if (!noticed) for (let i = 0; i < 3; i++) { const ph = (t * 0.55 + i / 3) % 1; if (ph < 0.85) heart(g, Math.round(cx - 3 + Math.sin(t * 2 + i * 2) * 5), Math.round(y0 - 6 - ph * 14), ph < 0.5 ? '#ff6a9a' : '#ff9abc'); }
   };
-  const landOf = () => { const q = palOf(); return q === PAL.snow ? 'snow' : q === PAL.ash ? 'ash' : 'forest'; };
+  const landOf = () => { const l = G.EvLand && G.EvLand.of(), A = G.EventArtB && G.EventArtB.roads; if (l && A && A.LAND[l]) return l; const q = palOf(); return q === PAL.snow ? 'snow' : q === PAL.ash ? 'ash' : 'forest'; };
   const draw = (g, t, b, openT) => { if (G.EventArtB) return G.EventArtB.bush(g, t, b, openT, { land: landOf(), goblins }); // (the moonlit thicket of js/eventart_b.js)
     const pal = palOf(), snowy = pal === PAL.snow, ash = pal === PAL.ash;
     sky(g, AW, 64, ash ? ['#3a2422', '#5a3028', '#7a4030', '#9a5a3a'] : snowy ? ['#9ab8d0', '#b0c8dc', '#c8d8e4', '#dce6ee'] : ['#8ac0e8', '#a0cce8', '#bcd8e8', '#d0e4e8'], 30);
@@ -108,12 +108,12 @@
     const fight = () => { b.phase = 'fight'; RN.save(); G.Sfx.play('roar'); G.go(G.fight('bush', colOf())); };
     const full = () => b.out === 'card' && !b.taken && !['ok', 'merge'].includes(RN.canAdd(b.card));
     const sc = mkScene({ top: '#141e14', bot: '#060a06', tick: (dt) => { openT += dt; }, body(c, t) {
-      const L = frame(c, 'The Rustling Bush', '#9ad86a', true);
+      const W = G.EvRoads.say('bush'), L = frame(c, W.title, '#9ad86a', true); // (the words of the land: js/eventwords.js)
       const e = art('bush', '#8ac0e8'); draw(e.g, t, b, openT); blitArt(c, e, L); if (G.EventArtB) clipArt(c, L, () => G.EventArtB.bushLight(c, L, t, b, openT, landOf()));
       if (b.phase === 'closed') {
         // (opened only with the 'Part the leaves' button: tapping the picture does nothing)
-        say(c, L, 'A rustling bush', 'By the roadside, a thick bush rustles... stops... and rustles again. Something is in there.');
-        choices(c, L, [{ label: 'Part the leaves', fn: openIt }, { label: 'Leave it be', col: '#7a4a3a', fn: done }]);
+        say(c, L, W.who, `${W.scene} Something is in there.`);
+        choices(c, L, [{ label: W.part, fn: openIt }, { label: 'Leave it be', col: '#7a4a3a', fn: done }]);
         return;
       }
       if (b.out === 'gobs') {
@@ -123,12 +123,12 @@
         if (noticed) choices(c, L, [{ label: 'Fight!', col: '#b03a2a', fn: fight }]);
         return;
       }
-      const HEAD = { gold: 'Snagged in the branches', gem: 'A glint among the leaves', relic: 'Something old and odd', card: 'A lost recruit' };
+      const HEAD = { gold: W.gold, gem: W.gem, relic: 'Something old and odd', card: 'A lost recruit' };
       const nm = b.card ? (G.unitName ? G.unitName(G.UNITS[b.card.id], 1) : G.UNITS[b.card.id].name) : '';
-      const msg = b.out === 'gold' ? `A coin pouch, caught on a twig: +$${b.amount}.` : b.out === 'gem' ? `A ${G.gemInfo(b.gem).name} gemstone, wedged between two branches.`
+      const msg = b.out === 'gold' ? `A coin pouch, ${W.twig}: +$${b.amount}.` : b.out === 'gem' ? `A ${G.gemInfo(b.gem).name} gemstone, ${W.fork}.`
         : b.out === 'relic' ? `Someone hid the ${G.RELICS[b.relic] ? G.RELICS[b.relic].name : 'relic'} in here and never came back for it.`
-        : (G.UNITS[b.card.id].count || 1) > 1 ? (b.taken ? `The ${nm} fall in with your army.` : `A few ${nm} were napping in the bush. "Is the war still on? Can we come?"`)
-        : (b.taken ? `The ${nm} falls in with your army.` : `${/^[AEIOU]/i.test(nm) ? 'An' : 'A'} ${nm} was napping in the bush. "Is the war still on? Can I come?"`);
+        : (G.UNITS[b.card.id].count || 1) > 1 ? (b.taken ? `The ${nm} fall in with your army.` : `A few ${nm} were napping ${W.nap}. "Is the war still on? Can we come?"`)
+        : (b.taken ? `The ${nm} falls in with your army.` : `${/^[AEIOU]/i.test(nm) ? 'An' : 'A'} ${nm} was napping ${W.nap}. "Is the war still on? Can I come?"`);
       L.side = b.out === 'card' ? 66 : 0; L.keep = b.out === 'card' ? 0 : 34; let y = say(c, L, HEAD[b.out], msg, '#9affb0') + 4;
       if (b.out === 'gold') { c.drawImage(G.icons.coin, L.px, y, 26, 26); G.txt(c, `+$${b.amount}`, L.px + 32, y + 13, '#ffd23a', 16, 'left', true, true); }
       if (b.out === 'gem' && G.gemIcon && G.gemIcon[b.gem]) { G.drawGem(c, b.gem, L.px, y, 30, t); G.hit(L.px, y, 30, 30, { info: { item: { type: 'gem', rarity: b.gem } } }); }

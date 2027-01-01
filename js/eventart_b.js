@@ -80,7 +80,8 @@
     Q(g, [[0, 55], [40, 57], [70, 56], [84, 49], [90, 41], [93, 41], [92, 50], [86, 60], [82, 64], [0, 64]], W[1]); Q(g, [[40, 58], [70, 57], [84, 50], [90, 42], [91, 48], [85, 58], [79, 64], [42, 64]], W[2]); L(g, 42, 57, 70, 56, W[4]); L(g, 70, 56, 84, 49, W[4]); L(g, 84, 49, 91, 41, '#c98f4e'); L(g, 0, 55, 40, 57, W[2]); // the gunwale, lit toward the prow
     L(g, 44, 61, 72, 60, W[1]); L(g, 72, 60, 86, 53, W[1]); P(g, 91, 40, '#f0c070'); P(g, 92, 40, W[3]); R(g, 77, 55, 1, 1, W[0]); R(g, 66, 58, 1, 1, W[0]); R(g, 54, 59, 1, 1, W[0]);
     outline(g, 100, 80, '#070c10'); });
-  const bridge = (g, t, x, res) => {
+  const away = () => { const l = G.EvLand && G.EvRoads ? G.EvLand.of() : 'forest'; return l === 'forest' ? null : l; }; // another land than the Whisperwood: js/eventart_roads.js, js/eventart_plague.js
+  const bridge = (g, t, x, res) => { const l = away(); if (l) return G.EvRoads.bridge(g, t, l, res);
     const paid = res && res.bad && !res.card, fell = res && res.card, made = res && res.good, T = res ? since(res, t) : 0;
     put(g, gorge());
     if (fell) bridgeBroken(g, t, Math.min(1, Math.max(0, (T - 0.15) / 0.7) ** 2)); else bridgeWhole(g, made ? t * 2 : t, made ? [6, 10, 11, 14, 15] : [10, 14]);
@@ -95,7 +96,10 @@
       const b = Math.sin(t * 1.5) > 0 ? 0 : 1; if (q > 0.9) { E(g, 82, 50 + b, 2.4, 1.6, '#8a9490'); R(g, 80, 51 + b, 6, 1, '#4c5a5a'); P(g, 81, 49 + b, '#ffe09a'); } } // rings on the water; only a helmet came up
     // --- him, breathing, the boat rocking under him ---
     const by = Math.sin(t * 1.15) > 0.35 ? 1 : 0; const hand = fell ? 'down' : paid ? 'paid' : made ? 'down' : 'open';
-    g.drawImage(ferryman(hand), 0, -16 + by);
+    g.drawImage(ferryman(hand), 0, -16 + by); ferryFace(g, t, by, { fell, paid, made, T });
+    g.drawImage(boat(), 0, -16 + (Math.sin(t * 1.15 - 0.8) > 0.35 ? 1 : 0)); ferryLamp(g, t, by);
+  };
+  const ferryFace = (g, t, by, { fell, paid, made, T }) => {
     // the eyes: the near one is blind, white as a fish's; the far one is on you (or on the bridge, or on the money)
     { const y = 15 + by, shut = blink(t, 5.3) || (fell && T > 1.5); R(g, 33, y - 2, 5, 1, SKF[0]); R(g, 33, y - 1, 4, 2, '#16100f'); if (!shut) { R(g, 34, y - 1, 3, 2, '#8d938c'); P(g, 35, y - 1, '#c9cec0'); } else R(g, 33, y, 4, 1, SKF[1]);
       R(g, 41, y - 3, 4, 1, '#d8cfae'); P(g, 40, y - 2, '#a59b80'); R(g, 34, y - 3, 4, 1, '#6d6a60'); P(g, 38, y - 2, '#6d6a60'); // brows like frayed rope
@@ -106,13 +110,14 @@
       if (fell) { L(g, 38, y + 10, 43, y + 10, '#1a1010'); P(g, 37, y + 11, '#1a1010'); P(g, 44, y + 11, '#1a1010'); } else { L(g, 37, y + 9, 43, y + 10, '#1a1010'); P(g, 44, y + 9, '#1a1010'); if (paid) { R(g, 39, y + 10, 5, 1, '#1a1010'); P(g, 39, y + 9, '#d8cfae'); P(g, 41, y + 10, '#e8dfc0'); } P(g, 42, y + 10, '#ffd23a'); if (paid && Math.sin(t * 2) > 0.8) P(g, 42, y + 9, '#fff6c0'); }
       // the beard: thin, long, combed by the wind off the river
       const w = Math.sin(t * 0.9) * 1.2; Q(g, [[34, y + 9], [38, y + 11], [43, y + 11], [44, y + 14], [43, y + 20], [42 + w, y + 27], [39 + w, y + 22], [36, y + 17]], '#8b8674'); for (const [x0, y0, x1, y1, c0] of [[35, 10, 38, 18, '#5d5a50'], [37, 12, 39, 22, '#77725f'], [39, 12, 41, 27, '#b8b094'], [41, 12, 42, 26, '#e9dfb8'], [43, 12, 43, 20, '#fff0c4'], [40, 14, 40, 22, '#77725f']]) L(g, x0, y + y0, x1 + (y1 > 20 ? w : w * 0.4), y + y1, c0); L(g, 44, y + 11, 46 + w * 0.5, y + 14, '#d8cfae'); }
-    g.drawImage(boat(), 0, -16 + (Math.sin(t * 1.15 - 0.8) > 0.35 ? 1 : 0));
+  };
+  const ferryLamp = (g, t, by) => {
     // the lantern on its crook, swinging a little; a moth that will not leave it alone
     { const s = Math.round(Math.sin(t * 1.3) * 1.2), [lx, ly] = [LAMP[0] + s, LAMP[1] + by]; L(g, 75, -7 + by, lx, ly - 9, '#4a4e4c'); R(g, lx - 2, ly - 8, 5, 1, '#8d9088'); R(g, lx - 3, ly - 7, 7, 2, '#33332f'); R(g, lx - 3, ly - 7, 7, 1, '#6a6656'); R(g, lx - 3, ly - 5, 7, 8, '#7a3c14'); R(g, lx - 2, ly - 5, 5, 8, '#ffb040'); R(g, lx - 1, ly - 3, 3, 6, '#ffe28a'); const f = Math.sin(t * 11) + Math.sin(t * 7.3); R(g, lx, ly - 3 - (f > 0.6 ? 1 : 0), 1, 5, '#fffbe0');
       R(g, lx - 3, ly - 5, 1, 8, '#2a2a26'); R(g, lx + 3, ly - 5, 1, 8, '#2a2a26'); R(g, lx - 3, ly + 3, 7, 2, '#33332f'); R(g, lx - 3, ly + 3, 7, 1, '#6a6656');
       const mx = lx + Math.sin(t * 2.1) * 8, my = ly - 2 + Math.sin(t * 3.3 + 1) * 5; P(g, mx, my, '#fff0c4'); if (Math.sin(t * 24) > 0) { P(g, mx - 1, my - 1, '#d8c79a'); P(g, mx + 1, my - 1, '#d8c79a'); } }
   };
-  const bridgeLight = (c, L0, t) => { const s = Math.round(Math.sin(t * 1.3) * 1.2); glow(c, L0.ax + (LAMP[0] + s) * 3, L0.ay + (LAMP[1] + L0.oy) * 3, 84 + Math.sin(t * 9) * 4 + Math.sin(t * 5.7) * 3, 'rgba(255,170,70,A)', 0.34); };
+  const bridgeLight = (c, L0, t) => { const l = away(); if (l) return G.EvRoads.bridgeLight(c, L0, t, l); const s = Math.round(Math.sin(t * 1.3) * 1.2); glow(c, L0.ax + (LAMP[0] + s) * 3, L0.ay + (LAMP[1] + L0.oy) * 3, 84 + Math.sin(t * 9) * 4 + Math.sin(t * 5.7) * 3, 'rgba(255,170,70,A)', 0.34); };
 
   // =================================================================================================================
   //  THE PLAGUE VILLAGE — a sickly yellow evening. Crooked roofs with thin smoke, the cart that goes round for the dead,
@@ -168,7 +173,7 @@
   const docArm = () => spr('b:docarm', 60, 60, (g) => { g.translate(-24, 0); const C = [COAT[2], COAT[3], COAT[1], COAT[0]]; // the arm with the lantern, from under the cape
     limb(g, 65, 38, 4.4, 58, 48, 4, C); limb(g, 58, 48, 4, 51, 46, 3.2, C); L(g, 60, 37, 55, 44, RIM); L(g, 52, 43, 55, 44, RIM); L(g, 53, 50, 59, 52, '#3f6334'); Q(g, [[47, 41], [52, 42], [52, 49], [47, 49]], HIDE[1]); L(g, 47, 41, 52, 42, HIDE[3]); L(g, 47, 48, 51, 49, RIM); // the glove's cuff
     Q(g, [[41, 41], [47, 40], [48, 47], [42, 47]], HIDE[2]); for (const y of [41, 43, 45]) { R(g, 41, y, 5, 1, HIDE[3]); P(g, 41, y, '#a9c46a'); } L(g, 42, 47, 47, 47, RIM2); outline(g, 60, 60, '#07080a'); });
-  const plague = (g, t, x, res) => {
+  const plague = (g, t, x, res) => { const l = away(); if (l) return G.EvRoads.plague(g, t, l, res);
     const tended = res && (res.card || res.gem), round = res && !tended, T = res ? since(res, t) : 0;
     put(g, village(!!tended));
     // chimney smoke, greenish, leaning away; far smokes, thin
@@ -186,9 +191,12 @@
     for (let i = 0; i < 5; i++) { const w = 18 + hash(i + 30) * 22, fx = ((hash(i + 33) * 140 + t * (1.6 + hash(i) * 1.4)) % 140) - 36, fy = (round ? 46 : 50) + i * 3; R(g, fx, fy, w, 1, '#6d7a2c'); R(g, fx + 4, fy + 1, w - 9, 1, '#525c22'); if (round) R(g, fx + 8, fy - 1, w - 14, 1, '#525c22'); }
     if (round) for (let i = 0; i < 3; i++) { const q = t * 0.7 + i * 2.1, wx = 8 + i * 17 + Math.sin(q) * 4, wy = 45 + Math.sin(q * 1.7) * 3; P(g, wx, wy, '#e8ffc8'); P(g, wx, wy - 1, '#8aff6a'); P(g, wx - 1, wy, '#5ab044'); P(g, wx + 1, wy, '#5ab044'); } // corpse lights, over where the marsh begins
     // --- the doctor ---
+    doctor(g, t, tended, T);
+  };
+  const doctor = (g, t, tended, T, eyes) => { // (eyes: who has others than his draws them himself)
     const by = Math.sin(t * 1.3) > 0.5 ? 1 : 0, lift = tended ? Math.round(Math.max(0, Math.sin(Math.min(1, T / 1.6) * Math.PI)) * 5) : 0;
     g.drawImage(plagueDoc(true), 0, -16 + by);
-    { const fl = Math.sin(t * 10) > 0.2 ? 1 : 0, shut = blink(t, 4.7); // the glasses: his eye behind one of them, and low in each, on the side of the lantern, its flame, small: on the glass alone, never on the brass (user, 31 Dec: "the green reflection in his goggles isn't seeping onto the rim and looks proper in the lens")
+    if (eyes) eyes(by); else { const fl = Math.sin(t * 10) > 0.2 ? 1 : 0, shut = blink(t, 4.7); // the glasses: his eye behind one of them, and low in each, on the side of the lantern, its flame, small: on the glass alone, never on the brass (user, 31 Dec: "the green reflection in his goggles isn't seeping onto the rim and looks proper in the lens")
       R(g, 63, 13 + by, 3, 3, '#16231a'); R(g, 63, 15 + by, 2, 1, '#2f7a34'); P(g, 63, 14 + by, '#234f2a'); P(g, 64, 14 + by, fl ? '#8aff6a' : '#3f9a44'); P(g, 64, 15 + by, '#e8ffd0');
       E(g, 74.5, 15.5 + by, 2.4, 2.4, '#1c2a16'); if (!shut) { R(g, 74, 14 + by, 3, 3, '#c9b48e'); R(g, 74, 16 + by, 3, 1, '#a8604a'); const lk = Math.sin(t * 0.5) > 0.1 ? 0 : 1; R(g, 74 + lk, 14 + by, 2, 2, '#2a1a10'); P(g, 74 + lk, 14 + by, '#6a8a3a'); } else R(g, 74, 15 + by, 3, 1, '#6a5038'); P(g, 72, 17 + by, '#234f2a'); P(g, 74, 18 + by, '#234f2a'); P(g, 72, 16 + by, '#234f2a'); R(g, 73, 17 + by, 2, 1, '#2f7a34'); P(g, 73, 18 + by, '#2f7a34'); P(g, 73, 16 + by, fl ? '#8aff6a' : '#3f9a44'); P(g, 73, 17 + by, '#e8ffd0'); P(g, 77, 14 + by, '#5a6a4a'); }
     { const ph = (t * 0.3) % 1; for (let i = 0; i < 4; i++) { const q = (ph + i * 0.09); if (q < 0.7) P(g, 50 - q * 9 + Math.sin(t + i) * 1, 31 + by - q * 6 - i, q < 0.35 ? '#cfd49a' : '#8f9a4c'); } } // the herbs in the beak smoulder a little as he breathes
@@ -199,7 +207,7 @@
       R(g, lx - 3, ly - 3, 1, 8, '#22241e'); R(g, lx + 3, ly - 3, 1, 8, '#22241e'); R(g, lx - 3, ly + 5, 7, 2, '#22241e'); R(g, lx - 3, ly + 5, 7, 1, '#4c5044'); g.drawImage(docArm(), 24, by);
       for (let i = 0; i < 3; i++) { const q = (t * 0.55 + i / 3) % 1; P(g, lx + Math.sin(i * 2.3 + t * 2) * 3, ly - 8 - q * 16, q < 0.5 ? '#c8ff9a' : '#5ab044'); } }
   };
-  const plagueLight = (c, L0, t) => { glow(c, L0.ax + FIRE[0] * 3, L0.ay + (FIRE[1] + L0.oy) * 3, 92 + Math.sin(t * 8) * 4 + Math.sin(t * 5.3) * 3, 'rgba(120,255,90,A)', 0.34); };
+  const plagueLight = (c, L0, t) => { const l = away(); if (l) return G.EvRoads.plagueLight(c, L0, t, l); glow(c, L0.ax + FIRE[0] * 3, L0.ay + (FIRE[1] + L0.oy) * 3, 92 + Math.sin(t * 8) * 4 + Math.sin(t * 5.3) * 3, 'rgba(120,255,90,A)', 0.34); };
 
   // =================================================================================================================
   //  THE TRICKSTER'S CARDS — a torn striped tent at night. Candle stubs along the table light the showman from below: a
@@ -267,7 +275,8 @@
     Q(g, [[0, 26], [0, 15], [4, 7], [11, 5], [13, 12], [10, 26]], VEL[1]); Q(g, [[2, 26], [3, 15], [6, 9], [11, 7], [12, 12], [9, 26]], VEL[2]); L(g, 11, 5, 13, 12, '#ffd66a'); L(g, 10, 6, 12, 12, '#a8742a'); L(g, 0, 15, 4, 8, VEL[3]); P(g, 6, 13, '#ffd66a'); P(g, 6, 17, '#ffd66a');
     outline(g, 30, 38, '#08040c'); });
   const trickster = (g, t, mood, o = {}) => {
-    g.drawImage(tent(), 0, 0); const ph = o.phase, busy = ph === 'shuffle' || ph === 'flip', T = o.rt || 0;
+    const W = G.EvFolk && G.EvFolk.trickster(g, t, mood, o); if (W === true) return; // (every other land: js/eventart_trick.js. W: the booth stands open on the land, and he is in it himself)
+    if (!W) g.drawImage(tent(), 0, 0); const ph = o.phase, busy = ph === 'shuffle' || ph === 'flip', T = o.rt || 0;
     // the puppet that watches: a little jester on strings by the tent pole
     { const s = Math.sin(t * 0.8) * 1.6, x = 83 + s, y = 7 + (Math.sin(t * 0.55) > 0.7 ? -1 : 0), K = '#0d0614'; L(g, 82, 0, x - 1, y - 2, '#6a4a5a'); L(g, 85, 0, x + 3, y + 5, '#6a4a5a'); L(g, 79, 0, x - 4, y + 5, '#6a4a5a'); Q(g, [[x - 4, y - 3], [x - 1, y - 2], [x + 2, y - 2], [x + 4, y - 4], [x + 3, y + 1], [x - 2, y + 1]], '#7a1a34'); P(g, x - 5, y - 2, '#e0b04a'); P(g, x + 5, y - 3, '#e0b04a'); R(g, x - 1, y, 3, 3, '#c89a70'); P(g, x - 1, y + 1, K); P(g, x + 1, y + 1, K); Q(g, [[x - 2, y + 3], [x + 3, y + 3], [x + 4, y + 9], [x - 3, y + 9]], '#2a5a5a'); Q(g, [[x + 0.5, y + 3], [x + 3, y + 3], [x + 4, y + 9], [x + 0.5, y + 9]], '#7a1a34'); L(g, x - 2, y + 4, x - 4, y + 6, '#c89a70'); L(g, x + 3, y + 4, x + 4, y + 6, '#c89a70'); L(g, x - 1, y + 9, x - 1 - s * 0.5, y + 13, K); L(g, x + 2, y + 9, x + 2 - s * 0.5, y + 13, K); }
     const laugh = ph === 'reveal' && mood !== 'sad' && T < 2.4, sway = Math.round(Math.sin(t * 1.1) * 1.3), bob = laugh ? (Math.sin(t * 16) > 0 ? 1 : 0) : Math.sin(t * 1.5) > 0.5 ? 1 : 0, dn = mood === 'sad' ? 1 : 0;
@@ -286,7 +295,7 @@
     for (const [x, h] of [[5, 4], [35, 3], [65, 5], [94, 3]]) { const y = 47; R(g, x - 2, y, 5, 1, '#6a4a2a'); R(g, x - 1, y - h, 3, h, '#d8c090'); R(g, x - 1, y - h, 1, h, '#fff0c8'); P(g, x + 1, y - h + 1, '#fff0c8'); const f = Math.sin(t * 10 + x) + Math.sin(t * 6.3 + x * 2), hh = f > 0.7 ? 4 : 3; R(g, x, y - h - hh, 1, hh, '#ffb040'); R(g, x - (f > 0 ? 0 : 1), y - h - 2, 2, 2, '#ff8a2a'); P(g, x, y - h - 2, '#fff6c0'); P(g, x, y - h - 1, '#fff6c0'); }
     for (let i = 0; i < 4; i++) { const q = (t * 0.13 + i / 4) % 1; P(g, 28 + hash(i + 60) * 44 + Math.sin(t * 0.7 + i * 2) * 4, 40 - q * 38, q < 0.5 ? '#c07a5a' : '#5a2a48'); } // dust in the candlelight
   };
-  const tricksterLight = (c, ax, ay, t) => { c.save(); c.beginPath(); c.rect(ax, ay, 300, 192); c.clip(); glow(c, ax + 150, ay + 150, 176 + Math.sin(t * 9) * 5 + Math.sin(t * 6.1) * 4, 'rgba(255,150,60,A)', 0.3); c.restore(); };
+  const tricksterLight = (c, ax, ay, t) => { if (G.EvFolk && G.EvFolk.tricksterLight(c, ax, ay, t)) return; c.save(); c.beginPath(); c.rect(ax, ay, 300, 192); c.clip(); glow(c, ax + 150, ay + 150, 176 + Math.sin(t * 9) * 5 + Math.sin(t * 6.1) * 4, 'rgba(255,150,60,A)', 0.3); c.restore(); };
 
   // =================================================================================================================
   //  THE RUSTLING BUSH — moonlight on a thicket at the edge of the road. An owl on the crooked signpost has been watching
@@ -315,14 +324,14 @@
     if (k === 'snow') { L(g, 3, 31, 20, 29, '#f2f8ff'); L(g, 3, 32, 19, 30, '#a4bedc'); } for (const [x, y] of [[9, 57], [15, 56], [8, 59], [16, 58]]) { P(g, x, y, C.gr2); P(g, x, y - 1, C.gr2); P(g, x + 1, y - 2, C.leaf[3]); }
   });
   // foliage: heaps of single leaves, each a few pixels, toned by where it sits on its heap (the moon is up on the left)
-  const leaves = (g, k, blobs, n, seed, dim = 0) => { const C = LAND[k].leaf; for (const [x, y, rx, ry] of blobs) E(g, x, y, rx, ry, C[0]); for (const [x, y, rx, ry] of blobs) E(g, x, y - 0.5, rx - 1, ry - 1, C[1]);
+  const leaves = (g, k, blobs, n, seed, dim = 0) => { const C = LAND[k].leaf; if (LAND[k].grow) return LAND[k].grow(g, C, blobs, n, seed, dim); /* (reeds, thorns, crystals: js/eventart_wilds.js) */ for (const [x, y, rx, ry] of blobs) E(g, x, y, rx, ry, C[0]); for (const [x, y, rx, ry] of blobs) E(g, x, y - 0.5, rx - 1, ry - 1, C[1]);
     blobs.forEach(([bx, by, rx, ry], b) => { const m = Math.round(n * rx * ry * 0.022); for (let i = 0; i < m; i++) { const a = hash(seed + b * 97 + i) * 6.283, q = Math.sqrt(hash(seed + b * 53 + i + 400)), x = Math.round(bx + Math.cos(a) * q * (rx + 0.5)), y = Math.round(by + Math.sin(a) * q * (ry + 0.5)), l = -(Math.cos(a) * 0.55 + Math.sin(a) * 0.9) * q, tone = Math.max(1, Math.min(5, Math.round(2.3 + l * 2.7 + (hash(seed + i * 3 + b) - 0.5) * 1.3 - dim))), f = hash(seed + i + b * 11) > 0.5 ? 1 : -1;
       P(g, x, y, C[tone]); P(g, x + f, y, C[tone]); P(g, x + f, y + 1, C[Math.max(1, tone - 1)]); P(g, x + 2 * f, y + 1, C[Math.max(1, tone - 1)]); P(g, x, y + 1, C[0]); if (tone >= 5) P(g, x, y - 1, C[k === 'snow' ? 5 : 4]); } }); };
   const bushHalf = (k, side, open) => spr(`b:bush:${k}:${side}:${open}`, 50, 60, (g) => { const m = (l) => l.map(([x, y, rx, ry]) => [side < 0 ? x : 50 - x, y, rx, ry]); // (sprite x 0..50; the seam lies at 40 for the left one; open: the inner heaps are bent aside)
     const top = open ? (side < 0 ? [[24, 18, 13, 9], [31, 12, 9, 7]] : [[25, 20, 13, 9], [31, 14, 9, 7], [16, 27, 10, 8]]) : side < 0 ? [[26, 18, 13, 10], [38, 13, 11, 10]] : [[27, 21, 13, 10], [38, 15, 11, 10], [17, 27, 10, 8]];
     for (const [x0, y0, x1, y1] of [[20, 20, 12, 6], [30, 14, 27, 2], [12, 28, 3, 19], ...(open ? [[26, 26, 37, 21], [27, 42, 36, 36]] : [])]) L(g, side < 0 ? x0 : 50 - x0, y0, side < 0 ? x1 : 50 - x1, y1, LAND[k].leaf[2]); // twigs that stick out
     leaves(g, k, m(open ? [[15, 44, 13, 12], [22, 47, 12, 10]] : [[15, 44, 13, 12], [31, 46, 14, 11], [38, 32, 10, 12]]), 52, 11 + side); leaves(g, k, m(top), 56, 401 + side); leaves(g, k, m(open ? [[12, 33, 10, 9], [21, 32, 10, 9]] : [[12, 33, 10, 9], [26, 33, 13, 9]]), 56, 811 + side, 0.2); leaves(g, k, m(open ? [[9, 49, 8, 7], [20, 51, 11, 6]] : [[9, 49, 8, 7], [22, 50, 12, 7], [36, 51, 11, 6]]), 52, 1301 + side, 0.6);
-    for (let i = 0; i < 7; i++) { const x = 8 + hash(i + 900 + side) * (open ? 20 : 32), y = 18 + hash(i + 930 + side) * 32; P(g, side < 0 ? x : 50 - x, y, LAND[k].berry); P(g, side < 0 ? x : 50 - x, y - 1, LAND[k].leaf[5]); } });
+    for (let i = 0; i < 7; i++) { const x = 8 + hash(i + 900 + side) * (open ? 20 : 32), y = 18 + hash(i + 930 + side) * 32; if (LAND[k].fruit) { LAND[k].fruit(g, side < 0 ? x : 50 - x, y, i); continue; } P(g, side < 0 ? x : 50 - x, y, LAND[k].berry); P(g, side < 0 ? x : 50 - x, y - 1, LAND[k].leaf[5]); } });
   const bushFront = (k) => spr(`b:bushfront:${k}`, 50, 16, (g) => leaves(g, k, [[8, 11, 9, 5], [22, 12, 11, 4], [36, 11, 11, 5], [44, 11, 6, 5]], 60, 1701, 0.3));
   const hollow = (k) => spr(`b:hollow:${k}`, 56, 54, (g) => { const C = LAND[k].leaf; leaves(g, k, [[14, 19, 11, 9], [42, 20, 11, 9], [28, 13, 13, 9], [20, 22, 9, 8], [36, 22, 9, 8]], 44, 2101, 1.1); E(g, 28, 34, 21, 17, C[0]); E(g, 28, 35, 17, 16, '#030507'); for (const [x0, y0, x1, y1] of [[10, 18, 19, 30], [46, 16, 37, 29], [8, 40, 16, 35], [47, 38, 39, 35], [28, 14, 25, 24]]) { L(g, x0, y0, x1, y1, C[2]); P(g, x1, y1, C[3]); } for (let i = 0; i < 18; i++) { const a = hash(i + 41) * 6.28; P(g, 28 + Math.cos(a) * 17, 35 + Math.sin(a) * 15, C[2]); } });
   const owlFig = (k, turn) => spr(`b:owl:${k}:${turn}`, 16, 18, (g) => { const O = LAND[k].owl; // (feet at 8, 17)
@@ -336,17 +345,17 @@
     gem: (col) => spr(`b:find:gem:${col}`, 26, 24, (g) => { Q(g, [[13, 1], [19, 8], [17, 18], [13, 22], [9, 18], [7, 8]], col); g.globalAlpha = 0.45; Q(g, [[13, 1], [19, 8], [17, 18], [13, 22], [13, 9]], '#0a0820'); g.globalAlpha = 0.5; Q(g, [[13, 1], [7, 8], [13, 9]], '#ffffff'); g.globalAlpha = 0.22; Q(g, [[7, 8], [13, 9], [13, 22], [9, 18]], '#ffffff'); g.globalAlpha = 1; L(g, 13, 2, 8, 8, '#ffffff'); P(g, 10, 11, '#ffffff'); P(g, 10, 12, '#ffffff'); L(g, 5, 20, 9, 23, '#3a2c20'); L(g, 21, 19, 16, 23, '#3a2c20'); outline(g, 26, 24, '#08060e'); }),
     relic: () => spr('b:find:relic', 26, 24, (g) => { Q(g, [[2, 11], [24, 11], [23, 22], [3, 22]], HIDE[1]); Q(g, [[2, 11], [14, 11], [14, 22], [3, 22]], HIDE[2]); Q(g, [[2, 9], [5, 3], [21, 2], [25, 8], [24, 10], [3, 11]], HIDE[1]); Q(g, [[2, 9], [5, 3], [14, 2], [14, 9]], HIDE[3]); R(g, 3, 10, 21, 2, '#fff0a0'); R(g, 5, 10, 17, 1, '#ffffff'); for (const x of [5, 19]) { R(g, x, 12, 2, 10, '#8a8a78'); P(g, x, 12, '#d8d8c0'); L(g, x, 3, x, 9, '#8a8a78'); } R(g, 11, 12, 5, 5, '#c8a040'); R(g, 12, 13, 3, 3, '#1a100a'); P(g, 11, 12, '#fff0a0'); L(g, 7, 18, 10, 20, HIDE[0]); outline(g, 26, 24, '#0a0604'); }) };
   const sleeper = (id, k) => spr(`b:sleeper:${id}:${k}`, 60, 48, (g) => { const f = G.Art.sprite(G.UNITS[id].sprite, 1).walk[0], s = f.c, d = s.getContext('2d').getImageData(0, 0, s.width, s.height).data; let x0 = s.width, x1 = 0, y0 = s.height; for (let y = 0; y < s.height; y++) for (let x = 0; x < s.width; x++) if (d[(y * s.width + x) * 4 + 3] > 40) { x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); }
-    const h = f.ay - y0, q = Math.min(1, 38 / h, 46 / (x1 - x0 + 1)); g.imageSmoothingEnabled = q < 1; g.imageSmoothingQuality = 'high'; const mid = f.face && f.face.r ? f.face.x * 0.6 + ((x0 + x1) / 2) * 0.4 : (x0 + x1) / 2; g.drawImage(s, 30 - mid * q, 48 - f.ay * q, s.width * q, s.height * q); g.globalCompositeOperation = 'source-atop'; g.fillStyle = k === 'ash' ? 'rgba(40,8,8,0.2)' : 'rgba(8,20,54,0.2)'; g.fillRect(0, 0, 60, 48); g.fillStyle = k === 'ash' ? 'rgba(255,170,90,0.14)' : 'rgba(190,230,255,0.14)'; g.fillRect(0, 0, 28, 48); g.globalCompositeOperation = 'source-over'; });
+    const h = f.ay - y0, q = Math.min(1, 38 / h, 46 / (x1 - x0 + 1)); g.imageSmoothingEnabled = q < 1; g.imageSmoothingQuality = 'high'; const mid = f.face && f.face.r ? f.face.x * 0.6 + ((x0 + x1) / 2) * 0.4 : (x0 + x1) / 2; g.drawImage(s, 30 - mid * q, 48 - f.ay * q, s.width * q, s.height * q); g.globalCompositeOperation = 'source-atop'; g.fillStyle = k === 'ash' || LAND[k].warm ? 'rgba(40,8,8,0.2)' : 'rgba(8,20,54,0.2)'; g.fillRect(0, 0, 60, 48); g.fillStyle = k === 'ash' || LAND[k].warm ? 'rgba(255,170,90,0.14)' : 'rgba(190,230,255,0.14)'; g.fillRect(0, 0, 28, 48); g.globalCompositeOperation = 'source-over'; });
   let veil = null; const blurEdge = () => spr('b:bluredge', 34, 24, (g) => { for (let y = 0; y < 24; y++) for (let x = 0; x < 34; x++) { const q = ((x - 16.5) / 14.4) ** 2 + ((y - 11) / 14.5) ** 2; if (q > 1 || (q > 0.86 && (x + y) % 2)) P(g, x, y, '#000'); } });
   const nightBlur = (g, k, paint, cx, by) => { if (!veil) { veil = document.createElement('canvas'); veil.width = 100; veil.height = 64; } const q = veil.getContext('2d'); q.globalCompositeOperation = 'source-over'; q.clearRect(0, 0, 100, 64); paint(q);
-    q.globalCompositeOperation = 'destination-out'; q.drawImage(blurEdge(), cx - 17, by - 21); q.globalCompositeOperation = 'source-atop'; const c = k === 'ash' ? '40,10,6' : '6,18,44'; R(q, 0, by - 27, 100, 27, `rgba(${c},0.3)`); R(q, 0, by - 9, 100, 9, `rgba(${c},0.22)`); R(q, 0, by - 4, 100, 4, `rgba(${c},0.25)`); g.drawImage(veil, 0, 0); };
+    q.globalCompositeOperation = 'destination-out'; q.drawImage(blurEdge(), cx - 17, by - 21); q.globalCompositeOperation = 'source-atop'; const c = k === 'ash' || LAND[k].warm ? '40,10,6' : '6,18,44'; R(q, 0, by - 27, 100, 27, `rgba(${c},0.3)`); R(q, 0, by - 9, 100, 9, `rgba(${c},0.22)`); R(q, 0, by - 4, 100, 4, `rgba(${c},0.25)`); g.drawImage(veil, 0, 0); };
   const bush = (g, t, b, openT, o) => { const k = o.land, C = LAND[k], cx = 60, by = 60, u = b && b.phase !== 'closed' ? Math.min(1, openT * 2.6) : 0, open = 1 - (1 - u) * (1 - u);
-    g.drawImage(bushBack(k), 0, 0);
+    if (C.back) C.back(g, t); else g.drawImage(bushBack(k), 0, 0);
     // mist (or drifting snow, or embers) low between the trees
-    for (let i = 0; i < 4; i++) { const w = 20 + hash(i + 3) * 26, fx = ((hash(i + 5) * 150 + t * (i % 2 ? 1.6 : -1.1)) % 150 + 150) % 150 - 44; R(g, fx, 33 + i * 1.6, w, 1, C.sky[4]); R(g, fx + 6, 34 + i * 1.6, w - 14, 1, C.sky[3]); }
-    g.drawImage(signpost(k), 0, 0);
+    if (!C.back) for (let i = 0; i < 4; i++) { const w = 20 + hash(i + 3) * 26, fx = ((hash(i + 5) * 150 + t * (i % 2 ? 1.6 : -1.1)) % 150 + 150) % 150 - 44; R(g, fx, 33 + i * 1.6, w, 1, C.sky[4]); R(g, fx + 6, 34 + i * 1.6, w - 14, 1, C.sky[3]); }
+    if (C.post) C.post(g, t); else g.drawImage(signpost(k), 0, 0);
     // the owl on its sign: turns its head, blinks one disc after the other, stares when the leaves open
-    { const cyc = Math.sin(t * 0.45), turn = open > 0 ? 1 : cyc > 0.2 ? 1 : -1, ox = 3, oy = 14 + (Math.sin(t * 1.4) > 0.6 ? 0 : 0); g.drawImage(owlFig(k, turn), ox, oy); const sh = blink(t, 3.9, 0.22), wide = open > 0 && openT < 3; for (const [ex, off] of [[6, 0], [10, 0.09]]) { if (sh && blink(t, 3.9, 0.13, -off)) R(g, ox + ex + turn - 1, oy + 5, 2, 1, C.owl[0]); else { R(g, ox + ex + turn - 1, oy + 4, 2, 2, k === 'ash' ? '#ff9a3a' : '#ffd84a'); P(g, ox + ex + turn - (turn > 0 ? 0 : 1), oy + (wide ? 4 : 5), '#120c0a'); if (wide) P(g, ox + ex + turn - 1, oy + 3, k === 'ash' ? '#ff9a3a' : '#ffd84a'); } } }
+    if (C.watch) C.watch(g, t, open > 0 ? 1 : Math.sin(t * 0.45) > 0.2 ? 1 : -1, open > 0 && openT < 3); else { const cyc = Math.sin(t * 0.45), turn = open > 0 ? 1 : cyc > 0.2 ? 1 : -1, ox = 3, oy = 14 + (Math.sin(t * 1.4) > 0.6 ? 0 : 0); g.drawImage(owlFig(k, turn), ox, oy); const sh = blink(t, 3.9, 0.22), wide = open > 0 && openT < 3; for (const [ex, off] of [[6, 0], [10, 0.09]]) { if (sh && blink(t, 3.9, 0.13, -off)) R(g, ox + ex + turn - 1, oy + 5, 2, 1, C.owl[0]); else { R(g, ox + ex + turn - 1, oy + 4, 2, 2, k === 'ash' ? '#ff9a3a' : '#ffd84a'); P(g, ox + ex + turn - (turn > 0 ? 0 : 1), oy + (wide ? 4 : 5), '#120c0a'); if (wide) P(g, ox + ex + turn - 1, oy + 3, k === 'ash' ? '#ff9a3a' : '#ffd84a'); } } }
     const gobs = b && b.out === 'gobs' && open > 0, noticed = gobs && openT > 1.8, burst = t % 2.6 < 0.6, rust = !open ? (burst ? Math.sin(t * 40) * 1.3 : 0) : gobs && !noticed ? Math.sin(t * 9) * 1.2 : 0;
     g.drawImage(hollow(k), cx - 28, by - 54);
     if (open > 0) { if (gobs) nightBlur(g, k, (q) => o.goblins(q, t, noticed, cx, by - 3), cx, by - 3); else if (b.out === 'card' && b.card && G.UNITS[b.card.id]) { const br = Math.sin(t * 1.3) > 0 ? 1 : 0; g.drawImage(sleeper(b.card.id, k), cx - 30, by - 48 + br); }
@@ -358,14 +367,14 @@
     if (open > 0 && b.out === 'card' && (openT < 2.4 || openT % 11 > 8)) for (let i = 0; i < 3; i++) { const ph = (t * 0.45 + i / 3) % 1, zx = Math.round(cx + 8 + ph * 8), zy = Math.round(by - 38 - ph * 14), z = ph < 0.5 ? 3 : 4; R(g, zx, zy, z, 1, '#e8f0ff'); L(g, zx + z - 1, zy, zx, zy + z - 1, '#e8f0ff'); R(g, zx, zy + z - 1, z, 1, '#e8f0ff'); } // still half asleep
     // closed: something looks out between the leaves; it ducks when the bush shakes
     if (!open) { const q = (t % 5.2), look = Math.round(Math.sin(t * 0.8)), vis = !burst && !(q > 2.4 && q < 2.52) && !(q > 2.75 && q < 2.87); E(g, cx, 35, 9, 4.4, C.leaf[0]); E(g, cx, 35, 7.6, 3.2, '#020304'); for (const [x, y, c] of [[52, 33, 2], [54, 31, 3], [68, 38, 1], [66, 32, 2], [53, 38, 1], [60, 30, 3], [61, 40, 1]]) { P(g, x, y, C.leaf[c]); P(g, x + 1, y, C.leaf[c]); }
-      if (vis) for (const m of [-1, 1]) { const ex = cx + m * 4 + look; const X = Math.round(ex) - (m < 0 ? 3 : 1); R(g, X, 34, 5, 1, '#ffd23a'); R(g, X + 1, 35, 3, 1, '#ff9a2a'); R(g, X + 1 + (m < 0 ? 0 : 1), 33, 2, 1, '#ffe88a'); P(g, X + (m < 0 ? 0 : 4), 33, '#8a6a1a'); R(g, X + 2 + look, 33, 1, 3, '#1a0c06'); } else if (!burst) R(g, cx - 4, 35, 9, 0, '#000'); }
+      if (vis) for (const m of [-1, 1]) { const ex = cx + m * 4 + look; const X = Math.round(ex) - (m < 0 ? 3 : 1), Y = C.eyes || ['#ffd23a', '#ff9a2a', '#ffe88a', '#8a6a1a']; R(g, X, 34, 5, 1, Y[0]); R(g, X + 1, 35, 3, 1, Y[1]); R(g, X + 1 + (m < 0 ? 0 : 1), 33, 2, 1, Y[2]); P(g, X + (m < 0 ? 0 : 4), 33, Y[3]); R(g, X + 2 + look, 33, 1, 3, '#1a0c06'); } else if (!burst) R(g, cx - 4, 35, 9, 0, '#000'); }
     if (!open && t % 2.6 < 0.95) for (let i = 0; i < 5; i++) { const ph = ((t % 2.6) / 0.95 + i * 0.22) % 1; P(g, cx - 22 + i * 11 + Math.sin(t * 6 + i) * 3, by - 44 + ph * 40, C.leaf[i % 2 ? 4 : 5]); P(g, cx - 21 + i * 11 + Math.sin(t * 6 + i) * 3, by - 44 + ph * 40, C.leaf[3]); }
     if (open > 0 && openT < 1.4) for (let i = 0; i < 12; i++) { const a = hash(i + 7) * 6.28, r = openT * (12 + hash(i) * 22); P(g, cx + Math.cos(a) * r, by - 26 + Math.sin(a) * r * 0.7 + openT * openT * 14, C.leaf[3 + (i % 3)]); }
     // fireflies, snow or embers in the air before us
-    for (let i = 0; i < (k === 'forest' ? 6 : 14); i++) { if (k === 'forest') { const on = Math.sin(t * 1.7 + i * 2.3) > 0.1; if (on) { const x = 8 + hash(i + 21) * 88 + Math.sin(t * 0.7 + i * 3) * 5, y = 26 + hash(i + 25) * 30 + Math.sin(t * 0.9 + i) * 4; P(g, x, y, C.mote); if (Math.sin(t * 1.7 + i * 2.3) > 0.8) P(g, x + 1, y, '#6a9a4a'); } }
+    if (C.air) C.air(g, t); else for (let i = 0; i < (k === 'forest' ? 6 : 14); i++) { if (k === 'forest') { const on = Math.sin(t * 1.7 + i * 2.3) > 0.1; if (on) { const x = 8 + hash(i + 21) * 88 + Math.sin(t * 0.7 + i * 3) * 5, y = 26 + hash(i + 25) * 30 + Math.sin(t * 0.9 + i) * 4; P(g, x, y, C.mote); if (Math.sin(t * 1.7 + i * 2.3) > 0.8) P(g, x + 1, y, '#6a9a4a'); } }
       else { const q = (t * (k === 'snow' ? 0.09 : 0.12) + hash(i + 31)) % 1, y = k === 'snow' ? q * 66 - 1 : 64 - q * 66; P(g, (hash(i + 35) * 110 + Math.sin(t * 0.8 + i) * 5 + (k === 'snow' ? -q * 14 : q * 12) + 100) % 100, y, i % 3 ? C.mote : C.leaf[4]); } }
   };
-  const bushLight = (c, L0, t, b, openT, land) => { const cold = land === 'ash' ? 'rgba(255,140,70,A)' : 'rgba(180,215,255,A)'; glow(c, L0.ax + 26 * 3, L0.ay + 11 * 3, 96, cold, 0.2); if (b && b.phase !== 'closed' && b.out !== 'gobs' && b.out !== 'card') { const u = Math.min(1, openT * 2.6); glow(c, L0.ax + 60 * 3, L0.ay + 40 * 3, 78 + Math.sin(t * 5) * 4, b.out === 'gem' ? 'rgba(200,190,255,A)' : 'rgba(255,205,100,A)', 0.2 * u); } };
+  const bushLight = (c, L0, t, b, openT, land) => { const cold = LAND[land] && LAND[land].light ? LAND[land].light : land === 'ash' ? 'rgba(255,140,70,A)' : 'rgba(180,215,255,A)'; glow(c, L0.ax + 26 * 3, L0.ay + 11 * 3, 96, cold, 0.2); if (b && b.phase !== 'closed' && b.out !== 'gobs' && b.out !== 'card') { const u = Math.min(1, openT * 2.6); glow(c, L0.ax + 60 * 3, L0.ay + 40 * 3, 78 + Math.sin(t * 5) * 4, b.out === 'gem' ? 'rgba(200,190,255,A)' : 'rgba(255,205,100,A)', 0.2 * u); } };
 
   // =================================================================================================================
   //  THE DRUNK DWARF — a cellar tavern by firelight, long past closing. Borin and the two locked arms are the figure of
@@ -431,9 +440,9 @@
   let scratch = null;
   const dwarf = (g, t, x, res) => {
     const won = res && res.bad, lost = res && res.good, T = res ? since(res, t) : 0;
-    put(g, tavern());
+    const W = G.EvFolk && G.EvFolk.dwarf(g, t, x, res); if (W === true) return; if (!W) put(g, tavern()); // (every other land has its own place to drink, World 2 and 3 their own champion: js/eventart_dwarf.js. W: what Borin wears there)
     // the fire: three tongues over a heap of embers
-    { const f = (x0, h, w, s) => { for (let i = -w; i <= w; i++) { const k = 1 - Math.abs(i) / (w + 0.6), hh = Math.max(1, Math.round(h * k + Math.sin(t * 12 + i * 1.8 + s) * 1.5 + Math.sin(t * 7.1 + i + s) * 1.3)); R(g, x0 + i, 38 - hh, 1, hh, '#d8401a'); if (hh > 3) R(g, x0 + i, 38 - hh + 3, 1, hh - 3, '#ff8a1a'); if (hh > 7) R(g, x0 + i, 38 - hh + 7, 1, hh - 7, '#ffd84a'); if (hh > 12 && Math.abs(i) < 2) R(g, x0 + i, 38 - hh + 12, 1, hh - 12, '#fff2b0'); } }; f(9, 14, 4, 0); f(17, 12, 4, 2); f(13, 20, 5, 4); L(g, 5, 37, 20, 33, '#2a120a'); L(g, 6, 33, 21, 37, '#3a1a0c');
+    if (!W) { const f = (x0, h, w, s) => { for (let i = -w; i <= w; i++) { const k = 1 - Math.abs(i) / (w + 0.6), hh = Math.max(1, Math.round(h * k + Math.sin(t * 12 + i * 1.8 + s) * 1.5 + Math.sin(t * 7.1 + i + s) * 1.3)); R(g, x0 + i, 38 - hh, 1, hh, '#d8401a'); if (hh > 3) R(g, x0 + i, 38 - hh + 3, 1, hh - 3, '#ff8a1a'); if (hh > 7) R(g, x0 + i, 38 - hh + 7, 1, hh - 7, '#ffd84a'); if (hh > 12 && Math.abs(i) < 2) R(g, x0 + i, 38 - hh + 12, 1, hh - 12, '#fff2b0'); } }; f(9, 14, 4, 0); f(17, 12, 4, 2); f(13, 20, 5, 4); L(g, 5, 37, 20, 33, '#2a120a'); L(g, 6, 33, 21, 37, '#3a1a0c');
       for (let i = 0; i < 6; i++) { const ph = (t * 0.6 + i * 0.167) % 1; if (ph < 0.9) P(g, 13 + Math.sin(i * 2.3 + t * 2) * 6 * ph + (i % 3 - 1) * 3, 22 - ph * 16, ph < 0.4 ? '#ffd84a' : '#ff8a3a'); } }
     // the cat on the barrel: only its tail and its eyes are awake
     { const K = '#0a0608', tl = Math.round(Math.sin(t * 1.3) * 2), ey = Math.sin(t * 0.7) > -0.2; Q(g, [[88, -8], [90, -13], [94, -13], [97, -10], [99, -8]], K); E(g, 89, -10, 3, 2.4, K); P(g, 87, -13, K); P(g, 91, -13, K); L(g, 97, -9, 99, -6, K); L(g, 99, -6, 98 + (tl > 0 ? 1 : 0), -3 + Math.abs(tl), K); if (ey && !blink(t, 3.7)) { P(g, 88, -10, '#c8e84a'); P(g, 90, -10, '#c8e84a'); } L(g, 90, -13, 94, -13, '#4a2a20'); }
@@ -442,10 +451,10 @@
     // Borin and the arms: his own figure, then the firelight laid over it: warm from the left, plum dark on the right
     if (!scratch) { scratch = document.createElement('canvas'); scratch.width = 100; scratch.height = 80; } const q = scratch.getContext('2d'); q.setTransform(1, 0, 0, 1, 0, 0); q.globalCompositeOperation = 'source-over'; q.clearRect(0, 0, 100, 80); q.setTransform(1, 0, 0, 1, 0, 16); G.EventArt.dwarf(q, t, x, res);
     const lx = won ? 25 : 22; q.globalCompositeOperation = 'source-atop'; R(q, lx, -16, 58 - lx, 80, 'rgba(255,140,50,0.08)'); R(q, 0, 30, lx, 34, 'rgba(24,8,30,0.14)'); R(q, 70, -16, 14, 80, 'rgba(30,8,28,0.2)'); R(q, 84, -16, 16, 80, 'rgba(30,8,28,0.34)'); R(q, 0, 53, 100, 11, 'rgba(14,6,10,0.4)');
-    g.drawImage(scratch, 0, -16);
+    g.drawImage(scratch, 0, -16); if (W && W.fur) put(g, W.fur());
     const s = Math.sin(t * 1.25) * 2.2 + Math.sin(t * 3.1) * 0.8, strain = !res && Math.abs(Math.round(s)) >= 2, pose = lost ? 'lose' : won ? 'win' : strain ? 'grim' : 'sly', hb = won ? (Math.sin(t * 11) > 0 ? 1 : 0) : strain ? (Math.sin(t * 23) > 0.4 ? 1 : 0) : 0;
     g.drawImage(borinHead(pose), 46, -8 + hb);
-    if (pose !== 'win') { const y = 12 + hb, lk = lost ? 1 : Math.sin(t * 0.8) > 0.5 ? 1 : 0; if (!lost && blink(t, 4.9)) R(g, 61, y, 4, 2, SK[2]); else R(g, 61 + lk, y, 2, lost ? 3 : 2, '#1a0c0a'); if (lost) R(g, 72, y, 2, 3, '#1a0c0a'); else P(g, 72, y + 1, '#1a0c0a'); }
+    if (pose !== 'win') { const y = 12 + hb, lk = lost ? 1 : Math.sin(t * 0.8) > 0.5 ? 1 : 0; if (!lost && blink(t, 4.9)) R(g, 61, y, 4, 2, SK[2]); else R(g, 61 + lk, y, 2, lost ? 3 : 2, '#1a0c0a'); if (lost) R(g, 72, y, 2, 3, '#1a0c0a'); else P(g, 72, y + 1, '#1a0c0a'); } if (W) W.dress(g, hb);
     if (strain) { const ph = (t * 1.6) % 1; P(g, 80 + ph * 5, 6 + ph * 8, '#d8f0ff'); P(g, 56 - ph * 5, 7 + ph * 7, '#d8f0ff'); P(g, 60, 13 - 2, '#ff9a7a'); }
     // the candle stub on the table, burnt down since he sat; coins; the stake, and where it goes
     R(g, 74, 50, 5, 1, '#3a2214'); R(g, 75, 47, 3, 3, '#e0c89a'); P(g, 75, 47, '#fff0c8'); { const f = Math.sin(t * 9.3) + Math.sin(t * 6.1); R(g, 76, 43 - (f > 0.7 ? 1 : 0), 1, 3, '#ffb040'); P(g, 76, 45, '#fff2b0'); P(g, 76, 46, '#fff2b0'); P(g, 76 + (f > 0 ? 1 : -1), 45, '#ff8a2a'); }
@@ -453,7 +462,8 @@
     else for (let i = 0; i < 9; i++) { const q2 = Math.min(1, T * 1.1 - i * 0.05); if (q2 <= 0) continue; const x1 = 24 + (i * 5) % 26, y1 = 51 + (i % 3), xx = 62 + (x1 - 62) * q2, yy = 50 + (y1 - 50) * q2 - Math.sin(q2 * Math.PI) * (16 + hash(i) * 14); if (q2 < 1) { R(g, xx, yy, 2, ((T * 14 + i) | 0) % 2 ? 1 : 2, '#ffd23a'); P(g, xx, yy, '#fff6c0'); } else { R(g, xx, yy, 3, 1, '#c89a1a'); P(g, xx, yy, '#ffe27a'); } }
     if (won && T < 3) for (let i = 0; i < 5; i++) { const ph = (t * 1.3 + i / 5) % 1; P(g, 94 + (i - 2) * 1.5 + Math.sin(i) * ph * 3, 32 - Math.sin(ph * Math.PI) * 6, '#fff4dc'); } // his mug dances on the table
   };
-  const dwarfLight = (c, L0, t) => { glow(c, L0.ax + 13 * 3, L0.ay + (28 + L0.oy) * 3, 126 + Math.sin(t * 9) * 6 + Math.sin(t * 5.9) * 5, 'rgba(255,130,50,A)', 0.22); glow(c, L0.ax + 76 * 3, L0.ay + (45 + L0.oy) * 3, 44 + Math.sin(t * 9.3) * 3, 'rgba(255,190,90,A)', 0.22); };
+  const dwarfLight = (c, L0, t) => { if (G.EvFolk && G.EvFolk.dwarfLight(c, L0, t)) return; glow(c, L0.ax + 13 * 3, L0.ay + (28 + L0.oy) * 3, 126 + Math.sin(t * 9) * 6 + Math.sin(t * 5.9) * 5, 'rgba(255,130,50,A)', 0.22); glow(c, L0.ax + 76 * 3, L0.ay + (45 + L0.oy) * 3, 44 + Math.sin(t * 9.3) * 3, 'rgba(255,190,90,A)', 0.22); };
 
   G.EventArtB = { bridge, bridgeLight, plague, plagueLight, trickster, tricksterLight, bush, bushLight, dwarf, dwarfLight };
+  G.EventArtB.roads = { full, since, blink, glow, deckY, ferryman, ferryFace, ferryLamp, boat, doctor, plagueDoc, docHat, docArm, LAND, signpost }; // (for the same scenes in the other lands: js/eventart_roads.js, js/eventart_plague.js, js/eventart_wilds.js)
 })();

@@ -38,6 +38,7 @@
     for (const m of M) { const v = m.of(s, how); if (v == null) continue; const p = b.best[m.k], prev = p ? p.v : null, neu = (m.low || v > 0) && beats(m, v, prev);
       if (neu) { const w = m.who && m.who(s); b.best[m.k] = Object.assign({ v, stage: s.stage || 0 }, w ? { id: w.id, tier: w.tier || 1 } : null); } out.m[m.k] = [v, prev, neu ? 1 : 0]; }
     b.runs++; if (how === 'won') { b.won++; b.streak++; b.bestStreak = Math.max(b.bestStreak, b.streak); } else b.streak = 0;
+    b.last = how; b.lostRow = how === 'lost' ? (b.lostRow || 0) + 1 : 0; // (how the last one ended, and how many were lost in a row: the prologue tells of it, js/story.js)
     for (const q of ['dmg', 'kills', 'time', 'battles']) b.sum[q] += s.stats[q] || 0;
     const list = G.runMVPs(s).filter(Boolean), one = list.length ? null : G.runMVP(s); if (one) list.push(one); // each world's MVP counts once
     for (const m of list) { const u = b.units[m.id] || (b.units[m.id] = { n: 0, t: {}, dmg: 0 }); u.n++; u.t[m.tier || 1] = (u.t[m.tier || 1] || 0) + 1; u.dmg = Math.max(u.dmg, Math.round(m.dmg || 0)); }

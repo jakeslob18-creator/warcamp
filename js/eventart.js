@@ -427,5 +427,5 @@
     for (let k = 0; k <= 26; k++) { const q = k / 26, x = mx + q * 3, y = my + q * q * 38; P(g, x, y, '#9fd4f4'); if (q < 0.35) P(g, x - 1, y, '#bfe8ff'); if (k % 4 === ((t * 14) | 0) % 4) P(g, x, y, '#ffffff'); } // a steady stream, glinting
     for (let i = 0; i < 5; i++) { const ph = (t * 1.6 + i / 5) % 1; P(g, mx + 4 + Math.cos(i * 1.7) * 4 * ph, my + 38 - Math.sin(ph * Math.PI) * 3, '#d8f0ff'); } }; // splashes where it lands
 
-  G.EventArt = { spr, R, P, E, L, Q, limb, bulge, outline, SKIN, dwarf, healer, deserter, trader, ferry, doctor, statue, maiden };
+  G.EventArt = { spr, R, P, E, L, Q, limb, bulge, outline, SKIN, wrestle: { ARM, CLASP, DOWN, claspAt, layer, band, stamp, SLEEVE, STEEL }, dwarf, healer, deserter, trader, ferry, doctor, statue, maiden };
 })();

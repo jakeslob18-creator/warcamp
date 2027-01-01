@@ -1885,6 +1885,16 @@ A place just taken is greyed out under its flag on the map, a beaten boss too. G
 - The Ancient Dragonkin's eyes stay clear with their pupil in every movement; the Wyrmsworn, Scalehulk and Wyrmfiend's eyes are steadier too
 - Snik's pipe smoke drifts in front of his ear and hat
 
+## v0.9.259
+- Replay: after any fight, watch it again with pause, all speeds, a bar to drag, and backwards ("Replay" in the result box)
+- The random events belong to the land you are in: new places, people and words in all nine lands. Worlds 1 and 2 dress for the weather and the deep, World 3 is run by the dead
+- World 3's healer is a skeleton who does not heal: pay her, or carry her curse
+- Travel on the River Styx: undead pirates on a rotting ship, things fished from the river, and a dragon turtle whose flesh hangs off its bones and who breathes cold death instead of steam
+- A giant who spikes a unit into the ground hurts everyone around it, just as when a unit is thrown
+- Blood Chalice heals 15% of the damage dealt (was 7%). Ember Feather lifts your first 3 fallen units (was 1)
+- After a lost run the story opens with the revolution that was halted
+- The final boss's skull fits inside its place on the map
+
 ## Next up / ideas
 - More spells and relics, and more map events
 - Real boss fights for each stage and the demon lord

@@ -44,9 +44,9 @@
       if (has('dragoneye')) { u.atk *= 1 + N.eye; u.mana = Math.max(u.mana, u.manaMax * N.eyeMana); } // (user, 31 Dec: "Give dragon eye 10% damage boost and 40% mana start instead of 50%"; it was 5%)
       if (has('brokenhalo')) { u.maxhp *= 1 + N.haloHp; u.hp = u.maxhp; }
       if (has('contract')) { u.atk *= 1.2; u.sr = 'pact'; } // (user, 26 Dec: "Infernal contract is the same as the trait buff, so give it uniqueness but keep the 20% dmg": no more fires, those are the Demons' own bonus; now somebody pays for every Demon that falls)
-      if (R.has('chalice')) u.ls += 0.07;
+      if (R.has('chalice')) u.ls += G.CHALICE;
     },
-    start(api, R) { const B = api.B; B._ember = R.has('feather') ? 1 : 0; // (what it may lift is got ready ahead: js/rising.js)
+    start(api, R) { const B = api.B; B._ember = R.has('feather') ? G.EMBER.n : 0; // (how many it can still lift; who may be next is got ready ahead: js/rising.js)
       if (R.has('evercog')) { let at = B.time + N.cogEvery; (B.tickers || (B.tickers = [])).push(() => { if (B.over) return false; if (B.time < at) return true; at += N.cogEvery; for (const u of B.units) if (u.alive && u.sr === 'cog' && u.team === 0) { const n = u._cog || 0; if (n >= N.cogs) continue; u._cog = n + 1; u.aspdMul *= (1 + N.cog * (n + 1)) / (1 + N.cog * n); if (n + 1 === N.cogs) api.FX.text(u.x, u.y - u.alt - u.z - u.spr.h - 8, 'FULLY WOUND', '#ffd86a', 0.9); } return true; }); }
       if (R.has('thunderstone')) { // every 6 s a little storm gathers over one of the enemy, only just before its bolt falls, and is gone again (its look: G.SpellFx.stormlet, js/spells_storm.js).
         // The bolt is as real as the spell's: who stands close gets a share of it (G.THUNDER.near), dry ground catches fire, and a black mark stays where it struck
@@ -68,8 +68,8 @@
     more(u, t) { return u.sr === 'nail' && t._nails ? 1 + N.nail * t._nails : 1; }, // (how much more t takes from u: js/battle.js damage)
     // a deadly blow: true when the unit holds on (the Bloodied Tusk)
     deny(api, t, R) { const B = api.B, now = B.time;
-      if (R.has('feather') && !B._feather && !t.summoned) { // the Ember Feather. (user, 31 Dec: "Make the ember feather animation work similarly to normal revives, where they stand up instead of just spawn up": it falls and gets up again in fire, js/rising.js; while it does, only a quarter of any harm gets through to it)
-        B._feather = true; B._ember = 0; t.status = {}; t.burn = 0; t.burnDps = 0; t.hp = t.maxhp * 0.5; t.stun = RISE; t._ember = now + RISE; // (js/battle.js damage)
+      if (B._ember > 0 && !t._ember && !t.summoned) { // the Ember Feather: the first few to fall, nobody twice. (user, 31 Dec: "Make the ember feather animation work similarly to normal revives, where they stand up instead of just spawn up": it falls and gets up again in fire, js/rising.js; while it does, only a quarter of any harm gets through to it)
+        B._ember--; t.status = {}; t.burn = 0; t.burnDps = 0; t.hp = t.maxhp * G.EMBER.hp; t.stun = RISE; t._ember = now + RISE; // (js/battle.js damage)
         api.FX.ring(t.x, t.y, 22, '#ff8a2a'); api.FX.text(t.x, t.y - t.alt - t.spr.h - 14, 'REBORN', '#ffd060', 1.4); api.S.play('sizzle', { vol: 0.6 }); if (G.Rising) G.Rising.trait(B, t, 'ember');
         later(api, RISE, () => { if (!t.alive) return; api.FX.ring(t.x, t.y, 32, '#ffb040'); api.FX.sparkle(t.x, t.y - (t.alt || 0) - t.spr.h * 0.5, '#ffd060', 12); api.S.play('heal'); }); return true; }
       if (t.sr !== 'tusk') return false;

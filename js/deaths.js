@@ -30,6 +30,7 @@ G.Deaths = (() => {
     fire_elemental: { k: 'flame' }, water_elemental: { k: 'pool', of: 'water' }, earth_elemental: { k: 'parts', of: 'earth', cut: 10 }, air_elemental: { k: 'wind' },
     // --- the undead that aren't flesh
     skeletons: { k: 'parts', of: 'bone' }, skeleton_archers: { k: 'parts', of: 'bone' }, skeleton_minotaur: { k: 'parts', of: 'bone' }, skeleton_minion: { k: 'parts', of: 'bone' }, skeleton_minotaur_minion: { k: 'parts', of: 'bone' }, skeleton_dragon: { k: 'parts', of: 'bone', cut: 16 },
+    styx_deckhand: { k: 'parts', of: 'bone' }, styx_musketeer: { k: 'parts', of: 'bone' }, styx_bosun: { k: 'parts', of: 'bone' }, styx_captain: { k: 'parts', of: 'bone' }, // (the dead pirates: js/units/styx_pirates.js)
     wraith: { k: 'smoke', c: '#8affd0' }, spectre: { k: 'smoke', c: '#b8c0ff' }, vampire: { k: 'ash', pal: 'dust', bats: 5 }, lich: { k: 'ash', pal: 'soul', skull: 1 }, necromancer: { k: 'ash', pal: 'grave', skull: 1 },
     zombies: 'fall', plague_bearer: 'fall', draugr: 'fall', death_knight: 'fall', necromancer_adept: 'fall', // (dead flesh is still flesh)
     // --- plants wither: they droop, shrivel and go brown (flytrap, strangler vine and Gorgebloom sink down by their own painters: js/units/plants2.js, plants3.js; their colour drains the same way). w: how each hangs, see PL below

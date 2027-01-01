@@ -213,27 +213,28 @@
   const stoneOf = (t, x, res) => { const R4 = ['uncommon', 'rare', 'epic', 'legendary'].filter((r) => G.RAR[r]); if (res && res.gem && G.RAR[res.gem]) return G.RAR[res.gem].color; if (x && x.sel && G.UNITS[x.sel.id]) return G.RARITIES[Math.min(4, G.RAR[G.UNITS[x.sel.id].rarity].idx + 1)].color; return G.RAR[R4[((t * 0.3) | 0) % R4.length]].color; };
   A.trader = {
     art(g, t, x, res) { const mood = res ? (res.gem ? 'deal' : 'no') : 'offer', b = Math.sin(t * 1.5) > 0.6 ? 1 : 0, col = stoneOf(t, x, res), cols = ['common', 'uncommon', 'rare', 'epic', 'legendary'].map((r) => (G.RAR[r] || {}).color || '#ffffff');
-      put(g, traderBack()); twinkle(g, t, 14, 830, 1, 20, ['#c8d0ff', '#fff0c8'], (sx) => sx < 34);
-      breathe(g, mirza(mood), 38, b);
+      const W = G.EvFolk && G.EvFolk.trader(g, t, x, res, { stone, lum, stoneOf }); if (W === true) return; // (every other land has its own stall, World 2 and 3 somebody else in it: js/eventart_trader.js. W: the stall, and what Mirza wears there)
+      if (W) W.behind(g, t); else { put(g, traderBack()); twinkle(g, t, 14, 830, 1, 20, ['#c8d0ff', '#fff0c8'], (sx) => sx < 34); }
+      breathe(g, mirza(mood), 38, b); if (W) W.dress(g, b, t, mood);
       if (mood !== 'deal') { const lk = Math.sin(t * 0.6) > -0.2 ? 0 : 1; R(g, 62 + lk, 24 + b, 2, 3, '#7a3c18'); R(g, 62 + lk, 25 + b, 2, 1, '#1a0f16'); P(g, 62 + lk, 24 + b, '#ffffff'); P(g, 65, 26 + b, '#a8c8c0'); if ((t * 0.21) % 1 > 0.97) { E(g, 63, 25 + b, 2.2, 2.2, '#d8925a'); R(g, 61, 25 + b, 5, 1, '#4a262a'); } } // the great eye behind the glass, going over you
       if (mood === 'offer') { stone(g, 48, 27, col); // its colour falls on him
         for (const [px0, py0, a] of [[60, 27, 0.45], [61, 28, 0.35], [61, 30, 0.4], [60, 31, 0.3], [62, 36, 0.8], [63, 38, 0.8], [64, 40, 0.7], [62, 37, 0.5], [65, 42, 0.6], [57, 30, 0.7], [52, 40, 0.5], [51, 43, 0.4]]) { g.globalAlpha = a * (0.7 + 0.3 * Math.sin(t * 3 + py0)); P(g, px0, py0 + (py0 < 38 ? b : 0), lum(col, 0.25)); } g.globalAlpha = 1;
         const s = (t * 0.8) % 1; if (s < 0.35) { P(g, 48, 22, '#ffffff'); P(g, 52, 25, lum(col, 0.5)); P(g, 44, 25, lum(col, 0.5)); if (s < 0.2) { P(g, 48, 21, lum(col, 0.5)); P(g, 53, 24, lum(col, 0.3)); P(g, 43, 24, lum(col, 0.3)); } } }
       if (mood === 'deal') { const s = (t * 0.5) % 1; if (s < 0.3) { const tx = 68, ty = 35 + b; P(g, tx, ty, '#ffffff'); if (s < 0.2) { P(g, tx - 1, ty, '#fff6c0'); P(g, tx + 1, ty, '#fff6c0'); P(g, tx, ty - 1, '#fff6c0'); P(g, tx, ty + 1, '#fff6c0'); } } } // the gold tooth
-      put(g, traderFront()); cols.forEach((c0, i) => { const gx = 54 + i * 5; Q(g, [[gx, 47], [gx + 2, 47], [gx + 3, 49], [gx + 1, 51], [gx - 1, 49]], c0); P(g, gx, 47, lum(c0, 0.6)); P(g, gx, 48, lum(c0, 0.4)); P(g, gx + 2, 49, lum(c0, -0.4)); if (Math.sin(t * 2.2 + i * 1.7) > 0.86) { P(g, gx, 46, '#ffffff'); P(g, gx, 47, '#ffffff'); } });
+      put(g, W ? W.front() : traderFront()); cols.forEach((c0, i) => { const gx = 54 + i * 5; Q(g, [[gx, 47], [gx + 2, 47], [gx + 3, 49], [gx + 1, 51], [gx - 1, 49]], c0); P(g, gx, 47, lum(c0, 0.6)); P(g, gx, 48, lum(c0, 0.4)); P(g, gx + 2, 49, lum(c0, -0.4)); if (Math.sin(t * 2.2 + i * 1.7) > 0.86) { P(g, gx, 46, '#ffffff'); P(g, gx, 47, '#ffffff'); } });
       const tl = Math.sin(t * 0.8) * 1.4; R(g, 94, 37, 1, 14, '#c89038'); R(g, 91, 51, 7, 1, '#a87428'); P(g, 94, 36, '#ffe08a'); L(g, 88, 39 + tl, 99, 39 - tl, '#e0b050'); for (const [sx, sy] of [[88, 39 + tl], [99, 39 - tl]]) { L(g, sx, sy, sx - 2, sy + 6, '#7a5428'); L(g, sx, sy, sx + 2, sy + 6, '#7a5428'); R(g, sx - 3, sy + 6, 6, 1, '#e0b050'); R(g, sx - 2, sy + 7, 4, 1, '#8a5a20'); } // the scales
-      // the brazier on its three legs
+      if (W) { W.fire(g, t); return; } // the brazier on its three legs
       L(g, 13, 62, 17, 50, '#2a1a1c'); L(g, 25, 62, 21, 50, '#2a1a1c'); L(g, 19, 63, 19, 52, '#3e2624'); Q(g, [[11, 46], [27, 46], [23, 52], [15, 52]], '#3a2420'); R(g, 11, 46, 16, 1, '#e08a3a'); R(g, 13, 48, 4, 1, '#8a4a2a'); R(g, 14, 45, 10, 1, '#ff7a2a');
       for (let i = -5; i <= 5; i++) { const k = 1 - Math.abs(i) / 6, hh = Math.max(1, (9 * k + Math.sin(t * 12 + i * 1.9) * 1.7 + Math.sin(t * 7.1 + i * 0.8) * 1.4) | 0); R(g, 19 + i, 46 - hh, 1, hh, '#d8401a'); if (hh > 2) R(g, 19 + i, 48 - hh, 1, hh - 2, '#ff8a1a'); if (hh > 4 && Math.abs(i) < 4) R(g, 19 + i, 50 - hh, 1, hh - 4, '#ffd84a'); }
       for (let i = 0; i < 6; i++) { const ph = (t * 0.55 + i * 0.173) % 1; if (ph < 0.9) P(g, 19 + Math.sin(i * 2.3 + t * 1.9) * 5 * ph, 38 - ph * 34, ph < 0.4 ? '#ffd84a' : '#ff8a3a'); } },
-    light(c, L, t, x, res) { glow(c, L.ax + 19 * S, L.ay + (43 + L.oy) * S, 100 + Math.sin(t * 9) * 5, 'rgba(255,140,60,A)', 0.3); if (!res) { const k = rgb(stoneOf(t, x, res)); glow(c, L.ax + 48.5 * S, L.ay + (27 + L.oy) * S, 34 + Math.sin(t * 3) * 3, `rgba(${k[0]},${k[1]},${k[2]},A)`, 0.45); } },
+    light(c, L, t, x, res) { glow(c, L.ax + 19 * S, L.ay + (43 + L.oy) * S, 100 + Math.sin(t * 9) * 5, G.EvFolk && G.EvLand.of() !== 'forest' ? G.EvFolk.traderLight() : 'rgba(255,140,60,A)', 0.3); if (!res) { const k = rgb(stoneOf(t, x, res)); glow(c, L.ax + 48.5 * S, L.ay + (27 + L.oy) * S, 34 + Math.sin(t * 3) * 3, `rgba(${k[0]},${k[1]},${k[2]},A)`, 0.45); } },
   };
 
   // =================================================================================================================
   //  A DESERTER ON THE ROAD — the hour after a lost battle. The sun goes down red behind whoever is asking to be taken in
   //  (the offered unit itself, as many as the card brings, three at most), a village burns on the horizon, crows wait.
   // =================================================================================================================
-  const dusk = {}; const ragged = (id, tier, lead, small) => { const key = `${id}|${tier}|${lead}|${small}`; if (dusk[key]) return dusk[key]; // the unit's own sprite: mud, a bandage, and the red light behind it
+  const dusk = {}; const DUSK = ['#2a0c16', '#5a1a1e', '#ff7a38', '#160810', '#16070c'], ragged = (id, tier, lead, small, W) => { const key = `${id}|${tier}|${lead}|${small}${W ? '|' + W[0] + W[2] : ''}`; W = W || DUSK; /* (W: the light of another land, js/eventart_wilds.js) */ if (dusk[key]) return dusk[key]; // the unit's own sprite: mud, a bandage, and the red light behind it
     const f = G.Art.sprite(G.UNITS[id].sprite, tier).walk[0], s0 = f.c, W0 = s0.width, H0 = s0.height, R1 = G.Art.rng(7 + id.length), one = document.createElement('canvas'); one.width = W0; one.height = H0; const g = one.getContext('2d'); g.drawImage(s0, 0, 0);
     const box = (cx, w, h) => { const d = cx.getImageData(0, 0, w, h).data; let x0 = w, x1 = 0, y0 = h, y1 = 0; for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) if (d[(y * w + x) * 4 + 3] > 120) { x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y); } return { x0, x1, y0, y1 }; };
     const b0 = box(g, W0, H0), h = b0.y1 - b0.y0 + 1, w = b0.x1 - b0.x0 + 1, k = Math.min(1, 47 / h, (small ? 40 : 62) / w); g.globalCompositeOperation = 'source-atop';
@@ -243,9 +244,10 @@
     if (k < 1) { const d = q.getImageData(0, 0, cw, ch), a = d.data, o = new Uint8ClampedArray(a); // (made smaller: whole pixels again, and the contrast the shrinking took)
       for (let y = 0; y < ch; y++) for (let x = 0; x < cw; x++) { const i = (y * cw + x) * 4; if (o[i + 3] < 110) { a[i + 3] = 0; continue; } a[i + 3] = 255; for (let c0 = 0; c0 < 3; c0++) { let m = 0, u = 0; for (let v = -1; v <= 1; v++) for (let z = -1; z <= 1; z++) { const X = x + z, Y = y + v; if (X < 0 || Y < 0 || X >= cw || Y >= ch) continue; const j = (Y * cw + X) * 4; if (o[j + 3] < 110) continue; m += o[j + c0]; u++; } a[i + c0] = Math.round((o[i + c0] + (o[i + c0] - m / u) * 1.0) / 10) * 10; } }
       q.putImageData(d, 0, 0); }
-    const B = box(q, cw, ch), H = B.y1 - B.y0 + 1; wash(q, (x, y) => { const v = (y + 16 - B.y0) / H; return [v > 0.72 ? '#2a0c16' : '#5a1a1e', lead ? (v > 0.72 ? 0.34 : v > 0.4 ? 0.2 : 0.1) : v > 0.4 ? 0.5 : 0.38]; });
-    rim(q, [[1, 0], [0, -1]], '#ff7a38', lead ? 0.85 : 0.7, (x, y) => y + 16 < B.y0 + H * 0.93); // the sun at its back
+    const B = box(q, cw, ch), H = B.y1 - B.y0 + 1; wash(q, (x, y) => { const v = (y + 16 - B.y0) / H; return [v > 0.72 ? W[0] : W[1], lead ? (v > 0.72 ? 0.34 : v > 0.4 ? 0.2 : 0.1) : v > 0.4 ? 0.5 : 0.38]; });
+    rim(q, [[1, 0], [0, -1]], W[2], lead ? 0.85 : 0.7, (x, y) => y + 16 < B.y0 + H * 0.93); // the sun at its back
     return (dusk[key] = Object.assign(B, { c, w: B.x1 - B.x0 + 1, h: H, fy: B.y1, mx: (B.x0 + B.x1) / 2 })); };
+  A.roadside = { folk: (...a) => folk(...a), since: (r, t) => since(r, t), torn: () => roadTorn(), gear: (b) => roadGear(b), crow: (...a) => crow(...a) }; // (for the roads of the other lands)
   const roadBack = () => layer('road:back', (g) => {
     bands(g, -16, 39, ['#1a0a14', '#240c18', '#38101c', '#581820', '#842420', '#b43a20', '#de6428', '#f49a3c']);
     for (const [x, y, w, c] of [[0, 9, 34, '#2a0c18'], [10, 11, 40, '#2a0c18'], [58, 14, 42, '#46141c'], [70, 16, 30, '#46141c'], [0, 20, 20, '#6a1c1e'], [40, 23, 30, '#98301f'], [82, 25, 18, '#98301f'], [28, 28, 26, '#c84e24']]) R(g, x, y, w, 1, c); // torn bars of cloud
@@ -268,26 +270,30 @@
     if (beast) { R(g, 25, 53, 2, 7, '#3a1a18'); R(g, 26, 53, 1, 7, '#c05a30'); for (let i = 0; i < 7; i++) { E(g, 29 + i * 2.4, 60 + (i % 2), 1.2, 0.8, '#1c0c12'); P(g, 29 + i * 2.4, 59 + (i % 2), i % 2 ? '#d88a5a' : '#8a5048'); } } // a broken chain and its stake
     else { E(g, 26, 60, 3.6, 2, '#1c0c12'); E(g, 26, 59, 3.2, 2.4, '#5a3c46'); E(g, 26.6, 58, 2, 1.2, '#a06a60'); P(g, 28, 57, '#ffb070'); R(g, 25, 60, 3, 1, '#140609'); L(g, 72, 61, 80, 57, '#3a2028'); L(g, 72, 60, 80, 56, '#e8a070'); R(g, 70, 59, 2, 4, '#2a1014'); P(g, 71, 59, '#c05a30'); } }); // a dented helm, a snapped sword
   const crow = (g, x, y, look, wing) => { map(g, x, y, look ? ['.kk....', 'okkk...', '.kkkk..', '..kkkkr', '...kkkk', '...k.k.'] : ['...kkr.', '...kkko', '..kkkk.', '.kkkkr.', 'kkkk...', '..k.k..'], { k: '#0c0408', o: '#d8743a', r: '#a03c28' }); if (wing) pts(g, [[x + 1, y + 1], [x, y], [x - 1, y - 1]], '#0c0408'); };
+  const roadOf = () => { const l = G.EvRoads && G.EvRoads.road ? G.EvLand.of() : 'forest'; return l === 'forest' ? null : l; }; // another land's road: js/eventart_wilds.js
   A.deserter = {
-    art(g, t, x, res) { const id = x.card && G.UNITS[x.card.id] ? x.card.id : 'footmen', d = G.UNITS[id], tier = (x.card && x.card.tier) || 1, n = Math.min(3, G.tierStats(d, tier).count || 1), k = since(res, t), taken = !!(res && res.good), gone = !!(res && !res.good), beast = !/tank|marksman|mage|support|ranger|assassin/.test(d.cls || '') && !d.weapon;
+    art(g, t, x, res) { const l = roadOf(); if (l) return G.EvRoads.road(g, t, l, x, res); const id = x.card && G.UNITS[x.card.id] ? x.card.id : 'footmen', d = G.UNITS[id], tier = (x.card && x.card.tier) || 1, n = Math.min(3, G.tierStats(d, tier).count || 1), k = since(res, t), taken = !!(res && res.good), gone = !!(res && !res.good), beast = !/tank|marksman|mage|support|ranger|assassin/.test(d.cls || '') && !d.weapon;
       put(g, roadBack());
       for (let i = 0; i < 14; i++) { const ph = (t * 0.035 + i / 14) % 1, px0 = 27 + (i % 3) * 2 + ph * ph * 26 + Math.sin(t * 0.4 + i * 1.7) * 1.5, r = 1 + ph * 5.5; E(g, px0, 32 - ph * 42, r * 1.4, r, ph < 0.2 ? '#6a2022' : ph < 0.45 ? '#481620' : ph < 0.7 ? '#30101a' : '#220c17'); } // the smoke of the village leans with the wind
       for (let i = 0; i < 9; i++) { const fx = 17 + hash(i + 340) * 25, hh = 1 + ((Math.sin(t * 9 + i * 2.1) + Math.sin(t * 5.7 + i)) * 0.9 + 1.4) | 0; R(g, fx, 37 - hh, 1, hh, '#ff7a28'); P(g, fx, 37, '#ffd060'); } // it burns
       for (let i = 0; i < 2; i++) { const a = t * 0.35 + i * 2.6, bx = Math.round(46 + Math.cos(a) * 15 + i * 10), by = Math.round(9 + Math.sin(a) * 4 + i * 4), up = Math.sin(t * 5 + i * 2) > 0; P(g, bx, by, '#0c0408'); P(g, bx - 1, by + (up ? -1 : 0), '#0c0408'); P(g, bx + 1, by + (up ? -1 : 0), '#0c0408'); P(g, bx - 2, by + (up ? -1 : 1), '#0c0408'); P(g, bx + 2, by + (up ? -1 : 1), '#0c0408'); } // crows, circling
       if (!taken) put(g, roadTorn()); if (!taken || k < 0.5) crow(g, 2, 4 - (taken ? Math.round(k * 20) : 0), Math.sin(t * 0.5) > 0.2 ? 1 : 0, taken); // one on the banner pole, looking from you to him
-      put(g, roadGear(beast));
-      const one = (x0, y, lead, ph) => { const q = ragged(id, tier, lead, n > 1), puff = taken ? 0 : Math.sin(t * 2.2 + ph) > 0.2 ? 1 : 0, cut = Math.round(q.y0 + q.h * 0.55), px0 = Math.round(x0 - q.mx), py = Math.round(y - q.fy);
-        Q(g, [[x0 - q.w * 0.4, y - 1], [x0 + q.w * 0.4, y - 1], [x0 + q.w * 0.2 - 9, y + 9], [x0 - q.w * 0.5 - 13, y + 9]], '#160810'); E(g, x0, y, Math.max(5, q.w / 2.2), 1.8, '#160810'); // a long shadow toward us
+      put(g, roadGear(beast)); folk(g, t, { id, tier, n, k, taken, gone });
+      for (let i = 0; i < 8; i++) { const ph = (t * 0.12 + hash(i + 380)) % 1; P(g, (hash(i + 390) * 70 + ph * 40) % 100, 50 - ph * 52, ph < 0.5 ? '#ff8a3a' : '#a03c28'); } }, // embers on the wind
+    light(c, L, t) { const l = roadOf(); if (l) return G.EvRoads.roadLight(c, L, t, l); glow(c, L.ax + 73 * S, L.ay + (32 + L.oy) * S, 120 + Math.sin(t * 0.9) * 3, 'rgba(255,120,50,A)', 0.3); glow(c, L.ax + 28 * S, L.ay + (35 + L.oy) * S, 46 + Math.sin(t * 8) * 3, 'rgba(255,110,40,A)', 0.28); },
+  };
+  // whoever is asking: standing there, or falling in under our flag, or going. W: another land's light [dark, wash, rim, shadow, far]; to: how far to the side its road runs off
+  const folk = (g, t, { id, tier, n, k, taken, gone }, W, to = [22, 17]) => { const V = W || DUSK;
+      const one = (x0, y, lead, ph) => { const q = ragged(id, tier, lead, n > 1, W), puff = taken ? 0 : Math.sin(t * 2.2 + ph) > 0.2 ? 1 : 0, cut = Math.round(q.y0 + q.h * 0.55), px0 = Math.round(x0 - q.mx), py = Math.round(y - q.fy);
+        Q(g, [[x0 - q.w * 0.4, y - 1], [x0 + q.w * 0.4, y - 1], [x0 + q.w * 0.2 - 9, y + 9], [x0 - q.w * 0.5 - 13, y + 9]], V[3]); E(g, x0, y, Math.max(5, q.w / 2.2), 1.8, V[3]); // a long shadow toward us
         g.drawImage(q.c, 0, cut, q.c.width, q.c.height - cut, px0, py + cut, q.c.width, q.c.height - cut); g.drawImage(q.c, 0, 0, q.c.width, cut, px0, py + puff, q.c.width, cut); };
-      const w = ragged(id, tier, true, n > 1).w, dx = Math.max(13, Math.min(24, w * 0.62));
+      const w = ragged(id, tier, true, n > 1, W).w, dx = Math.max(13, Math.min(24, w * 0.62));
       if (gone) { // sent away: off down the road, smaller and smaller, a shape against the sun
-        const q = ragged(id, tier, true, n > 1), u = Math.min(1, k / 7), e = 1 - (1 - u) * (1 - u), z = 1 - e * 0.74, far = spr(`A:road:dark:${id}:${tier}:${n > 1}`, q.c.width, q.c.height, (h) => { h.drawImage(q.c, 0, 0); h.globalCompositeOperation = 'source-atop'; h.fillStyle = '#16070c'; h.fillRect(0, 0, 400, 400); h.globalCompositeOperation = 'source-over'; });
-        const sm = g.imageSmoothingEnabled; g.imageSmoothingEnabled = false; for (let i = n - 1; i >= 0; i--) { const ox = (i === 1 ? -dx : i === 2 ? dx : 0) * z, cx = 50 + e * 22 + ox, y = 60 - e * 17 - (i ? 3 * z : 0) + (u < 1 && Math.sin(t * 7 + i * 2) > 0 ? 0 : -1 * (z > 0.5 ? 1 : 0)); E(g, cx - 2 * z, y, (q.w / 2.2) * z, 1.2, '#160810');
+        const q = ragged(id, tier, true, n > 1, W), u = Math.min(1, k / 7), e = 1 - (1 - u) * (1 - u), z = 1 - e * 0.74, far = spr(`A:road:dark:${id}:${tier}:${n > 1}${W ? V[4] + V[2] : ''}`, q.c.width, q.c.height, (h) => { h.drawImage(q.c, 0, 0); h.globalCompositeOperation = 'source-atop'; h.fillStyle = V[4]; h.fillRect(0, 0, 400, 400); h.globalCompositeOperation = 'source-over'; });
+        const sm = g.imageSmoothingEnabled; g.imageSmoothingEnabled = false; for (let i = n - 1; i >= 0; i--) { const ox = (i === 1 ? -dx : i === 2 ? dx : 0) * z, cx = 50 + e * to[0] + ox, y = 60 - e * to[1] - (i ? 3 * z : 0) + (u < 1 && Math.sin(t * 7 + i * 2) > 0 ? 0 : -1 * (z > 0.5 ? 1 : 0)); E(g, cx - 2 * z, y, (q.w / 2.2) * z, 1.2, V[3]);
           const W = Math.max(3, Math.round(q.c.width * z)), H = Math.max(4, Math.round(q.c.height * z)), X = Math.round(cx - q.mx * z), Y = Math.round(y - q.fy * z); g.drawImage(q.c, X, Y, W, H); g.globalAlpha = Math.min(0.92, 0.25 + e); g.drawImage(far, X, Y, W, H); g.globalAlpha = 1; } g.imageSmoothingEnabled = sm; }
       else { if (n > 2) one(50 + dx, 54, false, 2.1); if (n > 1) one(50 - dx, 55, false, 4.0); one(n > 1 ? 51 : 50, 60, true, 0); }
       if (taken) { const h = Math.round(Math.min(1, k / 0.6) * 56); if (h > 14) G.CampFlag(g, 0, 5, 64, h, { windAt: () => 1, windDir: 1, windDrift: (q) => q * 0.8 }, t, false, G.Story ? G.Story.wear() : 0); } // our flag goes up beside them, the one that flies over the camp (js/titleart.js; user, 29 Dec: "the same art as our other blue flags, rather than a tent")
-      for (let i = 0; i < 8; i++) { const ph = (t * 0.12 + hash(i + 380)) % 1; P(g, (hash(i + 390) * 70 + ph * 40) % 100, 50 - ph * 52, ph < 0.5 ? '#ff8a3a' : '#a03c28'); } }, // embers on the wind
-    light(c, L, t) { glow(c, L.ax + 73 * S, L.ay + (32 + L.oy) * S, 120 + Math.sin(t * 0.9) * 3, 'rgba(255,120,50,A)', 0.3); glow(c, L.ax + 28 * S, L.ay + (35 + L.oy) * S, 46 + Math.sin(t * 8) * 3, 'rgba(255,110,40,A)', 0.28); },
   };
 
   // =================================================================================================================
@@ -446,4 +452,5 @@
     light(c, L, t, x, res) { const took = !!(res && res.relic), left = !!(res && !res.relic), k = took ? 1.25 : left ? 0.6 : 1, X = L.ax + 50.5 * S, Y = L.ay + (44 + L.oy) * S; glow(c, X, Y, 120 + Math.sin(t * 2.4) * 7, took ? 'rgba(255,90,210,A)' : 'rgba(176,100,255,A)', 0.36 * k); glow(c, X, L.ay + (12 + L.oy) * S, 56, 'rgba(200,130,255,A)', 0.14 * k);
       if (!took && x && x.relic && G.RELICS[x.relic]) { const ic = G.icons[G.RELICS[x.relic].icon]; if (ic) { const y0 = L.ay + (22.5 + L.oy) * S + Math.round(Math.sin(t * 1.4) * 1.5); glow(c, X, y0 + 16, 30, 'rgba(240,200,255,A)', 0.5); c.save(); c.imageSmoothingEnabled = false; c.drawImage(ic, Math.round(X - 18), Math.round(y0), 36, 36); c.restore(); } } }, // the relic itself, over its palms
   };
+  A.parts = { layer, put, breathe, map, pts, rim, since, twinkle, lum, maren, foxFig, healerStaff, maiden, basin, mourner, altar, RUNES, V, M }; // (for the same scenes in other lands: js/eventart_healer.js, js/eventart_holy.js)
 })();
