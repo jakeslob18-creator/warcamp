@@ -1931,6 +1931,11 @@ A place just taken is greyed out under its flag on the map, a beaten boss too. G
 ## v0.9.267
 - Fights run smoother: recording for the replay made the game paint hundreds of pictures in every fight that were never shown. That is over; with the replay, fights now run as they did before it
 
+## v0.9.268
+- The Shackled One stands in the field properly now: every link of his chains lies at its own depth, so trees, rocks, bushes, walls and nearer units cover them. The same goes for his cleaver, the chains he throws, the master and his whip
+- The Red Khan's fire star and chain, and every other wide unit (wings, tails, dragged weapons), go behind trees and rocks the same way
+- The slave master stays inside the fence, the ship's rail and the castle wall, and when he runs for it he leaves by the gate (on a ship: up the stairs)
+
 ## Next up / ideas
 - More spells and relics, and more map events
 - Real boss fights for each stage and the demon lord
