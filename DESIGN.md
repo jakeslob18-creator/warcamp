@@ -1928,6 +1928,9 @@ A place just taken is greyed out under its flag on the map, a beaten boss too. G
 - New epic: the Elf Battlemage. Hooded and in black, hands empty until the sword forms. His dark sun stops a blow every few seconds, he slips round attackers, and his Circle of Swords strikes while nothing can touch him
 - Every species has its mythic now, and every challenge its champion
 
+## v0.9.267
+- Fights run smoother: recording for the replay made the game paint hundreds of pictures in every fight that were never shown. That is over; with the replay, fights now run as they did before it
+
 ## Next up / ideas
 - More spells and relics, and more map events
 - Real boss fights for each stage and the demon lord
