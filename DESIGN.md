@@ -1940,6 +1940,12 @@ A place just taken is greyed out under its flag on the map, a beaten boss too. G
 - The Red Khan's picture is back on his cards, in the codex, the sandbox and on the run's end screen (the last update had emptied it)
 - Omvara's glowing and cracked eggs are painted again
 
+## v0.9.270
+- The Red Khan swings his flail for real now: shoulder, arm, haft, chain and star follow one another, the chain stays as long as it is, and the star goes round him and not through him
+- His arm no longer disappears in his side swings (his shoulder turned the wrong way and hid it behind his chest)
+- Twice as many pictures in every blow, most of them where he is fastest, and one even movement instead of stops between poses; the fire behind the star is one clean band
+- Crater: the star is hauled up round his side and whirls on a taut chain from the end of the haft
+
 ## Next up / ideas
 - More spells and relics, and more map events
 - Real boss fights for each stage and the demon lord
