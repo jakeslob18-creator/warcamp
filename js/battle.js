@@ -639,13 +639,13 @@ G.Battle = function (cfg) {
     const team = owner ? owner.team : (o.team != null ? o.team : 1);
     const u = makeUnit({ id, tier: tier || 1, uid: ((owner && owner.card && owner.card.uid) || 'sum') + '~' }, team, x, y);
     u.summoned = true; u.owner = owner || null; if (o.life) u.life = o.life; if (owner && owner.soulOf) { u.soulOf = owner.soulOf; u.soul2 = 1; } /* (whom a soul calls is one as well) */
-    traitUnit(u);
-    const sm = (B.tv[team] && B.tv[team].summoner) || 0, sc = (o.scale || 1) * (1 + sm);
+    if (!o.plain) traitUnit(u); // (plain: just as his card has him, whatever his side's bonuses are: the Shackled One's master)
+    const sm = o.plain ? 0 : (B.tv[team] && B.tv[team].summoner) || 0, sc = (o.scale || 1) * (1 + sm);
     if (sc !== 1) { u.maxhp *= sc; u.hp = u.maxhp; u.atk *= sc; u.hpMul *= sc; u.atkMul0 *= sc; } // (kept when it changes its shape)
     if (owner && owner.buffs) for (const b of owner.buffs) if (b.k === 'atk' && b.v > 1 && !b.aura) u.buffs.push({ k: 'atk', v: b.v, t: b.t, sp: b.sp }); // (called up while the drums beat for the one who calls: they come out striking as hard, for as long)
     u.face = owner ? owner.face : u.face;
     clampU(u); B.units.push(u);
-    FX.dust(u.x, u.y, 8); FX.ring(u.x, u.y, 14, team ? '#ff8a6a' : '#8ab0ff');
+    if (!o.plain) { FX.dust(u.x, u.y, 8); FX.ring(u.x, u.y, 14, team ? '#ff8a6a' : '#8ab0ff'); }
     runPassive(u, 'onStart'); if (G.Rising) G.Rising.bones(B, u); // (a skeleton puts itself together: js/rising.js)
     return u;
   }
@@ -1096,7 +1096,7 @@ G.Battle = function (cfg) {
     const melee = !rngd(u) && u.alt < 6;
     let best = null, bd = 1e9;
     const hot = melee && wary(u); if (hot) heatMap();
-    for (const v of es) { let d = dist(u, v); if (melee && flying(v)) d = d * 1.8 + 60; if (hot && d > 40) { d += Math.min(90, heatAlong(u.x, u.y, v.x, v.y) * 0.4); if (v === u.tgt) d *= 0.75; } /* (a foe behind a fire is farther off than it looks; and on its way round one it stays with the foe it set out for) */ if (d < bd) { bd = d; best = v; } }
+    for (const v of es) { let d = dist(u, v); if (melee && flying(v)) d = d * 1.8 + 60; if (v.meek) d += 70; /* (meek: no danger to anybody, as long as the one he serves stands: js/units/crownbeast.js) */ if (hot && d > 40) { d += Math.min(90, heatAlong(u.x, u.y, v.x, v.y) * 0.4); if (v === u.tgt) d *= 0.75; } /* (a foe behind a fire is farther off than it looks; and on its way round one it stays with the foe it set out for) */ if (d < bd) { bd = d; best = v; } }
     return weakest(u, es, best);
   }
   // Whoever strikes one foe at a time goes for the weakest of the bunch it has before it, not for the nearest: so its side thins them out one after another instead of scratching them all. Both sides do it (user, 30 Dec: "Ensure that unit's choose to target the lower health unit if they are doing a
@@ -1109,7 +1109,7 @@ G.Battle = function (cfg) {
   function weakest(u, es, b) {
     if (!FOCUS.on || !b || es.length < 2 || (FOCUS.side != null && FOCUS.side !== u.team) || G.multiHit(u)) return b;
     const far = rngd(u), at = (v) => reachDist(u, v) - v.rad, own = u.range + u.rad, db = at(b), lim = db <= own ? own : db + FOCUS.walk; if (far && db > own) return b; // (a shooter with nobody in range yet walks to the nearest)
-    const L = []; for (const v of es) if (v === b || (at(v) <= lim && dist(v, b) <= FOCUS.group + v.rad + b.rad && (far || !flying(v) || u.alt >= 6 || reachUp(u, v)) && !v.held)) L.push(v); if (L.length < 2) return b;
+    const L = []; for (const v of es) if (v === b || (!v.meek && at(v) <= lim && dist(v, b) <= FOCUS.group + v.rad + b.rad && (far || !flying(v) || u.alt >= 6 || reachUp(u, v)) && !v.held)) L.push(v); if (L.length < 2) return b;
     const due = FOCUS.spare ? new Map() : null; if (due) for (const a of B.units) if (a !== u && a.alive && a.team === u.team && a.tgt && a.tgt.team !== u.team && !(a.stun > 0) && L.includes(a.tgt) && reachDist(a, a.tgt) - a.tgt.rad <= a.range + a.rad) due.set(a.tgt, (due.get(a.tgt) || 0) + a.atk);
     let w = b, ws = 1e18; for (const v of L) { const l = lifeOf(v), gone = due && v !== u.tgt && l > 0 && (due.get(v) || 0) >= l * FOCUS.spare; const q = l * (v === u.tgt ? FOCUS.keep : 1) + at(v) * 0.02 + (gone ? 1e6 : 0); if (q < ws) { ws = q; w = v; } }
     return w; }
@@ -2404,7 +2404,7 @@ G.ELDER = 0.25; // the Elder Wyrm's share of the other Dragonkind's attack and h
     if (!B.over) lastCharmed();
     if (!B.over) { // a side is beaten only when every one of ITS units is dead: a charmed enemy still counts as an enemy (it turns back)
       const home = (u) => (u.charm ? u.charm.team : u.team);
-      const a = B.units.some((u) => u.alive && home(u) === 0), e = B.units.some((u) => u.alive && home(u) === 1);
+      const a = B.units.some((u) => u.alive && !u.yields && home(u) === 0), e = B.units.some((u) => u.alive && !u.yields && home(u) === 1); // (yields: he alone is left, can't fight, and nobody has come to fetch him: he gives himself up)
       if (!a || !e) { B.over = true; B.draw = !a && !e; B.winner = a ? 0 : 1; B.endT = 1.8; S.play(B.winner === 0 ? 'win' : 'lose'); // (both sides wiped out together: a draw, which is still your loss)
         for (const u of B.units) { if (u.charm) { u.team = u.charm.team; u.charm = null; u.tgt = null; } /* the spell breaks: survivors stand with their own side */ if (u.alive) { u.burn = 0; u.burnDps = 0; if (u.status) u.status.poison = u.status.acid = null; } } } // (and whatever burned or gnawed at them goes out)
     } else B.endT -= dt;
@@ -2441,6 +2441,7 @@ G.ELDER = 0.25; // the Elder Wyrm's share of the other Dragonkind's attack and h
     rope: (o) => freeRope(o), // physics rope driven by an ability (see the rope section above)
     breathPass: (u, t, dt, o) => breathPass(u, t, dt, o || {}), BP_WAIT, fwdAng: (u, mx, my, tx, ty, m) => fwdAng(u, mx, my, tx, ty, m), // strafing breath runs / a ground breather's forward cone
     moveTo: (u, x, y, mul, dt) => moveTo(u, x, y, mul == null ? 1 : mul, dt), faceTo: (u, x) => faceTo(u, x, 1), rockBreaks, reachUp: (u, t) => reachUp(u, t), rngd: (u) => rngd(u), // (js/props.js walks a giant to a rock)
+    flee: (u, mul, dt) => { if ((u._flD = (u._flD || 0) - dt) <= 0 || u._flG == null) { u._flD = 0.22; wayOut(u, mul, u._flG == null ? null : u._flG, true); u._flG = WAY.a; if (u._flA == null) u._flA = WAY.a; } u._flA = bear(u._flA, u._flG, dt); moveTo(u, u.x + Math.cos(u._flA) * 24, u.y + Math.sin(u._flA) * 24, mul, dt); }, // (away from whoever could reach it, by the way that is best: as money folk run)
     bounds: (u) => [X0, yTopOf(u), maxX(u), Y1], // (how far it can go: left, top, right, bottom)
   };
   B.start = () => { B.started = true; S.play('horn'); { const e = B.units.find((u) => u.elder && u.team === 0); if (e) { FX.text(e.x, e.y - (e.alt || 0) - e.spr.h * e.elderK - 16, 'ELDER WYRM', '#ffd23a', 1.5); FX.ring(e.x, e.y, e.rad * 2 + 12, '#ffd23a'); S.play('roar'); } } if (REL.size && G.SR) G.SR.start(B.api, REL); for (const u of B.units.slice()) runPassive(u, 'onStart'); for (const u of B.units) if (winged(u) && !u.aloft && !u.grounded) u.alt = 0; /* (everything with wings jumps up from where it stood) */ if (G.onBattleStart) G.onBattleStart(B); }; // (events.js: next-battle boons)

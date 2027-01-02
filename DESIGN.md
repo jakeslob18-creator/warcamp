@@ -1958,6 +1958,10 @@ A place just taken is greyed out under its flag on the map, a beaten boss too. G
 - Big units no longer slip behind stones, bushes, logs and trees that stand further up the field than their front feet
 - Large bodies that fall behind a tree or a stone now lie behind it instead of on top of it
 
+## v0.9.273
+- The Shackled One's slave master is a unit of his own now: 5 health, no armor, no attack. He can be hit, caught and killed like anybody else
+- When the Shackled One dies, his master throws the whip away and runs for his life across the field. There is no way out through your camp any more, and he soon runs out of breath
+
 ## Next up / ideas
 - More spells and relics, and more map events
 - Real boss fights for each stage and the demon lord

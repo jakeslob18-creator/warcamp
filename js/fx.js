@@ -1258,7 +1258,7 @@ G.drawBattle = (ctx, B, time, opts = {}) => { if (B.started && !B.over) G.fightA
   }, 'effects'); G.sure(ctx, () => { // bars
   // always just above the head (the top of the standing sprite, ignoring thin spear shafts and antennae), flyers at
   // their altitude; only when that would leave the view (under the title bar, B.viewTop) are they held at its edge
-  for (const u of B.units) if (u.alive && !u.gone && !(u.invis > 0 && u.team === 1)) {
+  for (const u of B.units) if (u.alive && !u.gone && !(u.invis > 0 && u.team === 1) && !u.def.noBar) {
     const hb = u.elder || u.elderK > 1 ? Math.max(G.barH(u), u._crH || 0) * u.elderK + 2 : G.barH(u), large = u.big || hb > 34;
     const icons = G.unitIcons(u), per = 6, rows = Math.ceil(icons.length / per), boss = skullOf(u);
     const w = Math.max(12, Math.min(48, u.rad * 2 + 4)), x = (u.x - w / 2) | 0, hpH = large ? 3 : 2, caster = u.manaMax > 0 && !u.summoned && /^(mage|summoner|support)$/.test(u.def.cls), mH = u.manaMax ? (large || caster ? 2 : 1) : 0;
