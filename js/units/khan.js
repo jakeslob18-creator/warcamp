@@ -20,7 +20,7 @@
   const tick = (B, fn) => { if (!B._khTk) { B._khTk = []; (B.tickers || (B.tickers = [])).push((dt) => { const L = B._khTk; if (!L.length) return true; B._khTk = []; for (const f of L) if (f(dt) !== false) B._khTk.push(f); return true; }); } B._khTk.push(fn); }; // (what a clock starts from within another would be lost: a list of his own)
   const sorted = (B, o) => { (B.sortFx || (B.sortFx = [])).push(o); }, floor = (B, draw) => { (B.groundFx || (B.groundFx = [])).push({ draw }); };
   const part = (B, x, y, z, vx, vy, vz, life, c, s, g) => { const L = B.parts; if (L && L.length < (G.LOW ? 500 : 1100)) L.push({ k: 'p', x, y, z, vx, vy, vz, life, c, s, g, fade: 1 }); };
-  const heatOf = (u) => (u._kh && u._kh.B ? u._kh.h : 0), lvOf = (h) => Math.min(4, Math.floor(h / N.heat * 4 + 1e-6)); // (0 .. 4: how hot it looks)
+  const heatOf = (u) => (u._kh && u._kh.B ? u._kh.h : 0), lvOf = (h) => Math.max(0, Math.min(4, Math.floor(h / N.heat * 4 + 1e-6) || 0)); // (0 .. 4: how hot it looks)
   // how it glows, by level: [the cracks, dark to bright], the light it throws, the tail it draws behind it (hot to cold)
   const GLOW = [['#3c0e0c', '#6a1812', '#96281a', '#bc3e22'], ['#6a1410', '#aa2a14', '#dc4c1c', '#f67a34'], ['#96200e', '#de4a14', '#ff8426', '#ffbe54'], ['#c43a10', '#ff7c1e', '#ffbc48', '#ffeea0'], ['#f06a1a', '#ffb440', '#fff0a8', '#ffffff']], LIGHT = ['#a83018', '#e04c1c', '#ff7a24', '#ffa038', '#ffd070'];
   const TAIL = [['#b03a1e', '#7c2418', '#4a1a18', '#2c1618'], ['#f0702c', '#c23c1a', '#7e2218', '#40181a'], ['#ffb44c', '#f2641e', '#b02c16', '#5a1a1a'], ['#fff0a0', '#ffa030', '#e04a18', '#8a2018'], ['#ffffff', '#ffe07a', '#ff8a28', '#c83a16']];

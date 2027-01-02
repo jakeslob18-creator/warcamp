@@ -1946,6 +1946,11 @@ A place just taken is greyed out under its flag on the map, a beaten boss too. G
 - Twice as many pictures in every blow, most of them where he is fastest, and one even movement instead of stops between poses; the fire behind the star is one clean band
 - Crater: the star is hauled up round his side and whirls on a taut chain from the end of the haft
 
+## v0.9.271
+- Elf Battlemage: no more stones. From the fingers of his free hand he fires an eclipse bolt, a small black sun with a burning rim, at whoever he can't reach: at what flies, and every few seconds on his way to a foe
+- Elf Battlemage balanced again with it (against the other epics 52 to 54 % of his duels, 49 to 52 % of the armies): a little less attack, his circle of swords cuts a little wider
+- Roc Rider: half of his strength is now in the high elf who fights on when the roc falls (at Tier 3 1100 health and 104 attack, before 304 and 48), and the bird has that much less; together they are as strong as before. His card says what the elf has
+
 ## Next up / ideas
 - More spells and relics, and more map events
 - Real boss fights for each stage and the demon lord

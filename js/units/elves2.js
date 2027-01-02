@@ -345,7 +345,7 @@
     roc: { name: 'Roc Rider', tierNames: ['Roc Rider', 'Roc Captain', 'Storm Rider'], race: 'Elves', cls: 'brawler', rarity: 'legendary', count: 1, hp: 250, atk: 20, armor: 25,
       range: 20, speed: 40, aspd: 1.25, cost: 6, tierMul: [1, 1.66, 2.85], sprite: 'elf_roc', weapon: 'bite', fly: true, hover: true, poise: 80, rad: [15, 16, 17], body: 'quad', foot: [5, 'claw'], biomes: ['forest', 'tundra'],
       transform: { at: 0, into: 'roc_rider_foot', heal: 1 },
-      ability: { id: 'elf_skysnatch', mana: 60, name: 'Sky Snatch', desc: 'Carries a smaller enemy high into the sky and drops it onto its friends, hurting them all. With nothing to lift, it rakes its target and dazes it. When the roc falls, its rider fights on.', up: ['T2: Lifts bigger prey and climbs higher: a harder fall.', 'T3: Higher still, and it snatches a second victim straight after.'] } },
+      ability: { id: 'elf_skysnatch', mana: 60, name: 'Sky Snatch', desc: 'Carries a smaller enemy high into the sky and drops it onto its friends, hurting them all. With nothing to lift, it rakes its target and dazes it. When the roc falls, its rider fights on: {hp} health, {atk} attack.', up: ['T2: Lifts bigger prey and climbs higher: a harder fall.', 'T3: Higher still, and it snatches a second victim straight after.'] } },
     roc_rider_foot: { name: 'Grounded Roc Rider', tierNames: ['Grounded Roc Rider', 'Grounded Roc Captain', 'Grounded Storm Rider'], race: 'Elves', cls: 'brawler', rarity: 'legendary', hidden: true, count: 1, hp: 59, atk: 8.8, armor: 28,
       range: 14, speed: 40, aspd: 1, cost: 6, tierMul: [1, 2.17, 2.94], sprite: 'elf_rocrider_foot', weapon: 'twinblades', hover: false, foot: [2, 'boot'], passive: 'dismounted',
       fromMount: { sprite: 'elf_roc', unarmed: true, race: 'Beasts', body: 'quad', rad: 16, off: 6, big: true } },
@@ -354,6 +354,8 @@
       ability: { id: 'eagle_drop', mana: 60, name: 'Talon Drop', desc: 'Carries a smaller enemy up into the sky and drops it onto its friends, hurting them all. With nothing to lift, it rakes its target.', up: ['T2: Climbs higher: a harder fall.', 'T3: Higher still, and it wheels round for a second victim.'] } },
   };
   for (const k in U) G.UNITS[k] = Object.assign(U[k], { id: k });
+  // the numbers on the roc's card are the bird's, so its text says what its rider has on foot, at the tier of the card at hand (ability.at: js/balance.js G.abDesc), read from his own numbers
+  { const a = G.UNITS.roc.ability, d = a.desc; a.at = (T) => { const s = G.tierStats(G.UNITS.roc_rider_foot, T); return d.replace('{hp}', s.hp).replace('{atk}', s.atk); }; Object.defineProperty(a, 'desc', { get: () => a.at(1), enumerable: true, configurable: true }); }
 
   // ---------- abilities ----------
   const ABI = G.ABILITIES;
@@ -400,7 +402,7 @@
     const friends = (v) => api.enemies(u).filter((w) => w !== v && !api.flying(w) && api.dist(v, w) < 60).length, worth = (v) => Math.min(3, friends(v)) * 60 + (v.def.ranged ? 90 : 0) + v.atk * 3 - api.dist(u, v) * 0.5; prey.sort((a, b) => worth(b) - worth(a));
     if (api.snatch(u, prey[0], { h, mul, splash: true, again: T >= 3, medium: true })) { api.label(u, 'Talon Drop!'); api.S.play('roar'); } };
   // (a legendary since v0.9.262. User, 1 Jan: "I would like their roc rider to be buffed up to match their legendary": it drops its prey onto the others from Tier 1 on (was Tier 2), lifts bigger prey from Tier 2 on (was Tier 3), and what it can't lift it rakes harder, and dazes)
-  // (fall: how hard it falls, x; h: from how high, px; bigger, again: from which tier on. rake: x its attack; daze: seconds, half as long for the great ones)
+  // (fall: how hard it falls, x; h: from how high, px; bigger, again: from which tier on. rake: x its attack; daze: seconds, half as long for the great ones. fall and rake stand in js/balance.js since half its strength is its rider's)
   const SS = (G.SKYSNATCH = { fall: [1, 1.12, 1.4], h: [58, 70, 78], splash: 1, bigger: 2, again: 3, rake: [3, 3.1, 3.2], daze: 0.6, big: 0.5 });
   ABI.elf_skysnatch = (api, u, t, T) => {
     const medium = T >= SS.bigger, mul = SS.fall[T - 1], h = SS.h[T - 1], est = u.atk * ap(u) * mul * (1 + h / 40);
