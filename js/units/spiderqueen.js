@@ -274,7 +274,7 @@
   // silk fouls the wings: dragged down out of the sky for a moment (g seconds; and then no web drags it down again for `rest` seconds) -> true: it was. (Hers, and the Giant Spiders': js/units/beasts.js)
   function webDown(api, t, g, rest) {
     const B = api.B; if (!api.flying(t) || t.held || t.swallowed || t._sqDownCD > B.time) return false;
-    t._sqDownCD = B.time + g + rest; t.grounded = Math.max(t.grounded || 0, g); t.z = Math.max(t.z || 0, t.alt); t.alt = 0; t.vz = Math.min(t.vz || 0, -30); t.channel = null;
+    t._sqDownCD = B.time + g + rest; t.grounded = Math.max(t.grounded || 0, g); t.z = Math.max(t.z || 0, t.alt); t.alt = 0; t.vz = Math.min(t.vz || 0, -30); if (!api.breathes(t)) t.channel = null;
     api.text(t.x, t.y - t.z - t.spr.h - 10, 'WEBBED DOWN', '#f4f0e8', 0.9); webOn(api, t, g, true); return true;
   }
   // a web net on the ground (T3 Brood Burst): spokes and rings under everyone, fading

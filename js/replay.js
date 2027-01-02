@@ -76,7 +76,7 @@ G.Tape = (() => {
       seek(s) { s = Math.max(at[T.first], Math.min(at[T.end], s)); let m = n; if (m > T.end) m = T.end; while (m < T.end && at[m + 1] <= s) m++; while (m > T.first && at[m] > s) m--; if (over && m !== n) { lay(0); over = null; } while (n > m) swap(segs[--n]); while (n < m) swap(segs[n++]); if (n < T.end) { if (!over) over = between(segs[n]); lay(Math.min(1, (s - at[n]) / Math.max(1e-4, at[n + 1] - at[n]))); } glow(); },
       ready() { for (const k of HELD) { const a = B[k], q = ids.get(B), j = q.K.indexOf(k); if (j < 0) continue; const v = q.V[j]; if (v !== a) B[k] = v; const r = v && ids.get(v); if (r && r.V && r.k === 2) fill(r, r.V); } }, // (what the drawing itself lets go or adds)
       sounds(a, b) { const S = G.Sfx; if (!S || b <= a) return; let i = 0, j = heard.length; while (i < j) { const m = (i + j) >> 1; if (heard[m][0] <= a) i = m + 1; else j = m; } for (; i < heard.length && heard[i][0] <= b; i++) S.play(heard[i][1], heard[i][2]); },
-      drop() { if (ER) ER.hook(null); ids.clear(); recs.length = segs.length = CH.length = heard.length = 0; },
+      drop() { if (ER) ER.hook(null); for (const q of CH) if (q) for (const k of ['R', 'J', 'X']) G.letBuf(q[k].buffer); ids.clear(); recs.length = segs.length = CH.length = heard.length = 0; },
     };
     const HELD = ['groundFx', 'sortFx', 'airFx', 'sweepFx', 'parts', 'rings', 'bolts', 'beams', 'texts', 'decals', 'dying'];
     shot(); return T; };

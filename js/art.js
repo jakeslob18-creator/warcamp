@@ -77,7 +77,8 @@ G.Mem = (() => { const n = typeof navigator === 'undefined' ? {} : navigator, io
 G.Art = (() => {
   const rng = (seed) => { if (G.Gait && G.Gait.NOW.key) seed = G.Gait.steady(seed); return () => { seed |= 0; seed = (seed + 0x6D2B79F5) | 0; let t = Math.imul(seed ^ (seed >>> 15), 1 | seed);
     t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; }; // (steady: a stride's steps share the standing picture's details, js/gait.js)
-  const hex = (c) => { const n = parseInt(c.slice(1), 16); return [(n >> 16) & 255, (n >> 8) & 255, n & 255]; };
+  let noCol = 0; const lack = (c) => { if (!noCol++ && G.fault) G.fault(new Error('no colour: ' + String(c)), 'a picture'); return '#6a6470'; }; // (a colour that isn't one: grey, and who asked goes into the list of slow frames and errors; it used to end the whole picture. Seen once in some hundred replays)
+  const hex = (c) => { if (typeof c !== 'string') c = lack(c); const n = parseInt(c.slice(1), 16); return [(n >> 16) & 255, (n >> 8) & 255, n & 255]; };
   // While a unit is being painted (UNIT) every lighter or darker tone of a colour is the hydra's: shadows sink toward violet, lights warm toward cream
   let UNIT = 0; const unitDo = (fn) => { UNIT++; try { return fn(); } finally { UNIT--; } }, TONED = new Map();
   const shade = (c, f) => { if (!UNIT) return shade0(c, f); let m = TONED.get(c); if (!m) { if (TONED.size > 6000) TONED.clear(); TONED.set(c, (m = new Map())); } let v = m.get(f); if (v === undefined) { v = shade0(c, f); const [r, g, b] = hex(v), t = f < 0 ? Math.min(0.3, -f * 0.5) : Math.min(0.3, f * 0.58), q = f < 0 ? [31, 16, 56] : [255, 240, 192]; v = '#' + [r, g, b].map((x, i) => Math.round(x + (q[i] - x) * t).toString(16).padStart(2, '0')).join(''); m.set(f, v); } return v; };

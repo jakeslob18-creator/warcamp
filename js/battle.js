@@ -567,7 +567,7 @@ G.Battle = function (cfg) {
   const mend = (u, v, pct) => heal(v, mended(u, v, Math.min(v.maxhp * pct, mendRoom(u, v)))), mendOver = (u, v, rate, t) => { const a = mended(u, v, Math.min(v.maxhp * rate * t, mendRoom(u, v))); if (a > 0.01) addBuff(v, { k: 'hot', v: a / t / v.maxhp, t, by: u }, 'ab:' + u.def.ability.id); }; // (over t seconds; what the cast has left)
   function heal(u, amt) { if (!u.alive || B.over) return; /* (nobody mends once the fight is decided: user, 29 Dec "Ensure units cannot heal after the battle"; the few who add to their health by other ways are held where they were, at the end of B.update) */ amt *= seared(u); const h0 = u.hp; u.hp = Math.min(u.maxhp, u.hp + amt); statHeal(CREDIT || ACTOR, u, u.hp - Math.max(0, h0)); if (u.hp > u.maxhp * 0.5) { u.wounds.length = Math.min(u.wounds.length, 2); if (u.scars) knit(u, u.hp >= u.maxhp ? 0 : 2); } FX.sparkle(u.x, u.y - u.spr.h * 0.6, '#7dff8a', 6); }
   function knockDown(t) {
-    t.poiseD = 0; t.grounded = 2.5; t.z = t.alt; t.alt = 0; t.vz = -20; t.channel = null; t.stun = 0.6; // down for a short while, then it takes off again
+    t.poiseD = 0; t.grounded = 2.5; t.z = t.alt; t.alt = 0; t.vz = -20; if (!breathes(t)) t.channel = null; t.stun = 0.6; // down for a short while, then it takes off again
     FX.text(t.x, t.y - t.z - t.spr.h - 6, 'GROUNDED!', '#ffd23a', 1.4); S.play('thud');
   }
 
@@ -914,14 +914,20 @@ G.Battle = function (cfg) {
   const did = (what, t0) => { if (G.Slow) G.Slow.did(what, t0); }; // (js/slowlog.js: what took long in a slow frame; asked for by what is rare: a cast, a death, a change of shape, somebody called)
   function cast(u) { const t0 = performance.now(), d = u.def; withCtx('a', u, () => atBody(u, () => castU(u))); did(() => `${d.id} casts ${d.ability && d.ability.id}`, t0); }
   function castU(u) {
-    const ab = u.def.ability, t = u.tgt, T2 = u.tier >= 2, T3 = u.tier >= 3, AP = u.atk * u.ap; u.mana = 0; u._sap = null; if (B.manaLog) (u._ml || (u._ml = { hit: 0, time: 0, hurt: 0, kill: 0, cast: 0 })).cast++;
+    const ab = u.def.ability, t = u.tgt, T2 = u.tier >= 2, T3 = u.tier >= 3, AP = u.atk * u.ap, m0 = u.mana; u.mana = 0; u._sap = null; if (B.manaLog) (u._ml || (u._ml = { hit: 0, time: 0, hurt: 0, kill: 0, cast: 0 })).cast++;
     if (u.weave) for (const v of B.units) if (v !== u && v.team === u.team && v.alive && !v.gone && v.weave && !v.channel && v.mana < v.manaMax) { gainMana(v, v.manaMax * u.weave, 'time'); FX.sparkle(v.x, v.y - v.alt - v.z, '#7ab8ff', 5); } // (Mages, the third level: what one of them lets loose, the others draw from)
     label(u, ab.name + (u.tier > 1 ? (T3 ? ' III' : ' II') : '')); u._castV = B.time; u._hm = null; // (a caster thrusts its staff or its hand out with it: js/eight.js poseOf)
     // one that strikes all around: the body draws back for it, and it goes off as the blow lands (a channel of a moment, on its feet)
     const look = aoeCast(u, ab.id, t); if (look) { const wind = G.AOE.winds[look] || G.AOE.wind; if (t && t.alive) faceTo(u, t.x, 1); aoe(u, look, wind); if (look === 'spin') { u.spinFor = G.AOE.turn.spin; u.spinRate = 21; u.spinTrail = 1; }
       u.channel = { id: 'custom', t: 1, tick: 0, el: 0, foot: true, aoe: look, fn: (api, uu, dt, el) => { if (el < wind - 1e-6) return; uu.channel = null; aoeLand(uu, look); const nt = t && t.alive && !t.gone ? t : uu.tgt && uu.tgt.alive && !uu.tgt.gone ? uu.tgt : enemiesOf(uu).filter((v) => !v.gone).sort((a, b) => dist(uu, a) - dist(uu, b))[0] || t; /* (its target may have died while it drew back) */ castGo(uu, ab, nt, T2, T3, AP); } }; return; }
-    castGo(u, ab, t, T2, T3, AP);
+    const ch0 = u.channel; castGo(u, ab, t, T2, T3, AP); if (u.channel && u.channel !== ch0 && BREATHS.has(ab.id)) { u.channel.breath = 1; u._brm = { c: u.channel, m: Math.min(m0, u.manaMax), def: u.def }; }
   }
+  // BREATH (user, 1 Jan: "Dragons can use their breath attack even when theyre grounded instead of it being canceled. Same with dragonkin. If their breath gets cancelled by anything else, they don't lose the mana"): brought down in the middle
+  // of it (struck out of the air, webbed, frozen) a breather goes on from the ground as soon as it can stir (breathStand); if somebody takes it up, swallows it or turns it to stone, the breath is over and its mana is there again (breathLost).
+  // channel.spent: the fire is out of its jaws, what is left is only the landing
+  const BREATHS = new Set(['firebreath', 'breath_fire', 'breath_frost', 'breath_poison', 'breath_lightning', 'breath_acid', 'dragonfolk_breath', 'u_necrobreath', 'last_flight', 'prismatic_wrath', 'first_light']);
+  const breathes = (u) => !!(u.channel && u.channel.breath);
+  const breathLost = (u) => { const q = u._brm; if (!q || q.c === u.channel) return; u._brm = null; if (u.alive && u.def === q.def && !q.c.spent && u.manaMax) u.mana = Math.max(u.mana, Math.min(q.m, u.manaMax)); };
   function castGo(u, ab, t, T2, T3, AP) {
     if (G.ABILITIES[ab.id]) { try { G.ABILITIES[ab.id](B.api, u, t, u.tier); } catch (e) { warnOnce('ability:' + ab.id, e); } return; } // abilities registered by unit family files
     switch (ab.id) {
@@ -949,7 +955,7 @@ G.Battle = function (cfg) {
         if (!flying(v)) { leap(u, v, (T2 ? 2.5 : 2) * u.ap); u.pounceChain = T3 ? 1 : 0; } break; }
       case 'fireball': shoot(u, t, { kind: 'fireball', dmg: AP * (T2 ? 3.5 : 3), aoe: T2 ? 34 : 26, ignite: 1, split: T3, speed: 170, aim: { x: t.x, y: t.y }, arc: 10 }); break;
       case 'regen': mend(u, u, T2 && !T3 ? 0.45 : 0.35); u.wounds.length = 0; knit(u, 0); if (T3) mendOver(u, u, 0.05, 5); break;
-      case 'firebreath': u.channel = { id: 'breath', t: T3 ? 4 : 3.2, tick: 0 }; u.grounded = 0; S.play('roar'); S.play('whoosh'); break;
+      case 'firebreath': u.channel = { id: 'breath', t: T3 ? 4 : 3.2, tick: 0 }; S.play('roar'); S.play('whoosh'); break;
       case 'chain': {
         const c0 = G.Cast.pt(u, B); let cur = t, hit = new Set(), pts = [[c0.x, c0.y - c0.z]], dmg = AP * 2.2; const n = T3 ? 9 : T2 ? 7 : 5;
         for (let k = 0; k < n && cur; k++) {
@@ -961,7 +967,7 @@ G.Battle = function (cfg) {
       case 'stomp': doStomp(u, 1, T2 ? 74 : 62); /* (wider than its swarm slam: the stomp is the real quake) */ if (T3) u.after = 0.8; break;
     }
   }
-  function channelTick(u, dt) { withCtx('a', u, () => atBody(u, () => channelTickU(u, dt))); }
+  function channelTick(u, dt) { const c = u.channel; withCtx('a', u, () => atBody(u, () => channelTickU(u, dt))); if (u._brm && u._brm.c === c && u.channel !== c) { u._brm = null; /* (it ended by itself) */ if (u.alt > 6 || u.aloft) u._home = B.time + 8; } } // (_home: its breath has carried it far past them all: back it comes at nearly the pace it breathed at, till it is upon somebody. User, 1 Jan: "Dragons seem to fly very slowly when approaching a unit after using their breath attack fully")
   function channelTickU(u, dt) {
     const c = u.channel; c.t -= dt; c.tick -= dt;
     if (c.fn) { c.el = (c.el || 0) + dt; try { withCtx('a', u, () => c.fn(B.api, u, dt, c.el)); } catch (e) { warnOnce('channel', e); u.channel = null; return; } if (c.t <= 0 && u.channel === c) u.channel = null; return; } // custom channel from a registered ability
@@ -987,12 +993,11 @@ G.Battle = function (cfg) {
       const t = u.tgt && u.tgt.alive ? u.tgt : enemiesOf(u)[0]; if (!t) { u.channel = null; return; }
       const k = u.big ? 1 : 0.55, half = T3 ? 0.6 : 0.45, len = (T3 ? 175 : 150) * k;
       // on the wing it flies strafing runs and breathes ahead (breathPass); on the ground it breathes forward at its target
-      const P = u.grounded > 0 ? null : breathPass(u, t, dt, { len, mouth: 60 * k });
-      if (!P) u.face = Math.sign(t.x - u.x) || u.face;
-      if (c.t < (T3 ? 3.4 : 2.6) && (!P || P.on)) { // breathing
+      const P = (u.grounded > 0 ? breathStand : breathPass)(u, t, dt, { len, mouth: 60 * k });
+      if (c.t < (T3 ? 3.4 : 2.6) && P.on) { // breathing
         u.swing = 0.2; // jaws open only while the flame pours out (climbing, closing in, flying clear, banking: shut)
-        const mx = u.x + u.face * 60 * k, my = u.y - u.alt - 30 * k, back = P ? P.back : 0;
-        const ang = (P ? P.ang : fwdAng(u, mx, u.y, t.x, t.y, 0.9)) + Math.sin(B.time * 3) * 0.18, ox = mx - Math.cos(ang) * back, oy = u.y - Math.sin(ang) * back;
+        const mx = u.x + u.face * 60 * k, my = u.y - u.alt - 30 * k, back = P.back;
+        const ang = P.ang + Math.sin(B.time * 3) * 0.18, ox = mx - Math.cos(ang) * back, oy = u.y - Math.sin(ang) * back;
         const vm = (G.mouthOf && G.mouthOf(u, B, 0, ang)) || { x: mx, y: u.y, z: u.alt + 30 * k }; // (its mouth as it is drawn)
         for (let i = 0; i < (T3 ? 4 : 3); i++) FX.flame(vm.x, vm.y, vm.z, ang + (R() - 0.5) * half * 0.9, len);
         if (c.tick <= 0) {
@@ -1257,7 +1262,7 @@ G.Battle = function (cfg) {
     let dx = px - u.x, dy = py - u.y; const d = Math.hypot(dx, dy), dx0 = dx;
     if (d < 1) return;
     if (!blind && d > 3 && wary(u)) { const w = aroundFire(u, dx / d, dy / d, d); if (w === 0) { faceTo(u, px); return; } if (w) { dx = w[0] * d; dy = w[1] * d; } }
-    const s = u.speed * mul * buff(u, 'spd') * slowed(u) * (T.isWater(u.x, u.y) && u.alt < 4 ? 0.6 : 1) * (u.alt > 6 && u.spr.fly && G.flapSurge ? G.flapSurge(u) : 1) * (u.tk && u.aloft ? 1.7 : 1) * (u._rush > B.time ? 1.5 : 1) * dt; // (_rush: its ability ready and its mark out of reach, function charged; a take-off is a leap forward as well as up); flyers surge with each downstroke
+    const s = u.speed * mul * buff(u, 'spd') * slowed(u) * (T.isWater(u.x, u.y) && u.alt < 4 ? 0.6 : 1) * (u.alt > 6 && u.spr.fly && G.flapSurge ? G.flapSurge(u) : 1) * (u.tk && u.aloft ? 1.7 : 1) * Math.max(u._rush > B.time ? 1.5 : 1, u._home > B.time && u.alt > 6 ? 1 + 0.9 * clamp1((d - 60) / 50, 0, 1) : 1) * dt; // (_rush: its ability ready and its mark out of reach, function charged; a take-off is a leap forward as well as up); flyers surge with each downstroke
     u.x += (dx / d) * Math.min(s, d); u.y += (dy / d) * Math.min(s, d); u.moving = true;
     if (Math.abs(dx0) > 2) u.face = Math.sign(dx0);
   }
@@ -1375,6 +1380,15 @@ G.Battle = function (cfg) {
     const back = Math.min(26, mo * 0.5);
     return { on: true, ang, dir: P.dir, ox: mx - Math.cos(ang) * back, oy: u.y - Math.sin(ang) * back, back };
   }
+  // The same on the ground (grounded: it can't get off it): it stands and breathes forward at its foe, or at the nearest if that one is too far off; with nobody in reach it goes after them, and the breath waits for that as long as on the wing
+  function breathStand(u, t, dt, o) {
+    const len = o.len || 100, mo = o.mouth || 0, off = (v) => Math.hypot(v.x - u.x, v.y - u.y) - v.rad - mo; u.bankV = null; u._bp = null; let v = t;
+    if (off(v) > len * 0.9) for (const w of enemiesOf(u)) if (!(w.invis > 0) && !w.gone && !w.swallowed && off(w) < off(v)) v = w;
+    u.face = Math.sign(v.x - u.x) || u.face; const c = u.channel, dir = u.face;
+    if (off(v) > len * 0.9) { moveTo(u, v.x, v.y, 1, dt); u.moving = true; if (c && c.t != null && (c.ext = (c.ext || 0) + dt) < BP_WAIT) c.t += dt; return { on: false, ang: dir > 0 ? 0 : Math.PI, dir, ox: u.x + dir * mo, oy: u.y, back: 0, ground: true, tgt: v }; }
+    const mx = u.x + dir * mo, ang = fwdAng(u, mx, u.y, v.x, v.y, 0.9), back = mo * 0.85; // (the flame begins near its chest, so that a foe under its jaws burns as well)
+    return { on: true, ang, dir, ox: mx - Math.cos(ang) * back, oy: u.y - Math.sin(ang) * back, back, ground: true, tgt: v };
+  }
   // the axis of a cone breathed by a unit on the ground: toward its target, but never behind the way it faces
   function fwdAng(u, mx, my, tx, ty, maxTilt) {
     const m = maxTilt == null ? 1.0 : maxTilt, dx = Math.max(12, (tx - mx) * u.face), tilt = Math.max(-m, Math.min(m, Math.atan2(ty - my, dx)));
@@ -1399,7 +1413,7 @@ G.Battle = function (cfg) {
   }
   // frozen solid or turned to stone for d seconds (js/units/basilisk.js, js/spells_storm.js), nobody beats a wing (or a rotor, or floats): it drops out of the sky, faster the heavier (v), and stays down until that is over and a moment after. Frozen
   // again while it is still down, it stays as long again. (user, 28 Dec: "Flying units that are petrified/frozen solid become grounded") Whoever is in somebody's hands or belly stays there
-  function downStill(u, d, v) { if (u.swallowed || u.held) return; const up = u.alt > 0.5; if (up || u.grounded > 0 || (u.z > 2 && (u.def.fly || u.hover))) u.grounded = Math.max(u.grounded || 0, d + 0.8); if (!up) return; u.z = Math.max(u.z || 0, u.alt); u.alt = 0; u.aloft = false; u.sw = u.tk = null; u.vz = Math.min(u.vz || 0, v); u.channel = null; }
+  function downStill(u, d, v) { if (u.swallowed || u.held) return; const up = u.alt > 0.5; if (up || u.grounded > 0 || (u.z > 2 && (u.def.fly || u.hover))) u.grounded = Math.max(u.grounded || 0, d + 0.8); if (!up) return; u.z = Math.max(u.z || 0, u.alt); u.alt = 0; u.aloft = false; u.sw = u.tk = null; u.vz = Math.min(u.vz || 0, v); if (!breathes(u)) u.channel = null; }
   // ---------- on the wing: birds, dragons, angels, winged demons (not ghosts, mages or machines) ----------
   // Taking off is a jump: it gathers itself, wings flung up (u.tk, first part: nothing else happens), then leaps up and forward on
   // one great downstroke and beats its way up to cruising height. Landing it flares, legs out, and gives at the knees.
@@ -1452,7 +1466,7 @@ G.Battle = function (cfg) {
     const run = d - reach * 0.45, T = Math.max(0.28 + 0.14 * b, run / sp);
     if (!s) {
       if (!u.aloft || u.tk || u.alt < 9 || run > sp * 0.8) return false;
-      s = u.sw = { v: t, k: 'pass', ph: 'round', t: 0, n: 0, th: Math.atan2(u.mvy || 0, u.mvx || u.face), turn: u.y < t.y ? 1 : -1, open: false };
+      u._home = 0; s = u.sw = { v: t, k: 'pass', ph: 'round', t: 0, n: 0, th: Math.atan2(u.mvy || 0, u.mvx || u.face), turn: u.y < t.y ? 1 : -1, open: false };
     }
     if (s.v !== t) { if (s.ph === 'in' || (s.ph === 'hold' && d > reach + 10)) { s.dir = s.dir || u.face; pullOut(u, s, sp * 0.8); } s.v = t; }
     s.t += dt;
@@ -1501,7 +1515,7 @@ G.Battle = function (cfg) {
   const BYBLOW = new Map([['war_elephant', null], ['skeleton_dragon', null], ['purple_wurm', null], ['primordial', 'left']]); // (seize with a hand, a trunk or a mouth that is painted for its blows only: the blow that throws)
   const GRABBERS = new Set(['ogre', 'hill_giant', 'frost_giant', 'fire_giant', 'storm_giant', 'forest_troll', 'cyclops', 'yeti', 'minotaur', 'skeleton_minotaur', 'ent', 'colossus',
     'red_dragon', 'white_dragon', 'green_dragon', 'blue_dragon', 'black_dragon', 'wyvern', 'wyvern_rider', 'chimera', 'owlbear', 'werewolf_beast', 'black_orc', 'war_elephant', 'goblin_king', 'goblin_mech', 'roc', 'giant_eagle']);
-  const FULL = new Set(['balor']); // whose hands are full: he never picks anybody up (user, 29 Dec: "Balor doesn't need to pick up units, as it is dual wielding")
+  const FULL = new Set(['balor', 'roc', 'roc_rider_foot']); // whose hands are full: he never picks anybody up (user, 29 Dec: "Balor doesn't need to pick up units, as it is dual wielding"); and the roc takes nobody in its beak: it has its talons for that, its ability (user, 1 Jan: "Roc only needs to pick up units with its talons not mouth")
   // a dragon past its wyrmling days is beyond picking anybody up: it has its tail, its breath and its forefeet for them all at once (js/moves/dragons.js quake). (user, 31 Dec: "It doesn't really make sense for young and adult dragon's to pick up units / snatch them, when they could use their tail swipe instead for aoe damage")
   const WYRM = /^(red|white|green|blue|black)_dragon$/, grown = (u) => (u.tier >= 2 && WYRM.test(u.def.id)) || u.def.id === 'skeleton_dragon'; // (the bone dragon was a great one when it died, whatever its tier: user, 31 Dec, "Yes do the same to skeleton dragon")
   const canSeize = (u, v) => !rngd(u) && !FULL.has(u.def.id) && !grown(u) && !u.grab && !((flying(v) && !MAWS.has(u.def.id) ? u._plkOff > B.time : u.grabCD > 0) && !(!(u._tearOff > B.time) && tears(u, v))) && !u.charm && (GRABBERS.has(u.def.id) || (u.big && G.bodyOf(u.def, u.spr) !== 'construct') || (MAWS.has(u.def.id) && flying(v))) && (fits(u, v) || (v && !v.gone && v.alive && !v.held && !v.grab && !v.swallowed && !v.heavy && tears(u, v)));
@@ -1532,7 +1546,7 @@ G.Battle = function (cfg) {
     u.z = 1; u.vz = vz; u.vx = dx * go; u.vy = dy * go; u.face = Math.sign(dx) || u.face; u.tgt = v; let t = 0, got = false, off = 0, sd = 0, ox0 = 0, oy0 = 0; (B.tickers || (B.tickers = [])).push((dt) => { t += dt; const here = v.alive && !v.gone && !v.swallowed && !v.held;
       if (!u.alive || u.gone) { if (got && here) { v.vz = Math.min(v.vz, -60); v.stun = Math.max(v.stun || 0, 0.4); } return false; }
       if (!got && here && u.z > 0 && t < up + SKY.late + 0.1) { const gx = v.x - u.x, gy = v.y - u.y, want = (u.rad + v.rad) * 0.6, gd = Math.hypot(gx, gy) || 1, s = clamp1((gd - want) / Math.max(0.06, up - t), -60, 210); if (t > up * 0.35) { u.vx += (gx / gd * s - u.vx) * Math.min(1, dt * 9); u.vy += (gy / gd * s - u.vy) * Math.min(1, dt * 9); } } // (it leans after him in the air, so that its hands come to him and not he to them)
-      if (!got && here && u.z > 0 && t > up * 0.6 && t < up + SKY.late + 0.1 && flying(v) && dist(u, v) < (u.rad + v.rad) * 0.8 + 5) { got = true; ox0 = v.x - u.x; oy0 = v.y - u.y; off = clamp1(mid() - u.z, 2, u.spr.h * 0.95) - v.spr.h * 0.4; sd = Math.sign(v.x - u.x) || u.face; if (over) off = u.spr.h * over[0] - v.spr.h * 0.5; v.z = Math.max(1, v.alt + v.z); v.alt = 0; v.aloft = false; v.sw = v.tk = v.fm = null; v.pend = null; v.channel = null; v.snatch = null; v.swing = 0; if (v.grab) dropHeld(v.grab.v || v); v.grounded = SKY.lie; u.vx *= 0.35; u.vy *= 0.35; u.vz = Math.min(u.vz, 20); S.play('hit'); }
+      if (!got && here && u.z > 0 && t > up * 0.6 && t < up + SKY.late + 0.1 && flying(v) && dist(u, v) < (u.rad + v.rad) * 0.8 + 5) { got = true; ox0 = v.x - u.x; oy0 = v.y - u.y; off = clamp1(mid() - u.z, 2, u.spr.h * 0.95) - v.spr.h * 0.4; sd = Math.sign(v.x - u.x) || u.face; if (over) off = u.spr.h * over[0] - v.spr.h * 0.5; v.z = Math.max(1, v.alt + v.z); v.alt = 0; v.aloft = false; v.sw = v.tk = v.fm = null; v.pend = null; if (!breathes(v)) v.channel = null; v.snatch = null; v.swing = 0; if (v.grab) dropHeld(v.grab.v || v); v.grounded = SKY.lie; u.vx *= 0.35; u.vy *= 0.35; u.vz = Math.min(u.vz, 20); S.play('hit'); }
       if (got && here && u.z > 0) { v.stun = Math.max(v.stun || 0, 0.15); v.grounded = SKY.lie; const k = Math.min(1, dt * 22), kb = Math.min(1, dt * (over ? 16 : 5)); ox0 += ((over ? u.face * over[1] : clamp1(ox0, -u.rad * 0.7 - v.rad * 0.5, u.rad * 0.7 + v.rad * 0.5)) - ox0) * kb; oy0 += (0.6 - oy0) * kb; v.x = u.x + ox0; v.y = u.y + oy0; v.vx = u.vx; v.vy = u.vy; const z = Math.max(1, u.z + Math.min(off, off * clamp1(u.z / 8, 0, 1))); v.z += (z - v.z) * k; v.vz = u.vz; clampU(v); return true; }
       if (u.z > 0) return t < 3; if (got && here) { v.z = 0; v.vz = v.vx = v.vy = 0; v.grounded = SKY.lie; damage(u, v, u.atk * (u.ap || 1) * SKY.dmg, { knock: 0 }); if (v.alive) stunU(v, SKY.stun); FX.dust(v.x, v.y, v.big ? 26 : 12); FX.text(v.x, v.y - v.spr.h - 6, 'DRAGGED DOWN!', '#ffd23a', 1.3); S.play('thud'); if (T.trample) T.trample(v.x, v.y, v.rad * 1.2, 0.8); if (v.big) B.shake = Math.max(B.shake || 0, 6); }
       if (end) end(got && here ? v : null); return false; }); return 2 * up; }
@@ -1876,6 +1890,7 @@ G.ELDER = 0.25; // the Elder Wyrm's share of the other Dragonkind's attack and h
     return false;
   }
   function step(u, dt) {
+    if (u._brm) breathLost(u);
     if (u.rch && (u.stun > 0 || u.held || u.gone || u.swallowed || u.channel || u.charm || u.z > 2 || u.vz > 0 || u.alt > 6 || u.status.frozen > 0)) u.rch = null; if (u._look && u._look.grab && !u.grab && !u.rch && !(u._thr > B.time)) u._look = null; // (stopped with its hand out)
     if (u.pullA && (u.stun > 0 || u.held || u.grab || u.gone || u.swallowed || u.channel || u.z > 2 || u.vz > 0 || u.status.frozen > 0)) { if (u.pullA.w) u.pullA.w.out = 0; u.pullA = null; } // (it lets go of the hilt)
     if (u.gone === 'lurk') return; // an ambusher still hiding in the foliage (js/ambush.js springs it)
@@ -2439,7 +2454,7 @@ G.ELDER = 0.25; // the Elder Wyrm's share of the other Dragonkind's attack and h
     preyFor: (u, v) => !!preyFor(u, v), // (small enough for its fist)
     canSnatch: (u, v, medium) => canSnatch(u, v, medium), snatch: (u, v, o) => { if (!canSnatch(u, v, o && o.medium)) return false; u.snatch = { v, o: o || {}, t: 0 }; return true; }, // the Roc's Sky Snatch
     rope: (o) => freeRope(o), // physics rope driven by an ability (see the rope section above)
-    breathPass: (u, t, dt, o) => breathPass(u, t, dt, o || {}), BP_WAIT, fwdAng: (u, mx, my, tx, ty, m) => fwdAng(u, mx, my, tx, ty, m), // strafing breath runs / a ground breather's forward cone
+    breathPass: (u, t, dt, o) => (u.grounded > 0 ? breathStand : breathPass)(u, t, dt, o || {}), BP_WAIT, breathes, fwdAng: (u, mx, my, tx, ty, m) => fwdAng(u, mx, my, tx, ty, m), // strafing breath runs / a ground breather's forward cone
     moveTo: (u, x, y, mul, dt) => moveTo(u, x, y, mul == null ? 1 : mul, dt), faceTo: (u, x) => faceTo(u, x, 1), rockBreaks, reachUp: (u, t) => reachUp(u, t), rngd: (u) => rngd(u), // (js/props.js walks a giant to a rock)
     flee: (u, mul, dt) => { if ((u._flD = (u._flD || 0) - dt) <= 0 || u._flG == null) { u._flD = 0.22; wayOut(u, mul, u._flG == null ? null : u._flG, true); u._flG = WAY.a; if (u._flA == null) u._flA = WAY.a; } u._flA = bear(u._flA, u._flG, dt); moveTo(u, u.x + Math.cos(u._flA) * 24, u.y + Math.sin(u._flA) * 24, mul, dt); }, // (away from whoever could reach it, by the way that is best: as money folk run)
     bounds: (u) => [X0, yTopOf(u), maxX(u), Y1], // (how far it can go: left, top, right, bottom)

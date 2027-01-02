@@ -184,7 +184,7 @@
     c.fillStyle = '#7a5a10'; c.beginPath(); c.ellipse(x, y, w + 1, r + 1, 0, 0, 7); c.fill();
     c.fillStyle = '#ffd23a'; c.beginPath(); c.ellipse(x, y, w, r, 0, 0, 7); c.fill();
     if (w > r * 0.45) { c.fillStyle = '#c89a1a';
-      if (up) { c.beginPath(); c.ellipse(x, y + r * 0.1, w * 0.45, r * 0.45, 0, 0, 7); c.fill(); c.fillRect(x - w * 0.55, y - r * 0.35, w * 0.25, r * 0.3); c.fillRect(x + w * 0.3, y - r * 0.35, w * 0.25, r * 0.3); } // heads: a goblin face with its big ears
+      if (up) { c.beginPath(); c.ellipse(x, y + r * 0.1, w * 0.45, r * 0.45, 0, 0, 7); c.fill(); if (RN.s && RN.s.stage >= 6) { c.fillStyle = '#ffd23a'; c.fillRect(x - w * 0.28, y - r * 0.05, w * 0.2, r * 0.24); c.fillRect(x + w * 0.1, y - r * 0.05, w * 0.2, r * 0.24); } /* (the dead one's own coin: a skull. User, 1 Jan: "The dead goblins coin in 3-x should have no ears") */ else { c.fillRect(x - w * 0.55, y - r * 0.35, w * 0.25, r * 0.3); c.fillRect(x + w * 0.3, y - r * 0.35, w * 0.25, r * 0.3); } } // heads: a goblin face with its big ears
       else { c.fillRect(x - w * 0.55, y - 1, w * 1.1, 2); c.fillRect(x - 1, y - r * 0.55, 2, r * 1.1); } } // tails: crossed blades
     c.fillStyle = 'rgba(255,255,255,0.5)'; c.fillRect(x - w * 0.5, y - r * 0.75, Math.max(1, w * 0.3), 1);
   };

@@ -1968,6 +1968,19 @@ A place just taken is greyed out under its flag on the map, a beaten boss too. G
 - From 2-1 on our camp (and the enemy's) stands on the land's own floor, without a strip of other ground under it
 - Six event texts of 3-3 rewritten to fit, in all languages
 
+## v0.9.275
+- The dead pirates of the Styx look dead at last: skeletons in rags with cold green light in their eyes and on their blades. (Their pictures were loaded in the wrong order, and the living pirates stood in for them.) The river itself is painted without an error too.
+- 3-1, the Styx Serpent: one Tier 3 Hydra, and Dragonkind at its side, which give it their trait. As hard as before.
+- Dragons and Dragonkind keep breathing when they are knocked to the ground, and a breath that is cut off by anything gives its mana back. After a breath they fly back to the fight at nearly twice the pace.
+- Eyes keep their pupils in every picture, whatever a unit is doing: a sweep over all units, the Goblin King first.
+- Hill, frost and fire giants show their far arm when they stand at a diagonal. A roc picks units up with its talons, not with its beak.
+- Less lag: pictures of hydra heads, of falls and of units that change their shape are made ahead instead of in the middle of a fight, and the game leaves far less behind in memory to be tidied up.
+- Replay: the clock no longer jumps between bold and thin, and the Results button is larger and sits in the middle of the bar below. After a battle the Replay button stays until the page turns.
+- Light graphics show relics in the same size as full graphics.
+- Omvara's crown of bones hovers above her gold crown, so that both can be seen. The final boss's skull on the map has an open, jagged mouth.
+- The crown scene: the flag's pole stands on the floor, and the flag waves at one even pace.
+- The Dead Goblin's Coin: no ears on him in 3-x, and no crown in 3-3. No dots on the back of the small cards out of chests. A larger Clear button in "Slow frames and errors".
+
 ## Next up / ideas
 - More spells and relics, and more map events
 - Real boss fights for each stage and the demon lord

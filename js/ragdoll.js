@@ -678,7 +678,7 @@ G.Ragdoll = (() => {
     for (let s = 0; s < 6; s++) { const add = []; for (let y = 1; y < h - 1; y++) for (let x = 1, i = y * w + 1; x < w - 1; x++, i++) if (!ids[i] && g.d[i]) { const v = ids[i - 1] || ids[i + 1] || ids[i - w] || ids[i + w]; if (v) add.push(i, v); } if (!add.length) break; for (let k = 0; k < add.length; k += 2) ids[add[k]] = add[k + 1]; } g.ids = ids; g.names = names; }
   // what is known of a picture: its size, colours, which part each pixel is, and the points each part's forms run through (picture pixels)
   function read(f) {
-    const g = G.Hy && G.Hy.geo.get(f.c); if (!g || !g.forms.length) return null; if (!g.ids) { if (!/^g\d+$/.test(g.forms[0].name)) return null; claim(f, g); }
+    const g = G.Hy && G.Hy.geo.get(f.c); if (!g || !G.Hy.forms(g).length) return null; if (!g.ids) { if (!/^g\d+$/.test(g.forms[0].name)) return null; claim(f, g); }
     const W = f.c.width, H = f.c.height, N = W * H, bb = G.bboxOf(f.c), C = new Uint32Array(bb.D.buffer, bb.D.byteOffset, N), id = new Uint16Array(N), z = new Float32Array(N).fill(-1e9), ox = g.ox || 0, oy = g.oy || 0, cnt = new Float64Array(g.names.length), cx = new Float64Array(g.names.length), cy = new Float64Array(g.names.length);
     for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) { const X = x + ox, Y = y + oy; if (X >= g.w || Y >= g.h) continue; const i = y * W + x, j = Y * g.w + X, v = g.ids[j]; if (g.d[j]) z[i] = g.z0 + g.zs * g.d[j]; if (v && C[i] >>> 24 > 40) { id[i] = v; cnt[v]++; cx[v] += x + 0.5; cy[v] += y + 0.5; } }
     const F = new Map(); for (const m of g.forms) { const k = m.own || m.name; let l = F.get(k); if (!l) F.set(k, (l = [])); l.push(m); }

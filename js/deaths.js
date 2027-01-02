@@ -566,7 +566,7 @@ G.Deaths = (() => {
   let spent = 0, tick = -1, crowd = 0, cnt = 0; const BUDGET = 5; // ms (crowd: how many are dying just now)
   // -> true when it lies still: its pile stays on the ground
   function step(d, dt) { if (d.fin) return true; if (d.limp) return limpStep(d, dt); if (tick !== d.B.time) { tick = d.B.time; spent = 0; crowd = cnt; cnt = 0; } cnt++;
-    if (!d.ready) { d.age += dt; const t0 = performance.now(); if (d.age < 0.2 && (spent > BUDGET || (d.ask && t0 - d.ask < 160 && !G.Ragdoll.has(d.f, 'biped')))) return false; const ok = make(d); spent += performance.now() - t0; if (!ok) { d.fin = true; drop(d); return true; } }
+    if (!d.ready) { d.age += dt; const t0 = performance.now(); if ((d.age < 0.2 && spent > BUDGET) || (d.ask && t0 - d.ask < 500 && G.Easel.on && !G.Ragdoll.has(d.f, 'biped'))) return false; /* (160 ms were not enough where several fall at once: then it was worked out here after all, 'fall ? biped', 26 to 30 ms on his phone) */ const ok = make(d); spent += performance.now() - t0; if (!ok) { d.fin = true; drop(d); return true; } }
     d.t += dt; d.age = d.t; const K = KIND[d.dz]; K.step(d, dt); if (d.t < d.end) return false; d.fin = true; if (K.still && !d.wetG) { K.still(d); d.pt = -1; paint(d); bake(d); } drop(d); return true; }
   function paint(d) { d.pt = d.t; const S = d.S; if (!S) return; use(S); BUF.fill(0); KIND[d.dz].paint(d); S.g.putImageData(S.im, 0, 0); }
   function bake(d) { const S = d.S, b = S.buf; let x0 = 1e9, x1 = -1, y0 = 1e9, y1 = -1; for (let y = 0, i = 0; y < S.h; y++) for (let x = 0; x < S.w; x++, i++) if (b[i] >>> 24) { if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; y1 = y; } if (x1 < 0) return;

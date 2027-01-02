@@ -171,7 +171,7 @@
 
     // ---- his head ----
     C.g = 12; C.cap(U(5.4, 0, 70), Hp(-1, -3), 10, 8, 1); C.g = 0;
-    const stamp = (at, R, pal, ok) => { const P1 = C.at(at), X = Math.round(P1[0]) + R[0], Y = Math.round(P1[1]) + R[1]; C.post((S) => R[2].forEach((r, j) => { for (let i = 0; i < r.length; i++) { const c1 = pal[r[i]]; if (!c1) continue; const q = S.of(X + i, Y + j); if (!q || (ok && !ok.includes(q.g))) continue; S.set(X + i, Y + j, 1e9, CI(c1), 0, 1); } })); };
+    const stamp = (at, R, pal, ok) => { const P1 = C.at(at), X = Math.round(P1[0]) + R[0], Y = Math.round(P1[1]) + R[1]; C.post((S) => { let on = 0, all = 0; if (ok) R[2].forEach((r, j) => { for (let i = 0; i < r.length; i++) if (pal[r[i]]) { const q = S.of(X + i, Y + j); all++; if (q && ok.includes(q.g)) on++; } }); const whole = on * 2 > all; /* (seen whole, or not where his mane hides most of it: a strand of it took one of the two white pixels away in every other picture) */ R[2].forEach((r, j) => { for (let i = 0; i < r.length; i++) { const c1 = pal[r[i]]; if (!c1) continue; const q = S.of(X + i, Y + j); if (!q || (ok && !whole && !ok.includes(q.g))) continue; S.set(X + i, Y + j, 1e9, CI(c1), 0, 1); } }); }); };
     const hv = Math.atan2(V.s, V.c) + hy, FV = V.back ? (hv > -0.3 ? 'e' : null) : hv > 1.25 ? 's' : hv > 0.6 ? 'se' : 'e'; // (the way his face is seen: his head turns more than he does)
     // an iron muzzle, and a beast's mane
       C.g = 74; he(-1.8, 5.2, 0, [7.4, 7.4, 4.6], 11); C.g = 13; he(0, 1, 0, [8, 7.4, 8], 1); he(4.4, -4.6, 0, [6, 6, 4.6], 1); C.g = 0; const jo = P.op * 3 * (off ? 1 : 0.2);

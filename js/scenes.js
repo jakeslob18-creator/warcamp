@@ -9,7 +9,7 @@ G.speedPicks = (c, x, y, h, speed, set) => [0.5, 1, 2, 3].forEach((v, k) => { co
 G.fightCtl = (c, { TY, TCH, FH, speed, paused, B, speedTo, pause }) => { const CW = 92, px = G.W - 8 - CW, ph = G.fightPouch(c, px, TY, TCH, FH, CW), by = TY + 3, bh = Math.floor((ph - 26) / 2); // in it: speed, pause, the clock
   const sp = `${speed === 0.5 ? '½' : speed}× speed`; G.button(c, sp, px + 5, by, CW - 10, bh, '#5a4a6a', () => { const v = { 0.5: 1, 1: 2, 2: 3, 3: 0.5 }[speed] || 1; speedTo(v); G.battleSpeed(v); G.Sfx.play('cardSelect'); }, { size: 12, disabled: !!B.over });
   G.button(c, paused ? 'Resume' : 'Pause', px + 5, by + bh + 4, CW - 10, bh, paused ? '#3d8b4a' : '#4a3e58', () => { pause(); G.Sfx.play('cardSelect'); }, { size: 12, disabled: !!B.over, as: [sp, CW - 10] }); // (both in letters of one size)
-  G.txt(c, `${Math.floor(B.time)}s`, px + CW / 2, TY - 2 + ph - 9, B.time > (B.bell || G.SUDDEN_DEATH || 120) ? '#ff6a5a' : '#e0d8ea', 13, 'center'); return px; };
+  G.clockNum(c, `${Math.floor(B.time)}s`, px + CW / 2, TY - 2 + ph - 9, B.time > (B.bell || G.SUDDEN_DEATH || 120) ? '#ff6a5a' : '#e0d8ea', 13); return px; };
 G.FIELD_H = G.FIELD_H || 272; G.ZONE_X = 300; // ZONE_X is for a 640-wide field; battles scale it to their width
 
 // trait chips (left side of the battlefield): a small tile per trait with its icon, the count fielded and a pip per
@@ -270,16 +270,15 @@ G.BattleScene = (kind, col = 0, keep = null) => {
   // ---- the fight played again (js/replay.js) ----
   let tape = null, RP = null; // RP: the replay that is on: where it stands (s), which way it runs, how fast
   const moves = (q) => { if (phase === 'fight' && !res && G.Tape) { if (!tape || tape.B !== B) { tape = G.Tape(B); tape.B = B; } tape.step(q, () => B.update(q), speed > 1); } else B.update(q); };
-  const canReplay = () => !!tape && tape.B === B && tape.notes > 20 && !(ORC && ORC.fake());
-  function replay() { if (!canReplay() || RP) return; const m = mark(), was = view; tape.open(); RP = { s: tape.lo, dir: 1, paused: false, speed: G.battleSpeed(), held: false, mark: m, was }; view = true; spellSel = spellDrag = null; G.Sfx.play('cardSelect'); }
+  let stood = false; const canReplay = () => (left ? stood : (stood = !!tape && tape.B === B && tape.notes > 20 && !(ORC && ORC.fake()))); // (stood: on his way out the button stays where it was until the page is gone. User, 1 Jan: "Replay button seems to disappear right before moving to the next page after a battle")
+  function replay() { if (left || !canReplay() || RP) return; const m = mark(), was = view; tape.open(); RP = { s: tape.lo, dir: 1, paused: false, speed: G.battleSpeed(), held: false, mark: m, was }; view = true; spellSel = spellDrag = null; G.Sfx.play('cardSelect'); }
   function replayEnd() { if (!RP) return; tape.close(); view = RP.was; RP = null; ST.at = -9; res.back = res.vt = G.time; G.Sfx.play('cardSelect'); }
   function replayOn(dt) { if (!RP.paused && !RP.held) { const a = RP.s, b = Math.max(tape.lo, Math.min(tape.len, a + Math.min(dt, 1 / 30) * RP.speed * RP.dir)); if (b > a) tape.sounds(a, b); RP.s = b; if (RP.dir > 0 ? b >= tape.len : b <= tape.lo) RP.paused = true; } tape.seek(RP.s); }
   let left = false; // (one tap: a second one while the screen fades must not take the beast twice)
   function cont() {
-    if (left) return; left = true; if (tape) { tape.drop(); tape = null; }
+    if (left || (!SEAK && res.won && res.tame && res.tame.pick === '')) return; /* (the choice first) */ left = true; if (tape) { tape.drop(); tape = null; }
     if (SEAK) { RN.save(); G.Sea.after(SEAK, res.won); return; } // at sea: plunder (or losses), then landfall at the next level
     if (!res.won) { if (kind === 'tame' || kind === 'mimic' || kind === 'ambush') { G.go(G.MapScene()); return; } /* optional / surprise fights: a loss sends you back to the map */ G.go(G.GameOverScene(res.draw ? 'Every enemy fell, and so did every last one of yours.' : kind === 'bush' && G.BUSH_LOSS ? G.BUSH_LOSS : 'Your army was routed.')); return; }
-    if (res.tame && res.tame.pick === '') { left = false; return; } // (first the choice)
     if (res.tame && res.tame.ok && res.tame.pick !== 'bounty') { const cd = res.tame.card, r = RN.addCard(cd); if (r.ok) { if (r.merged) G.toast(`${G.cardDef(r.merged).name} evolved to Tier ${r.merged.tier}!`, '#ffd23a'); }
       else if (G.FortChestScene) { s.fortChest = { node: s.node, stage: s.stage, type: 'card', card: cd, opened: true, tame: true }; RN.save(); G.go(G.FortChestScene()); return; } } // (a full hand: it waits while you make room, js/fortchest.js)
     RN.save();
@@ -308,7 +307,7 @@ G.BattleScene = (kind, col = 0, keep = null) => {
     },
     // a right click (PC) puts the picked spell down again, wherever the pointer is (user, 27 Dec: "right clicking on pc will unselect any spell that you have selected, so you can unselect while you're hovering a spell on the field")
     rclick() { if (phase !== 'fight' || !(spellSel || spellDrag)) return false; spellSel = null; spellDrag = null; G.Sfx.play('card'); return true; },
-    dbg: () => ({ spell: spellSel || (spellDrag && spellDrag.sp) || null, placed, B, phase, cam, toScreen, speed, paused, view, stats: ST.open, start: () => { phase = 'fight'; remember(); if (NIGHT) NIGHT.lift(B); B.start(); if (TURN.length) G.Traitor.shout(B); }, auto: autoDeploy }), // read-only peek for the test scripts (auto: the old Auto button, tests only)
+    dbg: () => ({ spell: spellSel || (spellDrag && spellDrag.sp) || null, placed, B, phase, cam, toScreen, speed, paused, view, stats: ST.open, replay, RP, start: () => { phase = 'fight'; remember(); if (NIGHT) NIGHT.lift(B); B.start(); if (TURN.length) G.Traitor.shout(B); }, auto: autoDeploy }), // read-only peek for the test scripts (auto: the old Auto button, tests only)
     wheel(dy, x, y) { if (y < FH && (!res || view)) zoomAt(Math.exp(-dy * 0.0018), x, y); },
     pinch(r, mx, my, dx, dy) { if (res && !view) return; zoomAt(r, mx, Math.min(my, FH)); cam.x -= dx / cam.z; cam.y -= dy / cam.z; clampCam(); },
     draw(c, t) {
@@ -358,17 +357,20 @@ G.BattleScene = (kind, col = 0, keep = null) => {
   // the box of red velvet your cards lie in, the same as at Snik's: units from the left, spells against the right end, the controls (cw wide)
   // where his shop has the gem pouch. Cards keep their size: when the row runs out of room they lie one over the other. An entry: { cd, dim, sel,
   // count (how many still stand), dead, away (in your hand: its place is marked), down, click }
-  function tray(c, t, units, spells, ctrl, lu, ls) {
+  function tray(c, t, units, spells, ctrl, lu, ls, gap) { // (gap: [from, to], room kept free in the middle of it)
     if (G.H > FH + 89) bar(c); G.drawVelvet(c, 0, BT, G.W, FH + 88 - BT);
     let cw = TCW, ch = TCH, y = TY; const nU = units.length, nS = spells.length, L0 = 10, R0 = G.W - ctrl - 14, room = R0 - L0 - (nU && nS ? 14 : 0), kk = Math.max(0, nU - 1) + Math.max(0, nS - 1), nat = (n) => (n ? n * (cw + 6) - 6 : 0);
     const FR = cw < 54 ? 4 : cw < 55 ? 5 : 7, tight = nat(nU) + nat(nS) > room && kk, f = tight && (room - (nU ? cw : 0) - (nS ? cw : 0)) / kk < cw + FR ? (room - kk * FR) / ((kk + (nU ? 1 : 0) + (nS ? 1 : 0)) * cw) : 0; if (f >= 0.93) { cw = Math.floor(cw * f); ch = Math.round(ch * f); y += Math.round((TCH - ch) / 2); } else if (f) { cw = Math.round(cw * (TK - 0.06) / TK); ch = Math.round(ch * (TK - 0.06) / TK); y += Math.round((TCH - ch) / 2); } // (a hair too many: all a hair smaller, side by side; lying over each other, a little smaller too: as in the hand, js/ui.js)
-    const step = tight ? Math.max(8, (room - (nU ? cw : 0) - (nS ? cw : 0)) / kk) : cw + 6, wS = nS ? cw + (nS - 1) * step : 0, xS = R0 - wS, all = units.concat(spells);
+    const step = tight ? Math.max(8, (room - (nU ? cw : 0) - (nS ? cw : 0)) / kk) : cw + 6, wS = nS ? cw + (nS - 1) * step : 0, all = units.concat(spells), n = all.length; let xS = R0 - wS, at = (i) => (i < nU ? L0 + i * step : xS + (i - nU) * step), stepOf = () => step;
+    if (gap && n) { // as many to its left as can lie there best, the rest to its right, spells last; each side closes up as far as it must
+      const A = gap[0] - 8 - L0, Z = R0 - gap[1] - 8, full = (k) => (k ? k * (cw + 6) - 6 : 1); let p = nU, b = -1; for (let k = nU; k >= 0; k--) { const q = Math.min(1, A / full(k), Z / full(n - k)); if (q > b + 1e-6) { b = q; p = k; } }
+      const s1 = p > 1 ? Math.min(cw + 6, (A - cw) / (p - 1)) : cw + 6, r = n - p, s2 = r > 1 ? Math.min(cw + 6, (Z - cw) / (r - 1)) : cw + 6, x2 = R0 - (r ? cw + (r - 1) * s2 : 0); at = (i) => (i < p ? L0 + i * s1 : x2 + (i - p) * s2); stepOf = (i) => (i < p ? s1 : s2); xS = at(nU); all.forEach((q, i) => { q.end = i === p - 1; q.first = i === p; }); }
     const mouse = G.input.ptype === 'mouse' || !G.input.ptype, a = 1 - Math.exp(-(G.dt || 0.016) * 16); let hov = -1;
-    all.forEach((q, i) => { q.last = i === nU - 1 || i === all.length - 1; q.px = i < nU ? L0 + i * step : xS + (i - nU) * step; q.w = q.last ? cw : Math.min(cw, step); const o = slid.get(q.cd), x = o && t - o.t < 0.25 && t >= o.t ? o.x + (q.px - o.x) * a : q.px; q.x = Math.abs(x - q.px) < 0.05 ? q.px : x; slid.set(q.cd, { x: q.x, t }); if (mouse && !G.input.drag && G.over(q.px, y, q.w, ch)) hov = i; });
-    G._handPlates = []; if (nU || !nS) G.brassPlate(c, lu, L0 + 13, BT + 0.5, false, R0); if (nS) G.brassPlate(c, ls, xS + wS / 2, BT + 0.5, 'mid', R0);
+    all.forEach((q, i) => { q.last = q.end || (!gap && i === nU - 1) || i === all.length - 1; q.px = at(i); q.w = q.last ? cw : Math.min(cw, stepOf(i)); const o = slid.get(q.cd), x = o && t - o.t < 0.25 && t >= o.t ? o.x + (q.px - o.x) * a : q.px; q.x = Math.abs(x - q.px) < 0.05 ? q.px : x; slid.set(q.cd, { x: q.x, t }); if (mouse && !G.input.drag && G.over(q.px, y, q.w, ch)) hov = i; });
+    G._handPlates = []; if (nU || !nS) G.brassPlate(c, lu, L0 + 13, BT + 0.5, false, R0); if (nS) G.brassPlate(c, ls, (at(nU) + at(n - 1) + cw) / 2, BT + 0.5, 'mid', R0);
     all.forEach((q) => G.hit(q.px, y - 3, q.w, ch + 5, { info: q.info || q.cd, down: q.down, click: q.click }));
     all.map((q, i) => i).sort((p, r) => (p === hov) - (r === hov) || (all[p].sel ? 1 : 0) - (all[r].sel ? 1 : 0)).forEach((i) => { const q = all[i], X = q.x; if (q.away) { c.save(); c.strokeStyle = 'rgba(255,210,58,0.55)'; c.setLineDash([3, 3]); c.strokeRect(X + 0.5, y + 0.5, cw - 1, ch - 1); c.restore(); return; }
-      c.fillStyle = 'rgba(18,0,4,0.42)'; c.fillRect(X + 2, y + 3, cw, ch); if (i !== 0 && i !== nU && step < cw + 2) for (let k = 1; k <= 3; k++) { c.fillStyle = `rgba(14,0,4,${0.13 * k})`; c.fillRect(X - 4 + k, y + 2, 4 - k + 0.5, ch - 3); }
+      c.fillStyle = 'rgba(18,0,4,0.42)'; c.fillRect(X + 2, y + 3, cw, ch); if (i !== 0 && (gap ? !q.first : i !== nU) && stepOf(i) < cw + 2) for (let k = 1; k <= 3; k++) { c.fillStyle = `rgba(14,0,4,${0.13 * k})`; c.fillRect(X - 4 + k, y + 2, 4 - k + 0.5, ch - 3); }
       G.drawCardFx(c, q.cd, X, y, cw, ch, { time: t, dim: q.dim, st: q.st, sel: q.sel, count: q.count, hover: i === hov, liftPx: q.sel ? 4 : 2.5 });
       if (q.dead) { const S = G.S || 1, z = Math.max(1, Math.round(Math.min(22, ch * 0.28) * S / 16)), ks = 16 * z / S, on = (v) => Math.round(v * S) / S, sm = c.imageSmoothingEnabled; c.imageSmoothingEnabled = false; c.drawImage(G.icons.skull, on(X + cw / 2 - ks / 2), on(y + ch * 0.36 - ks / 2), ks, ks); c.imageSmoothingEnabled = sm; /* (each of its pixels as large as the next, or its teeth are lost) */ } }); // (on the art, between the badges and the name plate)
   }
@@ -430,7 +432,7 @@ G.BattleScene = (kind, col = 0, keep = null) => {
   }
   function drawFight(c, t) {
     const CW = 92, cw = TCW, ch = TCH, up = placed.map((p) => B.units.filter((u) => u.alive && (u.charm ? u.charm.team : u.team) === 0 && u.card === p.card).length); // (how many of each still stand)
-    tray(c, t, placed.map((p, i) => ({ cd: p.card, info: fighter(p.card), st: faceOf(p.card), dim: !up[i], count: up[i], dead: !up[i], tap: true })), s.spells.map((sp) => ({ cd: sp, dim: used.has(sp.uid) || !!B.over, sel: spellSel === sp, away: spellDrag && spellDrag.sp === sp && G.input.moved, down: () => spellPress(sp) })), CW, `UNITS ${up.filter((n) => n).length}/${placed.length}`, `SPELLS ${s.spells.filter((sp) => !used.has(sp.uid)).length}`);
+    tray(c, t, placed.map((p, i) => ({ cd: p.card, info: fighter(p.card), st: faceOf(p.card), dim: !up[i], count: up[i], dead: !up[i], tap: true })), s.spells.map((sp) => ({ cd: sp, dim: used.has(sp.uid) || !!B.over, sel: spellSel === sp, away: spellDrag && spellDrag.sp === sp && G.input.moved, down: () => spellPress(sp) })), CW, `UNITS ${up.filter((n) => n).length}/${placed.length}`, `SPELLS ${s.spells.filter((sp) => !used.has(sp.uid)).length}`, RP ? [resultsAt()[0], resultsAt()[0] + resultsAt()[2]] : null); if (RP) resultsBtn(c);
     if (spellDrag && spellDrag.x != null) { const gw = cw + 4, gh = ch + 6; G.drawCard(c, spellDrag.sp, Math.round(spellDrag.x - gw / 2), Math.round(spellDrag.y - gh - 8), gw, gh, { time: t, sel: true }); } // the card, carried
     if (spellDrag && spellDrag.x != null) G.txt(c, spellDrag.y < BT ? `Release to cast ${G.SPELLS[spellDrag.sp.id].name}` : 'Drop it on the battlefield to cast (or back here to cancel)', G.W / 2, BT - 9, spellDrag.y < BT ? '#ffd23a' : '#d8c8ff', 12, 'center');
     else if (spellSel) G.txt(c, G.input.ptype && G.input.ptype !== 'mouse' ? `Touch and drag to aim ${G.SPELLS[spellSel.id].name}, let go to cast` : `Click the battlefield to cast ${G.SPELLS[spellSel.id].name}`, G.W / 2, BT - 9, '#ffd23a', 12, 'center');
@@ -501,15 +503,17 @@ G.BattleScene = (kind, col = 0, keep = null) => {
   // fight), hover / hold one for its details and current health; drag to pan, zoom as in the fight; Back brings the box back
   // pause and go on, as in the fight; at the end of it (or, backwards, at its beginning) it starts anew from the other end
   function replayGo(dir) { if (dir) { RP.dir = dir; RP.paused = false; return; } if (RP.paused && (RP.dir > 0 ? RP.s >= tape.len - 1e-3 : RP.s <= tape.lo + 1e-3)) RP.s = RP.dir > 0 ? tape.lo : tape.len; RP.paused = !RP.paused; }
-  // the strip over your cards: which way it runs, how far it has got (press or drag to go anywhere in it), and back to the result. Speed and pause are where they are in every fight
+  // the strip over your cards: which way it runs, how far it has got (press or drag to go anywhere in it), Speed and pause are where they are in every fight, and the way back to the result is large in the middle of the box
+  // under it, your cards to both sides of it (user, 1 Jan: "Move the results button down to the bottom ui, center it, and make it bigger" ... "When inreplay")
+  function resultsAt() { const w = 150, h = Math.min(46, TCH - 16); return [Math.round(G.W / 2 - w / 2), Math.round(TY + (TCH - h) / 2), w, h]; }
+  function resultsBtn(c) { const [x, y, w, h] = resultsAt(); G.button(c, 'Results', x, y, w, h, '#3d8b4a', replayEnd, { size: 20 }); }
   function drawReplay(c, t) { void t; const h = 24, y = BT - h - 5, x = 6, W = G.W - 12, fwd = RP.dir > 0, arrow = (ax, d, col) => { c.fillStyle = col; for (let i = 0; i < 5; i++) c.fillRect(ax + (d > 0 ? i : 4 - i), y + h / 2 - 5 + i, 1, 10 - 2 * i); };
     G.hit(x, y - 2, W, h + 4, { click: () => {} }); c.fillStyle = 'rgba(14,8,12,0.78)'; c.fillRect(x, y, W, h); c.fillStyle = '#8a6a34'; c.fillRect(x, y, W, 1); c.fillRect(x, y + h - 1, W, 1); c.fillRect(x, y, 1, h); c.fillRect(x + W - 1, y, 1, h);
-    const bw = 84, bb = 78; G.button(c, '', x + 3, y + 3, bw, h - 6, fwd ? '#5a4a6a' : '#8a5a2a', null, { size: 11 }); G.hit(x + 3, y, bw, h, { label: fwd ? 'Play it backwards' : 'Play it forwards', click: () => { replayGo(fwd ? -1 : 1); G.Sfx.play('cardSelect'); } }); arrow(x + 10, fwd ? -1 : 1, '#ffd23a'); arrow(x + 15, fwd ? -1 : 1, '#ffd23a'); G.btnTxt(c, fwd ? 'Reverse' : 'Forward', x + 3 + 18 + (bw - 18) / 2, y + h / 2, '#fff', 11, bw - 24);
-    G.button(c, 'Results', x + W - bb - 3, y + 3, bb, h - 6, '#3d8b4a', replayEnd, { size: 11 });
+    const bw = 84, bb = -6; G.button(c, '', x + 3, y + 3, bw, h - 6, fwd ? '#5a4a6a' : '#8a5a2a', null, { size: 11 }); G.hit(x + 3, y, bw, h, { label: fwd ? 'Play it backwards' : 'Play it forwards', click: () => { replayGo(fwd ? -1 : 1); G.Sfx.play('cardSelect'); } }); arrow(x + 10, fwd ? -1 : 1, '#ffd23a'); arrow(x + 15, fwd ? -1 : 1, '#ffd23a'); G.btnTxt(c, fwd ? 'Reverse' : 'Forward', x + 3 + 18 + (bw - 18) / 2, y + h / 2, '#fff', 11, bw - 24);
     const mmss = (v) => `${Math.floor(v / 60)}:${String(Math.floor(v % 60)).padStart(2, '0')}`, tw = 66, x0 = x + bw + 14, x1 = x + W - bb - 12 - tw, L = x1 - x0, k = Math.max(0, Math.min(1, (RP.s - tape.lo) / Math.max(0.01, tape.len - tape.lo))), my = y + h / 2;
     c.fillStyle = '#0a0608'; c.fillRect(x0 - 1, my - 4, L + 2, 8); c.fillStyle = '#3a2c34'; c.fillRect(x0, my - 3, L, 6); c.fillStyle = '#c89a2a'; c.fillRect(x0, my - 3, Math.round(L * k), 6); c.fillStyle = '#ffe08a'; c.fillRect(x0, my - 3, Math.round(L * k), 1);
     { const kx = Math.round(x0 + L * k); c.fillStyle = '#140c10'; c.fillRect(kx - 4, my - 8, 8, 16); c.fillStyle = '#ffd23a'; c.fillRect(kx - 3, my - 7, 6, 14); c.fillStyle = '#fff2c0'; c.fillRect(kx - 3, my - 7, 6, 1); c.fillRect(kx - 3, my - 7, 1, 14); c.fillStyle = '#8a6a20'; c.fillRect(kx - 1, my - 3, 1, 6); c.fillRect(kx + 1, my - 3, 1, 6); }
-    G.txt(c, `${mmss(RP.s)} / ${mmss(tape.len)}`, x1 + 8 + (tw - 4) / 2, my, '#f0e4c8', 10, 'center');
+    G.clockNum(c, `${mmss(RP.s)} / ${mmss(tape.len)}`, x1 + 8 + (tw - 4) / 2, my, '#f0e4c8', 10, 'center', tw - 2);
     const to = (px) => { RP.s = tape.lo + Math.max(0, Math.min(1, (px - x0) / L)) * (tape.len - tape.lo); };
     G.hit(x0 - 8, y - 4, L + 16, h + 8, { down: () => { RP.held = true; to(G.input.x); G.input.drag = { keep: true, move: (px) => { if (RP) to(px); }, drop: () => { if (RP) RP.held = false; }, cancel: () => { if (RP) RP.held = false; } }; } }); }
   function drawView(c, t) {
@@ -1466,18 +1470,19 @@ G.atRest = (c, x, y, w, h, inner) => { const M = c.getTransform(); if (!(w >= 40
 G.drawRelic = (c, r, x, y, w, h, t, sel) => {
   const fb = G.drawFrame ? G.frameThick(Math.round(w)) : 3; // a carved gold frame (js/cards.js)
   if (!G.drawFrame) { c.fillStyle = '#140c10'; c.fillRect(x - 1, y - 1, w + 2, h + 2); c.fillStyle = '#c8a040'; c.fillRect(x, y, w, h); }
+  // (light graphics: the ring and the picture in it as large as full ones show them, and drawn in all the screen's pixels beneath the game's own canvas, as the packs are: js/cards.js G.fine. User, 1 Jan: "Ensure relic proportions are the same on light graphics as they currently are on full graphics")
   const inner = (c, x, y) => {
   const gr = c.createRadialGradient(x + w / 2, y + h / 2, 2, x + w / 2, y + h / 2, w); gr.addColorStop(0, '#4a3a5a'); gr.addColorStop(1, '#1a1220'); c.fillStyle = gr; c.fillRect(x + fb, y + fb, w - fb * 2, h - fb * 2);
   const big = r.grade === 'greater';
   // what tells a relic: a ring of old runes turns round it (js/scenes.js G.runeRing), centred in what its name leaves free (a square tile has no name)
-  const foot = y + h - fb - (h > w * 1.2 ? G.relicFoot(h) : 2), top = y + fb + (big ? 1.5 : 0), m = c.getTransform(), a = Math.hypot(m.a, m.b) || 1, snap = (v) => Math.max(1, Math.floor(v * a + 0.02)) / a, sm = c.imageSmoothingEnabled, cx = x + w / 2, cy = (top + foot) / 2; c.imageSmoothingEnabled = false;
+  const foot = y + h - fb - (h > w * 1.2 ? G.relicFoot(h) : 2), top = y + fb + (big ? 1.5 : 0), m = c.getTransform(), a = (Math.hypot(m.a, m.b) || 1) * (G.TXTQ || 1), snap = (v) => Math.max(1, Math.floor(v * a + 0.02)) / a, sm = c.imageSmoothingEnabled, cx = x + w / 2, cy = (top + foot) / 2; c.imageSmoothingEnabled = false;
   const io = G.iconOff(r.icon);
   if (w >= 40) { const free = Math.min(w - fb * 2 - Math.max(5, w * 0.075), foot - top - Math.max(3, w * 0.04)), q = snap(free / 44), R0 = Math.max(14, Math.min(26, Math.floor(free / q / 2) - 4)), s = snap(q * (R0 - 4) * 1.92 / 16), grade = big ? 'greater' : r.grade === 'lesser' ? 'lesser' : 'relic'; G.runeRing(c, cx, cy, q, grade, t || 0, R0); c.drawImage(G.icons[r.icon], cx - (8 + io[0]) * s, cy - (8 + io[1]) * s + Math.sin((t || 0) * 2) * q * 0.7, 16 * s, 16 * s); }
   else { const s = snap((w - fb * 2) / 16); c.drawImage(G.icons[r.icon], cx - (8 + io[0]) * s, cy - (8 + io[1]) * s + Math.sin((t || 0) * 2), 16 * s, 16 * s); }
   c.imageSmoothingEnabled = sm; };
   const [fr, fo] = G.drawFrame ? G.relicFrame(r) : ['legendary', {}];
   if (sel && G.framePath) { c.save(); c.translate(Math.round(x), Math.round(y)); c.strokeStyle = '#fff'; c.lineWidth = 6; c.lineJoin = 'round'; c.stroke(G.framePath(fr, w, h, fo)); c.restore(); }
-  G.atRest(c, x, y, w, h, inner);
+  let fine = false; if (G.LOW && G.fine && c === G.ctx) { const P = new Path2D(), lift = G.liftSc; P.rect(x + fb, y + fb, w - fb * 2, h - fb * 2); fine = G.fine(c, P, [x, y, w, h], (g) => { const l0 = G.liftSc; G.liftSc = lift; try { G.atRest(g, x, y, w, h, inner); } finally { G.liftSc = l0; } }); } if (!fine) G.atRest(c, x, y, w, h, inner);
   if (G.drawFrame) G.drawFrame(c, fr, x, y, w, h, fo); // (a greater relic's: red gold, crowned, with stones)
 };
 

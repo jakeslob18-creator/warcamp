@@ -70,7 +70,7 @@
     api.FX.ring(u.x, u.y, 16, EL[els[0]].c[1]); api.S.play('zap'); if (els.includes('frost')) api.S.play('clank'); if (els.includes('acid') || els.includes('venom')) api.S.play('sizzle'); api.B.shake = Math.max(api.B.shake || 0, 2.5);
     u._wfT = 0.16; } // (its hide takes the next colour as the arm comes home)
   AB.prismatic_wrath = (api, u, t) => { let done = false; u.swingKind = 'shot'; u.atkVar = null; u.swing = N.wind + 0.13; u.atkT = Math.max(u.atkT || 0, 0.6); if (G.Moves) G.Moves.act(u, 'wf_wrath', 0.8, { hit: N.wind }); // (drawn back, and loosed as the arm comes down: half way through the picture of the blow)
-    api.S.play('whoosh'); api.channel(u, N.wind + 0.12, (a2, u2, dt, el) => { const v = u2.tgt && u2.tgt.alive ? u2.tgt : t; if (v && v.alive && a2.faceTo) a2.faceTo(u2, v.x); if (!done && el >= N.wind) { done = true; loose(a2, u2, v); } }); if (u.channel && u.grounded > 0) u.channel.foot = true; };
+    api.S.play('whoosh'); api.channel(u, N.wind + 0.12, (a2, u2, dt, el) => { const v = u2.tgt && u2.tgt.alive ? u2.tgt : t; if (v && v.alive && a2.faceTo) a2.faceTo(u2, v.x); if (!done && el >= N.wind) { done = true; if (u2.channel) u2.channel.spent = 1; loose(a2, u2, v); } }); if (u.channel && u.grounded > 0) u.channel.foot = true; };
 
   // ======================================================================================
   // ITS DARTS, AND ITS COLOURS

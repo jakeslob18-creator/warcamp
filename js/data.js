@@ -7,6 +7,9 @@ window.G = window.G || {};
 // table of such pairs with the whole page standing still when it tidies its memory. For canvases only
 G.OnMap = class { constructor(cv) { this.k = Symbol('kept'); if (cv) G.OnMap.cvs.push(this.k); /* (its values are canvases, made from the one they hang on and drawn at once, never kept elsewhere: they go when it goes) */ } get(o) { return o[this.k]; } has(o) { return o[this.k] !== undefined; } set(o, v) { o[this.k] = v; return this; } delete(o) { if (o[this.k] === undefined) return false; o[this.k] = undefined; return true; } };
 // A canvas nobody needs any more: its memory is given back now, a few hundredths of a millisecond; left to the browser, thousands of them are disposed of in one go and everything stands still meanwhile. (one pixel, not none: drawing it by mistake is no error)
+// The numbers a picture came in, once it lies on its canvas: given back at once. (Waiting to be tidied away they counted as used all the same, 30 or 40 KB each and some two thousand in a fight, and it is that count
+// which makes the browser stop everything and tidy its whole memory. User, 1 Jan 22:34: "memory tidied", 40 to 90 ms, every ten or fifteen seconds)
+G.letBuf = (b) => { try { if (b && b.byteLength && b.transfer) b.transfer(0); } catch (e) { /* an old browser: it goes when it goes */ } };
 G.OnMap.cvs = []; G.letGo = (c) => { if (c && c.getContext) { for (const k of G.OnMap.cvs) if (c[k]) { G.letGoSoon(c[k]); c[k] = undefined; } c.width = 1; c.height = 1; } };
 // (many at a time: they wait here, and a handful goes with every frame: js/ui.js)
 G.letGoSoon = (c) => { const L = G.letGoSoon.list; L.push(c); if (L.length > 4000) for (let i = 0; i < 40; i++) G.letGo(L.pop()); /* (nobody sees to it: the painter thread has no frames) */ }; G.letGoSoon.list = []; G.letGoSoon.some = () => { const L = G.letGoSoon.list; for (let i = 0; i < 10 && L.length; i++) G.letGo(L.pop()); };
