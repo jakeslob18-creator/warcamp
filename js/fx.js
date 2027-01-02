@@ -19,7 +19,13 @@ G.FX = function (B, R1) {
     const big = R.big, first = R.hits === 0; F.dust(x, R.y, Math.max(1, Math.min(big ? 22 : 7, Math.round(sp / (big ? 16 : 45)))));
     if (first) { if (big) { B.shake = Math.max(B.shake, Math.min(9, 3 + sp / 60)); T.trample(x, R.y, R.P.size * 0.4, 1); if (G.Sfx && !F.hush) G.Sfx.play('thud'); } if (R.stain) T.bleed(x, R.y, big ? 0.5 : 0.3, R.stain); }
   } };
-  G.RAG_CAP = G.RAG_CAP || 24; const ragRoom = () => { let n = 0; for (const d of B.dying || []) if (d.rag && ++n >= G.RAG_CAP) return false; return true; }; // how many bodies are being simulated at once
+  G.RAG_CAP = G.RAG_CAP || 24; const ragRoom = () => { let n = 0; for (const d of B.dying || []) if ((d.rag || d.st) && ++n >= G.RAG_CAP) return false; return true; }; // how many bodies are being simulated at once
+  // A body whose fall isn't worked out yet (js/ragdoll.js soon) stands as it was seen last till the painter's thread has done it: a tenth of a second or two, never longer than `most` ms by the clock; then it is done here, as it always was.
+  // (User's list, 1 Jan: "death of hydra T3 54 ms".) d.st: what is seen of it meanwhile, kept with the fall, so that the fight shown again shows the same (js/replay.js); WAIT: what is to be done then: got() its picture, fall(), and whatever else waited for it (F.later).
+  // Not in a fight nobody looks at, nor one in the air, in somebody's grip, or getting up just now: those fall at once
+  const WAIT = new Map(), stands = (d, u, S, rb, most, arms, got, fall) => { if (!B.iconHits || !u._pic || u.held || u.gone || u.drawHook || u._rz || u._cwBy || u.alt + u.z > 6) return false; let here = null, st = null; try { here = G.Ragdoll.soon(S, rb, u); st = here && G.asSeen(u, B, arms); } catch (e) { st = null; } if (!st) return false; d.st = st; WAIT.set(d, { here, got, fall, arms, t0: performance.now(), most, n: 0, then: [] }); return true; };
+  const falls = (d, now) => { const w = WAIT.get(d); if (!w) { d.st = null; return true; } if (!now && performance.now() - w.t0 < w.most && G.Easel.on) { if (!w.n && !w.here()) return false; if (w.n++ < 2) { const t0 = performance.now(); try { w.got(w.n); } catch (e) { w.most = 0; } if (G.Slow) G.Slow.did(() => `${d.def && d.def.id} about to fall (${w.n})`, t0); return false; } } // (its wounds painted on, its parts cut out of that, and the fall: each in a frame of its own)
+    const t1 = performance.now(); WAIT.delete(d); d.st = null; try { w.fall(); } catch (e) { d.rag = null; console.warn('[warcamp] fall', d.def && d.def.id, e && e.stack); } if (G.Slow) G.Slow.did(() => `fall of ${d.def && d.def.id}`, t1); for (const f of w.then) f(); return true; };
   const F = {
     text: (x, y, s, c, sz = 1) => B.texts.push({ x, y, s, c, sz, t: 0.9, vy: -26 }),
     // what a hit knocks out of a body, by its material (G.matOf): flesh bleeds in its own colour; undead ooze dark ichor;
@@ -68,11 +74,12 @@ G.FX = function (B, R1) {
       const S = u.spr, body = G.bodyOf(u.def, S), mat0 = G.matOf(u.def); let rag = null;
       const rb = (u.def.holeFight || u.def.passive === 'tentacle') && G.Ragdoll && G.Ragdoll.ok('wurm') ? 'wurm' : body; // (blown apart, a wurm's root stays in its hole)
       if (G.Ragdoll && G.Ragdoll.ok(rb) && S && S.walk && mat0 !== 'spirit' && ragRoom()) { // the body comes apart at its joints (js/ragdoll.js)
-        const rf = rb === 'wurm' ? S.walk[0] : (G.Ragdoll.pick && G.Ragdoll.pick(S, body, u)) || S.walk[0], dir = src ? (Math.sign(u.x - src.x) || -u.face) : -u.face, air = u.alt + u.z > 6;
-        rag = G.Ragdoll.make({ f: rf, src: G.woundOf(rf.c, mat0, 3, G.bloodOf(u.def)), body: rb, mat: mat0, x: u.x, y: u.y, face: u.face, alt: air ? u.alt + u.z : 0,
-          kd: dir * u.face, explode: power, mvx: u.mvx || 0, wl: 4, wr: (T.W || 640) - 4, walls: T.solidsAt ? T.solidsAt(u.y) : null, big: u.big || u.rad > 17 });
-        if (rag) { rag.stain = G.stainOf(u.def); rag.veil = u.def.veil; if (u.scars) G.Ragdoll.mark(rag, u, u.scars); }
-        if (rag) (B.dying || (B.dying = [])).push({ u, rag, x: u.x, y: u.y, face: u.face, body, mat: mat0, def: u.def, age: 0.1, alt: 0, rad: u.rad });
+        const rfOf = () => (rb === 'wurm' ? S.walk[0] : (G.Ragdoll.pick && G.Ragdoll.pick(S, body, u)) || S.walk[0]), dir = src ? (Math.sign(u.x - src.x) || -u.face) : -u.face, air = u.alt + u.z > 6;
+        const d = { u, rag: null, x: u.x, y: u.y, face: u.face, body, mat: mat0, def: u.def, age: 0.1, alt: 0, rad: u.rad }, mvx = u.mvx || 0; let q = null; const got = () => q || (q = ((rf) => ({ f: rf, src: G.woundOf(rf.c, mat0, 3, G.bloodOf(u.def), true) }))(rfOf()));
+        const burst = () => { d.age = 0.1; d.rag = G.Ragdoll.make(Object.assign({ body: rb, mat: mat0, x: u.x, y: u.y, face: u.face, alt: air ? u.alt + u.z : 0,
+          kd: dir * u.face, explode: power, mvx, wl: 4, wr: (T.W || 640) - 4, walls: T.solidsAt ? T.solidsAt(u.y) : null, big: u.big || u.rad > 17 }, got())); if (d.rag) { d.rag.stain = G.stainOf(u.def); d.rag.veil = u.def.veil; if (u.scars) G.Ragdoll.mark(d.rag, u, u.scars); } };
+        if (!air && stands(d, u, S, rb, 250, false, got, burst)) { d.boom = 1; d.age = 0; rag = d; } else { burst(); rag = d.rag; } // (the spray of it is there at once; what it held falls out of it at once as well: js/battle.js kill)
+        if (rag) (B.dying || (B.dying = [])).push(d);
       }
       if (u.def.holeFight && G.WurmFx) { const hc = T.dirtCol ? T.dirtCol() : [110, 80, 55]; B.decals.push({ k: 'hole', part: 'back', x: u.x, y: u.y, col: hc }, { k: 'hole', part: 'front', x: u.x, y: u.y, col: hc }); } // its burrow stays
       // the spray of chunks: in the body's own colours, plus what it's made of (wet gore only for things that bleed;
@@ -101,14 +108,16 @@ G.FX = function (B, R1) {
       if (u.def.holeFight && G.WurmFx) d.hole = T.dirtCol ? T.dirtCol() : [110, 80, 55]; // a burrower dies in its burrow: the hole stays (js/units/beasts.js G.WurmFx)
       const rb = (u.def.holeFight || u.def.passive === 'tentacle') && G.Ragdoll && G.Ragdoll.ok('wurm') ? 'wurm' : body; // (rooted in the hole, it slumps over the rim)
       if (G.Ragdoll && G.Ragdoll.ok(rb) && ragRoom()) { // limp physics: the body buckles, topples or is thrown, then settles into a corpse
-        const Sh = !u.altPose && (u.unarmed || u.oneLeft) && G.hasUnarmed(S) ? G.barePick(S, u.unarmed ? 'unarmed' : 'one') : S, rf = rb === 'wurm' ? S.walk[0] : (G.Ragdoll.pick && G.Ragdoll.pick(Sh, body, u)) || Sh.walk[0]; // (its weapon thrown: it falls with empty hands) // (upright bodies die from the stride frame: each leg shows whole) even a flyer killed in the air goes limp: wings fold, legs dangle, and it tumbles down
-        d.rag = G.Ragdoll.make({ f: rf, src: G.woundOf(rf.c, mat, 3, G.bloodOf(u.def)), body: rb, mat, x: u.x, y: u.y, face: u.face, alt: air && rb !== 'wurm' ? u.alt + u.z : 0,
-          kd: dir * u.face, over: how.over || 0, heavy: !!how.heavy, ranged: !!how.ranged, mvx: u.mvx || 0, wl: 4, wr: (T.W || 640) - 4, walls: T.solidsAt ? T.solidsAt(u.y) : null, big, fl: air && u._fg && u._fg.l == null ? u._fg : null, flv: [u.vx, u.vz] });
+        const Sh = !u.altPose && (u.unarmed || u.oneLeft) && G.hasUnarmed(S) ? G.barePick(S, u.unarmed ? 'unarmed' : 'one') : S, rfOf = () => (rb === 'wurm' ? S.walk[0] : (G.Ragdoll.pick && G.Ragdoll.pick(Sh, body, u)) || Sh.walk[0]); // (its weapon thrown: it falls with empty hands) // (upright bodies die from the stride frame: each leg shows whole) even a flyer killed in the air goes limp: wings fold, legs dangle, and it tumbles down
+        const mvx = u.mvx || 0; let q = null; const got = (n) => { if (!q) { const rf = rfOf(); q = { f: rf, src: G.woundOf(rf.c, mat, 3, G.bloodOf(u.def), true) }; } else if (n) G.Ragdoll.warm(q.f, rb, q.src); return q; };
+        const fall = () => { d.rag = G.Ragdoll.make(Object.assign({ body: rb, mat, x: u.x, y: u.y, face: u.face, alt: air && rb !== 'wurm' ? u.alt + u.z : 0,
+          kd: dir * u.face, over: how.over || 0, heavy: !!how.heavy, ranged: !!how.ranged, mvx, wl: 4, wr: (T.W || 640) - 4, walls: T.solidsAt ? T.solidsAt(u.y) : null, big, fl: air && u._fg && u._fg.l == null ? u._fg : null, flv: [u.vx, u.vz] }, got())); if (!d.rag) return;
+          d.rag.stain = G.stainOf(u.def); d.rag.veil = u.def.veil; u._rag = d.rag;
+          if (u.stuckW && G.Ragdoll.stick(d.rag, u)) u.stuckW = null; // the weapons in it stay in the corpse
+          if (u.scars) G.Ragdoll.mark(d.rag, u, u.scars); }; // and the wounds others left
+        if (air || !stands(d, u, Sh, rb, 500, true, got, fall)) fall();
       }
-      if (d.rag) { d.rag.stain = G.stainOf(u.def); d.rag.veil = u.def.veil; }
-      if (d.rag && u.stuckW && G.Ragdoll.stick(d.rag, u)) u.stuckW = null; // the weapons in it stay in the corpse
-      if (d.rag && u.scars) G.Ragdoll.mark(d.rag, u, u.scars); // and the wounds others left
-      if (d.rag) u._rag = d.rag; d.stain = G.stainOf(u.def);
+      d.stain = G.stainOf(u.def);
       (B.dying || (B.dying = [])).push(d);
       const bc = G.bloodOf(u.def), cx = u.x, top = d.alt + d.h * 0.5;
       if (body === 'construct') { // crumble: chunks in the unit's own colours + a dust cloud
@@ -137,13 +146,19 @@ G.FX = function (B, R1) {
     idly(fn) { const i0 = idle; idle = 1; try { return fn(); } finally { idle = i0; } }, // (with other dice than the battle's)
     quiet(fn) { const L = B.dying || (B.dying = []), n0 = L.length, n1 = P.length, n2 = B.decals.length, n3 = B.sortFx ? B.sortFx.length : 0, sk = B.shake, bl = T.bleed, tr = T.trample, S = G.Sfx, q = S && S.quiet, h = F.hush; F.hush = 1; T.bleed = () => {}; T.trample = (x, y, r, a) => tr(x, y, r, a, true); if (S) S.quiet = true;
       try { return fn(); } finally { F.hush = h; T.bleed = bl; T.trample = tr; if (S) S.quiet = q; B.shake = sk; for (let i = n0; i < L.length; i++) L[i].hs = 1; for (let i = n1; i < P.length; i++) P[i].gh = 1; for (let i = B.decals.length - 1; i >= n2; i--) if (B.decals[i].k !== 'hole') B.decals.splice(i, 1); if (B.sortFx && B.sortFx.length > n3) B.sortFx.length = n3; } },
+    // fn: as soon as that body falls. false: it isn't standing, or what was in it has dropped out already: do it now
+    later(u, fn) { for (const [d, w] of WAIT) if (d.u === u && w.arms) { w.then.push(fn); return true; } return false; },
+    standing(u) { for (const d of WAIT.keys()) if (d.u === u) return true; return false; },
+    // it must fall this very moment (somebody raises it: js/rising.js, js/units/dawnwyrm.js)
+    down(u) { for (const d of [...WAIT.keys()]) if (d.u === u) falls(d, true); },
     dyingUpdate(dt) {
-      const L = B.dying; if (!L || !L.length) return;
+      const L = B.dying; if (WAIT.size) for (const [d, w] of WAIT) if (!L || !L.includes(d)) { WAIT.delete(d); d.st = null; for (const f of w.then) f(); } /* (taken away while it stood) */ if (!L || !L.length) return;
       for (let i = L.length - 1; i >= 0; i--) { const d = L[i]; if (d.hs) F.quiet(() => F.dying1(L, d, i, dt)); else F.dying1(L, d, i, dt); }
     },
     dying1(L, d, i, dt) {
       { d.age = (d.age || 0) + dt;
         if (d.dz) { if (G.Deaths.step(d, dt)) L.splice(i, 1); return; } // (js/deaths.js)
+        if (d.st) { if (!falls(d)) return; if (d.boom && !d.rag) { L.splice(i, 1); return; } } // (it stands till its fall is ready)
         if (d.f && d.f.stk && G.StalkEyes) { const hit = G.StalkEyes.update(d, dt); // the Gallows Squid: a sack that folds over, arms that flop (js/watcher.js)
           if (hit) { F.dust(d.x, d.y, d.big ? 12 : 5); if (d.big && hit > 90) B.shake = Math.max(B.shake, 5); if (d.stain) { T.bleed(d.x, d.y, d.small ? 0.25 : 0.5, d.stain); T.bleed(d.x + d.dir * 4, d.y + 1, 0.25, d.stain); } }
           if (d.stk.done) { L.splice(i, 1); const r = G.StalkEyes.rest(d); B.decals.push({ k: 'dead', r, x: Math.round(d.x), y: Math.round(d.y), face: r.face }); } return; }
@@ -293,11 +308,12 @@ G.corpseOf = (() => { const m = new Map(); return (spr) => { if (m.has(spr)) ret
 // ---------- bodies & materials: how a unit dies and how its wounds look ----------
 // body: biped | quad | spider | blob | serpent | bones | construct | spirit   (def.body overrides the guess)
 // mat:  flesh | undead | bone | infernal | ichor | wood | metal | stone | ice | magma | chest | spirit   (def.material / G.MAT_IDS override the guess)
-G.bboxOf = (() => { const m = new G.OnMap(); return (c) => { let b = m.get(c); if (b) return b;
-  const D = c.getContext('2d').getImageData(0, 0, c.width, c.height).data; let x0 = c.width, y0 = c.height, x1 = -1, y1 = -1;
-  for (let y = 0; y < c.height; y++) for (let x = 0; x < c.width; x++) if (D[(y * c.width + x) * 4 + 3] > 40) { if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; }
-  if (x1 < 0) { x0 = 0; y0 = 0; x1 = c.width - 1; y1 = c.height - 1; }
-  b = { x0, y0, x1, y1, w: x1 - x0 + 1, h: y1 - y0 + 1, D }; m.set(c, b); return b; }; })();
+// (D: all its pixels, kept with it for whoever asks again. once: not kept: a fight hurts a thousand pictures, and each held its pixels a second time for as long as it was there)
+G.bboxOf = (() => { const m = new G.OnMap(); return (c, once) => { let b = m.get(c); if (b) return b;
+  const W = c.width, H = c.height, D = c.getContext('2d').getImageData(0, 0, W, H).data; let x0 = W, y0 = H, x1 = -1, y1 = -1; // (W, H: to ask the canvas itself how wide it is for every pixel took longer than all the rest)
+  for (let y = 0, r = 3; y < H; y++, r += W * 4) { let a = 0; while (a < W && !(D[r + a * 4] > 40)) a++; if (a === W) continue; let b2 = W - 1; while (!(D[r + b2 * 4] > 40)) b2--; if (a < x0) x0 = a; if (b2 > x1) x1 = b2; if (y < y0) y0 = y; y1 = y; }
+  if (x1 < 0) { x0 = 0; y0 = 0; x1 = W - 1; y1 = H - 1; }
+  b = { x0, y0, x1, y1, w: x1 - x0 + 1, h: y1 - y0 + 1, D }; if (once !== true) m.set(c, b); return b; }; })();
 G.bodyOf = (() => {
   const m = new Map();
   const QUAD = new Set(['worg_riders', 'hound_rider', 'boar_riders', 'war_elephant', 'cerberus', 'chimera', 'druid_stag', 'druid_bear', 'drake_rider', 'hydra', 'wyvern', 'wyvern_rider', 'elf_outrider', 'phoenix', 'wild_boars', 'wolves', 'dire_wolves', 'ice_wolves', 'worgs', 'brown_bear', 'hellhound', 'giant_rats']);
@@ -412,17 +428,29 @@ G.bonesOf = (() => { const m = new WeakMap(); return (f, big) => {
 // (the few whose pictures don't keep what they are made of: at the same place of their outline)
 // (the dots are set in plain numbers and laid on a canvas once at the end; only a see-through layer, or a piece moved, is drawn on the canvas itself, and all that follows it)
 const INKS = new Map(), inkOf = (s) => { let v = INKS.get(s); if (v === undefined) { const g = G.Art.canvas(1, 1)[1]; g.fillStyle = s; const q = g.fillStyle; v = q[0] === '#' ? (0xff000000 | parseInt(q.slice(5, 7), 16) << 16 | parseInt(q.slice(3, 5), 16) << 8 | parseInt(q.slice(1, 3), 16)) >>> 0 : 0; INKS.set(s, v); } return v; }; // ('#rrggbb' as one number; 0: not a full colour)
-const penOn = (D, W, H) => { const P = new Uint32Array(W * H); P.set(new Uint32Array(D.buffer, D.byteOffset, W * H)); let cv = null, r = null; const real = () => { if (!r) { [cv, r] = G.Art.canvas(W, H); const im = new ImageData(new Uint8ClampedArray(P.buffer), W, H); r.putImageData(im, 0, 0); } return r; };
-  return { fillStyle: '#000', globalCompositeOperation: 'source-over', real, canvas() { real(); return cv; }, fillRect(x, y, w, h) { const o = this.globalCompositeOperation, k = r ? 0 : inkOf(this.fillStyle), out = o === 'destination-out'; if (!r && k && (out || o === 'source-over') && Number.isInteger(x + y + w + h)) { const x1 = Math.min(W, x + w), y1 = Math.min(H, y + h), v = out ? 0 : k; for (let j = Math.max(0, y); j < y1; j++) for (let i = Math.max(0, x); i < x1; i++) P[j * W + i] = v; return; }
-      const g = real(); g.globalCompositeOperation = o; g.fillStyle = this.fillStyle; g.fillRect(x, y, w, h); }, drawImage(...a) { const g = real(); g.globalCompositeOperation = this.globalCompositeOperation; g.drawImage(...a); }, getImageData(...a) { return real().getImageData(...a); }, putImageData(...a) { real().putImageData(...a); } }; };
+// (a see-through colour laid over a solid one, as the canvas itself does it: asked of it once for each colour, for all 256 steps of red, green and blue)
+const VEILS = new Map(), veilOf = (s) => { let v = VEILS.get(s); if (!v) { const [, g] = G.Art.canvas(256, 1), im = g.createImageData(256, 1), D = new Uint32Array(im.data.buffer); for (let i = 0; i < 256; i++) D[i] = (0xff000000 | i << 16 | i << 8 | i) >>> 0; g.putImageData(im, 0, 0); g.globalCompositeOperation = 'source-atop'; g.fillStyle = s; g.fillRect(0, 0, 256, 1); const q = g.getImageData(0, 0, 256, 1).data, at = (o) => Uint8Array.from({ length: 256 }, (_, k) => q[k * 4 + o]); VEILS.set(s, (v = [at(0), at(1), at(2)])); } return v; };
+// (c: the picture itself. As long as every pixel of it is either solid or nothing, and no colorblind mode is on, all of it is done in numbers, and no canvas is made here at all: see lay below)
+const penOn = (D, W, H, c) => { const P = new Uint32Array(W * H), S = new Uint32Array(D.buffer, D.byteOffset, W * H); P.set(S); let cv = null, r = null, clean = !G.Eyes.on && !(G.Eyes.rest && G.Eyes.rest()); if (clean) for (let i = 0; i < P.length; i++) { const a = P[i] >>> 24; if (a !== 0 && a !== 255) { clean = false; break; } }
+  const real = () => { if (!r) { [cv, r] = G.Art.canvas(W, H); const im = new ImageData(new Uint8ClampedArray(P.buffer), W, H); r.putImageData(im, 0, 0); } return r; };
+  return { fillStyle: '#000', globalCompositeOperation: 'source-over', real, canvas() { if (r || !clean) { real(); return cv; } const n = document.createElement('canvas'); n.width = W; n.height = H; n._num = P; return n; },
+    fillRect(x, y, w, h) { const o = this.globalCompositeOperation, k = r ? 0 : inkOf(this.fillStyle), out = o === 'destination-out', atop = o === 'source-atop'; if (!r && (atop ? clean : k && (out || o === 'source-over')) && Number.isInteger(x + y + w + h)) { const x0 = Math.max(0, x), x1 = Math.min(W, x + w), y1 = Math.min(H, y + h), v = out ? 0 : k, L = atop && !k ? veilOf(this.fillStyle) : null;
+        for (let j = Math.max(0, y); j < y1; j++) for (let i = j * W + x0, e = j * W + x1; i < e; i++) { if (!atop) { P[i] = v; continue; } const q = P[i]; if (q >>> 24) P[i] = L ? (0xff000000 | L[2][q >>> 16 & 255] << 16 | L[1][q >>> 8 & 255] << 8 | L[0][q & 255]) >>> 0 : k; } return; }
+      const g = real(); g.globalCompositeOperation = o; g.fillStyle = this.fillStyle; g.fillRect(x, y, w, h); },
+    drawImage(...a) { const [im, sx, sy, w, h, dx, dy, w2, h2] = a; if (!r && clean && im === c && a.length === 9 && this.globalCompositeOperation === 'source-atop' && w === w2 && h === h2 && Number.isInteger(sx + sy + w + h + dx + dy)) { for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) { const X = sx + i, Y = sy + j, U = dx + i, V = dy + j; if (X < 0 || Y < 0 || X >= W || Y >= H || U < 0 || V < 0 || U >= W || V >= H) continue; const v = S[Y * W + X], q = V * W + U; if (v >>> 24 && P[q] >>> 24) P[q] = v; } return; }
+      const g = real(); g.globalCompositeOperation = this.globalCompositeOperation; g.drawImage(...a); }, getImageData(...a) { return real().getImageData(...a); }, putImageData(...a) { real().putImageData(...a); } }; };
+// A wounded picture is as a rule never drawn as it is, only leaned or breathing a little (G.pixPose), and that is made from numbers: so it stays numbers (_num, on a canvas that has its size and nothing else yet) till somebody wants to draw it. To make that
+// canvas, lay the numbers on it and read them back was more than half of what a wounded picture cost. woundOf(..., true): for those who can do with the numbers; everybody else gets it laid
 G.woundOf = (() => { let m = new WeakMap(), m0 = new WeakMap(), area = 0; G.Mem.add(() => { m = new WeakMap(); m0 = new WeakMap(); area = 0; }); /* (two lots, as G.TwoGen: when the newer is full the older goes, and what is on the field is in the newer again by then) */
   // (after a battle nobody needs them any more: they are let go, a few at a time)
-  let made = [], waiting = false; const own = (cv) => { made.push(cv); if (!waiting && G.quietly) { waiting = true; const go = () => G.quietly(() => { const t0 = performance.now(); if (!go.on) { go.on = made; made = []; m = new WeakMap(); m0 = new WeakMap(); area = 0; } while (go.on.length && performance.now() - t0 < 2) G.letGo(go.on.pop()); if (go.on.length) go(); else { go.on = null; waiting = false; } }, 900); go(); } return cv; }; const loose = new Map(); return (c, mat, lvl, bloodC) => {
+  // (made: the canvases alone. What is still numbers only the two lots hold, so that no more than those is ever kept: this list used to hold every wounded picture of a fight to its end, however many lots had gone by)
+  G.layNum = (cv) => { const P = cv._num; if (P) { cv._num = undefined; const g = cv.getContext('2d', { willReadFrequently: true }); g.imageSmoothingEnabled = false; g.putImageData(new ImageData(new Uint8ClampedArray(P.buffer), cv.width, cv.height), 0, 0); own(cv); } return cv; };
+  let made = [], waiting = false; const own = (cv) => { if (!cv._num) made.push(cv); if (!waiting && G.quietly) { waiting = true; const go = () => G.quietly(() => { const t0 = performance.now(); if (!go.on) { go.on = made; made = []; m = new WeakMap(); m0 = new WeakMap(); area = 0; } while (go.on.length && performance.now() - t0 < 2) G.letGo(go.on.pop()); if (go.on.length) go(); else { go.on = null; waiting = false; } }, 900); go(); } return cv; }; const loose = new Map(); return (c, mat, lvl, bloodC, num) => {
   if (!lvl || mat === 'spirit') return c;
-  let e = m.get(c); if (!e) { e = m0.get(c); if (e) area += c.width * c.height; else e = {}; m.set(c, e); } const key = mat + lvl + (bloodC ? bloodC[1] : ''); if (e[key]) return e[key];
-  const mk0 = performance.now(), bb = G.bboxOf(c), D = bb.D, W = c.width, H = c.height, op = (x, y) => x >= 0 && y >= 0 && x < W && y < H && D[(y * W + x) * 4 + 3] > 120;
+  let e = m.get(c); if (!e) { e = m0.get(c); if (e) area += c.width * c.height; else e = {}; m.set(c, e); } const key = mat + lvl + (bloodC ? bloodC[1] : ''); if (e[key]) return num ? e[key] : G.layNum(e[key]);
+  const mk0 = performance.now(), bb = G.bboxOf(c, true), D = bb.D, W = c.width, H = c.height, op = (x, y) => x >= 0 && y >= 0 && x < W && y < H && D[(y * W + x) * 4 + 3] > 120;
   area += W * H; if (area > 9e6 * G.Mem.k) { m0 = m; m = new WeakMap(); area = W * H; m.set(c, e); }
-  const g = penOn(D, W, H);
+  const g = penOn(D, W, H, c);
   const col = bloodC || G.BLOODC[mat] || G.BLOODC.flesh, geo = G.Wounds && G.Wounds.geo(c), who = (geo && geo.who) || mat, wide = geo && geo.who ? (geo.size || (geo.size = G.woundOf.size(who, bb))) : bb.w * bb.h;
   const n = Math.max(lvl + 1, Math.round([0, 3, 6, 10][lvl] * Math.max(0.5, Math.min(1, wide / 800)))) + Math.round(wide / 900) * lvl, SIDES = 2.1; // (all round the body: about half of them show from any one side)
   // the row of spots is dealt out by turns, sixteen to a round: k 0 cuts and cracks, 1 slashes and splits, 2 chips, holes and dents, 3 what else its stuff shows. NO: which one of its kind the i-th is
@@ -463,7 +491,7 @@ G.woundOf = (() => { let m = new WeakMap(), m0 = new WeakMap(), area = 0; G.Mem.
   // a rooted thing: the wounds of the ground part it stands on are that part's own, the same in every picture of it (c._on: { B, x, y }, js/units/plants3.js)
   if (c._on) { const { B, x: X, y: Y } = c._on, b0 = B.of || B, wd = G.woundOf(b0.c, mat, lvl, bloodC), W2 = b0.w, q = new Uint32Array(wd.getContext('2d').getImageData(0, 0, W2, b0.h).data.buffer), src = new Uint32Array(D.buffer, D.byteOffset, W * H), im = g.getImageData(0, 0, W, H), out = new Uint32Array(im.data.buffer);
     for (let y = 0; y < B.h; y++) for (let x = 0; x < W2; x++) { const i = y * W2 + x, j = (y + Y) * W + x + X; if (B.px[i] && src[j] === B.px[i]) out[j] = q[B.of ? y * W2 + W2 - 1 - x : i]; } g.putImageData(im, 0, 0); }
-  const cv = own(g.canvas()); if (G.Slow) G.Slow.made(() => 'wounds of ' + who, mk0); return (e[key] = cv);
+  const cv = own(g.canvas()); if (G.Slow) G.Slow.made(() => 'wounds of ' + who, mk0); e[key] = cv; return num ? cv : G.layNum(cv);
 }; })();
 { const k = [0, 2, 0, 1, 0, 2, 3, 0, 2, 0, 1, 2, 0, 3, 2, 0], per = [0, 0, 0, 0], no = k.map((v) => per[v]++); G.woundOf.DEAL = { k, per, no }; }
 { const Z = new Map(); G.woundOf.size = (who, bb) => { let v = Z.get(who); if (!v) Z.set(who, (v = bb.w * bb.h)); return v; }; } // (how large this kind is: by the first picture of it that was hurt, so the number of its marks doesn't change with its pose)
@@ -498,7 +526,7 @@ G.wingW = (u, time) => (u._fl && u._wp != null ? u._fl.w : Math.sin(Math.PI * G.
   let SC = null, SD = null, SW = 0; const O1 = new Int32Array(4096), O2 = new Int32Array(4096), O3 = new Int32Array(4096), CL = new Int32Array(4096), RW = new Int32Array(4096);
   const readable = (img) => { const g = img.getContext && img.getContext('2d'); return !!(g && g.getContextAttributes && (g.getContextAttributes() || {}).willReadFrequently) && g; };
   // (hal: [colour, how wide]: with a line round it, js/colorsafe.js)
-  function quick(K, img, w, h, ax, ay, q, n, ml, mr, L, ink, hal) { let S = K.px; if (!S) { const g = readable(img); if (!g) return null; S = K.px = new Uint32Array(G.Eyes.peek(g, w, h).data.buffer); /* (as it lies there, whatever the colorblind mode, js/eyes.js, and laid down so again) */ }
+  function quick(K, img, w, h, ax, ay, q, n, ml, mr, L, ink, hal) { let S = K.px; if (!S && img._num) { if (G.Eyes.on) G.layNum(img); else S = K.px = img._num; } if (!S) { const g = readable(img); if (!g) return null; S = K.px = new Uint32Array(G.Eyes.peek(g, w, h).data.buffer); /* (as it lies there, whatever the colorblind mode, js/eyes.js, and laid down so again) */ }
     const W0 = w + ml + mr, H0 = h + n; let X = ax + ml, Y = ay + n, W1 = W0, H1 = H0, W2, m1 = 0, m2 = 0, m3 = 0; if (W0 < 1 || H0 < 1) return null;
     const offs = (O, k, N, mid) => { let m = 0; if (k) for (const i of [0, N - 1]) m = Math.max(m, Math.abs(Math.round(k * (i - mid + 0.5)))); if (m) for (let i = 0; i < N; i++) O[i] = m + Math.round(k * (i - mid + 0.5)); else O.fill(0, 0, N); return m; };
     const a = q / L, t = q ? -Math.tan(a / 2) : 0; if (Math.max(W0, H0) + Math.abs(q) * 8 > 3000) return null;
@@ -519,8 +547,8 @@ G.wingW = (u, time) => (u._fl && u._wp != null ? u._fl.w : Math.sin(Math.PI * G.
     let v = K.m.get(key); if (!v) { v = quick(K, img, w, h, ax, ay, q, n, ml, mr, L, ink ? inkOf(ink) & 0xffffff : 0, hal) || { c: img, ax, ay }; K.m.set(key, v); } return v; };
   G.putPose = (c, v, x, y) => { if (v.own) c.drawImage(v.c, 0, 0, v.w, v.h, x, y, v.w, v.h); else c.drawImage(v.c, x, y); }; // (a used canvas may be larger than what is on it)
   G.pixPose = (img, ax, ay, rot, sx, sy, breath, ink, hal) => { let w = img.width, h = img.height; const L = Math.max(ay, ax, w - ax, 1); let q = Math.round(rot * L), ml = Math.round(ax * (sx - 1)), mr = Math.round((w - ax) * (sx - 1)), n = Math.round(ay * (sy - 1)); if (!n && breath > 0.4) n = 1; if (G.LOW) { if (Math.abs(n) < 2) n = 0; if (Math.abs(q) < 2) q = 0; if (Math.abs(ml) + Math.abs(mr) < 3) ml = mr = 0; }
-    if (!q && !n && !ml && !mr) return hal ? G.CBC.lined(img, ax, ay, hal) : { c: ink ? inked(img, ink) : img, ax, ay }; const key = q + ',' + n + ',' + ml + ',' + mr + (ink || '') + (hal ? hal[2] : ''); if (img._live) return moving(img, w, h, ax, ay, q, n, ml, mr, L, key, ink, hal); if (area > LOT * G.Mem.k) turnOver(); let K = img[KS], v = null, K0 = null; if (K && K.lot === lot) { v = K.m.get(key); if (v) return v; K0 = K.prev; } else { K0 = K && K.lot === lot - 1 ? K : null; K = img[KS] = { img, px: K0 ? K0.px : null, m: new Map(), lot, prev: K0 }; KNOW.push(K); } v = K0 && K0.m.get(key); if (v && v.lot === lot - 1) { store(K, key, v); return v; }
-    v = quick(K, img, w, h, ax, ay, q, n, ml, mr, L, ink ? inkOf(ink) & 0xffffff : 0, hal); if (v) { store(K, key, v); return v; } if (ink) img = inked(img, ink); if (hal) { v = G.CBC.lined(img, ax, ay, hal); img = v.c; ax = v.ax; ay = v.ay; w = img.width; h = img.height; }
+    if (!q && !n && !ml && !mr && img._num) G.layNum(img); if (!q && !n && !ml && !mr) return hal ? G.CBC.lined(img, ax, ay, hal) : { c: ink ? inked(img, ink) : img, ax, ay }; const key = q + ',' + n + ',' + ml + ',' + mr + (ink || '') + (hal ? hal[2] : ''); if (img._live) return moving(img, w, h, ax, ay, q, n, ml, mr, L, key, ink, hal); if (area > LOT * G.Mem.k) turnOver(); let K = img[KS], v = null, K0 = null; if (K && K.lot === lot) { v = K.m.get(key); if (v) return v; K0 = K.prev; } else { K0 = K && K.lot === lot - 1 ? K : null; K = img[KS] = { img, px: K0 ? K0.px : null, m: new Map(), lot, prev: K0 }; KNOW.push(K); } v = K0 && K0.m.get(key); if (v && v.lot === lot - 1) { store(K, key, v); return v; }
+    v = quick(K, img, w, h, ax, ay, q, n, ml, mr, L, ink ? inkOf(ink) & 0xffffff : 0, hal); if (v) { store(K, key, v); return v; } if (img._num) G.layNum(img); if (ink) img = inked(img, ink); if (hal) { v = G.CBC.lined(img, ax, ay, hal); img = v.c; ax = v.ax; ay = v.ay; w = img.width; h = img.height; }
     let im = img, W = w, H = h, X = ax, Y = ay; if (n || ml || mr) { W = w + ml + mr; H = h + n; X = ax + ml; Y = ay + n; const [c, g] = sheet(W, H), row = (j) => (j >= Y ? j - n : ay - 1 - Math.floor((Y - 1 - j + 0.5) * ay / Y)), col = (i) => (i < X ? ax - 1 - Math.floor((X - 1 - i + 0.5) * ax / X) : ax + Math.floor((i - X + 0.5) * (w - ax) / Math.max(1, W - X))); const CR = runs(W, col); for (const [ty, fy, nh] of runs(H, row)) for (const [tx, fx, nw] of CR) g.drawImage(img, fx, fy, nw, nh, tx, ty, nw, nh); im = c; }
     if (q) { const a = q / L, t = -Math.tan(a / 2); [im, W, H, X, Y] = shear(im, W, H, t, X, Y, true); [im, W, H, X, Y] = shear(im, W, H, Math.sin(a), X, Y, false); [im, W, H, X, Y] = shear(im, W, H, t, X, Y, true); }
     if (im !== img) { const [c, g] = G.Art.canvas(W, H); g.drawImage(im, 0, 0, W, H, 0, 0, W, H); im = c; }
@@ -890,6 +918,15 @@ G.drawStuck = (c, u, V, front) => { const bl = front ? G.stuckBlood(u.def) : nul
 // (G.unitFrame), E its picture and the side it is seen from (js/eight.js of), M its pose (js/motion.js pose); ax, ay, bx, by, lean, fl, hit: what else shoved or tilted it; t: its own clock, which stands and goes on from there; spr: the pictures it is from (in another
 // body it is looked at anew, once). z, low: how high it was caught, and how far its picture is lowered till it lies on the ground. How it falls: js/battle.js downStill. (_cw: a hydra's coils come loose first)
 G.still = (u) => !!(u.status && u.status.frozen > 0) && !u._cw;
+// how u was seen last, all in one picture, in whole pixels: wounds, colours, the weapons in it (arms) -> { c, ax, ay: its feet in it, x, y: where on the field they were, sx: -1 mirrored, k: how large, dx, dy: how far its pose moved it }, or null: it was never drawn, or is none to stand like that
+G.asSeen = (u, B, arms) => { const P = u._pic, E = P && P.E, f0 = P && (E ? E.f : P.f); if (!f0 || u._vx == null || f0.stk) return null; const sx = (E ? E.sx : G.Motion ? G.Motion.faceOf(u) : u.face) < 0 ? -1 : 1, f = (sx < 0 && f0.mir) || f0, E1 = E && E.f !== P.f ? E : null, M = P.M, mat = G.matOf(u.def), img = P.lv ? G.woundOf(f.c, mat, P.lv, G.bloodOf(u.def), true) : f.c, ax = Math.round(f.ax), ay = Math.round(f.ay);
+  if (M.rollS != null) return null; const hit = P.hit || 0, rot = M.rot * (E1 ? E1.V.c : 1) + P.lean, kx = M.sx * (1 - 0.05 * hit), ky = M.sy * (1 + 0.04 * hit); if (!(Math.abs(rot) < 0.7 && kx > 0.7 && kx < 1.4 && ky > 0.7 && ky < 1.4)) return null;
+  const pose = (im, ink) => G.pixPose(im, ax, ay, rot, kx, ky, M.br || 0, ink), v = pose(img), L = arms && u.stuckW && u.stuckW.length ? u.stuckW : null, m = L ? 44 : 3, w = (v.w || v.c.width) + m * 2, h = (v.h || v.c.height) + m * 2, X = v.ax + m, Y = v.ay + m, [c, g] = G.Art.canvas(w, h), put = (q) => G.putPose(g, q, -q.ax, -q.ay); g.translate(X, Y); const T0 = g.getTransform(), st = u.status || {};
+  const all = L && G.Wounds && G.Wounds.geo(f.c), loose = L && (all ? L.filter((q) => !q.at) : L), hd = loose && loose.length ? G.headSeen(u, B, E) : null, sk = hd && { list: loose, a: hd[0], sg: hd[1], eight: !!E1, K: G.trunkFor(u.spr, P.f), c: f.c, ax: f.ax, ay: f.ay, roll: 1 }; const turned = (fn) => { g.save(); g.rotate(rot); g.scale(kx, ky); fn(); g.restore(); };
+  if (sk) turned(() => G.drawStuck(g, u, sk, 0)); put(v); if (u.scars && G.Wounds) turned(() => G.Wounds.scars(g, u, f.c, G.scarLook(u), { T0, cs: Math.cos(rot), sn: Math.sin(rot), kx, ky, jx: 0 }));
+  for (const [on, col, a] of [[u.zombie, '#5a8a2a', 0.45], [st.frozen > 0, '#9ae4ff', 0.6], [st.frost && !(st.frozen > 0), '#bfefff', 0.25], [st.poison, '#6aff4a', 0.2 + 0.05 * (st.poison ? st.poison.n : 0)], [st.acid, '#d8ff3a', 0.25], [u.charm, u.charm && u.charm.own ? '#c88aff' : '#ff7aff', 0.22]]) if (on) { g.globalAlpha = a; put(pose(f.c, col)); g.globalAlpha = 1; }
+  if (all) turned(() => G.Wounds.draw(g, u, f.c, G.stuckBlood(u.def))); if (sk) turned(() => G.drawStuck(g, u, sk, 1));
+  return { c, ax: X, ay: Y, x: u._vx + (P.fl || 0), y: u._vy, sx, k: u.elderK || 1, dx: E1 ? Math.round(M.dx * E1.V.c) : M.dx, dy: E1 ? Math.round(M.dy + M.dx * E1.V.s * 0.5) : M.dy }; };
 G.stillPic = (u) => { const P = u._pic; return P && P.spr === u.spr && G.still(u) ? P : null; };
 G.clockOf = (u, time) => (u._pic && G.still(u) ? u._pic.t : u._frT ? time - u._frT : time);
 // how far down it goes for the picture it was caught in to lie on the ground: its belly comes to rest there, and wings that hang lower lie spread out on it, toward you (whoever does not fly stands on its feet as ever)
@@ -1338,6 +1375,7 @@ G.drawBattle = (ctx, B, time, opts = {}) => { if (B.started && !B.over) G.fightA
 
   function drawDying(c, d) {
     if (d.dz) { G.Deaths.draw(c, d); return; } if (d.hs || (d.u && d.u._felled)) return; // (js/deaths.js)
+    if (d.st) { const s = d.st, a = d.age || 0, k = Math.min(1, Math.max(0, a - 0.06) / 0.4), v = G.pixPose(s.c, s.ax, s.ay, 0, 1, 1 - 0.05 * k * k * (3 - 2 * k), 0); c.save(); c.translate(s.x, s.y); if (s.sx < 0) c.scale(-1, 1); if (s.k !== 1) c.scale(s.k, s.k); c.translate(s.dx, s.dy); G.putPose(c, v, -v.ax, -v.ay); if (a < 0.08) { const w = G.pixPose(s.c, s.ax, s.ay, 0, 1, 1, 0, '#ffffff'); c.globalAlpha *= 0.8; G.putPose(c, w, -w.ax, -w.ay); } c.restore(); return; } // (as it stood, its knees giving a little: the longer it takes the more)
     if (d.rag) { const a = d.age || 0; G.Ragdoll.draw(c, d.rag, { white: a < 0.08 ? 0.8 : 0 }); return; }
     if (d.f.stk && G.StalkEyes) { G.StalkEyes.drawDead(c, d); return; } // (the Gallows Squid: its arms go limp one after another)
     const p = Math.min(1, d.t / d.T), f = d.ff || d.f, ea = (q) => q * q;
@@ -1512,7 +1550,7 @@ G.drawBattle = (ctx, B, time, opts = {}) => { if (B.started && !B.over) G.fightA
     let pR = 0, pX = 1, pY = 1, jx = 0; const T0 = c.getTransform(); if (M) { pR = M.rot * (E1 && !M.tum ? E.V.c : 1); pX = M.sx; pY = M.sy; }
     const p0 = pR; if (P) pR += P.lean; if (DG) pR += DG[2] * ((E ? E.sx : vf) < 0 ? -1 : 1) * (E1 ? Math.abs(E.V.c) : 1); // (leaning away from it)
     if (lvl >= 2 && walkV && grounded && !u.big && !P) pR += lvl >= 3 ? 0.07 : 0.04; // hunched forward when badly hurt
-    if (!P) { PC.spr = u.spr; PC.f = f; PC.E = E; PC.t = tm; PC.ax = DG ? DG[0] : 0; PC.ay = bob + (DG ? DG[1] : 0); PC.bx = lg ? lg[0] : 0; PC.by = limp + (lg ? lg[1] : 0); PC.lean = pR - p0; PC.fl = fl; PC.hit = u.flinch > 0 && !u.big ? Math.min(1, u.flinch / 0.1) : 0; PC.air = !u.def.fly && !u.hover ? 0 : !G.Wings.has(u.spr) ? 2 : u.alt > 6 || u.z > 6 || u.aloft ? 1 : 0; /* (1: on the wing, 2: a machine or a ghost) */ if (M) { const q = PC.M; q.dx = M.dx; q.dy = M.dy; q.rot = M.rot; q.sx = M.sx; q.sy = M.sy; q.br = M.br || 0; q.mirY = M.mirY; q.rollS = M.rollS; q.hc = M.hc; } } // (how it looks at this moment, in case it is frozen in the next: G.still)
+    PC.lv = lvl; if (!P) { PC.spr = u.spr; PC.f = f; PC.E = E; PC.t = tm; PC.ax = DG ? DG[0] : 0; PC.ay = bob + (DG ? DG[1] : 0); PC.bx = lg ? lg[0] : 0; PC.by = limp + (lg ? lg[1] : 0); PC.lean = pR - p0; PC.fl = fl; PC.hit = u.flinch > 0 && !u.big ? Math.min(1, u.flinch / 0.1) : 0; PC.air = !u.def.fly && !u.hover ? 0 : !G.Wings.has(u.spr) ? 2 : u.alt > 6 || u.z > 6 || u.aloft ? 1 : 0; /* (1: on the wing, 2: a machine or a ghost) */ if (M) { const q = PC.M; q.dx = M.dx; q.dy = M.dy; q.rot = M.rot; q.sx = M.sx; q.sy = M.sy; q.br = M.br || 0; q.mirY = M.mirY; q.rollS = M.rollS; q.hc = M.hc; } } // (how it looks at this moment, in case it is frozen in the next: G.still)
     if (PC.hit) { const k = PC.hit; pX *= 1 - 0.05 * k; pY *= 1 + 0.04 * k; }
     if (pR) c.rotate(pR); if (pX !== 1 || pY !== 1) c.scale(pX, pY); const whole = Math.abs(pR) < 0.7 && pX > 0.7 && pX < 1.4 && pY > 0.7 && pY < 1.4 && !(M && (M.rollS != null || M.tum));
     if (u.invis > 0) c.globalAlpha = u.def.creeps ? 0.62 + Math.sin(tm * 5) * 0.08 : 0.25 + Math.sin(tm * 20) * 0.08; // (creeps: it hides by lying flat, it isn't see-through: the strangler vine)
@@ -1521,7 +1559,7 @@ G.drawBattle = (ctx, B, time, opts = {}) => { if (B.started && !B.over) G.fightA
     if (mat === 'metal' && lvl >= 3 && !P && ((time * 4 + u.anim) % 1) < 0.08) c.translate((jx = ((time * 50) | 0) % 2 ? 1 : -1), 0); // a failing machine judders
     // wounds are baked into a copy of the frame (blood, slashes, cracks, chips) and deepen at 70% / 45% / 20% HP
     const b8 = E1 ? E1.f : f, bf1 = ((E ? E.sx : vf) < 0 && b8.mir) || b8, /* (mir: a rooted thing's picture for drawing mirrored, the ground it stands on turned over beforehand, so its roots stay as they are: js/units/plants3.js) */ LV = bf1.stk && G.StalkEyes ? G.StalkEyes.live(u, bf1, (E ? E.sx : vf) < 0 ? -1 : 1, time, B, lvl) : null, bf0 = LV || bf1; // (LV: the Gallows Squid's arms, each alive on its own: js/watcher.js)
-    const body0 = lvl && !LV ? G.woundOf(bf0.c, mat, lvl, G.bloodOf(u.def)) : bf0.c;
+    const body0 = lvl && !LV ? G.woundOf(bf0.c, mat, lvl, G.bloodOf(u.def), whole && !u.soulOf && !u.grey && !(u.status && u.status.stone > 0)) : bf0.c;
     const sto = u.status && u.status.stone > 0 ? G.Stone.look(u, B) : null; /* ([how far it has come over it / how cracked it is, a tremble of a pixel]: js/units/basilisk.js) */ const body = sto && !LV ? G.stoneOf(body0, sto[0]) : u.soulOf && !LV ? G.ghostOf(body0) : u.grey && !LV ? G.clayOf(body0) : body0, X0 = -Math.round(bf0.ax) + (sto ? sto[1] : 0), Y0 = -Math.round(bf0.ay), PV = [], put = (img, ink, hal) => { if (!whole) { if (hal) { const e = G.CBC.lined(img, -X0, -Y0, hal); c.drawImage(e.c, 0, 0, e.w, e.h, -e.ax, -e.ay, e.w, e.h); return; } c.drawImage(!ink ? img : ink === '#ffffff' ? G.whiteOf(img) : G.tintOf(img, ink), X0, Y0); return; } const v = G.pixPose(img, -X0, -Y0, pR, pX, pY, M ? M.br : 0, ink, hal), t1 = c.getTransform(); c.setTransform(T0); G.putPose(c, v, jx - v.ax, -v.ay); c.setTransform(t1); PV.push({ c: v.c, w: v.w, h: v.h, own: v.own, ax: v.ax, ay: v.ay, jx, a: c.globalAlpha }); };
     // things held are drawn in its side view's space: lean that space round with the body
     const lean = E1 ? () => { const V = E1.V; c.save(); c.transform(Math.max(0.25, V.c), 0.5 * V.s, 0, 1, 0, 0); } : () => c.save();

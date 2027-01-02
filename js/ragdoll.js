@@ -898,6 +898,13 @@ G.Ragdoll = (() => {
     } catch (e) { pots.delete(k); COOK = null; console.warn('[warcamp] ragdoll ahead', key, e && e.stack); return null; } }
   const warm = (f, body, img) => { const r = rigFor(f, body); if (r.px) pixFor(r, img); };
   const once = [], give = (r) => { if (r && r.id && r.rig) { given.set(r.id, r.rig); if (r.id[0] === 'x' && once.push(r.id) > 60) given.delete(once.shift()); } }; // (x: worked out for one single picture, js/deaths.js: the last few of those are kept)
+  // soon(S, body, u): a body is about to fall, and how it comes apart isn't worked out yet, or the picture it falls from isn't painted: both are asked of the painter's thread. -> a function: has it come?
+  // null: it is ready, or nobody but the page can do it. (User's list, 1 Jan: "fall hydra_h7 T3 quad 49 ms": a hydra dies with stumps and half-grown necks nobody can foretell. js/fx.js lets it stand meanwhile)
+  const has = (f, body) => { const e = rigs.get(f.c); return !!(e && e[body + 1]) || given.has(f._gid || idOf(f, body)); };
+  function soon(S, body, u) { const E = G.Easel, Q = G.Eight; if (!E || !E.on || !Q || !Q.lacks || !S || !S.walk) return null; if (S.limp && S.limp.soon) return S.limp.soon(S, u, body);
+    let f = null, asked = false; const here = () => { if (!E.on) return true; if (!f) { const L = Q.lacks(S.limp ? [S.limp(S, u)] : body === 'biped' ? S.walk : [S.walk[0]]); if (L.length) { if (!asked) { asked = true; Q.want(L, true); } return false; } f = pick(S, body, u) || S.walk[0]; asked = false; if (S.limp && f._src === S.walk[0]._src) return true; /* (it goes by another picture's name, the Mindspinner's: the thread would cut that one) */ }
+      if (has(f, body)) return true; if (asked) return false; asked = true; const s = f._src, id = f._gid || idOf(f, body); return !(id && s && E.rise(id, s.key, s.tier, 'e', Q.sideP(s.pose, s.tier, s.key), true, { body })); }; // (true as well if it can't be asked: then it is done here, as ever)
+    return here() ? null : here; }
   function rigFor(f, body, noLegs) {
     let e = rigs.get(f.c); if (!e) rigs.set(f.c, (e = {}));
     const key = body + (noLegs ? 0 : 1); if (e[key] && !(e[key].mime && given.size)) return e[key];
@@ -941,7 +948,8 @@ G.Ragdoll = (() => {
   const unlike = (a, b, e) => Math.abs((a & 255) - (b & 255)) > e || Math.abs((a >>> 8 & 255) - (b >>> 8 & 255)) > e || Math.abs((a >>> 16 & 255) - (b >>> 16 & 255)) > e;
   function pixFor(rig, img) {
     let m = partCache.get(img); if (!m) partCache.set(img, (m = new Map())); let arr = m.get(rig); if (arr) return arr;
-    const W = img.width, Hh = img.height, ok = W === rig.W, D = ok ? new Uint32Array(img.getContext('2d').getImageData(0, 0, W, Hh).data.buffer) : null;
+    const W = img.width, Hh = img.height, ok = W === rig.W, D = ok ? img._num || new Uint32Array(img.getContext('2d').getImageData(0, 0, W, Hh).data.buffer) : null; // (_num: js/fx.js layNum)
+   
     let dull = null, F = null; if (rig.px && ok && img !== rig.fc) { const bb = G.bboxOf(rig.fc); F = new Uint32Array(bb.D.buffer, bb.D.byteOffset, W * Hh); let best = 0; const at = []; for (let i = 0; i < F.length && at.length < 240; i += 7) if (F[i] >>> 24 > 200) at.push(i); for (const t of [null, ...DULL]) { let n = 0; for (const i of at) if (D[i] >>> 24 && !unlike(D[i], t ? mixT(F[i], t) : F[i], 2)) n++; if (n > best) { best = n; dull = t; } } }
     arr = rig.parts.map((p, id) => {
       if (!p.sw) return null; const d = new Uint32Array(p.sw * p.sh); if (!ok) return d;
@@ -1336,5 +1344,5 @@ G.Ragdoll = (() => {
   function bends(R) { return R.J.map((j) => ({ role: j.role, rel: R.A[j.b] - R.A[j.a], lo: j.lo, hi: j.hi })); }
   function gap(R) { let g = 0; for (const j of R.J) { const ca = Math.cos(R.A[j.a]), sa = Math.sin(R.A[j.a]), cb = Math.cos(R.A[j.b]), sb = Math.sin(R.A[j.b]);
     g = Math.max(g, Math.hypot(R.X[j.a] + j.rax * ca - j.raz * sa - R.X[j.b] - (j.rbx * cb - j.rbz * sb), R.Z[j.a] + j.rax * sa + j.raz * ca - R.Z[j.b] - (j.rbx * sb + j.rbz * cb))); } return g; }
-  return { ok: (body) => !!KIND[body], has: (f, body) => { const e = rigs.get(f.c); return !!(e && e[body + 1]) || given.has(f._gid || idOf(f, body)); }, plan, rig: rigFor, wants, recipe, cook, give, warm, idOf, pick, make, stick, mark, whereIs, unstick, step, draw, bake, points, bends, gap };
+  return { ok: (body) => !!KIND[body], has, soon, plan, rig: rigFor, wants, recipe, cook, give, warm, idOf, pick, make, stick, mark, whereIs, unstick, step, draw, bake, points, bends, gap };
 })();

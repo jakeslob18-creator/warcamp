@@ -1981,6 +1981,14 @@ A place just taken is greyed out under its flag on the map, a beaten boss too. G
 - The crown scene: the flag's pole stands on the floor, and the flag waves at one even pace.
 - The Dead Goblin's Coin: no ears on him in 3-x, and no crown in 3-3. No dots on the back of the small cards out of chests. A larger Clear button in "Slow frames and errors".
 
+## v0.9.276
+- Moving units before a fight no longer shudders: the field stays as it is instead of being painted and sent to the graphics chip anew with every unit picked up or set down.
+- A fallen Hydra (and every other body whose fall is not worked out yet) no longer holds the game up, and wounds are painted in much less time.
+- The final boss's mark on the map: a deer's skull with a long snout that ends in its nose, no mouth.
+- The Giant Eagle picks units up with its talons only, no longer with its beak.
+- The small cards out of a chest have a clean back: just the campfire seal in the middle.
+- The last page: what has become of you stands on the floor before the steps.
+
 ## Next up / ideas
 - More spells and relics, and more map events
 - Real boss fights for each stage and the demon lord
