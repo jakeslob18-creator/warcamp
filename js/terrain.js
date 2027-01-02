@@ -1340,22 +1340,22 @@ G.Terrain = function (biomeIdx, seed, opts = {}) {
     // front of a palisade or a castle's foot hides that part of it
     const zL = T.camp === false || T.campX == null ? -1e9 : T.campX + 22, zR = T.wallX != null ? T.wallX - 34 : scnPieces.length || castle.length ? W - 90 : 1e9, zone = (x0, x1) => x0 < zL || x1 > zR;
     const wv = T.windAt(time), aw = Math.abs(wv), bend = (amp, ph) => (wv * (0.78 + 0.22 * Math.sin(time * 1.7 + ph)) + Math.sin(time * 1.2 + ph) * 0.5 * Math.max(0.55, aw)) * amp;
-    const behind = (x0, x1, y0, y1, by) => { for (let i = 0; i < actors.length; i++) { const a = actors[i]; if (a.y < by && a.x1 > x0 && a.x0 < x1 && a.y1 > y0 && a.y0 < y1) return true; } return false; };
+    let CAP = 0; const behind = (x0, x1, y0, y1, by, c0, c1) => { let hid = false; CAP = by; for (let i = 0; i < actors.length; i++) { const a = actors[i]; if (a.y < by && a.x1 > x0 && a.x0 < x1 && a.y1 > y0 && a.y0 < y1) { if (!a.fore || !a.fore(x0, x1, c0, c1, by)) hid = true; else if (a.y - 0.01 < CAP) CAP = a.y - 0.01; } } return hid; }; // (fore: it stands in front all the same, its front foot being nearer than that: js/fx.js G.Fore. CAP: painted again, the thing goes behind it)
     // from the back to the front, in the order of the ground pass. One that is painted again would lie over whatever stands in FRONT of it as well: each tree and prop
     // that reaches into it from nearer is painted again too, and so on forward (tops: how far each one's picture goes, leaning as it leans at this moment)
     const again = [], covers = (x0, x1, y0, y1) => { for (let i = 0; i < again.length; i++) { const b = again[i]; if (b[1] > x0 && b[0] < x1 && b[3] > y0 && b[2] < y1) return true; } return false; };
     for (const o of orderOf(ORDER)) {
       if (!o.sp) { if (!o.img) propImg(o); const im = o.img; if (!im || im.height < 5) continue; // (flat bits on the ground never hide anyone)
         const x0 = o.x - im.width / 2, y0 = o.y - im.height, kk = (!o.burnt && SWAYK[o.kind] ? bend(SWAYK[o.kind], o.x * 0.21) : 0) + rusK(o, time), jx = rusX(o, time), tip = kk * im.height, L = x0 + jx + Math.min(0, tip) - 1, Rt = x0 + im.width + jx + Math.max(0, tip) + 1;
-        if (!zone(x0, x0 + im.width) && !behind(x0, x0 + im.width, y0, o.y, o.y) && !covers(L, Rt, y0, o.y)) continue; again.push([L, Rt, y0, o.y]);
+        if (!behind(x0, x0 + im.width, y0, o.y, o.y, x0, x0 + im.width) && !zone(x0, x0 + im.width) && !covers(L, Rt, y0, o.y)) continue; const at = CAP; again.push([L, Rt, y0, o.y]);
         const sc = shaded(o, seat(o, im), x0 - SX, y0);
-        out.push({ y: o.y, draw: occDraw(o, im, sc, kk, jx) }); continue; }
+        out.push({ y: at, draw: occDraw(o, im, sc, kk, jx) }); continue; }
       const t = o; if (t.fallen) { const im = logImg(t), x0 = (t.x - im.width / 2) | 0, y0 = (t.y - im.height + 2) | 0; if (covers(x0, x0 + im.width, y0, t.y + 2)) { again.push([x0, x0 + im.width, y0, t.y + 2]); out.push({ y: t.y, draw: occLog(im, x0, y0) }); } continue; }
       const im = treeImg(t); if (!im || !im.width) continue;
       const x0 = t.x - im.width / 2 - 4, y0 = t.y - im.height, kt = (STANDS.test(t.sp) ? 0 : bend(t.burnt ? 0.03 : 0.075, t.x * 0.13)) + rusK(t, time), jx = rusX(t, time), tip = kt * im.height, L = x0 + 3 + jx + Math.min(0, tip), Rt = x0 + im.width + 5 + jx + Math.max(0, tip);
-      if (!zone(x0, x0 + im.width + 8) && !behind(x0, x0 + im.width + 8, y0, t.y, t.y) && !covers(L, Rt, y0, t.y)) continue; again.push([L, Rt, y0, t.y]);
+      const ft = Math.max(4, im.width * 0.16); if (!behind(x0, x0 + im.width + 8, y0, t.y, t.y, t.x - ft, t.x + ft) && !zone(x0, x0 + im.width + 8) && !covers(L, Rt, y0, t.y)) continue; const at = CAP; again.push([L, Rt, y0, t.y]);
       const sc = shaded(t, seat(t, im), t.x - (im.width >> 1) - SX, y0);
-      out.push({ y: t.y, draw: occTree(t, im, sc, kt, jx) }); }
+      out.push({ y: at, draw: occTree(t, im, sc, kt, jx) }); }
     return out;
   };
   // camp pieces are y-sorted together with the units
@@ -1367,7 +1367,8 @@ G.Terrain = function (biomeIdx, seed, opts = {}) {
     if (cl) { const inC = (o) => o.x > cl.x0 && o.y > cl.y0 && o.y < cl.y1; T.decor = T.decor.filter((o) => !inC(o)); T.trees = T.trees.filter((t) => !(cl.trees != null ? t.x > cl.trees : inC(t))); }
   }
   const scnPieces = SCN && SCN.pieces ? SCN.pieces : [];
-  T.drawables = (time) => scnPieces.map((pc) => ({ y: pc.y, draw: (ctx) => pc.draw(ctx, time) })).concat(camp.map((pc) => ({ y: pc.y, draw: (ctx) => drawCamp(ctx, pc, time) }))).concat(castle.map((pc) => ({ y: pc.y, draw: (ctx) => drawCastlePiece(ctx, pc, time) })));
+  const envOf = (pc) => { if (pc.env) return pc.env; const im = pc.k === 'fire' ? cimg('firering', 1) : pc.k === 'banner' || pc.k === 'torch' ? null : cimg(pc.k, pc.sd || 1), w = im ? im.width / 2 : 2; return (pc.env = [pc.x - w, pc.x + w, pc.y - (im ? im.height : pc.k === 'torch' ? 16 : 36)]); }; // (from where to where it stands, and its top: js/fx.js G.Fore)
+  T.drawables = (time) => scnPieces.map((pc) => ({ y: pc.y, env: pc.env, draw: (ctx) => pc.draw(ctx, time) })).concat(camp.map((pc) => ({ y: pc.y, env: envOf(pc), draw: (ctx) => drawCamp(ctx, pc, time) }))).concat(castle.map((pc) => ({ y: pc.y, draw: (ctx) => drawCastlePiece(ctx, pc, time) })));
 
   // ---------- ambience over everything: light shafts, mist, particles, foreground, vignette ----------
   const AR = A.rng((seed || 1) + 99), NPART = 64, px_ = new Float32Array(NPART), py_ = new Float32Array(NPART), ps_ = new Float32Array(NPART);

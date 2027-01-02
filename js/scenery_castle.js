@@ -826,11 +826,11 @@
     // before the emperor's castle stand the standards of those who came to slay the last one: battered flags like ours, one pole snapped, and what they left (user, 27 Dec: js/story.js)
     const ours = L.big && G.Story ? [[-21, -62, 38, -0.09, 0], [-17, 58, 34, 0.12, 1], [-19, 96, 0, 0, 0]].filter(([, y]) => GC + y < H - 8).map(([dx, dy, h, lean, k]) => { const x = Math.round(WX - L.out * 0.2 + dx), y = Math.round(GC + dy), im = G.Story.relic(k); return { y: y - 4, draw: (ctx, time) => {
       ctx.fillStyle = 'rgba(0,0,0,0.28)'; ctx.beginPath(); ctx.ellipse(x - 5, y, 15, 3.4, 0, 0, 7); ctx.fill(); if (h) { ctx.save(); ctx.translate(x, y); ctx.transform(1, 0, -lean, 1, 0, 0); G.CampFlag(ctx, 0, 0, 0, h, T0, time, false, 4); ctx.restore(); } else { ctx.fillStyle = '#120a10'; ctx.fillRect(x - 1, y - 14, 4, 14); ctx.fillStyle = '#7a6250'; ctx.fillRect(x, y - 14, 1, 14); ctx.fillStyle = '#4a3a3a'; ctx.fillRect(x + 1, y - 12, 1, 12); } ctx.drawImage(im, x - 19, y - 14); } }; }) : [];
-    return { pieces: [{ y: GC - 100000, draw }].concat(built.over.map((o) => ({ y: o.yN, draw: drawOver(o) })), ours), back, WX, GC, L, H };
+    return { pieces: [{ y: GC - 100000, draw }].concat(built.over.map((o) => ({ y: o.yN, env: [o.x, o.x + o.c.width, o.y], draw: drawOver(o) })), ours), back, WX, GC, L, H };
   };
   // the boss's castle (js/scenery.js calls it, and moves every piece behind the bodies: the towers and the gatehouse ask for their own depth back)
   G.SceneryCastle = (T0, E, lookName) => { const { pieces, back, WX, GC, L, H } = castleScene(T0, E, lookName);
-    return { pieces: pieces.map((p) => ({ y: p.y + 100000, draw: p.draw })), back, wallX: WX, baseAt: (T) => T.frontOf(WX, WX - L.out, GC - 26, GC + 8),
+    return { pieces: pieces.map((p) => ({ y: p.y + 100000, env: p.env, draw: p.draw })), back, wallX: WX, baseAt: (T) => T.frontOf(WX, WX - L.out, GC - 26, GC + 8),
       solids: [{ x0: WX, x1: WX + 24, h: 400, side: -1, y0: -99, y1: H + 99, gap: [GC - 12, GC + 12] }], clear: { x0: WX - 44, y0: 0, y1: H, trees: WX - 34 } }; };
   // the fortress of an elite battle (js/terrain.js): the wall's line, where bodies stop and what they fall against stay as js/terrain.js sets them
   G.FortScenery = (T0, E) => { const { pieces, back } = castleScene(T0, E, 'fort:' + E.STYLE), at = T0.baseAt; return { pieces, back, baseAt: () => at }; };

@@ -1951,6 +1951,13 @@ A place just taken is greyed out under its flag on the map, a beaten boss too. G
 - Elf Battlemage balanced again with it (against the other epics 52 to 54 % of his duels, 49 to 52 % of the armies): a little less attack, his circle of swords cuts a little wider
 - Roc Rider: half of his strength is now in the high elf who fights on when the roc falls (at Tier 3 1100 health and 104 attack, before 304 and 48), and the bird has that much less; together they are as strong as before. His card says what the elf has
 
+## v0.9.272
+- The Roc Rider's high elf has all new moves for the fight on foot. He somersaults off the falling roc, lands on one knee with both blades spread, and his first blow comes straight up from there
+- Eight redrawn blows: cuts from both hands, both blades beaten down like wings, a four-cut flurry, a crossing leap, a whirl, a high leap and a double thrust. Each has more than twice the pictures, and silver-blue trails follow the blades. His strength is the same
+- He salutes his lost bird after a win, and has a last stand of his own
+- Big units no longer slip behind stones, bushes, logs and trees that stand further up the field than their front feet
+- Large bodies that fall behind a tree or a stone now lie behind it instead of on top of it
+
 ## Next up / ideas
 - More spells and relics, and more map events
 - Real boss fights for each stage and the demon lord
