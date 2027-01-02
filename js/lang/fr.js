@@ -3367,6 +3367,14 @@ G.LANGS.fr = { name: 'Français', font: 'pixel', words: {
   'CHAIN BROKEN': 'CHAÎNE BRISÉE',
   'BERSERK': 'FOU FURIEUX',
   'REVENGE': 'VENGEANCE',
+  'Slave Master': 'Maître d\'esclaves',
+  'Help!': 'Au secours !',
+  'Not me!': 'Pas moi !',
+  'I only held the whip!': 'Je tenais juste le fouet !',
+  'Guards! Guards!': 'Gardes ! Gardes !',
+  'He made me do it!': 'Il m\'y a forcé !',
+  'I yield!': 'Je me rends !',
+  'He has never lifted anything heavier than the whip.': 'Il n\'a jamais rien soulevé de plus lourd que le fouet.',
 }, pats: [
   ['Red-green {0}', 'Rouge-vert {0}'],
   ['Save {0}', 'Partie {0}'],
@@ -4487,7 +4495,7 @@ G.LANGS.fr = { name: 'Français', font: 'pixel', words: {
   ['Move +{0}%', 'Déplacement +{0}%'],
   ['Move −{0}%', 'Déplacement −{0}%'],
   ['Sharing is caring ;) <{0}', 'Partager, c\'est aimer ;) <{0}'],
-  ['Throws his chains, drags up to {0} enemies to his feet and brings the cleaver down on all of them. His master whips him on: faster, for {1}% of his health. Every quarter of his health lost breaks a chain: faster still, and {2} more enemy caught. After the last he is berserk: nothing stuns him, he often strikes twice, and his master is next.', 'Lance ses chaînes, traîne jusqu\'à {0} ennemis à ses pieds et abat son couperet sur eux tous. Son maître l\'excite au fouet : plus rapide, pour {1}% de sa vie. Chaque quart de vie perdu brise une chaîne : encore plus rapide, et {2} ennemi de plus attrapé. Après la dernière, il devient fou furieux : rien ne l\'étourdit, il frappe souvent deux fois, et son maître est le suivant.'],
+  ['Throws his chains, drags up to {0} enemies to his feet and brings the cleaver down on all of them. His master ({1} health) whips him on: faster, for {2}% of his health. Every quarter of his health lost breaks a chain: faster still, and {3} more enemy caught. After the last he is berserk: nothing stuns him, he often strikes twice, and his master is next.', 'Lance ses chaînes, traîne jusqu\'à {0} ennemis à ses pieds et abat son couperet sur eux tous. Son maître ({1} PV) l\'excite au fouet : plus rapide, pour {2}% de sa vie. Chaque quart de vie perdu brise une chaîne : encore plus rapide, et {3} ennemi de plus attrapé. Après la dernière, il devient fou furieux : rien ne l\'étourdit, il frappe souvent deux fois, et son maître est le suivant.'],
 ], short: {
   'Goblin Stabbers': 'Surineurs',
   'Goblin Slingers': 'Frondeurs',

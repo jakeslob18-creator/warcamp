@@ -3367,6 +3367,14 @@ G.LANGS.ko = { name: '한국어', font: 'system', words: {
   'CHAIN BROKEN': '사슬 끊어짐',
   'BERSERK': '광폭',
   'REVENGE': '복수',
+  'Slave Master': '노예 주인',
+  'Help!': '살려 줘!',
+  'Not me!': '난 아니야!',
+  'I only held the whip!': '난 채찍만 들었어!',
+  'Guards! Guards!': '경비병! 경비병!',
+  'He made me do it!': '저놈이 시켰어!',
+  'I yield!': '항복이야!',
+  'He has never lifted anything heavier than the whip.': '채찍보다 무거운 건 들어 본 적이 없어요.',
 }, pats: [
   ['Red-green {0}', '적록 {0}'],
   ['Save {0}', '저장 {0}'],
@@ -4487,7 +4495,7 @@ G.LANGS.ko = { name: '한국어', font: 'system', words: {
   ['Move +{0}%', '이동 속도 +{0}%'],
   ['Move −{0}%', '이동 속도 −{0}%'],
   ['Sharing is caring ;) <{0}', '나누면 행복 ;) <{0}'],
-  ['Throws his chains, drags up to {0} enemies to his feet and brings the cleaver down on all of them. His master whips him on: faster, for {1}% of his health. Every quarter of his health lost breaks a chain: faster still, and {2} more enemy caught. After the last he is berserk: nothing stuns him, he often strikes twice, and his master is next.', '사슬을 던져 적을 최대 {0}명까지 발밑으로 끌어와 모두에게 큰 칼을 내리쳐요. 주인이 채찍으로 몰아세워 체력 {1}%를 잃고 더 빨라져요. 체력을 4분의 1 잃을 때마다 사슬이 끊어져 더욱 빨라지고 적을 {2}명 더 붙잡아요. 마지막 사슬이 끊어지면 광폭해져 기절하지 않고 자주 두 번 쳐요. 다음은 주인 차례예요.'],
+  ['Throws his chains, drags up to {0} enemies to his feet and brings the cleaver down on all of them. His master ({1} health) whips him on: faster, for {2}% of his health. Every quarter of his health lost breaks a chain: faster still, and {3} more enemy caught. After the last he is berserk: nothing stuns him, he often strikes twice, and his master is next.', '사슬을 던져 적을 최대 {0}명까지 발밑으로 끌어와 모두에게 큰 칼을 내리쳐요. 주인(체력 {1})이 채찍으로 몰아세워 체력 {2}%를 잃고 더 빨라져요. 체력을 4분의 1 잃을 때마다 사슬이 끊어져 더욱 빨라지고 적을 {3}명 더 붙잡아요. 마지막 사슬이 끊어지면 광폭해져 기절하지 않고 자주 두 번 쳐요. 다음은 주인 차례예요.'],
 ], short: {
   'Goblin Stabbers': '고블린칼',
   'Goblin Slingers': '투석 고블린',

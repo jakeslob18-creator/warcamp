@@ -3367,6 +3367,14 @@ G.LANGS.it = { name: 'Italiano', font: 'pixel', words: {
   'CHAIN BROKEN': 'CATENA SPEZZATA',
   'BERSERK': 'INFURIATO',
   'REVENGE': 'VENDETTA',
+  'Slave Master': 'Padrone di schiavi',
+  'Help!': 'Aiuto!',
+  'Not me!': 'Io no!',
+  'I only held the whip!': 'Reggevo solo la frusta!',
+  'Guards! Guards!': 'Guardie! Guardie!',
+  'He made me do it!': 'Mi ha costretto lui!',
+  'I yield!': 'Mi arrendo!',
+  'He has never lifted anything heavier than the whip.': 'Non ha mai sollevato niente di più pesante della frusta.',
 }, pats: [
   ['Red-green {0}', 'Rosso-verde {0}'],
   ['Save {0}', 'Slot {0}'],
@@ -4487,7 +4495,7 @@ G.LANGS.it = { name: 'Italiano', font: 'pixel', words: {
   ['Move +{0}%', 'Movimento +{0}%'],
   ['Move −{0}%', 'Movimento −{0}%'],
   ['Sharing is caring ;) <{0}', 'Condividere è amare ;) <{0}'],
-  ['Throws his chains, drags up to {0} enemies to his feet and brings the cleaver down on all of them. His master whips him on: faster, for {1}% of his health. Every quarter of his health lost breaks a chain: faster still, and {2} more enemy caught. After the last he is berserk: nothing stuns him, he often strikes twice, and his master is next.', 'Lancia le catene, trascina ai suoi piedi fino a {0} nemici e cala la mannaia su tutti. Il padrone lo incita a frustate: più veloce, per il {1}% della sua salute. Ogni quarto di salute perso spezza una catena: ancora più veloce, e {2} nemico in più catturato. Dopo l\'ultima è una furia: niente lo stordisce, spesso colpisce due volte, e poi tocca al padrone.'],
+  ['Throws his chains, drags up to {0} enemies to his feet and brings the cleaver down on all of them. His master ({1} health) whips him on: faster, for {2}% of his health. Every quarter of his health lost breaks a chain: faster still, and {3} more enemy caught. After the last he is berserk: nothing stuns him, he often strikes twice, and his master is next.', 'Lancia le catene, trascina ai suoi piedi fino a {0} nemici e cala la mannaia su tutti. Il padrone ({1} di salute) lo incita a frustate: più veloce, per il {2}% della sua salute. Ogni quarto di salute perso spezza una catena: ancora più veloce, e {3} nemico in più catturato. Dopo l\'ultima è una furia: niente lo stordisce, spesso colpisce due volte, e poi tocca al padrone.'],
 ], short: {
   'Goblin Stabbers': 'Pugnalatori',
   'Goblin Slingers': 'Frombolieri',

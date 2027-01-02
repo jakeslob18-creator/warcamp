@@ -3367,6 +3367,14 @@ G.LANGS.de = { name: 'Deutsch', font: 'pixel', words: {
   'CHAIN BROKEN': 'KETTE GESPRENGT',
   'BERSERK': 'RASEREI',
   'REVENGE': 'RACHE',
+  'Slave Master': 'Sklaventreiber',
+  'Help!': 'Hilfe!',
+  'Not me!': 'Nicht ich!',
+  'I only held the whip!': 'Ich hab nur die Peitsche gehalten!',
+  'Guards! Guards!': 'Wachen! Wachen!',
+  'He made me do it!': 'Er hat mich gezwungen!',
+  'I yield!': 'Ich ergebe mich!',
+  'He has never lifted anything heavier than the whip.': 'Er hat nie etwas Schwereres gehoben als die Peitsche.',
 }, pats: [
   ['Red-green {0}', 'Rot-Grün {0}'],
   ['Save {0}', 'Stand {0}'],
@@ -4487,7 +4495,7 @@ G.LANGS.de = { name: 'Deutsch', font: 'pixel', words: {
   ['Move +{0}%', 'Lauftempo +{0}%'],
   ['Move −{0}%', 'Lauftempo −{0}%'],
   ['Sharing is caring ;) <{0}', 'Teilen macht Freude ;) <{0}'],
-  ['Throws his chains, drags up to {0} enemies to his feet and brings the cleaver down on all of them. His master whips him on: faster, for {1}% of his health. Every quarter of his health lost breaks a chain: faster still, and {2} more enemy caught. After the last he is berserk: nothing stuns him, he often strikes twice, and his master is next.', 'Wirft seine Ketten, zerrt bis zu {0} Feinde vor seine Füße und lässt das Hackbeil auf alle niedergehen. Sein Herr treibt ihn mit der Peitsche an: schneller, für {1}% seines Lebens. Jedes verlorene Viertel seines Lebens sprengt eine Kette: noch schneller und {2} Feind mehr gefasst. Nach der letzten rast er: Nichts betäubt ihn, er schlägt oft zweimal zu, und sein Herr ist der Nächste.'],
+  ['Throws his chains, drags up to {0} enemies to his feet and brings the cleaver down on all of them. His master ({1} health) whips him on: faster, for {2}% of his health. Every quarter of his health lost breaks a chain: faster still, and {3} more enemy caught. After the last he is berserk: nothing stuns him, he often strikes twice, and his master is next.', 'Wirft seine Ketten, zerrt bis zu {0} Feinde vor seine Füße und lässt das Hackbeil auf alle niedergehen. Sein Herr ({1} Leben) treibt ihn mit der Peitsche an: schneller, für {2}% seines Lebens. Jedes verlorene Viertel seines Lebens sprengt eine Kette: noch schneller und {3} Feind mehr gefasst. Nach der letzten rast er: Nichts betäubt ihn, er schlägt oft zweimal zu, und sein Herr ist der Nächste.'],
 ], short: {
   'Goblin Slingers': 'Schleuderer',
   'Pitchfork Farmers': 'Bauern',

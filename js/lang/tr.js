@@ -3367,6 +3367,14 @@ G.LANGS.tr = { name: 'Türkçe', font: 'pixel', words: {
   'CHAIN BROKEN': 'ZİNCİR KOPTU',
   'BERSERK': 'ÇILGIN',
   'REVENGE': 'İNTİKAM',
+  'Slave Master': 'Köle Efendisi',
+  'Help!': 'İmdat!',
+  'Not me!': 'Ben değil!',
+  'I only held the whip!': 'Ben sadece kırbacı tuttum!',
+  'Guards! Guards!': 'Muhafızlar! Muhafızlar!',
+  'He made me do it!': 'O zorladı beni!',
+  'I yield!': 'Teslim oluyorum!',
+  'He has never lifted anything heavier than the whip.': 'Hayatında kırbaçtan ağır bir şey kaldırmadı.',
 }, pats: [
   ['Red-green {0}', 'Kırmızı-yeşil {0}'],
   ['Save {0}', 'Kayıt {0}'],
@@ -4487,7 +4495,7 @@ G.LANGS.tr = { name: 'Türkçe', font: 'pixel', words: {
   ['Move +{0}%', 'Hareket +%{0}'],
   ['Move −{0}%', 'Hareket −%{0}'],
   ['Sharing is caring ;) <{0}', 'Paylaşmak güzeldir ;) <{0}'],
-  ['Throws his chains, drags up to {0} enemies to his feet and brings the cleaver down on all of them. His master whips him on: faster, for {1}% of his health. Every quarter of his health lost breaks a chain: faster still, and {2} more enemy caught. After the last he is berserk: nothing stuns him, he often strikes twice, and his master is next.', 'Zincirlerini savurur, en çok {0} düşmanı ayaklarının dibine çeker ve satırını hepsinin üstüne indirir. Efendisi onu kırbaçla sürer: canının {1}%\'si karşılığında hızlanır. Canının giden her çeyreği bir zincir koparır: daha da hızlanır ve {2} düşman fazla yakalar. Sonuncudan sonra çılgına döner: onu hiçbir şey sersemletmez, sık sık iki kez vurur ve sıra efendisindedir.'],
+  ['Throws his chains, drags up to {0} enemies to his feet and brings the cleaver down on all of them. His master ({1} health) whips him on: faster, for {2}% of his health. Every quarter of his health lost breaks a chain: faster still, and {3} more enemy caught. After the last he is berserk: nothing stuns him, he often strikes twice, and his master is next.', 'Zincirlerini savurur, en çok {0} düşmanı ayaklarının dibine çeker ve satırını hepsinin üstüne indirir. Efendisi ({1} can) onu kırbaçla sürer: canının {2}%\'si karşılığında hızlanır. Canının giden her çeyreği bir zincir koparır: daha da hızlanır ve {3} düşman fazla yakalar. Sonuncudan sonra çılgına döner: onu hiçbir şey sersemletmez, sık sık iki kez vurur ve sıra efendisindedir.'],
 ], short: {
   'Goblin Stabbers': 'Bıçakçılar',
   'Goblin Slingers': 'Sapancılar',

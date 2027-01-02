@@ -3367,6 +3367,14 @@ G.LANGS.es = { name: 'Español', font: 'pixel', words: {
   'CHAIN BROKEN': 'CADENA ROTA',
   'BERSERK': 'ENLOQUECIDO',
   'REVENGE': 'VENGANZA',
+  'Slave Master': 'Amo de esclavos',
+  'Help!': '¡Socorro!',
+  'Not me!': '¡Yo no!',
+  'I only held the whip!': '¡Solo sostenía el látigo!',
+  'Guards! Guards!': '¡Guardias! ¡Guardias!',
+  'He made me do it!': '¡Él me obligó!',
+  'I yield!': '¡Me rindo!',
+  'He has never lifted anything heavier than the whip.': 'Nunca ha levantado nada más pesado que el látigo.',
 }, pats: [
   ['Save {0}', 'Hueco {0}'],
   ['{0}-{1} · {2} units · ${3}', '{0}-{1} · {2} {2:unidad|unidades} · ${3}'],
@@ -4487,7 +4495,7 @@ G.LANGS.es = { name: 'Español', font: 'pixel', words: {
   ['Move +{0}%', 'Movimiento +{0}%'],
   ['Move −{0}%', 'Movimiento −{0}%'],
   ['Sharing is caring ;) <{0}', 'Compartir es vivir ;) <{0}'],
-  ['Throws his chains, drags up to {0} enemies to his feet and brings the cleaver down on all of them. His master whips him on: faster, for {1}% of his health. Every quarter of his health lost breaks a chain: faster still, and {2} more enemy caught. After the last he is berserk: nothing stuns him, he often strikes twice, and his master is next.', 'Lanza sus cadenas, arrastra hasta {0} enemigos a sus pies y descarga la cuchilla sobre todos. Su amo lo azuza a latigazos: más rápido, por un {1}% de su vida. Cada cuarto de vida perdido rompe una cadena: aún más rápido y {2} enemigo más atrapado. Tras la última enloquece: nada lo aturde, a menudo golpea dos veces y su amo es el siguiente.'],
+  ['Throws his chains, drags up to {0} enemies to his feet and brings the cleaver down on all of them. His master ({1} health) whips him on: faster, for {2}% of his health. Every quarter of his health lost breaks a chain: faster still, and {3} more enemy caught. After the last he is berserk: nothing stuns him, he often strikes twice, and his master is next.', 'Lanza sus cadenas, arrastra hasta {0} enemigos a sus pies y descarga la cuchilla sobre todos. Su amo ({1} de vida) lo azuza a latigazos: más rápido, por un {2}% de su vida. Cada cuarto de vida perdido rompe una cadena: aún más rápido y {3} enemigo más atrapado. Tras la última enloquece: nada lo aturde, a menudo golpea dos veces y su amo es el siguiente.'],
 ], short: {
   'Goblin Stabbers': 'Apuñaladores',
   'Men-at-Arms': 'De armas',

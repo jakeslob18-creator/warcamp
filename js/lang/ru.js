@@ -3367,6 +3367,14 @@ G.LANGS.ru = { name: 'Русский', font: 'pixel', words: {
   'CHAIN BROKEN': 'ЦЕПЬ ПОРВАНА',
   'BERSERK': 'НЕИСТОВСТВО',
   'REVENGE': 'МЕСТЬ',
+  'Slave Master': 'Надсмотрщик',
+  'Help!': 'Помогите!',
+  'Not me!': 'Только не меня!',
+  'I only held the whip!': 'Я только держал кнут!',
+  'Guards! Guards!': 'Стража! Стража!',
+  'He made me do it!': 'Это он меня заставил!',
+  'I yield!': 'Сдаюсь!',
+  'He has never lifted anything heavier than the whip.': 'Он в жизни не поднимал ничего тяжелее кнута.',
 }, pats: [
   ['Red-green {0}', 'Красн.-зел. {0}'],
   ['Save {0}', 'Слот {0}'],
@@ -4487,7 +4495,7 @@ G.LANGS.ru = { name: 'Русский', font: 'pixel', words: {
   ['Move +{0}%', 'Скорость хода +{0}%'],
   ['Move −{0}%', 'Скорость хода −{0}%'],
   ['Sharing is caring ;) <{0}', 'Делиться — это здорово ;) <{0}'],
-  ['Throws his chains, drags up to {0} enemies to his feet and brings the cleaver down on all of them. His master whips him on: faster, for {1}% of his health. Every quarter of his health lost breaks a chain: faster still, and {2} more enemy caught. After the last he is berserk: nothing stuns him, he often strikes twice, and his master is next.', 'Мечет цепи, подтаскивает к ногам до {0} врагов и обрушивает тесак на всех сразу. Хозяин подгоняет его кнутом: быстрее, за {1}% здоровья. Каждая потерянная четверть здоровья рвёт цепь: ещё быстрее, и на {2} врага больше в цепях. После последней он в неистовстве: его ничто не оглушает, он часто бьёт дважды, а следующий его хозяин.'],
+  ['Throws his chains, drags up to {0} enemies to his feet and brings the cleaver down on all of them. His master ({1} health) whips him on: faster, for {2}% of his health. Every quarter of his health lost breaks a chain: faster still, and {3} more enemy caught. After the last he is berserk: nothing stuns him, he often strikes twice, and his master is next.', 'Мечет цепи, подтаскивает к ногам до {0} врагов и обрушивает тесак на всех сразу. Хозяин ({1} здоровья) подгоняет его кнутом: быстрее, за {2}% здоровья. Каждая потерянная четверть здоровья рвёт цепь: ещё быстрее, и на {3} врага больше в цепях. После последней он в неистовстве: его ничто не оглушает, он часто бьёт дважды, а следующий его хозяин.'],
 ], short: {
   'Longbowmen': 'Стрелки',
   'Elf Scouts': 'Разведчики',

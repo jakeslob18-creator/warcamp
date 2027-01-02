@@ -3367,6 +3367,14 @@ G.LANGS.zh = { name: '简体中文', font: 'system', words: {
   'CHAIN BROKEN': '锁链崩断',
   'BERSERK': '狂暴',
   'REVENGE': '复仇',
+  'Slave Master': '奴隶主',
+  'Help!': '救命！',
+  'Not me!': '别杀我！',
+  'I only held the whip!': '我只是拿着鞭子！',
+  'Guards! Guards!': '卫兵！卫兵！',
+  'He made me do it!': '是他逼我的！',
+  'I yield!': '我投降！',
+  'He has never lifted anything heavier than the whip.': '他这辈子举过最重的东西就是鞭子。',
 }, pats: [
   ['Red-green {0}', '红绿色{0}'],
   ['Save {0}', '存档{0}'],
@@ -4487,7 +4495,7 @@ G.LANGS.zh = { name: '简体中文', font: 'system', words: {
   ['Move +{0}%', '移动速度+{0}%'],
   ['Move −{0}%', '移动速度−{0}%'],
   ['Sharing is caring ;) <{0}', '分享就是关爱 ;) <{0}'],
-  ['Throws his chains, drags up to {0} enemies to his feet and brings the cleaver down on all of them. His master whips him on: faster, for {1}% of his health. Every quarter of his health lost breaks a chain: faster still, and {2} more enemy caught. After the last he is berserk: nothing stuns him, he often strikes twice, and his master is next.', '甩出锁链，把最多{0}名敌人拖到脚下，再一刀劈向他们全体。主人用鞭子驱赶他：失去{1}%生命，换来更快的速度。每失去四分之一生命就崩断一条锁链：更快，并多抓{2}名敌人。最后一条断开后他陷入狂暴：不会被眩晕，常常连劈两次，而下一个就是他的主人。'],
+  ['Throws his chains, drags up to {0} enemies to his feet and brings the cleaver down on all of them. His master ({1} health) whips him on: faster, for {2}% of his health. Every quarter of his health lost breaks a chain: faster still, and {3} more enemy caught. After the last he is berserk: nothing stuns him, he often strikes twice, and his master is next.', '甩出锁链，把最多{0}名敌人拖到脚下，再一刀劈向他们全体。主人（{1}点生命）用鞭子驱赶他：失去{2}%生命，换来更快的速度。每失去四分之一生命就崩断一条锁链：更快，并多抓{3}名敌人。最后一条断开后他陷入狂暴：不会被眩晕，常常连劈两次，而下一个就是他的主人。'],
 ], short: {
   'Goblin Cannon Walker': '炮击步行机',
   'Unhorsed Outrider': '落马游骑',

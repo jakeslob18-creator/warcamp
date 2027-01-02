@@ -3367,6 +3367,14 @@ G.LANGS.ja = { name: '日本語', font: 'system', words: {
   'CHAIN BROKEN': '鎖が切れた',
   'BERSERK': '狂乱',
   'REVENGE': '復讐',
+  'Slave Master': '奴隷の主人',
+  'Help!': '助けて！',
+  'Not me!': '俺じゃない！',
+  'I only held the whip!': '鞭を持ってただけだ！',
+  'Guards! Guards!': '衛兵！衛兵！',
+  'He made me do it!': 'あいつにやらされたんだ！',
+  'I yield!': '降参だ！',
+  'He has never lifted anything heavier than the whip.': '鞭より重い物を持ち上げたことがない。',
 }, pats: [
   ['Red-green {0}', '赤緑{0}'],
   ['Save {0}', '保存{0}'],
@@ -4487,7 +4495,7 @@ G.LANGS.ja = { name: '日本語', font: 'system', words: {
   ['Move +{0}%', '移動速度+{0}%'],
   ['Move −{0}%', '移動速度−{0}%'],
   ['Sharing is caring ;) <{0}', 'シェアは思いやり ;) <{0}'],
-  ['Throws his chains, drags up to {0} enemies to his feet and brings the cleaver down on all of them. His master whips him on: faster, for {1}% of his health. Every quarter of his health lost breaks a chain: faster still, and {2} more enemy caught. After the last he is berserk: nothing stuns him, he often strikes twice, and his master is next.', '鎖を投げ、敵を最大{0}体まで足元に引きずり寄せ、まとめて大鉈を振り下ろす。主人が鞭で急き立て、体力の{1}%と引き換えに速くなる。体力を四分の一失うごとに鎖が切れ、さらに速くなり、捕まえる敵が{2}体増える。最後の鎖が切れると狂乱し、気絶せず、しばしば二度打つ。次は主人の番だ。'],
+  ['Throws his chains, drags up to {0} enemies to his feet and brings the cleaver down on all of them. His master ({1} health) whips him on: faster, for {2}% of his health. Every quarter of his health lost breaks a chain: faster still, and {3} more enemy caught. After the last he is berserk: nothing stuns him, he often strikes twice, and his master is next.', '鎖を投げ、敵を最大{0}体まで足元に引きずり寄せ、まとめて大鉈を振り下ろす。主人（体力{1}）が鞭で急き立て、体力の{2}%と引き換えに速くなる。体力を四分の一失うごとに鎖が切れ、さらに速くなり、捕まえる敵が{3}体増える。最後の鎖が切れると狂乱し、気絶せず、しばしば二度打つ。次は主人の番だ。'],
 ], short: {
   'Halfling Scrappers': '喧嘩小人',
   'Halfling Adventurers': '冒険小人',

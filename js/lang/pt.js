@@ -3367,6 +3367,14 @@ G.LANGS.pt = { name: 'Português', font: 'pixel', words: {
   'CHAIN BROKEN': 'CORRENTE ROMPIDA',
   'BERSERK': 'ENLOUQUECIDO',
   'REVENGE': 'VINGANÇA',
+  'Slave Master': 'Feitor de escravos',
+  'Help!': 'Socorro!',
+  'Not me!': 'Eu não!',
+  'I only held the whip!': 'Eu só segurava o chicote!',
+  'Guards! Guards!': 'Guardas! Guardas!',
+  'He made me do it!': 'Ele me obrigou!',
+  'I yield!': 'Eu me rendo!',
+  'He has never lifted anything heavier than the whip.': 'Nunca levantou nada mais pesado que o chicote.',
 }, pats: [
   ['Red-green {0}', 'Verde-verm. {0}'],
   ['Save {0}', 'Jogo {0}'],
@@ -4487,7 +4495,7 @@ G.LANGS.pt = { name: 'Português', font: 'pixel', words: {
   ['Move +{0}%', 'Movimento +{0}%'],
   ['Move −{0}%', 'Movimento −{0}%'],
   ['Sharing is caring ;) <{0}', 'Compartilhar é amar ;) <{0}'],
-  ['Throws his chains, drags up to {0} enemies to his feet and brings the cleaver down on all of them. His master whips him on: faster, for {1}% of his health. Every quarter of his health lost breaks a chain: faster still, and {2} more enemy caught. After the last he is berserk: nothing stuns him, he often strikes twice, and his master is next.', 'Lança as correntes, arrasta até {0} inimigos aos seus pés e desce o cutelo sobre todos. O amo o atiça a chicotadas: mais rápido, por {1}% da vida. Cada quarto de vida perdido rompe uma corrente: ainda mais rápido e mais {2} inimigo preso. Depois da última ele enlouquece: nada o atordoa, muitas vezes golpeia em dobro, e o amo é o próximo.'],
+  ['Throws his chains, drags up to {0} enemies to his feet and brings the cleaver down on all of them. His master ({1} health) whips him on: faster, for {2}% of his health. Every quarter of his health lost breaks a chain: faster still, and {3} more enemy caught. After the last he is berserk: nothing stuns him, he often strikes twice, and his master is next.', 'Lança as correntes, arrasta até {0} inimigos aos seus pés e desce o cutelo sobre todos. O amo ({1} de vida) o atiça a chicotadas: mais rápido, por {2}% da vida. Cada quarto de vida perdido rompe uma corrente: ainda mais rápido e mais {3} inimigo preso. Depois da última ele enlouquece: nada o atordoa, muitas vezes golpeia em dobro, e o amo é o próximo.'],
 ], short: {
   'Goblin Stabbers': 'Esfaqueadores',
   'Goblin Slingers': 'Fundeiros',

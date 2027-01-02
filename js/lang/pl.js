@@ -3367,6 +3367,14 @@ G.LANGS.pl = { name: 'Polski', font: 'pixel', words: {
   'CHAIN BROKEN': 'ŁAŃCUCH PĘKŁ',
   'BERSERK': 'SZAŁ',
   'REVENGE': 'ZEMSTA',
+  'Slave Master': 'Pan niewolników',
+  'Help!': 'Pomocy!',
+  'Not me!': 'Tylko nie ja!',
+  'I only held the whip!': 'Ja tylko trzymałem bat!',
+  'Guards! Guards!': 'Straże! Straże!',
+  'He made me do it!': 'On mi kazał!',
+  'I yield!': 'Poddaję się!',
+  'He has never lifted anything heavier than the whip.': 'Nigdy nie podniósł niczego cięższego niż bat.',
 }, pats: [
   ['Red-green {0}', 'Czerw.-ziel. {0}'],
   ['Save {0}', 'Zapis {0}'],
@@ -4487,7 +4495,7 @@ G.LANGS.pl = { name: 'Polski', font: 'pixel', words: {
   ['Move +{0}%', 'Ruch +{0}%'],
   ['Move −{0}%', 'Ruch −{0}%'],
   ['Sharing is caring ;) <{0}', 'Dzielenie się jest super ;) <{0}'],
-  ['Throws his chains, drags up to {0} enemies to his feet and brings the cleaver down on all of them. His master whips him on: faster, for {1}% of his health. Every quarter of his health lost breaks a chain: faster still, and {2} more enemy caught. After the last he is berserk: nothing stuns him, he often strikes twice, and his master is next.', 'Ciska łańcuchami, ściąga do swoich stóp do {0} wrogów i spuszcza tasak na nich wszystkich. Pan pogania go batem: jest szybszy za {1}% zdrowia. Każda utracona ćwiartka zdrowia zrywa łańcuch: jeszcze szybszy i o {2} wroga więcej w łańcuchach. Po ostatnim wpada w szał: nic go nie ogłuszy, często bije dwa razy, a następny jest jego pan.'],
+  ['Throws his chains, drags up to {0} enemies to his feet and brings the cleaver down on all of them. His master ({1} health) whips him on: faster, for {2}% of his health. Every quarter of his health lost breaks a chain: faster still, and {3} more enemy caught. After the last he is berserk: nothing stuns him, he often strikes twice, and his master is next.', 'Ciska łańcuchami, ściąga do swoich stóp do {0} wrogów i spuszcza tasak na nich wszystkich. Pan ({1} zdrowia) pogania go batem: jest szybszy za {2}% zdrowia. Każda utracona ćwiartka zdrowia zrywa łańcuch: jeszcze szybszy i o {3} wroga więcej w łańcuchach. Po ostatnim wpada w szał: nic go nie ogłuszy, często bije dwa razy, a następny jest jego pan.'],
 ], short: {
   'Goblin Stabbers': 'Nożownicy',
   'Goblin Slingers': 'Procarze',
