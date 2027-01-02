@@ -87,7 +87,7 @@
     lush: { cone: 1, moss: 1 }, snow: { cone: 1, snow: 1, wood: '#5a4a3a' }, ash: { torch: 1, wood: '#4a3222' }, cobble: { cone: 1, torch: 1, moss: 1, wood: '#4a3a2a' }, ice: { cone: 1, snow: 1, wood: '#5a7a92' },
     magma: { torch: 1, lava: 1, wood: '#3a2a26' }, hell: { torch: 1, lava: 1, spikes: 1, skulls: 1, wood: '#4a2218' }, styx: { cone: 1, spikes: 1, skulls: 1, wood: '#3a2c38' }, throne: { torch: 1, lava: 1, spikes: 1, skulls: 1, wood: '#3a1a14' },
   };
-  for (const k in FORTS) FORTS[k] = Object.assign({ pal: 'f_' + k, ban: 'f_' + k }, FORT0, FORTS[k]);
+  for (const k in FORTS) FORTS[k] = Object.assign({ pal: 'f_' + k, ban: 'f_' + k }, FORT0, FORTS[k]); FORTS.brimstone = FORTS.throne; // (3-3: its fortress stands out in the waste, as it always looked)
   const lookOf = (name) => (typeof name === 'object' ? name : /^fort:/.test(name) ? FORTS[name.slice(5)] || FORTS.lush : LOOKS[name] || LOOKS.hellgate);
 
   // ================================================================ the projection and the rasteriser
@@ -842,10 +842,10 @@
   const STYLES = ['lush', 'snow', 'ash', 'cobble', 'ice', 'magma', 'hell', 'styx', 'throne'];
   const rIC = (typeof requestIdleCallback === 'function') ? (f) => requestIdleCallback(f, { timeout: 700 }) : (f) => setTimeout(() => f({ timeRemaining: () => 12, didTimeout: false }), 40);
   const upcoming = (all) => { const RN = G.Run, s = RN && RN.s; if (!s || !s.started || s.inBattle || (G.scene && G.scene.dbg) || !G.sceneFor) return null;
-    const st = s.stage | 0, sc = G.sceneFor('boss', null, st), style = STYLES[G.landOf(st)] || 'lush';
+    const st = s.stage | 0, sc = G.sceneFor('boss', null, st), style = STYLES[G.landOf(st)] || 'lush', open = style === 'throne' ? 'brimstone' : style; // (open: the land its fortress stands in: js/terrain.js)
     const W = Math.max(640, Math.round(Math.max(640, Math.ceil(G.W)) / 4) * 4), H = Math.max(272, Math.round(Math.max(272, G.FIELD_H || 272) / 4) * 4);
-    const job = (look) => ({ look, W, H, k: ckey(look, style, W, H), yk: ykey(look, style, W, H) }), boss = sc && sc.kind === 'castle' && LOOKS[sc.look] ? job(sc.look) : null;
-    return all ? [job('fort:' + style)].concat(boss || []) : boss; }; // (the stage's fortress first: it is met before the boss)
+    const job = (look, style) => ({ look, W, H, k: ckey(look, style, W, H), yk: ykey(look, style, W, H) }), boss = sc && sc.kind === 'castle' && LOOKS[sc.look] ? job(sc.look, style) : null;
+    return all ? [job('fort:' + open, open)].concat(boss || []) : boss; }; // (the stage's fortress first: it is met before the boss)
   let warming = false;
   const warmStep = (dl) => { warming = false; let u = null; const has = (k) => DONE.has(k) || FAILED.has(k); try { u = (upcoming(true) || []).find((q) => !(has(q.k) && has(q.yk))) || null; } catch (e) { u = null; }
     if (!u) { setTimeout(kick, 1500); return; }

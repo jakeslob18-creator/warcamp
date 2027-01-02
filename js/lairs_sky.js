@@ -61,7 +61,7 @@
   G.Lairs.register('blue_dragon', {
     calm: { flat: 0.12, sat: 0.88, land: 0.07 },
     solid(K) {
-      const { W, H, STYLE, by, SNOWY, rock, rockFloor } = K, hot = STYLE === 'hell' || STYLE === 'magma' || STYLE === 'throne', SA = mat('#b88c60', BLUFF), RU = mat('#a26a4a', BLUFF), coin = METAL.gold, green = STYLE === 'lush' || STYLE === 'cobble' || STYLE === 'styx';
+      const { W, H, STYLE, by, SNOWY, rock, rockFloor } = K, hot = STYLE === 'hell' || STYLE === 'magma' || STYLE === 'throne' || STYLE === 'brimstone', SA = mat('#b88c60', BLUFF), RU = mat('#a26a4a', BLUFF), coin = METAL.gold, green = STYLE === 'lush' || STYLE === 'cobble' || STYLE === 'styx';
       const D = rock(K, { mats: [SA, RU, coin], rock: ['#ad815a', '#38212e', '#ffe9c0'], edge: { tex: beds, m: 1 }, dark: ['#5a3c34', '#3e2830', '#271a28', '#17101e'], tops: SNOWY ? undefined : green ? [['#5c5f2c', '#7d7c3a', '#a0984c', '#bdb266'], 0.84, 0.42] : [['#a87c52', '#c49a68', '#dcb682', '#eccf9e'], 0.8, 0.6], mouth: { x: -44, y: 1, w: 17, h: 62, ph: 1.3 },
         build(Q) { const y0 = by, L = { tex: beds, top: 1 };
           // a pile of worn layers: each a flat round slab, the hard ones standing out over the soft

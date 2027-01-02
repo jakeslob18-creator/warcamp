@@ -140,7 +140,7 @@
 
   G.Lands.throne = {
     pal: { tuftD: '#2a2228', tuftL: '#6a5c66', fl: ['#c6b894', '#c6b894', '#c6b894'], mid: '#ff8a2a', clover: '#2e2830', cloverL: '#584e5a', crack: '#17121a', glow: '#d8481a', hot: '#ffb648', mortar: '#1d1922', moss: '#3a333e' },
-    own: 1, inks: COL, patches: 0, pools: [[2, 24, 13]], floor, shore, back, fore, low, on, air,
+    own: 1, bed: 1, inks: COL, patches: 0, pools: [[2, 24, 13]], floor, shore, back, fore, low, on, air,
     species: [['column', 2.7], ['ashtree', 2.2], ['obspire', 1.9], ['statue', 1.4], ['arch', 0.9], ['candelabrum', 0.8], ['brazier', 0.9], ['cage', 0.6]],
     far: [[25, 5, 29], [35, 6, 31]], farSpecies: [['column', 3], ['obspire', 2.4], ['ashtree', 1.6], ['arch', 1], ['statue', 0.8]], farStill: 1, lone: [['column', 1.5], ['obspire', 1.6], ['brazier', 1.4], ['candelabrum', 1.2], ['ashtree', 1]],
     size: { column: [28, 62], statue: [40, 60], obspire: [42, 60], arch: [58, 60], candelabrum: [34, 50], brazier: [28, 38], cage: [34, 60], ashtree: [50, 56] },

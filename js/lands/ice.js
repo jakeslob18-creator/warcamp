@@ -92,7 +92,7 @@
   G.Lands.ice = {
     pal: { tuftL: '#9cc2d6', crack: '#4a7896', mortar: '#4f7894', spark: '#f4fcff', moss: '#8fb8d0' },
     inks: ['#386789', '#437597', '#5182a3', '#7fb0ca', '#2f5c7c', '#8cb0c9', '#a2c4da', '#cbe3f1', '#a4cde0', '#6793b1', '#5985a4', '#7faac5'], shade: [0.46, 0.42, 0.42], print: [[66, 104, 134], [156, 198, 219], [70, 108, 140]],
-    wpal: ['#2f7199', '#245b80', '#6cb0cf', '#9fd2e8', '#c8e8f8', '#ffffff', '#ffffff', '#3a7fa6', '#5a9cbd', '#ffffff', '#8cc6de'], pools: [[1, 46, 21], [1, 24, 12]], patches: 0, floor, back, fore, low, air,
+    wpal: ['#2f7199', '#245b80', '#6cb0cf', '#9fd2e8', '#c8e8f8', '#ffffff', '#ffffff', '#3a7fa6', '#5a9cbd', '#ffffff', '#8cc6de'], pools: [[1, 46, 21], [1, 24, 12]], patches: 0, bed: 1, floor, back, fore, low, air,
     species: [['icefall', 2.4], ['icepillar', 1.6], ['iceshards', 2.6], ['shroomrime', 1.8], ['iceblock', 1.3], ['rimeplume', 2], ['icemites', 2], ['icearch', 0.9], ['snowbank', 1.2]],
     near: [['iceshards', 3], ['shroomrime', 2], ['rimeplume', 2.6], ['icemites', 2.2], ['iceblock', 1.6], ['snowbank', 2], ['icearch', 1.2]],
     far: [[22, 6, 36], [33, 7, 38]], farSpecies: [['iceshards', 2], ['icemites', 2], ['rimeplume', 1.6], ['snowbank', 2], ['shroomrime', 1]], farStill: 1, lone: [['iceshards', 1.4], ['shroomrime', 1.6], ['rimeplume', 1.6], ['iceblock', 1]],

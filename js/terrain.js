@@ -28,7 +28,7 @@ G.Terrain = function (biomeIdx, seed, opts = {}) {
   // g1, sloping back to the wall on either side so nobody is jerked along it). js/battle.js keeps every body on this side of it
   T.frontOf = (wx, gx, g0, g1) => (y) => { const d = y < g0 ? g0 - y : y > g1 ? y - g1 : 0, r = 18; return d >= r ? wx : gx + (wx - gx) * (d / r); };
   T.baseAt = FORT ? T.frontOf(588 + DX, 573 + DX, 144 + DY / 2, 164 + DY / 2) : null;
-  const STYLE = ['lush', 'snow', 'ash', 'cobble', 'ice', 'magma', 'hell', 'styx', 'throne'][biomeIdx] || 'lush';
+  const STYLE = biomeIdx === 8 && !opts.throne ? 'brimstone' : ['lush', 'snow', 'ash', 'cobble', 'ice', 'magma', 'hell', 'styx', 'throne'][biomeIdx] || 'lush'; // (opts.throne: the final boss's own hall, js/lands/throne.js. User, 1 Jan: "the environment in 3-3 should be a hellscape, only having the battered red carpet and castle appearance when you actually are fighting the final boss": everything else there is fought out in the waste before it, js/lands/brimstone.js)
   const SNOWY = STYLE === 'snow' || STYLE === 'ice';
   const LAND = (G.Lands && G.Lands[STYLE]) || {}; // (what this land has of its own: js/lands.js says what can be in it)
   const hx = A.hex, sh = (c, f) => hx(A.shade(c, f));
@@ -51,13 +51,15 @@ G.Terrain = function (biomeIdx, seed, opts = {}) {
     hell:   { tuftD: '#4a1c12', tuftL: '#8a4a30', fl: ['#e8dcc0', '#e8dcc0', '#e8dcc0'], mid: '#ff6a1a', clover: '#5a2418', cloverL: '#8a4030', crack: '#2a0c08', glow: '#e0401a', hot: '#ffd060', mortar: '#2a0c08', moss: '#5a2418', spark: '#ff8a3a', leaf: '#3a1610' },
     styx:   { tuftD: '#2a1c30', tuftL: '#6a5070', fl: ['#d8e8d0', '#d8e8d0', '#d8e8d0'], mid: '#6af0a0', clover: '#3a2a40', cloverL: '#5a4a60', crack: '#1a0f1e', glow: '#3ac478', hot: '#c0ffd8', mortar: '#1a0f1e', moss: '#2f4a3a', spark: '#8affc0', leaf: '#2a1c30' },
     throne: { tuftD: '#3a120e', tuftL: '#6a2a20', fl: ['#e8dcc0', '#e8dcc0', '#e8dcc0'], mid: '#ff6a1a', clover: '#481c18', cloverL: '#6a2a20', crack: '#1a0605', glow: '#ff4a10', hot: '#ffe070', mortar: '#1a0605', moss: '#481c18', spark: '#ffa040', leaf: '#2a0c0a' },
+    brimstone: { tuftD: '#1f1518', tuftL: '#8a4a36', fl: ['#c9b68d', '#c9b68d', '#c9b68d'], mid: '#ff8a2a', clover: '#2e2024', cloverL: '#5c4448', crack: '#1b1115', glow: '#c22418', hot: '#ff8434', mortar: '#1b1115', moss: '#4f2a26', spark: '#ff9a40', leaf: '#2a1518' },
   }[STYLE];
   if (LAND.pal) Object.assign(PAL, LAND.pal); const INK0 = 18, PLANT1 = INK0 + ((LAND.plants || []).length), TROD = LAND.trod;
   const gp = [gc[0], gc[1], gc[2], hx(PAL.tuftD), hx(PAL.tuftL), hx(PAL.fl[0]), hx(PAL.fl[1]), hx(PAL.fl[2]), hx(PAL.mid), hx(PAL.clover), hx(PAL.cloverL),
     hx(PAL.crack), hx(PAL.glow), hx(PAL.hot), hx(PAL.mortar), hx(PAL.moss), hx(PAL.spark), hx(PAL.leaf), ...(LAND.plants || []).map(hx), ...(LAND.inks || []).map(hx)];
+  const BED = !!LAND.bed; // (our camp and the gate's track stand on the land's own floor, only trodden: js/lands.js)
   const dcol = hx(LAND.earth || B.dirt), bcol = hx(B.burnt), wcol = hx(B.water);
   const dp = [dcol, mix(dcol, [0, 0, 0], 0.22), mix(dcol, [255, 240, 210], 0.28), mix(dcol, [0, 0, 0], 0.42), mix(dcol, [20, 10, 0], 0.33)];
-  const WTYPE = { lush: 'pond', snow: 'ice', ash: 'lava', cobble: 'pond', ice: 'ice', magma: 'lava', hell: 'lava', styx: 'pond', throne: 'lava' }[STYLE];
+  const WTYPE = { lush: 'pond', snow: 'ice', ash: 'lava', cobble: 'pond', ice: 'ice', magma: 'lava', hell: 'lava', styx: 'pond', throne: 'lava', brimstone: 'lava' }[STYLE];
   // in the River Styx about half the maps' ponds are soul ectoplasm (chosen by seed): pale glowing slime with a froth rim,
   // bone reeds, floating candles and faces rising out of it (it slows and blocks exactly like water: only the look changes)
   const ECTO = STYLE === 'styx' && A.rng((seed || 1) + 6161)() < 0.5;
@@ -72,7 +74,7 @@ G.Terrain = function (biomeIdx, seed, opts = {}) {
   const shoreCol = LAND.water && LAND.water.shore ? hx(LAND.water.shore) : ECTO ? hx('#1a2e28') : WTYPE === 'pond' ? (STYLE === 'lush' ? hx('#4a3a22') : hx('#25272e')) : WTYPE === 'ice' ? hx('#f2f8fc') : hx('#241410');
 
   // ---------- per-pixel baked layers (cached per biome+seed: rebuilding the same field is nearly free) ----------
-  const KEY = biomeIdx + ':' + (seed || 1) + (FORT ? ':f' : '') + ':' + W + 'x' + H, CACHE = G._tcache || (G._tcache = new Map(), G.Mem.add(() => G._tcache.clear()), G._tcache), HIT = CACHE.get(KEY);
+  const KEY = biomeIdx + ':' + (opts.throne ? 't' : '') + (seed || 1) + (FORT ? ':f' : '') + (opts.open ? ':o' : '') + ':' + W + 'x' + H, CACHE = G._tcache || (G._tcache = new Map(), G.Mem.add(() => G._tcache.clear()), G._tcache), HIT = CACHE.get(KEY);
   let wn, gi, gv, di, soil, wm, wi, shore, glowPts, waterPts, wf;
   const pm = new Uint8Array(NP), pd = new Uint8Array(NP); // footprints: flatten amount, heavy imprint (1 inner, 2 rim)
   const pc = new Uint8Array(NP); // craters, per pixel so they stay round: 1 scorched ring, 2 bowl, 3 thrown-up lip
@@ -197,15 +199,15 @@ G.Terrain = function (biomeIdx, seed, opts = {}) {
   const patch = (cx, cy, rx, ry) => {
     for (let y = Math.max(0, cy - ry * 1.4) | 0; y < Math.min(H, cy + ry * 1.4); y++) for (let x = Math.max(0, cx - rx * 1.4) | 0; x < Math.min(W, cx + rx * 1.4); x++) {
       const p = y * W + x, d = ((x - cx) / rx) ** 2 + ((y - cy) / ry) ** 2 + (n2[p] - 0.5) * 0.9;
-      if (d < 1 || (d < 1.3 && wn[p] < (1.3 - d) / 0.3)) soil[p] = 1;
+      if (d < 1 || (d < 1.3 && wn[p] < (1.3 - d) / 0.3)) soil[p] = BED ? 2 : 1;
     }
   };
   EARTH.patch = patch; const nPatch = LAND.patches != null ? LAND.patches : STYLE === 'lush' ? 5 : STYLE === 'snow' ? 3 : STYLE === 'ash' ? 3 : 0;
   for (let k = 0; k < nPatch; k++) patch(90 + R() * ((FORT ? 440 : 510) + DX), 60 + R() * (150 + DY), 14 + R() * 26, 8 + R() * 12);
   // our camp: trodden ground behind the palisade, and a worn track leading out of its gate
-  if (!opts.open) for (let y = 0; y < H; y++) for (let x = 0; x < 60; x++) { const p = y * W + x, d = x - 46 + (n2[p] - 0.5) * 12; if (d < 0 || (d < 6 && wn[p] < (6 - d) / 6)) soil[p] = 1; }
+  if (!opts.open) for (let y = 0; y < H; y++) for (let x = 0; x < 60; x++) { const p = y * W + x, d = x - 46 + (n2[p] - 0.5) * 12; if (d < 0 || (d < 6 && wn[p] < (6 - d) / 6)) soil[p] = BED ? 2 : 1; }
   if (!opts.open) { let x = 56, y = 148; for (let s = 0; s < 9; s++) { patch(x, y, 5, 3); x += 6; y += (R() - 0.5) * 3; } }
-  if (FORT) for (let y = 0; y < H; y++) for (let x = 560 + DX; x < W; x++) { const p = y * W + x, d = 582 + DX - x + (n2[p] - 0.5) * 10; if (d < 0 || (d < 8 && wn[p] < (8 - d) / 8)) soil[p] = 1; }
+  if (FORT) for (let y = 0; y < H; y++) for (let x = 560 + DX; x < W; x++) { const p = y * W + x, d = 582 + DX - x + (n2[p] - 0.5) * 10; if (d < 0 || (d < 8 && wn[p] < (8 - d) / 8)) soil[p] = BED ? 2 : 1; }
   if (STYLE === 'lush') for (let k = 0; k < 2; k++) { let x = R() * W, y = 40 + R() * 190, a = (R() - 0.5) * 0.6; for (let s = 0; s < 40; s++) { patch(x, y, 5, 3); x += Math.cos(a) * 6; y += Math.sin(a) * 4; a += (R() - 0.5) * 0.5; } }
 
   // ---------- water bodies: pond / frozen lake / lava pools ----------
@@ -258,7 +260,7 @@ G.Terrain = function (biomeIdx, seed, opts = {}) {
   // ---------- cell types from the pixel layers ----------
   for (let i = 0; i < N; i++) {
     const cx = (i % CW) * CS, cy = ((i / CW) | 0) * CS; let s = 0, w = 0;
-    for (let p = 0; p < 16; p++) { const q = (cy + (p >> 2)) * W + cx + (p & 3); s += soil[q]; w += wm[q]; }
+    for (let p = 0; p < 16; p++) { const q = (cy + (p >> 2)) * W + cx + (p & 3); s += soil[q] ? 1 : 0; w += wm[q]; }
     fuel[i] = 0.75 + R() * 0.25;
     if (w >= 8) { type[i] = WATER; fuel[i] = 0; }
     else if (s >= 8) { type[i] = DIRT; natural[i] = 1; fuel[i] = 0; }
@@ -348,8 +350,8 @@ G.Terrain = function (biomeIdx, seed, opts = {}) {
         else { const m = n < 0.3 ? 0.7 : 1; r = bcol[0] * m; gg = bcol[1] * m; b = bcol[2] * m; if (n > 0.93) { r = r * 1.5 + 20; gg = gg * 1.5 + 18; b = b * 1.5 + 16; } }
         if (pm[p] || pd[p]) { r *= 0.75; gg *= 0.75; b *= 0.75; }
       } else {
-        let dirt = (t === DIRT && (!nat || soil[p])) || (t === GRASS && soil[p] === 1);
-        if (!dirt && f < 0.5 && n < (0.5 - f) * 2.4) dirt = true; // erosion as grass is worn away
+        const bed = BED && nat === 1 && t === DIRT; let dirt = !bed && ((t === DIRT && (!nat || soil[p])) || (t === GRASS && soil[p] === 1));
+        if (!dirt && !bed && f < 0.5 && n < (0.5 - f) * 2.4) dirt = true; // erosion as grass is worn away
         if (dirt) {
           c = dp[di[p]]; r = c[0]; gg = c[1]; b = c[2];
           const m = pd[p] === 1 ? 0.72 : pd[p] === 2 ? 0.86 : pm[p] ? 1 - 0.0011 * pm[p] : 1; r *= m; gg *= m; b *= m;
@@ -358,7 +360,7 @@ G.Terrain = function (biomeIdx, seed, opts = {}) {
           if (((id >= TUFT_D && id <= CLOVER_L) || (id >= INK0 && id < PLANT1)) && (f < 0.62 || pm[p] || pd[p] || t !== GRASS)) id = TROD != null ? TROD : id === TUFT_D || id === TUFT_L ? DARK : BASE; // flattened
           c = gp[id];
           if (id === GLOW || id === HOT || id === SPARK) { r = c[0]; gg = c[1]; b = c[2]; }
-          else { const v = 1 + gv[p] / 255; r = c[0] * v; gg = c[1] * v; b = c[2] * v; }
+          else { const v = (1 + gv[p] / 255) * (bed ? 0.84 : 1); r = c[0] * v; gg = c[1] * v; b = c[2] * v; }
           if (pd[p] === 1) { if (SNOWY) { c = PRINT[0]; r = c[0]; gg = c[1]; b = c[2]; } else if (STYLE === 'lush') { r = dcol[0] * 0.8; gg = dcol[1] * 0.78; b = dcol[2] * 0.74; } else { r *= 0.6; gg *= 0.6; b *= 0.6; } }
           else if (pd[p] === 2) { if (SNOWY) { c = PRINT[1]; r = c[0]; gg = c[1]; b = c[2]; } else { r *= 0.72; gg *= 0.72; b *= 0.66; } }
           else if (pm[p]) {
@@ -388,6 +390,9 @@ G.Terrain = function (biomeIdx, seed, opts = {}) {
     while (CACHE.size > (G.Mem.k < 0.5 ? 1 : 4)) CACHE.delete(CACHE.keys().next().value);
   }
 
+  // what lies there, for the eye only (js/dragmarks.js: what something heavy does to the ground it is dragged over): the place in the land's list of colours that shows, + 1000 worn down to the earth, 2000 burnt, 3000 a crater, 5000 earth from the start; 4000 a pool
+  T.inkAt = (x, y) => { x |= 0; y |= 0; if (!clampP(x, y)) return 3000; const p = y * W + x, i = ((y >> 2) * CW) + (x >> 2), t = type[i], f = fuel[i]; if (t === WATER && wm[p]) return 4000 + wi[p]; if (t === CRATER || pc[p] === 2) return 3000 + gi[p]; if (t === BURNT || pc[p]) return 2000 + gi[p]; if (soil[p] === 1 && (t === DIRT || t === GRASS)) return 5000 + gi[p]; return (t === DIRT && !natural[i]) || (f < 0.5 && wn[p] < (0.5 - f) * 2.4) ? 1000 + gi[p] : gi[p]; };
+  T.ink0 = PLANT1; T.pool = ECTO ? 'ecto' : WTYPE;
   T.tapeOf = () => ({ D32: new Uint32Array(D.buffer, D.byteOffset, NP), CW, CS, W, N, burning, fire, touch() { dirty = true; }, hook(fn) { onPaint = fn; } });
   const idx = (x, y) => { const cx = (x / CS) | 0, cy = (y / CS) | 0; return cx < 0 || cy < 0 || cx >= CW || cy >= CH ? -1 : cy * CW + cx; };
   const each = (x, y, r, fn) => { const r2 = r * r; for (let yy = y - r; yy <= y + r; yy += CS) for (let xx = x - r; xx <= x + r; xx += CS) { const dx = xx - x, dy = yy - y; if (dx * dx + dy * dy <= r2) { const i = idx(xx, yy); if (i >= 0) fn(i, Math.sqrt(dx * dx + dy * dy) / Math.max(1, r)); } } };
@@ -803,7 +808,7 @@ G.Terrain = function (biomeIdx, seed, opts = {}) {
   // ---------- depth framing: far silhouettes behind the tree line, shading in front of it ----------
   const FR = { lush: ['#123012', '#1c4418', 'rgba(8,24,8,'], snow: ['#2a3c4e', '#3e5468', 'rgba(16,26,40,'], ash: ['#161010', '#2a1e1a', 'rgba(20,8,4,'],
     cobble: ['#16181e', '#2c3038', 'rgba(6,6,10,'], ice: ['#2a4258', '#4a6e8c', 'rgba(8,18,30,'], magma: ['#0e0808', '#24181a', 'rgba(14,4,2,'],
-    hell: ['#120404', '#2a0c08', 'rgba(16,2,0,'], styx: ['#0e0812', '#22162a', 'rgba(8,4,12,'], throne: ['#0c0202', '#260806', 'rgba(14,0,0,'] }[STYLE];
+    hell: ['#120404', '#2a0c08', 'rgba(16,2,0,'], styx: ['#0e0812', '#22162a', 'rgba(8,4,12,'], throne: ['#0c0202', '#260806', 'rgba(14,0,0,'], brimstone: ['#10080b', '#261a1f', 'rgba(18,2,4,'] }[STYLE];
   const CAVE = STYLE === 'cobble' || STYLE === 'ice' || STYLE === 'magma', SHADOW = LAND.shadow || 'rgba(0,0,0,0.22)'; if (LAND.edge) FR[2] = LAND.edge; // (a land's own colours for the shadow under things, and for the shade along its edges)
   // ---------- wind: one per battle (a direction and a strength) with gusts. Plants sway, flags stream, leaves/snow/ash drift ----------
   const WR = A.rng((seed || 1) + 4242), WDIR = WR() < 0.5 ? -1 : 1, WBASE = (0.6 + WR() * 0.6) * (CAVE ? 0.25 : 1), WP = [WR() * 6.28, WR() * 6.28, WR() * 6.28];
@@ -830,7 +835,7 @@ G.Terrain = function (biomeIdx, seed, opts = {}) {
   // ash, crystal chips, rock grit), sampled once per sprite from the part that would shed (a tree's crown, a prop's top)
   const FLECKS = new WeakMap(), FLECK0 = { lush: ['#3d7a2e', '#5aa83a', '#86c64a'], snow: ['#e8f4ff', '#2e5a4a', '#cfe2ee'], ash: ['#4a4040', '#8a8078', '#ff8a2a'],
     cobble: ['#6a6070', '#8a7aa8', '#5a8aa0'], ice: ['#cfeaff', '#9cc8e2', '#ffffff'], magma: ['#2a2020', '#4a3a34', '#ff6a1a'], hell: ['#5a2a20', '#8a3a28', '#c0402a'],
-    styx: ['#2a4a3a', '#4aa070', '#6a7a70'], throne: ['#4a2420', '#7a3a2a', '#d04a2a'] }[STYLE] || ['#5a5a50', '#7a7a6a'];
+    styx: ['#2a4a3a', '#4aa070', '#6a7a70'], throne: ['#4a2420', '#7a3a2a', '#d04a2a'], brimstone: ['#3a2c30', '#6a4a44', '#d83c1c'] }[STYLE] || ['#5a5a50', '#7a7a6a'];
   T.fleckColors = (o) => { const im = o.sp ? treeImg(o) : propImg(o); if (!im || !im.width) return FLECK0; let e = FLECKS.get(im); if (e) return e;
     try { const g = im.getContext('2d'), hh = Math.max(1, Math.ceil(im.height * (o.sp ? 0.62 : 0.8))), d = g.getImageData(0, 0, im.width, hh).data, cnt = new Map();
       for (let i = 0; i < d.length; i += 4) { if (d[i + 3] < 200) continue; const r = d[i], gg = d[i + 1], b = d[i + 2]; if (r * 0.3 + gg * 0.59 + b * 0.11 < 30) continue; // (not the dark outline)
@@ -841,7 +846,7 @@ G.Terrain = function (biomeIdx, seed, opts = {}) {
       e = pick.map((k) => '#' + hx(k >> 8) + hx((k >> 4) & 15) + hx(k & 15));
     } catch (err) { e = null; }
     if (!e || !e.length) e = FLECK0; FLECKS.set(im, e); return e; };
-  const RIM = { ash: '#c0461a', magma: '#ff6a1a', hell: '#ff5a1a', throne: '#ff4a10', styx: '#3ac478', ice: '#bfe8ff', cobble: '#4a5060' }[STYLE];
+  const RIM = { ash: '#c0461a', magma: '#ff6a1a', hell: '#ff5a1a', throne: '#ff4a10', brimstone: '#ff5a1a', styx: '#3ac478', ice: '#bfe8ff', cobble: '#4a5060' }[STYLE];
   const backCv = wide(`fb${STYLE}:${seed}:${W}x${H}`, () => {
     const [c, gg] = A.canvas(W, H), Rr = A.rng((seed || 1) + 17), P = A.pen(gg);
     if (STYLE === 'lush') { /* the meadow's edge: topGrass, below */ }
@@ -883,6 +888,7 @@ G.Terrain = function (biomeIdx, seed, opts = {}) {
     hell:   { tent: '#6e1c16', tentD: '#46100c', flap: '#140404', trim: '#e8dcc0', stake: '#e4d8bc', tip: '#fffaf0', wood: '#3a2a22', bone: 1, skull: 1, torch: 1 },
     styx:   { tent: '#2e2034', tentD: '#1c1222', flap: '#0a060c', trim: '#6af0a0', stake: '#d8ccb4', tip: '#f4ecdc', wood: '#2e2430', bone: 1, skull: 1, torch: 1 },
     throne: { tent: '#24141a', tentD: '#140a0e', flap: '#000000', trim: '#ff4a10', stake: '#e4d8bc', tip: '#fffaf0', wood: '#2a1a16', bone: 1, skull: 1, torch: 1 },
+    brimstone: { tent: '#24141a', tentD: '#140a0e', flap: '#000000', trim: '#ff4a10', stake: '#e4d8bc', tip: '#fffaf0', wood: '#2a1a16', bone: 1, skull: 1, torch: 1 },
   }[STYLE];
   const FLAMES = STYLE === 'styx' ? ['#3ac478', '#8affc0', '#e0fff0'] : ['#ff5a14', '#ffb02a', '#fff0a0'];
   function campSpr(kind, sd) {
@@ -1006,6 +1012,7 @@ G.Terrain = function (biomeIdx, seed, opts = {}) {
     hell:   { stone: '#6a2418', dark: '#3c120a', light: '#904030', roof: '#2a0a06', banner: '#1a0a0a', gate: '#2a0c06', spikes: 1, skulls: 1, lava: 1 },
     styx:   { stone: '#3e3046', dark: '#22182a', light: '#5e4a66', roof: '#1a1020', banner: '#2a8a5a', gate: '#1a1018', spikes: 1, skulls: 1 },
     throne: { stone: '#4e1612', dark: '#2a0806', light: '#742a20', roof: '#140404', banner: '#ff4a10', gate: '#1a0604', spikes: 1, skulls: 1, lava: 1 },
+    brimstone: { stone: '#4e1612', dark: '#2a0806', light: '#742a20', roof: '#140404', banner: '#ff4a10', gate: '#1a0604', spikes: 1, skulls: 1, lava: 1 },
   }[STYLE];
   // Side / three-quarter view, like our camp: the curtain wall is a column of upright wall sections receding up the
   // field (each one hides the lower part of the one behind it), with round towers and a gatehouse standing in it.
@@ -1360,7 +1367,7 @@ G.Terrain = function (biomeIdx, seed, opts = {}) {
   };
   // camp pieces are y-sorted together with the units
   // the enemy's side of the field (their camp, a beast den, the boss's castle: js/scenery.js), y-sorted with the units like ours
-  const SCE = { A, STYLE, SNOWY, W, H, DX, DY, seed, biomeIdx, glow, flame, dirt: B.dirt || '#6a4a2e', scene: opts.scene };
+  const SCE = { A, STYLE, SNOWY, W, H, DX, DY, seed, biomeIdx, glow, flame, dirt: (BED && LAND.earth) || B.dirt || '#6a4a2e', bed: BED, scene: opts.scene };
   const SCN = FORTJS ? G.FortScenery(T, SCE) : !FORT && opts.scene && G.EnemyScenery ? G.EnemyScenery(T, SCE) : null;
   if (SCN) {
     T.sceneSolids = SCN.solids || null; const cl = SCN.clear; if (SCN.wallX != null) T.wallX = SCN.wallX; T.baseAt = SCN.baseAt ? SCN.baseAt(T) : T.wallX != null ? () => T.wallX : null; // (a den's cliff bounds the field like the fortress wall)
@@ -1395,7 +1402,7 @@ G.Terrain = function (biomeIdx, seed, opts = {}) {
     if (LAND.air) LAND.air(ctx, time, LIVE);
     const wdx = T.windDrift(time), wnow = T.windAt(time), wrap = (v) => ((v % W) + W) % W;
     if (!CAVE) { // wind streaks: faint lines blowing across, more of them in a gust, so you can read the wind
-      const sc = STYLE === 'lush' ? '#ffffff' : SNOWY ? '#f4faff' : STYLE === 'ash' || STYLE === 'hell' || STYLE === 'throne' ? '#d8c8b8' : '#e8e0ff';
+      const sc = STYLE === 'lush' ? '#ffffff' : SNOWY ? '#f4faff' : STYLE === 'ash' || STYLE === 'hell' || STYLE === 'throne' || STYLE === 'brimstone' ? '#d8c8b8' : '#e8e0ff';
       for (let k = 0; k < 7; k++) {
         const P2 = 2.6 + k * 0.45, q = (time + k * 1.37) / P2, cyc = Math.floor(q), ph = q - cyc; if (ph > 0.55) continue;
         const h = Math.sin(cyc * 12.9898 + k * 78.233) * 43758.5453, r1 = h - Math.floor(h), r2 = (r1 * 7.31) % 1, life = ph / 0.55;
@@ -1431,7 +1438,7 @@ G.Terrain = function (biomeIdx, seed, opts = {}) {
       }
     }
     ctx.globalAlpha = 1;
-    if (STYLE === 'hell' || STYLE === 'throne' || STYLE === 'magma' || STYLE === 'ash') { ctx.fillStyle = 'rgba(255,70,20,0.045)'; ctx.fillRect(0, 0, W, H); }
+    if (STYLE === 'hell' || STYLE === 'throne' || STYLE === 'brimstone' || STYLE === 'magma' || STYLE === 'ash') { ctx.fillStyle = 'rgba(255,70,20,0.045)'; ctx.fillRect(0, 0, W, H); }
     if (STYLE === 'lush') { const kg = (wnow * 0.9 + Math.sin(time * 1.3) * 0.15 * Math.abs(wnow)) * 0.12; ctx.save(); ctx.translate(0, H); ctx.transform(1, 0, -kg, 1, 0, 0); ctx.drawImage(fgCv, 0, -16); ctx.restore(); }
     else ctx.drawImage(fgCv, 0, H - 16);
     G.Kept.layer(ctx, vigCv);

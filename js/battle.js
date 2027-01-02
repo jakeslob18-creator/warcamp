@@ -10,7 +10,7 @@ G.Battle = function (cfg) {
   let RS = R0; const R = () => RS();
   const squadRng = (team, key) => { let h = (cfg.seed || 1) ^ (team ? 0x3c6ef372 : 0x1b873593); for (let i = 0; i < key.length; i++) h = Math.imul(h ^ key.charCodeAt(i), 0x01000193); return A.rng(h); };
   G.SUDDEN_DEATH = G.SUDDEN_DEATH || 120;
-  const T = cfg.terrain || G.Terrain(cfg.biome || 0, cfg.seed || 1, { fortress: !!cfg.fortress, w: cfg.w, h: cfg.h, ship: cfg.ship, scene: cfg.scene, open: cfg.open });
+  const T = cfg.terrain || G.Terrain(cfg.biome || 0, cfg.seed || 1, { fortress: !!cfg.fortress, w: cfg.w, h: cfg.h, ship: cfg.ship, scene: cfg.scene, open: cfg.open, throne: cfg.throne });
   // player relics that act in combat (team 0 only)
   const REL = new Set(cfg.relics || (G.Run && G.Run.s && G.Run.s.relics) || []);
   const MED = REL.has('fieldmedic') ? G.MEDIC[1] : REL.has('bandage') ? G.MEDIC[0] : 0;

@@ -163,7 +163,7 @@
   }
 
   G.Lands.styx = {
-    pal: { glow: '#2f9c70', hot: '#a8ffd4', mid: '#e8c860' }, plants: PL, inks: IN, patches: 0, pools: [[1, 60, 29]], floor, shore, wet: (x, y) => y >= RY0 - 4 && y + 4 <= bank(x), water: { pond: POND, ecto: ECTO, shore: '#1c2630' }, vig: ['5,2,16', 0.44], edge: 'rgba(9,20,34,', shadow: 'rgba(8,2,20,0.32)', earth: '#33283c',
+    pal: { glow: '#2f9c70', hot: '#a8ffd4', mid: '#e8c860' }, plants: PL, inks: IN, patches: 0, bed: 1, pools: [[1, 60, 29]], floor, shore, wet: (x, y) => y >= RY0 - 4 && y + 4 <= bank(x), water: { pond: POND, ecto: ECTO, shore: '#1c2630' }, vig: ['5,2,16', 0.44], edge: 'rgba(9,20,34,', shadow: 'rgba(8,2,20,0.32)', earth: '#33283c',
     species: [['soulwillow', 4], ['cypress', 2.6], ['lanternoak', 1.3], ['poplar', 1.3], ['pomegranate', 1], ['mourner', 0.5], ['column', 0.6]], far: [[16, 4, 11]], farSpecies: [['cypress', 3], ['poplar', 1], ['soulwillow', 1.4]], row: [27, 21], lone: [['soulwillow', 2], ['cypress', 2], ['lanternoak', 1.4], ['column', 1], ['mourner', 0.7]],
     size: { soulwillow: [54, 54], cypress: [21, 60], lanternoak: [50, 52], poplar: [30, 60], pomegranate: [42, 48], mourner: [22, 42], column: [20, 44] }, tree: TREE, rooted: { mourner: 1, column: 1 }, noburn: { mourner: 1, column: 1 }, prop: PROP,
     under: ['grave', 'rush', 'asphodel', 'soulcap', 'grave', 'rock', 'asphodel', 'hands'], props: [['grave', 5], ['lantern', 3], ['asphodel', 5], ['hands', 1], ['skull', 2], ['ribs', 1], ['boat', 1], ['urn', 1], ['candles', 2], ['rush', 2], ['rock', 3], ['spikes', 2], ['soulcap', 2]], heavy: [['boulder', 2], ['log', 1]],

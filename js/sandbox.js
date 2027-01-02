@@ -16,7 +16,7 @@ G.SandboxScene = () => {
   const build = () => {
     const al = placed.filter((p) => p.side === 0).map((p) => ({ card: p.card, x: p.x, y: p.y }));
     const en = placed.filter((p) => p.side === 1).map((p) => ({ card: p.card, x: p.x, y: p.y }));
-    B = G.Battle({ biome: st.biome, seed: st.seed, allies: al, enemies: en, relics: [], fortress: st.fort, w: FW, h: FH });
+    B = G.Battle({ biome: st.biome, seed: st.seed, allies: al, enemies: en, relics: [], fortress: st.fort, w: FW, h: FH, throne: !!G.FinalBoss && en.some((p) => G.FinalBoss.unit(p.card.id)) }); // (throne: a final boss is fought where he is fought, if it is 3-3)
   };
   build();
   const clampPos = (x, y) => [Math.max((B.T.campX || 50) + 10, Math.min((B.T.wallX ? B.T.wallX - 12 : FW - 14), x)), Math.max(34, Math.min(FH - 14, y))];

@@ -76,6 +76,7 @@
     hell: { rock: '#6a2a1e', dark: '#3c140c', light: '#8e4232', top: '#4a1a12', topL: '#5e241a' },
     styx: { rock: '#3e3a44', dark: '#24202a', light: '#5e5866', top: '#2e3a2e', topL: '#3e4e3a' },
     throne: { rock: '#4e1a14', dark: '#2a0a08', light: '#743024', top: '#2a0a06', topL: '#3e140c' },
+    brimstone: { rock: '#3d3035', dark: '#1d1519', light: '#64535a', top: '#241a1e', topL: '#3a2c31' },
   };
 
   // ================================================================= the enemy camp
@@ -236,10 +237,10 @@
       if (pc.k === 'hoard' && ((time * 3 + pc.x) % 2) < 0.25) { ctx.fillStyle = '#ffffff'; ctx.fillRect((pc.x - 3) | 0, (pc.y - 6) | 0, 1, 1); }
     };
     // trodden ground inside the camp and a worn track out of its gate (drawn once, under everyone)
-    const backCv = memo(`ecb:${look}:${STYLE}:${W}x${H}:${E.seed}`, () => { const [c, g] = G.Art.canvas(66, H), Pn = G.Art.pen(g), Rb = G.Art.rng((E.seed || 1) + 7), dirt = E.dirt;
-      if (look !== 'wild') { for (let y = 50; y < H - 30; y += 2) for (let x = 0; x < 66; x += 2) { const d = (x - 18) + (Rb() - 0.5) * 10; if (d > 0 && Rb() < Math.min(0.75, d / 22)) { g.globalAlpha = 0.28 + Rb() * 0.2; Pn.r(x, y, 2, 2, dirt); } }
-        g.globalAlpha = 0.4; for (let s = 0, x = 16, y = mid; s < 7; s++) { Pn.e(x, y, 5, 3, dirt); x -= 5; y += (Rb() - 0.5) * 3; } }
-      else for (let k = 0; k < 40; k++) { g.globalAlpha = 0.25; Pn.e(30 + Rb() * 34, 60 + Rb() * (H - 100), 3 + Rb() * 4, 1.5 + Rb() * 2, dirt); }
+    const backCv = memo(`ecb:${look}:${STYLE}:${W}x${H}:${E.seed}`, () => { const [c, g] = G.Art.canvas(66, H), Pn = G.Art.pen(g), Rb = G.Art.rng((E.seed || 1) + 7), dirt = E.bed ? '#000' : E.dirt, tk = E.bed ? 0.45 : 1; // (bed: no other ground here either, only the land's own, trodden darker)
+      if (look !== 'wild') { for (let y = 50; y < H - 30; y += 2) for (let x = 0; x < 66; x += 2) { const d = (x - 18) + (Rb() - 0.5) * 10; if (d > 0 && Rb() < Math.min(0.75, d / 22)) { g.globalAlpha = (0.28 + Rb() * 0.2) * tk; Pn.r(x, y, 2, 2, dirt); } }
+        g.globalAlpha = 0.4 * tk; for (let s = 0, x = 16, y = mid; s < 7; s++) { Pn.e(x, y, 5, 3, dirt); x -= 5; y += (Rb() - 0.5) * 3; } }
+      else for (let k = 0; k < 40; k++) { g.globalAlpha = 0.25 * tk; Pn.e(30 + Rb() * 34, 60 + Rb() * (H - 100), 3 + Rb() * 4, 1.5 + Rb() * 2, dirt); }
       g.globalAlpha = 1; return c; });
     return { pieces: P.map((pc) => ({ y: pc.y, draw: (ctx, time) => draw(ctx, pc, time) })), back: (ctx) => ctx.drawImage(backCv, W - 66, 0),
       solids: look === 'wild' ? [] : [{ x0: EX + 1, x1: EX + 7, h: 24, side: -1, y0: 54, y1: 232 + DY, gap: [gate0, gate1] }],

@@ -23,7 +23,7 @@
   G.Lairs.register('basilisk', {
     calm: { flat: 0.1, sat: 0.92, land: 0.08 },
     solid(K) {
-      const { W, H, STYLE, by, SNOWY, rock, rockFloor, drift } = K, COIL = mat({ snow: '#868a8e', ash: '#8a7e6e', cobble: '#7e8290', ice: '#8a9aa4', magma: '#82706a', styx: '#7c7a7e', hell: '#907466', throne: '#826e68' }[STYLE] || '#8a8776', { dk: '#1c1a22', lt: '#f6f0d6', kd: 0.86, kl: 0.52 }), PH = 1.2, MX = -43, MY = 2, sd = [S0(PH), C0(PH)];
+      const { W, H, STYLE, by, SNOWY, rock, rockFloor, drift } = K, COIL = mat({ snow: '#868a8e', ash: '#8a7e6e', cobble: '#7e8290', ice: '#8a9aa4', magma: '#82706a', styx: '#7c7a7e', hell: '#907466', throne: '#826e68', brimstone: '#7e6e6a' }[STYLE] || '#8a8776', { dk: '#1c1a22', lt: '#f6f0d6', kd: 0.86, kl: 0.52 }), PH = 1.2, MX = -43, MY = 2, sd = [S0(PH), C0(PH)];
       const D = rock(K, { mats: [COIL], dark: ['#4a4238', '#332c2c', '#1e1a20', '#120f16'], mouth: { x: MX, y: MY, w: 27, h: 26, ph: PH },
         build(Q) { const y = by;
           Q.stone(6, y - 54, 0, 36, 50, 74, { n: 11, tone: -0.3 }); Q.stone(-28, y - 40, 0, 32, 36, 52, { n: 9, tone: -0.4 }); Q.stone(10, y - 8, 0, 26, 40, 50, { n: 10, tone: -0.3 }); // (what the rings are sunk in)

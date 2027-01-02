@@ -160,7 +160,7 @@
   G.Lands.cobble = {
     pal: { tuftD: '#2a5228', tuftL: '#7cac4e', fl: ['#e8f0ff', '#b9b2ff', '#f6b4d0'], mid: '#f6dc7a', clover: '#34682f', cloverL: '#66a448', moss: '#3a6432', glow: '#5ad8b0', hot: '#c4ffe4', mortar: '#23262c', spark: '#d8ffe8' },
     plants: ['#3f7a34'], inks: ['#22381f', '#31522b', '#3d6631', '#558038', '#2c211b', '#4c3a2a', '#73593e', '#9af0cc', '#7c8a66', '#8a7450'], trod: 15, wpal: ['#22586a', '#183e4c', '#7a9ba6', '#112c35', '#3a8a3a', '#62b04c', '#f0a8c8', '#1d4b5a', '#4e7988', '#e8fff8', '#143540'], reeds: ['#2f5a2e', '#437a38', '#64a04c'], shade: [0.5, 0.42, 0.42],
-    pools: [[1, 46, 21], [2, 14, 7]], patches: 0, floor, shore, back, fore, low, air,
+    pools: [[1, 46, 21], [2, 14, 7]], patches: 0, bed: 1, floor, shore, back, fore, low, air,
     species: [['shroomcap', 3], ['shroombell', 2.4], ['bigfern', 2.6], ['mossmite', 1.7], ['mossmound', 1.8], ['rootfall', 1.6], ['pillar', 1.5], ['rootarch', 1], ['shard', 0.5]],
     near: [['shroomcap', 3], ['bigfern', 3.2], ['shroombell', 2.2], ['mossmite', 1.7], ['mossmound', 2.2], ['rootarch', 1.4], ['shard', 0.6]],
     far: [[22, 6, 34], [33, 7, 36]], farSpecies: [['bigfern', 3], ['mossmound', 2.6], ['shroomcap', 1.6], ['mossmite', 1.6], ['shroombell', 1]], farStill: 1, lone: [['bigfern', 2], ['shroomcap', 2], ['shroombell', 1.4], ['mossmite', 1]],

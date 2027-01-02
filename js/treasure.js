@@ -29,7 +29,7 @@
   let ENV = null;
   G.envBackdrop = (c, tm, key) => {
     const st = Math.min(G.BIOMES.length - 1, (RN.s && RN.s.stage) | 0), k = `${st}:${G.W}x${G.H}:${key || ''}`;
-    if (!ENV || ENV.k !== k) { let T = null; try { T = G.Terrain(st, 7919 + ((RN.s && RN.s.seed) | 0) * 13 + String(key || '').length * 101 + G.landOf(st) * 17, { w: G.W, h: G.H, noCamp: true }); } catch (e) { T = null; } ENV = { k, T }; }
+    if (!ENV || ENV.k !== k) { let T = null; try { T = G.Terrain(st, 7919 + ((RN.s && RN.s.seed) | 0) * 13 + String(key || '').length * 101 + G.landOf(st) * 17, { w: G.W, h: G.H, noCamp: true, open: true }); } catch (e) { T = null; } ENV = { k, T }; }
     const B = G.BIOMES[st]; c.fillStyle = B.sky; c.fillRect(0, 0, G.W, G.H);
     if (ENV.T) { try { ENV.T.drawGround(c, tm); for (const d of ENV.T.drawables(tm).sort((a, b) => a.y - b.y)) d.draw(c); } catch (e) {} }
     c.fillStyle = 'rgba(12,9,16,0.58)'; c.fillRect(0, 0, G.W, G.H); // dimmed: the scenery sits back, the treasure is the subject
@@ -53,7 +53,7 @@
     { r: ['#160c0a', '#34201a', '#5a3a2a'], f: ['#180e0b', '#301e16', '#4a3022'], L: [255, 135, 55], trim: '#ff7a1a', mason: 0, dress: ['stalactites', 'lava', 'embers', 'bones'] },
     { r: ['#280c06', '#5a2216', '#86422a'], f: ['#28100a', '#4c2214', '#6e3622'], L: [255, 125, 75], trim: '#c2281c', mason: 1, dress: ['chains', 'bones', 'embers', 'weapons'] },
     { r: ['#120a16', '#2e2036', '#4e3a5a'], f: ['#140c18', '#2a1e30', '#44344c'], L: [150, 255, 180], trim: '#4ccf7a', mason: 0, dress: ['slime', 'stalactites', 'bones'] },
-    { r: ['#180705', '#3a1410', '#5e261e'], f: ['#1a0907', '#34140e', '#502219'], L: [255, 115, 45], trim: '#ff4a10', mason: 1, dress: ['chains', 'lava', 'bones', 'embers', 'weapons'] },
+    { r: ['#150d10', '#33252a', '#5c4a4f'], f: ['#170e11', '#35262a', '#54424a'], L: [255, 104, 44], trim: '#ff4a20', mason: 0, dress: ['stalactites', 'lava', 'chains', 'bones', 'embers', 'weapons'] }, // (a hollow in the black rock of the last waste: no masonry out here, js/lands/brimstone.js)
   ];
   const hsh = (x, y, s) => { let n = (Math.imul(x | 0, 374761393) + Math.imul(y | 0, 668265263) + Math.imul(s | 0, 1013904223)) | 0; n = Math.imul(n ^ (n >>> 13), 1274126177); return ((n ^ (n >>> 16)) >>> 0) / 4294967296; };
   const vnz = (x, y, s) => { const xi = Math.floor(x), yi = Math.floor(y), xf = x - xi, yf = y - yi, u = xf * xf * (3 - 2 * xf), v = yf * yf * (3 - 2 * yf);

@@ -29,7 +29,7 @@ G.Spar = (() => {
     const z = clamp(Math.floor(Math.min(vh / (bh * 1.12 + up * 0.8 + 16), vw / (bw * 0.8 + gap + 60)) * 4) / 4, 1, 3), W = vw / z, H = vh / z; // the window in field px
     const low = bh + (up ? 68 : 0) + 36, FW = Math.ceil(Math.max(720, W + 330)), FH = Math.ceil(Math.max(260, H + 60, low + 74)), // (low: where it can stand and still have its height, and its flight, on the field)
       biome = BIOME[(def.biomes || [])[0]] || 0, big = bh > 44 || bw > 70, huge = bh > 90;
-    const T = quiet(() => G.Battle({ biome, seed: 7, allies: [], enemies: [], relics: [], spar: true, w: FW, h: FH })).T; // one field for every round (its scars stay)
+    const T = quiet(() => G.Battle({ biome, seed: 7, allies: [], enemies: [], relics: [], spar: true, w: FW, h: FH, throne: !!(G.FinalBoss && G.FinalBoss.unit(id)) })).T; // one field for every round (its scars stay)
     // a dry spot for the two sides
     const X = FW / 2, Y = Math.round(Math.max(FH * 0.56, low)); let ox = 0, oy = 0;
     if (T.isWater) { const wet = (dx, dy) => { let k = 0; for (const sx of [-gap / 2, 0, gap / 2]) for (const e of [-16, 0, 16]) if (T.isWater(X + sx + e, Y + dy + e * 0.6) || T.isWater(X + dx + sx + e, Y + dy)) k++; return k; };

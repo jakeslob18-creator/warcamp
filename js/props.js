@@ -480,7 +480,7 @@
     } else if (p.pkind === 'spire') shards(api, x, y, m, T.style === 'ice' || T.style === 'snow' ? '#bfe6f8' : '#5e6270'); // stone spikes shatter
     else if (T.dropProp) T.dropProp('log', x, y + 1, H.seed || 1); // a log (or the stripped trunk) lies where it fell: someone may pick it up again
   }
-  const rubble = (T) => ({ lush: 'mossrock', snow: 'snowrock', ice: 'snowrock', ash: 'lavarock', magma: 'lavarock', hell: 'lavarock', throne: 'lavarock' }[T.style] || 'rock');
+  const rubble = (T) => ({ lush: 'mossrock', snow: 'snowrock', ice: 'snowrock', ash: 'lavarock', magma: 'lavarock', hell: 'lavarock', throne: 'lavarock', brimstone: 'lavarock' }[T.style] || 'rock');
   function shards(api, x, y, m, col) { const B = api.B, R = api.R; if (!B.parts) return;
     for (let i = 0; i < 6 + m; i++) B.parts.push({ k: 'gib', x: x + (R() - 0.5) * 6, y: y + (R() - 0.5) * 3, z: 2 + R() * 4, vx: (R() - 0.5) * 90, vy: (R() - 0.5) * 30, vz: 40 + R() * 70, life: 3, c: i % 3 ? col : '#4a4a50', w: 1 + (R() < 0.4 ? 1 : 0), h: 1 + (R() < 0.3 ? 1 : 0), g: 340, bounce: 1, dry: true }); }
 
@@ -586,7 +586,7 @@
   };
   // a club kept while both hands heave up a rock: slung across the back, its top up behind the shoulder
   const slung = (c, u, f, o) => { const im = u.club.img, lk = im.look; if (!lk) return; const H = f.h || u.spr.h || 40, a = o.V.c < 0.2 && o.V.s > 0 ? -2.0 : -2.2, w = o.sg < 0 ? Math.PI - a : a, pic = trunkPic(lk, w, 1, 0), p = o.pt(H * 0.16, -H * 0.36); c.drawImage(pic.c, Math.round(o.sg * p[0]) - pic.ax, Math.round(p[1]) - pic.ay); };
-  G.Hold.lump = (u) => { const T = u._mo && u._mo.B && u._mo.B.T, A = u.throwA; if (!T || !T.propPic) return null; return A.img || (A.img = T.propPic((u.rad || 8) >= 11 ? 'boulder' : { lush: 'mossrock', snow: 'snowrock', ice: 'snowrock', ash: 'lavarock', magma: 'lavarock', hell: 'lavarock', throne: 'lavarock' }[T.style] || 'rock', 1 + ((u.id || 0) % 3))); };
+  G.Hold.lump = (u) => { const T = u._mo && u._mo.B && u._mo.B.T, A = u.throwA; if (!T || !T.propPic) return null; return A.img || (A.img = T.propPic((u.rad || 8) >= 11 ? 'boulder' : { lush: 'mossrock', snow: 'snowrock', ice: 'snowrock', ash: 'lavarock', magma: 'lavarock', hell: 'lavarock', throne: 'lavarock', brimstone: 'lavarock' }[T.style] || 'rock', 1 + ((u.id || 0) % 3))); };
   P.barLift = (u) => { const B = u._mo && u._mo.B; if (u._hTop == null || !B || B.time - u._hAt > 0.05 || !(u.lift && u.lift.held && !u.lift.released)) return 0; return Math.max(0, Math.round(-u._hTop - (G.headH ? G.headH(u.spr.walk[0]) : u.spr.h) + 2)); }; // (what it holds over its head pushes the health bar up)
   // a thrown prop: tumbling end over end, its shadow on the ground
   P.drawProj = (ctx, p, x, y) => {

@@ -22,7 +22,7 @@
       up: ['T2: Hurls six chunks. Grabs up to 3 at a time.', 'T3: Grabs up to 4, then rolls one enormous boulder through the enemy ranks.'] } };
 
   // ---------- what the land gives (js/eight/fourarm.js ITEMS) ----------
-  const LAND = { snow: 's', ice: 's', ash: 'l', magma: 'l', hell: 'l', throne: 'l' }, landOf = (api) => (api.T.ship ? 'd' : LAND[api.T.style] || 'g');
+  const LAND = { snow: 's', ice: 's', ash: 'l', magma: 'l', hell: 'l', throne: 'l', brimstone: 'l' }, landOf = (api) => (api.T.ship ? 'd' : LAND[api.T.style] || 'g');
   const DUST = { g: '#8d8b8e', s: '#dff0f8', l: '#e2571c', d: '#b48048' }, SHARD = { g: ['#6f6e74', '#8d8b8e', '#53535b'], s: ['#bee6f2', '#dff0f8', '#8d8b8e'], l: ['#33282a', '#5c4a4a', '#e2571c'], d: ['#744a22', '#b48048', '#523216'] };
   const here = (v) => v && v.alive && !v.gone && !v.held && !v.swallowed && !(v.invis > 0), low = (api, v) => !api.flying(v) && !(v.z > 6);
   const light = (v) => !v.big && !v.heavy && !v.pin && !v.stunImm && !(v.card && v.card.boss) && !v.def.holeFight && !v.def.rooted && (v.wrad || v.rad) < 14;

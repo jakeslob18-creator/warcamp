@@ -61,6 +61,7 @@ G.finalPick = (seed, n) => { let h = Math.imul(seed | 0, 2654435761) >>> 0; h = 
     say(api, u, k) { if (u && u.copy) return; if (G.Voice && G.Voice.fight) G.Voice.fight.boss(api, u, k); },
     speaks(e) { for (const id of [e.unit, e.unit2]) { const d = G.UNITS[id], P = d && G.PASSIVES && G.PASSIVES[d.passive]; if (!P || !e.voice) continue; d.finalVoice = e.voice; if (!P.onKill) P.onKill = (api, u, t) => { if (t && t.def && !t.summoned && (t.big || (G.RAR[t.def.rarity] ? G.RAR[t.def.rarity].idx : 0) >= 2)) FB.say(api, u, 'kill'); }; } }, // (not for every goblin)
     byId(id) { return L.find((x) => x.id === id) || null; },
+    unit(id) { return L.some((f) => (f.unit || f.id) === id || f.unit2 === id); }, // is this one of the final bosses, in whichever form? (their fights alone stand in the throne's own hall: js/terrain.js opts.throne)
     // the run's final boss: js/bosswaves.js (RN.finalBoss) picks and saves it; the same pick here if that isn't loaded
     current(s) {
       const RN = G.Run; s = s || (RN && RN.s);

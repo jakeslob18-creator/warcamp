@@ -231,7 +231,7 @@
   G.Lands.hell = {
     low, on, air,
     pal: { tuftD: '#5c3a20', tuftL: '#d8a864', fl: ['#e8332e', '#f4e2d0', '#ff5a40'], mid: '#ffd460', clover: '#4a4a24', cloverL: '#a87a44', crack: '#48201a', glow: '#e0481c', hot: '#ffb84a' },
-    own: 1, inks: COL, patches: 0, pools: [[1, 42, 21]], floor, shore, back, fore,
+    own: 1, bed: 1, inks: COL, patches: 0, pools: [[1, 42, 21]], floor, shore, back, fore,
     species: [['gallthorn', 3.4], ['brier', 2.8], ['hoodoo', 1.5], ['spears', 1.2], ['standard', 1.1], ['engine', 1], ['tower', 0.6], ['colossus', 0.8]],
     far: [[24, 6, 23], [35, 7, 25]], farSpecies: [['gallthorn', 3.4], ['brier', 1.7], ['hoodoo', 1.6], ['spears', 0.8], ['standard', 0.9], ['tower', 0.8], ['colossus', 0.6]], farStill: 1, lone: [['gallthorn', 3], ['spears', 1.4], ['standard', 1], ['brier', 1]],
     size: { gallthorn: [50, 56], brier: [54, 36], hoodoo: [40, 54], spears: [42, 50], standard: [38, 62], engine: [60, 46], tower: [42, 64], colossus: [60, 46] },

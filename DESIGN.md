@@ -1962,6 +1962,12 @@ A place just taken is greyed out under its flag on the map, a beaten boss too. G
 - The Shackled One's slave master is a unit of his own now: 5 health, no armor, no attack. He can be hit, caught and killed like anybody else
 - When the Shackled One dies, his master throws the whip away and runs for his life across the field. There is no way out through your camp any more, and he soon runs out of breath
 
+## v0.9.274
+- Stage 3-3 is a hellscape out in the open now: wrinkled black rock with fire in the cracks, ash, sulfur, smoking vents, iron thorns and the skulls of giants. Battles, fortresses, dens, the map, treasure and all events of 3-3 wear it. The castle hall with the battered red carpet waits for the final boss alone
+- The Red Khan's dragged star reacts to the ground it is on: it tears up turf and snow, plows sand and ash, scratches and strikes sparks on stone, cracks ice, gouges a ship's planks and leaves a wake in water. The Shackled One's cleaver does the same with its edge
+- From 2-1 on our camp (and the enemy's) stands on the land's own floor, without a strip of other ground under it
+- Six event texts of 3-3 rewritten to fit, in all languages
+
 ## Next up / ideas
 - More spells and relics, and more map events
 - Real boss fights for each stage and the demon lord
